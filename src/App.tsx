@@ -149,8 +149,10 @@ export default function App() {
   const [scratchcardMaxBonusesPerDay, setScratchcardMaxBonusesPerDay] = useState<number>(5);
   const [scratchcardWinProbability, setScratchcardWinProbability] = useState<number>(0.5);
   const [scratchcardAllowedBonuses, setScratchcardAllowedBonuses] = useState<string[]>([
-    "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
+    "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_05", "cupom_0_50"
   ]);
+  const [scratchcardCustomPrompt, setScratchcardCustomPrompt] = useState<string>("");
+  const [promotions, setPromotions] = useState<any[]>([]);
 
   // Check if session is a restricted client (opened via exclusive client link - hides admin panel and motoboy features)
   const [isClientRestricted, setIsClientRestricted] = useState<boolean>(() => {
@@ -460,6 +462,8 @@ export default function App() {
         if (data.scratchcardMaxBonusesPerDay !== undefined) setScratchcardMaxBonusesPerDay(data.scratchcardMaxBonusesPerDay);
         if (data.scratchcardWinProbability !== undefined) setScratchcardWinProbability(data.scratchcardWinProbability);
         if (data.scratchcardAllowedBonuses !== undefined) setScratchcardAllowedBonuses(data.scratchcardAllowedBonuses);
+        if (data.scratchcardCustomPrompt !== undefined) setScratchcardCustomPrompt(data.scratchcardCustomPrompt);
+        if (data.promotions !== undefined) setPromotions(data.promotions);
         if (data.printSettings !== undefined) {
           setPrintSettings(data.printSettings);
           localStorage.setItem("pizza_print_settings", JSON.stringify(data.printSettings));
@@ -477,6 +481,11 @@ export default function App() {
           scratchcardWinProbability: 0.5,
           scratchcardAllowedBonuses: [
             "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
+          ],
+          scratchcardCustomPrompt: "Foque muito no sotaque curitibano (piá, piás, guria, guri, vina, penal, friaca) e faça piadas amigáveis sobre o clima bipolar de Curitiba e capivaras do Parque Barigui, de forma a divertir o cliente.",
+          promotions: [
+            { id: "p1", title: "Terça da Vina Curitibana", description: "Na compra de qualquer pizza média de calabresa, ganhe uma porção extra de muçarela guri!", badge: "PROMO", isActive: true },
+            { id: "p2", title: "Frio de Rachar Canela", description: "Se fizer menos de 10°C, a entrega no endereço em Curitiba é grátis. Aproveita!", badge: "TEMPO", isActive: false }
           ],
           printSettings: {
             paperWidth: 76,
@@ -643,16 +652,33 @@ export default function App() {
     }
   };
 
-  const handleUpdateScratchcardSettings = (maxBonuses: number, winProb: number, allowedBonuses: string[]) => {
+  const handleUpdateScratchcardSettings = (maxBonuses: number, winProb: number, allowedBonuses: string[], customPrompt?: string) => {
     setScratchcardMaxBonusesPerDay(maxBonuses);
     setScratchcardWinProbability(winProb);
     setScratchcardAllowedBonuses(allowedBonuses);
+    if (customPrompt !== undefined) {
+      setScratchcardCustomPrompt(customPrompt);
+    }
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      const updateData: any = {
         scratchcardMaxBonusesPerDay: maxBonuses,
         scratchcardWinProbability: winProb,
         scratchcardAllowedBonuses: allowedBonuses,
-      }).catch(err => console.error("Error updating scratchcard settings in Firestore:", err));
+      };
+      if (customPrompt !== undefined) {
+        updateData.scratchcardCustomPrompt = customPrompt;
+      }
+      updateDoc(doc(db, "systemSettings", "global"), updateData)
+        .catch(err => console.error("Error updating scratchcard settings in Firestore:", err));
+    }
+  };
+
+  const handleUpdatePromotions = (nextPromotions: any[]) => {
+    setPromotions(nextPromotions);
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        promotions: nextPromotions
+      }).catch(err => console.error("Error updating promotions in Firestore:", err));
     }
   };
 
@@ -1396,6 +1422,9 @@ export default function App() {
                   scratchcardMaxBonusesPerDay={scratchcardMaxBonusesPerDay}
                   scratchcardWinProbability={scratchcardWinProbability}
                   scratchcardAllowedBonuses={scratchcardAllowedBonuses}
+                  scratchcardCustomPrompt={scratchcardCustomPrompt}
+                  promotions={promotions}
+                  onUpdatePromotions={handleUpdatePromotions}
                   onUpdateScratchcardSettings={handleUpdateScratchcardSettings}
                 />
               </>
@@ -1445,6 +1474,9 @@ export default function App() {
             scratchcardMaxBonusesPerDay={scratchcardMaxBonusesPerDay}
             scratchcardWinProbability={scratchcardWinProbability}
             scratchcardAllowedBonuses={scratchcardAllowedBonuses}
+            scratchcardCustomPrompt={scratchcardCustomPrompt}
+            promotions={promotions}
+            onUpdateOrderStatus={handleUpdateOrderStatus}
             onUpdateOrderScratchcard={handleUpdateOrderScratchcard}
             onAddCoupon={handleAddCoupon}
           />

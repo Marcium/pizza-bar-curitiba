@@ -30,7 +30,7 @@ import {
   MessageSquare,
   X
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, OrderStatus } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 import { ScratchCard as CanvasScratchCard } from "./ScratchCard";
@@ -273,6 +273,9 @@ interface ClientAppProps {
   scratchcardMaxBonusesPerDay?: number;
   scratchcardWinProbability?: number;
   scratchcardAllowedBonuses?: string[];
+  scratchcardCustomPrompt?: string;
+  promotions?: any[];
+  onUpdateOrderStatus?: (orderId: string, status: OrderStatus) => void;
   onUpdateOrderScratchcard?: (orderId: string, result: any) => void;
   onAddCoupon?: (coupon: Coupon) => void;
 }
@@ -299,6 +302,9 @@ export default function ClientApp({
   scratchcardAllowedBonuses = [
     "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
   ],
+  scratchcardCustomPrompt = "",
+  promotions = [],
+  onUpdateOrderStatus,
   onUpdateOrderScratchcard = () => {},
   onAddCoupon = () => {}
 }: ClientAppProps) {
@@ -481,8 +487,8 @@ export default function ClientApp({
     return orders.find(o => o.id === activeOrderId) || null;
   }, [orders, activeOrderId]);
 
-  // Real-time tracking layout anchor (immediately hides once order is completed or cancelled as requested)
-  const isTracking = !!activeOrder && activeOrder.status !== "completed" && activeOrder.status !== "cancelled";
+  // Real-time tracking layout anchor (immediately hides once order is completed or cancelled as requested - wait, we now keep it when completed for scratchcard play)
+  const isTracking = !!activeOrder && activeOrder.status !== "cancelled";
 
   // Speech and Status alerts refs & state
   const spokenMsgKeys = useRef<Set<string>>(new Set());
@@ -494,8 +500,8 @@ export default function ClientApp({
   const [scratchLoading, setScratchLoading] = useState(false);
 
   useEffect(() => {
-    // If there is an active tracking order
-    if (activeOrder && isTracking) {
+    // Scratch card only draws when delivery is confirmed/completed!
+    if (activeOrder && activeOrder.status === "completed") {
       const couponUsed = !!activeOrder.couponCode || activeOrder.discount > 0;
       if (couponUsed) {
         setScratchResult(null); // No raffle possible
@@ -526,7 +532,8 @@ export default function ClientApp({
             allowedPrizes: scratchcardAllowedBonuses,
             winProbability: scratchcardWinProbability,
             maxBonusesPerDay: scratchcardMaxBonusesPerDay,
-            bonusesDrawnTodayCount: drawnCount
+            bonusesDrawnTodayCount: drawnCount,
+            customPrompt: scratchcardCustomPrompt
           })
         })
           .then(res => {
@@ -571,7 +578,7 @@ export default function ClientApp({
     } else {
       setScratchResult(null);
     }
-  }, [activeOrder?.id, isTracking]);
+  }, [activeOrder?.id, activeOrder?.status]);
 
   // When physical scratch completed/revealed, persist to database/order state
   // and register new coupon if won with code format RASPA-X
@@ -1275,6 +1282,25 @@ export default function ClientApp({
                 </div>
               )}
 
+              {/* Confirmar Entrega Call-To-Action right above the tracker footer */}
+              {activeOrder.status !== "completed" && activeOrder.status !== "cancelled" && (
+                <div className="bg-emerald-950/40 border border-emerald-500/20 rounded-xl p-3 space-y-2 text-center mt-3">
+                  <p className="text-[10.5px] font-black text-emerald-200 uppercase tracking-widest flex items-center justify-center gap-1">🍕 PIZZA JÁ CHEGOU?</p>
+                  <p className="text-[9.5px] text-slate-300">Confirme o recebimento para liberar e jogar sua <strong>Raspadinha da Sorte da IA! 🎰</strong></p>
+                  <button
+                    onClick={() => {
+                      playSound("status-change");
+                      if (onUpdateOrderStatus) {
+                        onUpdateOrderStatus(activeOrder.id, "completed");
+                      }
+                    }}
+                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px] py-2 rounded-lg cursor-pointer transition shadow hover:shadow-emerald-600/30 uppercase tracking-wider leading-none border border-emerald-500/30 mt-1"
+                  >
+                    Confirmar Recebimento & Jogar 👍
+                  </button>
+                </div>
+              )}
+
               <div className="flex justify-between items-center text-[9px] border-t border-white/20 pt-1.5 mt-2 font-sans">
                 <span>Origem/Bairro: {activeOrder.address.neighborhood}</span>
                 {activeOrder.status === "completed" || activeOrder.status === "cancelled" ? (
@@ -1573,6 +1599,33 @@ export default function ClientApp({
                     Nossa cozinha suspendeu o recebimento de pedidos online temporariamente. Sinta-se livre para examinar nosso cardápio, mas novas compras estão desativadas.
                   </p>
                 </div>
+              </div>
+            )}
+
+            {/* CAMPANHAS & PROMOÇÕES DA LOJA ATIVAS */}
+            {promotions && promotions.filter((p: any) => p.isActive).length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-1.5">
+                {promotions.filter((p: any) => p.isActive).map((promo: any) => (
+                  <div
+                    key={promo.id}
+                    className="p-3 bg-gradient-to-br from-red-50 to-orange-50/70 border border-red-100 shadow-xs rounded-xl flex flex-col justify-between hover:scale-[1.01] transition-transform duration-300 text-left font-sans"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="bg-red-600 text-white font-black text-[8px] uppercase tracking-wider px-2 py-0.5 rounded-md shadow-xs">
+                          {promo.badge || "PROMOÇÃO"}
+                        </span>
+                        <span className="text-xs">🔥</span>
+                      </div>
+                      <h4 className="font-extrabold text-[#701a1a] text-[11px] uppercase leading-tight font-sans mt-1">
+                        {promo.title}
+                      </h4>
+                      <p className="text-[9.5px] text-slate-600 leading-normal font-sans font-medium">
+                        {promo.description}
+                      </p>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
             

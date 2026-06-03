@@ -33,6 +33,7 @@ app.post("/api/scratchcard/draw", async (req, res) => {
       winProbability,
       maxBonusesPerDay,
       bonusesDrawnTodayCount,
+      customPrompt,
     } = req.body;
 
     if (!allowedPrizes || !Array.isArray(allowedPrizes) || allowedPrizes.length === 0) {
@@ -64,7 +65,7 @@ app.post("/api/scratchcard/draw", async (req, res) => {
     // Call Gemini to do the raffle and make a hilarious custom message!
     const prompt = `
       Você é a inteligência artificial da pizzaria "Pizza Bar Curitiba".
-      Seu trabalho é fazer o sorteio da raspadinha (scratchcard) de forma justa e gerar uma mensagem extremamente divertida, bem-humorada e personalizada para o cliente chamado: "${customerName ?? "Cliente"}".
+      Seu trabalho é fazer o sorteio da raspadinha (scratchcard) de forma justa e gerar uma mensagem extremamente divertida, bem-humorado e personalizada para o cliente chamado: "${customerName ?? "Cliente"}".
 
       Instruções do Sorteio:
       1. Probabilidade de ganhar configurada: ${winProbability ?? 0.5} (ex: 0.5 significa 50% de chance).
@@ -76,9 +77,11 @@ app.post("/api/scratchcard/draw", async (req, res) => {
       - Se o sorteio resultar em "perdedor" ou se o limite diário de hoje foi atingido/excedido, decida que ele NÃO ganhou ("won": false, "prizeKey": null, "prizeDescription": null).
       - Se o sorteio resultar em "ganhador", escolha exatamente UM item do pool de prêmios: ${JSON.stringify(allowedPrizes)}, defina "won": true, defina a chave específica no "prizeKey" e descreva em português legível no "prizeDescription".
 
-      Estilo da Mensagem Humorada (GERE MENSAGENS DIFERENTES, ENGRAÇADAS E TÍPICAS):
-      - Adapte ao clima de Curitiba, sotaque curitibano (piadas de frio, tempo bipolar, levar casaco que vai chover, capivaras do Parque Barigui, expresso tubular, Parque Tanguá, lamber asfalto, "vina" no cachorro quente, "bicho do Paraná", fã de pizza fria no café da manhã, etc.).
-      - A mensagem deve ser curta, extremamente engraçada, de bom coração, capaz de fazer o cliente rir nas nossas custas e da nossa amada e fria Curitiba.
+      Estilo da Mensagem Humorada (DIRETRIZ DE HUMOR):
+      ${customPrompt ? `Siga estritamente estas diretrizes de tom e humor configuradas pelo administrador:\n"${customPrompt}"` : `Adapte ao clima de Curitiba, sotaque curitibano (piadas de frio, tempo bipolar, levar casaco que vai chover, capivaras do Parque Barigui, expresso tubular, Parque Tanguá, lamber asfalto, "vina" no cachorro quente, "bicho do Paraná", fã de pizza fria no café da manhã, etc.).`}
+      
+      Adicionais:
+      - A mensagem deve ser curta, extremamente engraçada, de bom coração, capaz de fazer o cliente rir.
       - Se ganhou, comemore com piada e entusiasmo "guri/guria".
       - Se perdeu, console o cliente de forma muito cômica e calorosa ("Não fique triste piá, no frio a pizza esquenta o coração!").
     `;

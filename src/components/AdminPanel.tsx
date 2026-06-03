@@ -90,7 +90,10 @@ interface AdminPanelProps {
   scratchcardMaxBonusesPerDay?: number;
   scratchcardWinProbability?: number;
   scratchcardAllowedBonuses?: string[];
-  onUpdateScratchcardSettings?: (maxBonuses: number, winProb: number, allowedBonuses: string[]) => void;
+  scratchcardCustomPrompt?: string;
+  promotions?: any[];
+  onUpdatePromotions?: (nextPromotions: any[]) => void;
+  onUpdateScratchcardSettings?: (maxBonuses: number, winProb: number, allowedBonuses: string[], customPrompt?: string) => void;
 }
 
 export default function AdminPanel({
@@ -158,6 +161,9 @@ export default function AdminPanel({
   scratchcardAllowedBonuses = [
     "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
   ],
+  scratchcardCustomPrompt = "",
+  promotions = [],
+  onUpdatePromotions = () => {},
   onUpdateScratchcardSettings = () => {},
 }: AdminPanelProps) {
   
@@ -184,6 +190,7 @@ export default function AdminPanel({
   const [localMaxBonuses, setLocalMaxBonuses] = useState(scratchcardMaxBonusesPerDay);
   const [localWinProb, setLocalWinProb] = useState(scratchcardWinProbability);
   const [localAllowedPrizes, setLocalAllowedPrizes] = useState<string[]>(scratchcardAllowedBonuses);
+  const [localCustomPrompt, setLocalCustomPrompt] = useState(scratchcardCustomPrompt);
 
   useEffect(() => {
     setLocalMaxBonuses(scratchcardMaxBonusesPerDay);
@@ -196,6 +203,15 @@ export default function AdminPanel({
   useEffect(() => {
     setLocalAllowedPrizes(scratchcardAllowedBonuses);
   }, [scratchcardAllowedBonuses]);
+
+  useEffect(() => {
+    setLocalCustomPrompt(scratchcardCustomPrompt);
+  }, [scratchcardCustomPrompt]);
+
+  // Local Promotion Creation States
+  const [promoTitle, setPromoTitle] = useState("");
+  const [promoDesc, setPromoDesc] = useState("");
+  const [promoBadge, setPromoBadge] = useState("PROMO");
 
   const scratchcardBonusesDrawnToday = useMemo(() => {
     const today = new Date().toISOString().split("T")[0];
@@ -4239,6 +4255,7 @@ export default function AdminPanel({
                 </div>
               </div>
 
+              {/* SECTION A: SYSTEM PARAMETERS & PRIZES */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* 1. Limits & Probability Block */}
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-5 shadow-sm lg:col-span-1">
@@ -4257,7 +4274,7 @@ export default function AdminPanel({
                       max="100"
                       value={localMaxBonuses}
                       onChange={(e) => setLocalMaxBonuses(Math.max(0, parseInt(e.target.value) || 0))}
-                      className="w-full bg-slate-950 border border-slate-805 text-slate-100 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-red-500 font-mono"
+                      className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-red-500 font-mono"
                     />
                     <p className="text-[10px] text-slate-500 leading-tight">
                       Número máximo de prêmios que a IA pode sortear por dia. Ao atingir o limite, os sorteios dão "Quase lá" automaticamente.
@@ -4292,7 +4309,7 @@ export default function AdminPanel({
                     <ul className="list-disc pl-3.5 space-y-1">
                       <li>Clientes que usam cupom de desconto <strong>NÃO</strong> ganham raspadinha.</li>
                       <li>Apenas um sorteio permitido por pedido elegível.</li>
-                      <li>Todas as mensagens bem-humoradas são geradas e customizadas de forma exclusiva pelo Gemini.</li>
+                      <li>A raspadinha só será exibida e liberada para o cliente <strong>APÓS ele confirmar a entrega do pedido</strong>.</li>
                     </ul>
                   </div>
                 </div>
@@ -4360,22 +4377,283 @@ export default function AdminPanel({
                       );
                     })}
                   </div>
+                </div>
+              </div>
 
-                  {/* Save button and actions */}
-                  <div className="pt-2 border-t border-slate-850 flex justify-end">
+              {/* SECTION B: HUMOROUS PERSONA PROMPT ENGINE */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+                <div className="flex items-center gap-2 border-b border-slate-850 pb-2.5">
+                  <span className="text-lg">🎭</span>
+                  <h3 className="text-sm font-bold text-slate-200 uppercase tracking-wide font-mono">
+                    Textos Bem-Humorados & Personalidade da IA
+                  </h3>
+                </div>
+
+                <p className="text-xs text-slate-400">
+                  Escreva abaixo as diretrizes para a IA calibrar o humor das mensagens enviadas após a raspadinha. Escolha um dos nossos presets divertidos para colar de forma instantânea!
+                </p>
+
+                {/* Prompts Preset buttons */}
+                <div className="flex flex-wrap gap-2 pt-1.5">
+                  {[
+                    {
+                      label: "Mano Curitibano 🌲",
+                      prompt: "Humor local de Curitiba, recheado de gírias típicas paranaenses como 'piá', 'tesão', 'vina', 'penal', 'gasosa', brincando com o clima frio e chuvoso curitibano e o jeito fechado mas divertido de quem ama pizza na cidade do pinhão."
+                    },
+                    {
+                      label: "Chef Sarcástico 👨‍🍳",
+                      prompt: "Adote a persona de um Chef de Pizzaria italiano extremamente debochado e sarcástico. Ele julga amigavelmente a fome dos clientes, faz piadas irônicas sobre dietas e comemora a sorte deles com muito drama e teatralidade italiana!"
+                    },
+                    {
+                      label: "Amigo Fanfarrão 🍕",
+                      prompt: "Persona super descontraída de um amigão parça que foca em piadas engraçadas de final de semana, pós-cerveja, preguiça profunda de domingo, desculpas para quebrar a dieta e o desespero por uma fatia de pizza grátis."
+                    },
+                    {
+                      label: "Mestre Cupom Romântico 💖",
+                      prompt: "Fale como um pizzaiolo galanteador e poético que faz declarações exageradas de amor e poesia brega para o cliente ao revelar o prêmio da raspadinha de forma hilária."
+                    }
+                  ].map((preset) => (
                     <button
+                      key={preset.label}
+                      type="button"
                       onClick={() => {
-                        playSound("status-change");
-                        onUpdateScratchcardSettings(localMaxBonuses, localWinProb, localAllowedPrizes);
-                        // Brief browser notify fallback
-                        alert("Configurações da Raspadinha salvas com sucesso!");
+                        playSound("click");
+                        setLocalCustomPrompt(preset.prompt);
                       }}
-                      disabled={localAllowedPrizes.length === 0}
-                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-6 py-2.5 rounded-xl text-xs uppercase flex items-center shadow-lg transition-all duration-300 disabled:bg-slate-705 disabled:text-slate-500 cursor-pointer"
+                      className="bg-slate-950 hover:bg-slate-850 border border-slate-800 text-[10.5px] px-3 py-1.5 rounded-lg text-slate-300 font-bold transition hover:text-white cursor-pointer"
                     >
-                      Salvar Alterações da Raspadinha ⚡
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="space-y-1 pt-1.5">
+                  <textarea
+                    rows={4}
+                    value={localCustomPrompt}
+                    onChange={(e) => setLocalCustomPrompt(e.target.value)}
+                    placeholder="Instrua a Inteligência Artificial a agir. Ex: Use piadas sobre noites frias de Curitiba e chame o cliente de piá..."
+                    className="w-full bg-slate-950 border border-slate-855 text-slate-200 rounded-lg p-3 text-xs focus:ring-1 focus:ring-red-500 outline-none leading-relaxed"
+                  />
+                  <p className="text-[10px] text-slate-500 font-mono">
+                    A IA utilizará essas regras para confeccionar os resultados do sorteio de forma personalizada.
+                  </p>
+                </div>
+              </div>
+
+              {/* SAVE SCRATCHCARD SETTINGS ACTION LINE */}
+              <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex justify-between items-center">
+                <span className="text-[11px] text-slate-400 font-sans">
+                  Lembre-se de salvar para aplicar as novas regras e a nova persona da IA!
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound("status-change");
+                    onUpdateScratchcardSettings(localMaxBonuses, localWinProb, localAllowedPrizes, localCustomPrompt);
+                    alert("Configurações e Persona da Raspadinha da IA salvas com sucesso!");
+                  }}
+                  disabled={localAllowedPrizes.length === 0}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-6 py-2.5 rounded-xl text-xs uppercase flex items-center shadow-lg transition-all duration-300 disabled:bg-slate-705 disabled:text-slate-500 cursor-pointer"
+                >
+                  Salvar Parâmetros & Persona da IA ⚡
+                </button>
+              </div>
+
+              {/* SECTION C: COMPREHENSIVE STORE CAMPAIGNS & PROMOTIONS MANAGER */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-6">
+                <div className="flex justify-between items-center border-b border-slate-850 pb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg">📢</span>
+                    <div>
+                      <h3 className="text-sm font-bold text-white uppercase tracking-wide font-mono">
+                        Campanhas & Promoções Exibidas no App
+                      </h3>
+                      <p className="text-[10.5px] text-slate-400">Crie banners e informativos de promoções ativos que aparecem no cardápio dos clientes.</p>
+                    </div>
+                  </div>
+                  <span className="text-xs bg-slate-950 px-2.5 py-1 border border-slate-850 rounded-lg text-slate-300 font-mono">
+                    Total Ativas: {promotions.filter((p: any) => p.isActive).length}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                  {/* Create promotion form */}
+                  <div className="bg-slate-950 p-4 rounded-xl border border-slate-850 space-y-3.5 lg:col-span-1 text-left">
+                    <span className="text-xs font-black text-yellow-400 block uppercase tracking-wider">🆕 Criar Nova Campanha</span>
+                    
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Título Principal</label>
+                      <input
+                        type="text"
+                        value={promoTitle}
+                        onChange={(e) => setPromoTitle(e.target.value)}
+                        placeholder="Ex: QUARTA DA BORDA GRÁTIS!"
+                        className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2.5 py-2 text-xs focus:ring-1 focus:ring-red-500 outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Informativo / Descrição</label>
+                      <textarea
+                        rows={3}
+                        value={promoDesc}
+                        onChange={(e) => setPromoDesc(e.target.value)}
+                        placeholder="Ex: Peça qualquer pizza grande nesta quarta e ganhe a borda de catupiry original na faixa!"
+                        className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2.5 py-2 text-xs focus:ring-1 focus:ring-red-500 outline-none leading-relaxed"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Etiqueta de Destaque</label>
+                      <select
+                        value={promoBadge}
+                        onChange={(e) => setPromoBadge(e.target.value)}
+                        className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2 text-xs h-9 focus:ring-1 focus:ring-red-500 outline-none cursor-pointer"
+                      >
+                        <option value="PROMO">PROMOÇÃO 🔥</option>
+                        <option value="COMBO">COMBO IMPERDÍVEL 🍕</option>
+                        <option value="GRÁTIS">GRÁTIS 🌟</option>
+                        <option value="EXCLUSIVO">EXCLUSIVO ONLINE 📱</option>
+                        <option value="SÓ HOJE">SÓ HOJE ⏰</option>
+                      </select>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!promoTitle.trim() || !promoDesc.trim()) {
+                          alert("Preencha o título e a descrição da promoção!");
+                          return;
+                        }
+                        playSound("click");
+                        const newPromo = {
+                          id: "promo-" + Math.random().toString(36).substring(2, 9),
+                          title: promoTitle.trim(),
+                          description: promoDesc.trim(),
+                          badge: promoBadge,
+                          isActive: true
+                        };
+                        const updated = [...promotions, newPromo];
+                        onUpdatePromotions(updated);
+                        setPromoTitle("");
+                        setPromoDesc("");
+                        setPromoBadge("PROMO");
+                        alert("Campanha promocional criada e publicada!");
+                      }}
+                      className="w-full bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs py-2 rounded-lg cursor-pointer transition uppercase tracking-wider"
+                    >
+                      Criar & Publicar Campanha 🚀
                     </button>
                   </div>
+
+                  {/* Promotion campaigns listing */}
+                  <div className="lg:col-span-2 space-y-2">
+                    <span className="text-xs font-black text-slate-300 block uppercase tracking-wider mb-2 text-left">Lista de Campanhas Publicadas</span>
+                    
+                    {promotions && promotions.length > 0 ? (
+                      <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+                        {promotions.map((promo: any) => (
+                          <div
+                            key={promo.id}
+                            className={`p-3.5 rounded-xl border flex flex-col justify-between md:flex-row md:items-center gap-3 text-left ${
+                              promo.isActive 
+                                ? "bg-slate-900 border-slate-800" 
+                                : "bg-slate-950/50 border-slate-900 opacity-60"
+                            }`}
+                          >
+                            <div className="space-y-1 flex-grow">
+                              <div className="flex items-center gap-2">
+                                <span className="bg-red-950 text-red-400 border border-red-900 font-extrabold text-[8px] uppercase px-1.5 py-0.5 rounded">
+                                  {promo.badge || "PROMOÇÃO"}
+                                </span>
+                                <h4 className="text-xs font-black text-slate-100">{promo.title}</h4>
+                              </div>
+                              <p className="text-[10px] text-slate-400 font-medium leading-normal">{promo.description}</p>
+                            </div>
+
+                            <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
+                              {/* Toggle active status */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playSound("click");
+                                  const updated = promotions.map((p: any) => 
+                                    p.id === promo.id ? { ...p, isActive: !p.isActive } : p
+                                  );
+                                  onUpdatePromotions(updated);
+                                }}
+                                className={`text-[10px] font-extrabold px-3 py-1.5 rounded-lg border cursor-pointer transition ${
+                                  promo.isActive
+                                    ? "bg-emerald-950/20 border-emerald-500 text-emerald-400 hover:bg-emerald-950/50"
+                                    : "bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-300"
+                                }`}
+                              >
+                                {promo.isActive ? "🟢 Ativa" : "⚪ Pausada"}
+                              </button>
+
+                              {/* Delete button */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (confirm(`Excluir permanentemente a promoção "${promo.title}"?`)) {
+                                    playSound("click");
+                                    const updated = promotions.filter((p: any) => p.id !== promo.id);
+                                    onUpdatePromotions(updated);
+                                  }
+                                }}
+                                className="bg-red-950/40 hover:bg-red-900/40 border border-red-900/30 text-red-400 hover:text-red-300 p-1.5 rounded-lg cursor-pointer transition"
+                                title="Remover Promoção"
+                              >
+                                🗑️
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="p-10 border border-dashed border-slate-800 rounded-xl text-center space-y-1.5 text-slate-500">
+                        <p className="text-xs font-mono">Nenhuma campanha cadastrada no momento.</p>
+                        <p className="text-[10px] max-w-xs mx-auto">Utilize o formulário ao lado para cadastrar e exibir avisos promocionais para seus clientes piazzolos!</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* QUICK RE-LINK BUTTONS PANEL TO ADDRESS OTHER CRITICAL TABS */}
+              <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+                <h4 className="text-xs font-black uppercase text-slate-200 tracking-wider mb-3.5 text-left font-mono">
+                  🔗 Atalhos rápidos de gerenciamento
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+                  <button
+                    onClick={() => {
+                      playSound("click");
+                      setActiveTab("cardapio");
+                    }}
+                    className="p-3.5 bg-slate-950 hover:bg-slate-850 border border-slate-850/70 hover:border-red-900/40 rounded-xl transition cursor-pointer flex items-center justify-between group"
+                  >
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-200 group-hover:text-red-400 transition font-mono">🍕 Adicionar / Editar Cardápio & Bebidas</h4>
+                      <p className="text-[9.5px] text-slate-500 mt-0.5">Cadastre calabresas, refris, cervejas lata etc.</p>
+                    </div>
+                    <span className="text-sm group-hover:translate-x-1 transition-transform">➡️</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      playSound("click");
+                      setActiveTab("bairros_cupons");
+                    }}
+                    className="p-3.5 bg-slate-950 hover:bg-slate-850 border border-slate-850/70 hover:border-red-900/40 rounded-xl transition cursor-pointer flex items-center justify-between group"
+                  >
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-200 group-hover:text-red-400 transition font-mono">🎫 Configurar Cupons de Desconto</h4>
+                      <p className="text-[9.5px] text-slate-500 mt-0.5">Defina cupons manuais, regras e taxas de bairros.</p>
+                    </div>
+                    <span className="text-sm group-hover:translate-x-1 transition-transform">➡️</span>
+                  </button>
                 </div>
               </div>
             </div>
