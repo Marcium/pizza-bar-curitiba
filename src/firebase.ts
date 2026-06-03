@@ -47,7 +47,8 @@ try {
     
     // Attempt initialization. If a custom database fails, we log it and can fallback if needed.
     try {
-      db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+      const dbId = (firebaseConfig as any).firestoreDatabaseId;
+      db = dbId ? getFirestore(app, dbId) : getFirestore(app);
     } catch (dbErr: any) {
       console.error("Failed to initialize custom database, falling back to default database:", dbErr);
       db = getFirestore(app);
