@@ -45,12 +45,14 @@ app.post("/api/scratchcard/draw", async (req, res) => {
       // Use local randomized choice so the app stays functional
       const won = Math.random() < (Number(winProbability ?? 0.5));
       if (won && (bonusesDrawnTodayCount ?? 0) < (maxBonusesPerDay ?? 5)) {
-        const prizeKey = allowedPrizes[Math.floor(Math.random() * allowedPrizes.length)];
+        const prizeObj = allowedPrizes[Math.floor(Math.random() * allowedPrizes.length)];
+        const prizeKey = typeof prizeObj === "object" && prizeObj !== null ? prizeObj.key : prizeObj;
+        const prizeDescription = typeof prizeObj === "object" && prizeObj !== null ? prizeObj.title : getPrizeLabel(prizeKey, allowedPrizes);
         return res.json({
           won: true,
           prizeKey,
-          prizeDescription: getPrizeLabel(prizeKey),
-          message: `Parabéns ${customerName ?? "Cliente"}! Você ganhou mais que o sol brilhando em Curitiba quente: ${getPrizeLabel(prizeKey)}! 🍕🎉`,
+          prizeDescription,
+          message: `Parabéns ${customerName ?? "Cliente"}! Você ganhou mais que o sol brilhando em Curitiba quente: ${prizeDescription}! 🍕🎉`,
         });
       } else {
         return res.json({
@@ -75,7 +77,8 @@ app.post("/api/scratchcard/draw", async (req, res) => {
       Decisão do Sorteio (FAÇA ISSO DE FORMA SOBERANA E IMPARCIAL):
       - Simule internamente o sorteio com base na probabilidade de ${winProbability ?? 0.5} e se ainda resta bônus no limite diário (bônus hoje: ${bonusesDrawnTodayCount ?? 0} de ${maxBonusesPerDay ?? 5}).
       - Se o sorteio resultar em "perdedor" ou se o limite diário de hoje foi atingido/excedido, decida que ele NÃO ganhou ("won": false, "prizeKey": null, "prizeDescription": null).
-      - Se o sorteio resultar em "ganhador", escolha exatamente UM item do pool de prêmios: ${JSON.stringify(allowedPrizes)}, defina "won": true, defina a chave específica no "prizeKey" e descreva em português legível no "prizeDescription".
+      - Se o sorteio resultar em "ganhador", escolha exatamente UM item do pool de prêmios: ${JSON.stringify(allowedPrizes)}, e defina "won": true.
+      - IMPORTANTE: Se o item escolhido do pool for um objeto, atribua à propriedade "prizeKey" o valor de "key" desse objeto e à propriedade "prizeDescription" o valor de "title" (ou descrição) desse objeto. Se for uma string simples, defina a string diretamente em "prizeKey" e seu título legível correspondente em "prizeDescription".
 
       Estilo da Mensagem Humorada (DIRETRIZ DE HUMOR):
       ${customPrompt ? `Siga estritamente estas diretrizes de tom e humor configuradas pelo administrador:\n"${customPrompt}"` : `Adapte ao clima de Curitiba, sotaque curitibano (piadas de frio, tempo bipolar, levar casaco que vai chover, capivaras do Parque Barigui, expresso tubular, Parque Tanguá, lamber asfalto, "vina" no cachorro quente, "bicho do Paraná", fã de pizza fria no café da manhã, etc.).`}
@@ -126,7 +129,13 @@ app.post("/api/scratchcard/draw", async (req, res) => {
   }
 });
 
-function getPrizeLabel(key: string): string {
+function getPrizeLabel(key: string, allowedPrizes?: any[]): string {
+  if (allowedPrizes && Array.isArray(allowedPrizes)) {
+    const found = allowedPrizes.find(p => p !== null && (p === key || (typeof p === "object" && p.key === key)));
+    if (found && typeof found === "object" && found.title) {
+      return found.title;
+    }
+  }
   const map: Record<string, string> = {
     borda_gratis: "Borda Recheada Grátis",
     guarana_lata: "Guaraná Lata Grátis",

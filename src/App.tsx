@@ -149,9 +149,20 @@ export default function App() {
   const [scratchcardMaxBonusesPerDay, setScratchcardMaxBonusesPerDay] = useState<number>(5);
   const [scratchcardWinProbability, setScratchcardWinProbability] = useState<number>(0.5);
   const [scratchcardAllowedBonuses, setScratchcardAllowedBonuses] = useState<string[]>([
-    "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_05", "cupom_0_50"
+    "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
   ]);
   const [scratchcardCustomPrompt, setScratchcardCustomPrompt] = useState<string>("");
+  const [scratchcardPrizes, setScratchcardPrizes] = useState<any[]>([
+    { key: "borda_gratis", title: "Borda Recheada Grátis", desc: "Fornece borda recheada gratuita na comanda.", category: "Produto", isActive: true },
+    { key: "guarana_lata", title: "Guaraná Lata Grátis", desc: "Fornece uma lata de Guaraná Antártica.", category: "Produto", isActive: true },
+    { key: "cerveja_lata", title: "Cerveja Lata Grátis", desc: "Fornece uma lata de cerveja do estoque.", category: "Produto", isActive: true },
+    { key: "cupom_0_50", title: "Desconto de R$ 0,50", desc: "Cria um cupom de desconto real de R$ 0,50.", category: "Cupom", isActive: true },
+    { key: "cupom_1_00", title: "Desconto de R$ 1,00", desc: "Cria um cupom de desconto real de R$ 1,00.", category: "Cupom", isActive: true },
+    { key: "cupom_10_00", title: "Desconto de R$ 10,00", desc: "Cria um cupom de desconto real de R$ 10,00.", category: "Cupom", isActive: true },
+    { key: "cupom_15_00", title: "Desconto de R$ 15,00", desc: "Cria um cupom de desconto real de R$ 15,00.", category: "Cupom", isActive: true },
+    { key: "cupom_20_00", title: "Desconto de R$ 20,00", desc: "Cria um cupom de desconto real de R$ 20,00.", category: "Cupom", isActive: true },
+    { key: "cupom_30_00", title: "Desconto de R$ 30,00", desc: "Cria um cupom de desconto de R$ 30,00.", category: "Cupom", isActive: true }
+  ]);
   const [promotions, setPromotions] = useState<any[]>([]);
 
   // Check if session is a restricted client (opened via exclusive client link - hides admin panel and motoboy features)
@@ -463,6 +474,7 @@ export default function App() {
         if (data.scratchcardWinProbability !== undefined) setScratchcardWinProbability(data.scratchcardWinProbability);
         if (data.scratchcardAllowedBonuses !== undefined) setScratchcardAllowedBonuses(data.scratchcardAllowedBonuses);
         if (data.scratchcardCustomPrompt !== undefined) setScratchcardCustomPrompt(data.scratchcardCustomPrompt);
+        if (data.scratchcardPrizes !== undefined) setScratchcardPrizes(data.scratchcardPrizes);
         if (data.promotions !== undefined) setPromotions(data.promotions);
         if (data.printSettings !== undefined) {
           setPrintSettings(data.printSettings);
@@ -481,6 +493,17 @@ export default function App() {
           scratchcardWinProbability: 0.5,
           scratchcardAllowedBonuses: [
             "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
+          ],
+          scratchcardPrizes: [
+            { key: "borda_gratis", title: "Borda Recheada Grátis", desc: "Fornece borda recheada gratuita na comanda.", category: "Produto", isActive: true },
+            { key: "guarana_lata", title: "Guaraná Lata Grátis", desc: "Fornece uma lata de Guaraná Antártica.", category: "Produto", isActive: true },
+            { key: "cerveja_lata", title: "Cerveja Lata Grátis", desc: "Fornece uma lata de cerveja do estoque.", category: "Produto", isActive: true },
+            { key: "cupom_0_50", title: "Desconto de R$ 0,50", desc: "Cria um cupom de desconto real de R$ 0,50.", category: "Cupom", isActive: true },
+            { key: "cupom_1_00", title: "Desconto de R$ 1,00", desc: "Cria um cupom de desconto real de R$ 1,00.", category: "Cupom", isActive: true },
+            { key: "cupom_10_00", title: "Desconto de R$ 10,00", desc: "Cria um cupom de desconto real de R$ 10,00.", category: "Cupom", isActive: true },
+            { key: "cupom_15_00", title: "Desconto de R$ 15,00", desc: "Cria um cupom de desconto real de R$ 15,00.", category: "Cupom", isActive: true },
+            { key: "cupom_20_00", title: "Desconto de R$ 20,00", desc: "Cria um cupom de desconto real de R$ 20,00.", category: "Cupom", isActive: true },
+            { key: "cupom_30_00", title: "Desconto de R$ 30,00", desc: "Cria um cupom de desconto de R$ 30,00.", category: "Cupom", isActive: true }
           ],
           scratchcardCustomPrompt: "Foque muito no sotaque curitibano (piá, piás, guria, guri, vina, penal, friaca) e faça piadas amigáveis sobre o clima bipolar de Curitiba e capivaras do Parque Barigui, de forma a divertir o cliente.",
           promotions: [
@@ -652,12 +675,15 @@ export default function App() {
     }
   };
 
-  const handleUpdateScratchcardSettings = (maxBonuses: number, winProb: number, allowedBonuses: string[], customPrompt?: string) => {
+  const handleUpdateScratchcardSettings = (maxBonuses: number, winProb: number, allowedBonuses: string[], customPrompt?: string, nextPrizes?: any[]) => {
     setScratchcardMaxBonusesPerDay(maxBonuses);
     setScratchcardWinProbability(winProb);
     setScratchcardAllowedBonuses(allowedBonuses);
     if (customPrompt !== undefined) {
       setScratchcardCustomPrompt(customPrompt);
+    }
+    if (nextPrizes !== undefined) {
+      setScratchcardPrizes(nextPrizes);
     }
     if (isFirebaseReady) {
       const updateData: any = {
@@ -667,6 +693,9 @@ export default function App() {
       };
       if (customPrompt !== undefined) {
         updateData.scratchcardCustomPrompt = customPrompt;
+      }
+      if (nextPrizes !== undefined) {
+        updateData.scratchcardPrizes = nextPrizes;
       }
       updateDoc(doc(db, "systemSettings", "global"), updateData)
         .catch(err => console.error("Error updating scratchcard settings in Firestore:", err));
@@ -1423,6 +1452,7 @@ export default function App() {
                   scratchcardWinProbability={scratchcardWinProbability}
                   scratchcardAllowedBonuses={scratchcardAllowedBonuses}
                   scratchcardCustomPrompt={scratchcardCustomPrompt}
+                  scratchcardPrizes={scratchcardPrizes}
                   promotions={promotions}
                   onUpdatePromotions={handleUpdatePromotions}
                   onUpdateScratchcardSettings={handleUpdateScratchcardSettings}
@@ -1475,6 +1505,7 @@ export default function App() {
             scratchcardWinProbability={scratchcardWinProbability}
             scratchcardAllowedBonuses={scratchcardAllowedBonuses}
             scratchcardCustomPrompt={scratchcardCustomPrompt}
+            scratchcardPrizes={scratchcardPrizes}
             promotions={promotions}
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUpdateOrderScratchcard={handleUpdateOrderScratchcard}

@@ -91,9 +91,10 @@ interface AdminPanelProps {
   scratchcardWinProbability?: number;
   scratchcardAllowedBonuses?: string[];
   scratchcardCustomPrompt?: string;
+  scratchcardPrizes?: any[];
   promotions?: any[];
   onUpdatePromotions?: (nextPromotions: any[]) => void;
-  onUpdateScratchcardSettings?: (maxBonuses: number, winProb: number, allowedBonuses: string[], customPrompt?: string) => void;
+  onUpdateScratchcardSettings?: (maxBonuses: number, winProb: number, allowedBonuses: string[], customPrompt?: string, nextPrizes?: any[]) => void;
 }
 
 export default function AdminPanel({
@@ -162,6 +163,7 @@ export default function AdminPanel({
     "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
   ],
   scratchcardCustomPrompt = "",
+  scratchcardPrizes = [],
   promotions = [],
   onUpdatePromotions = () => {},
   onUpdateScratchcardSettings = () => {},
@@ -212,6 +214,17 @@ export default function AdminPanel({
   const [promoTitle, setPromoTitle] = useState("");
   const [promoDesc, setPromoDesc] = useState("");
   const [promoBadge, setPromoBadge] = useState("PROMO");
+
+  // Local Custom Scratchcard Prize Creation & Pooling States
+  const [localPrizes, setLocalPrizes] = useState<any[]>(scratchcardPrizes);
+  const [newPrizeTitle, setNewPrizeTitle] = useState("");
+  const [newPrizeDesc, setNewPrizeDesc] = useState("");
+  const [newPrizeType, setNewPrizeType] = useState<"Cupom" | "Produto" | "Outro">("Cupom");
+  const [newPrizeValue, setNewPrizeValue] = useState("");
+
+  useEffect(() => {
+    setLocalPrizes(scratchcardPrizes);
+  }, [scratchcardPrizes]);
 
   const scratchcardBonusesDrawnToday = useMemo(() => {
     const today = new Date().toISOString().split("T")[0];
@@ -4321,61 +4334,241 @@ export default function AdminPanel({
                   </h3>
 
                   <p className="text-xs text-slate-400">
-                    Marque os prêmios que você deseja disponibilizar na roleta da IA. Prêmios desmarcados nunca serão sorteados.
+                    Marque os prêmios que você deseja disponibilizar na roleta da IA. Prêmios desmarcados nunca serão sorteados. Crie novos prêmios customizados (descontos, produtos, piadas) abaixo!
                   </p>
 
                   {/* List of custom award items */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-grow overflow-y-auto max-h-[350px] pr-1">
-                    {[
-                      { key: "borda_gratis", title: "Borda Recheada Grátis", desc: "Fornece borda recheada gratuita na comanda.", category: "Produto" },
-                      { key: "guarana_lata", title: "Guaraná Lata Grátis", desc: "Fornece uma lata de Guaraná Antártica.", category: "Produto" },
-                      { key: "cerveja_lata", title: "Cerveja Lata Grátis", desc: "Fornece uma lata de cerveja do estoque.", category: "Produto" },
-                      { key: "cupom_0_50", title: "Desconto de R$ 0,50", desc: "Cria um cupom de desconto real de R$ 0,50.", category: "Cupom" },
-                      { key: "cupom_1_00", title: "Desconto de R$ 1,00", desc: "Cria um cupom de desconto real de R$ 1,00.", category: "Cupom" },
-                      { key: "cupom_10_00", title: "Desconto de R$ 10,00", desc: "Cria um cupom de desconto real de R$ 10,00.", category: "Cupom" },
-                      { key: "cupom_15_00", title: "Desconto de R$ 15,00", desc: "Cria um cupom de desconto real de R$ 15,00.", category: "Cupom" },
-                      { key: "cupom_20_00", title: "Desconto de R$ 20,00", desc: "Cria um cupom de desconto real de R$ 20,00.", category: "Cupom" },
-                      { key: "cupom_30_00", title: "Desconto de R$ 30,00", desc: "Cria um cupom de desconto de R$ 30,00.", category: "Cupom" },
-                    ].map((award) => {
-                      const isChecked = localAllowedPrizes.includes(award.key);
-                      return (
-                        <div
-                          key={award.key}
-                          onClick={() => {
-                            playSound("click");
-                            const next = isChecked
-                              ? localAllowedPrizes.filter((k) => k !== award.key)
-                              : [...localAllowedPrizes, award.key];
-                            setLocalAllowedPrizes(next);
-                          }}
-                          className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-3 select-none ${
-                            isChecked
-                              ? "bg-red-950/20 border-red-500 text-slate-100"
-                              : "bg-slate-950/40 border-slate-800 text-slate-400 hover:border-slate-700"
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => {}} // handled by div click
-                            className="mt-1 accent-red-650 rounded cursor-pointer"
-                          />
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-xs font-black text-slate-200">{award.title}</span>
-                              <span className={`text-[8px] px-1.5 py-0.3 rounded-full font-bold uppercase ${
-                                award.category === "Product" || award.category === "Produto"
-                                  ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                                  : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
-                              }`}>
-                                {award.category}
-                              </span>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-grow overflow-y-auto max-h-[280px] pr-1">
+                    {(() => {
+                      const prizesListToRender = (localPrizes && localPrizes.length > 0)
+                        ? localPrizes
+                        : [
+                            { key: "borda_gratis", title: "Borda Recheada Grátis", desc: "Fornece borda recheada gratuita na comanda.", category: "Produto", isActive: true },
+                            { key: "guarana_lata", title: "Guaraná Lata Grátis", desc: "Fornece uma lata de Guaraná Antártica.", category: "Produto", isActive: true },
+                            { key: "cerveja_lata", title: "Cerveja Lata Grátis", desc: "Fornece uma lata de cerveja do estoque.", category: "Produto", isActive: true },
+                            { key: "cupom_0_50", title: "Desconto de R$ 0,50", desc: "Cria um cupom de desconto real de R$ 0,50.", category: "Cupom", isActive: true },
+                            { key: "cupom_1_00", title: "Desconto de R$ 1,00", desc: "Cria um cupom de desconto real de R$ 1,00.", category: "Cupom", isActive: true },
+                            { key: "cupom_10_00", title: "Desconto de R$ 10,00", desc: "Cria um cupom de desconto real de R$ 10,00.", category: "Cupom", isActive: true },
+                            { key: "cupom_15_00", title: "Desconto de R$ 15,00", desc: "Cria um cupom de desconto real de R$ 15,00.", category: "Cupom", isActive: true },
+                            { key: "cupom_20_00", title: "Desconto de R$ 20,00", desc: "Cria um cupom de desconto real de R$ 20,00.", category: "Cupom", isActive: true },
+                            { key: "cupom_30_00", title: "Desconto de R$ 30,00", desc: "Cria um cupom de desconto de R$ 30,00.", category: "Cupom", isActive: true }
+                          ];
+
+                      return prizesListToRender.map((award) => {
+                        const isChecked = localAllowedPrizes.includes(award.key) || award.isActive;
+                        return (
+                          <div
+                            key={award.key}
+                            onClick={() => {
+                              playSound("click");
+                              const next = prizesListToRender.map((p) => {
+                                if (p.key === award.key) {
+                                  return { ...p, isActive: !isChecked };
+                                }
+                                return p;
+                              });
+                              setLocalPrizes(next);
+                              
+                              const allowedKeys = next.filter(p => p.isActive).map(p => p.key);
+                              setLocalAllowedPrizes(allowedKeys);
+                            }}
+                            className={`p-3.5 rounded-xl border relative transition-all cursor-pointer flex items-start gap-3 select-none ${
+                              isChecked
+                                ? "bg-red-950/20 border-red-500 text-slate-100"
+                                : "bg-slate-950/40 border-slate-800 text-slate-400 hover:border-slate-700"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => {}} // handled by div click
+                              className="mt-1 accent-red-650 rounded cursor-pointer"
+                            />
+                            <div className="pr-4">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-xs font-black text-slate-200">{award.title}</span>
+                                <span className={`text-[8px] px-1.5 py-0.3 rounded-full font-bold uppercase ${
+                                  award.category === "Product" || award.category === "Produto"
+                                    ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                                    : award.category === "Cupom"
+                                      ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                                      : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                                }`}>
+                                  {award.category}
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-slate-400 mt-0.5 leading-snug">{award.desc}</p>
                             </div>
-                            <p className="text-[10px] text-slate-400 mt-0.5 leading-snug">{award.desc}</p>
+
+                            {/* Delete custom button */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                playSound("error");
+                                if (confirm(`Remover permanentemente o prêmio "${award.title}" do pool da Raspadinha?`)) {
+                                  const next = prizesListToRender.filter(p => p.key !== award.key);
+                                  setLocalPrizes(next);
+                                  const allowedKeys = next.filter(p => p.isActive).map(p => p.key);
+                                  setLocalAllowedPrizes(allowedKeys);
+                                }
+                              }}
+                              className="text-slate-500 hover:text-red-500 transition p-1 cursor-pointer absolute right-2.5 top-2.5 text-xs select-none"
+                              title="Remover Prêmio"
+                            >
+                              🗑️
+                            </button>
                           </div>
+                        );
+                      });
+                    })()}
+                  </div>
+
+                  {/* Create New Custom Prize Block */}
+                  <div className="bg-slate-950 p-4 rounded-xl border border-slate-850 space-y-3 mt-4 text-left">
+                    <span className="text-xs font-black text-yellow-400 block uppercase tracking-wider">🆕 Criar Prêmio Customizado para a Raspadinha</span>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Título / Nome (O que ganha)</label>
+                        <input
+                          type="text"
+                          value={newPrizeTitle}
+                          onChange={(e) => setNewPrizeTitle(e.target.value)}
+                          placeholder="Ex: Coca-Cola 2L Grátis ou Borda de Catupiry"
+                          className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2.5 py-1.5 text-xs focus:ring-1 focus:ring-red-500 outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Tipo de Premiação</label>
+                        <select
+                          value={newPrizeType}
+                          onChange={(e) => {
+                            setNewPrizeType(e.target.value as any);
+                            if (e.target.value === "Cupom") {
+                              setNewPrizeDesc("Cria um cupom de desconto real.");
+                            } else if (e.target.value === "Produto") {
+                              setNewPrizeDesc("Fornece o produto grátis na comanda.");
+                            } else {
+                              setNewPrizeDesc("Prêmio engraçado / Brinde surpresa.");
+                            }
+                          }}
+                          className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2 text-xs h-8 focus:ring-1 focus:ring-red-500 outline-none cursor-pointer"
+                        >
+                          <option value="Cupom">Cupom de Desconto 🎫</option>
+                          <option value="Produto">Borda de Pizza, Bebida ou Outro Grátis 🥤</option>
+                          <option value="Outro">Piada / Prêmio de Humor Customizado 🎉</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {newPrizeType === "Cupom" && (
+                        <div className="space-y-1 md:col-span-1">
+                          <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Desconto (R$ ou %)</label>
+                          <input
+                            type="text"
+                            value={newPrizeValue}
+                            onChange={(e) => setNewPrizeValue(e.target.value)}
+                            placeholder="Ex: 12.50 ou 15%"
+                            className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2.5 py-1.5 text-xs focus:ring-1 focus:ring-red-500 outline-none"
+                          />
                         </div>
-                      );
-                    })}
+                      )}
+
+                      <div className={`space-y-1 ${newPrizeType === "Cupom" ? "md:col-span-2" : "md:col-span-3"}`}>
+                        <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Descrição da Premiação</label>
+                        <input
+                          type="text"
+                          value={newPrizeDesc}
+                          onChange={(e) => setNewPrizeDesc(e.target.value)}
+                          placeholder="Ex: Fornece uma deliciosa borda recheada de chocolate grátis!"
+                          className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2.5 py-1.5 text-xs focus:ring-1 focus:ring-red-500 outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newPrizeTitle.trim()) {
+                          alert("Preencha o título do prêmio!");
+                          return;
+                        }
+                        
+                        let computedKey = "";
+                        if (newPrizeType === "Cupom") {
+                          const valStr = newPrizeValue.trim();
+                          if (!valStr) {
+                            alert("Preencha o valor do cupom de desconto (ex: 10.00 ou 15%)!");
+                            return;
+                          }
+                          if (valStr.endsWith("%")) {
+                            const valDigits = parseFloat(valStr.replace("%", "").replace(",", "."));
+                            if (isNaN(valDigits)) {
+                              alert("Valor do percentual inválido!");
+                              return;
+                            }
+                            computedKey = `cupom_pct_${valDigits}`;
+                          } else {
+                            const valDigits = parseFloat(valStr.replace(",", "."));
+                            if (isNaN(valDigits)) {
+                              alert("Valor do desconto inválido!");
+                              return;
+                            }
+                            const keyString = valDigits.toFixed(2).replace(".", "_");
+                            computedKey = `cupom_${keyString}`;
+                          }
+                        } else {
+                          const cleanSlug = newPrizeTitle
+                            .toLowerCase()
+                            .normalize("NFD")
+                            .replace(/[\u0300-\u036f]/g, "")
+                            .replace(/[^a-z0-9]/g, "_")
+                            .replace(/_+/g, "_")
+                            .substring(0, 15);
+                          computedKey = `brinde_${cleanSlug}_${Math.random().toString(36).substring(2, 5)}`;
+                        }
+
+                        const currentList = (localPrizes && localPrizes.length > 0)
+                          ? localPrizes
+                          : [
+                              { key: "borda_gratis", title: "Borda Recheada Grátis", desc: "Fornece borda recheada gratuita na comanda.", category: "Produto", isActive: true },
+                              { key: "guarana_lata", title: "Guaraná Lata Grátis", desc: "Fornece uma lata de Guaraná Antártica.", category: "Produto", isActive: true },
+                              { key: "cerveja_lata", title: "Cerveja Lata Grátis", desc: "Fornece uma lata de cerveja do estoque.", category: "Produto", isActive: true },
+                              { key: "cupom_0_50", title: "Desconto de R$ 0,50", desc: "Cria um cupom de desconto real de R$ 0,50.", category: "Cupom", isActive: true },
+                              { key: "cupom_1_00", title: "Desconto de R$ 1,00", desc: "Cria um cupom de desconto real de R$ 1,00.", category: "Cupom", isActive: true },
+                              { key: "cupom_10_00", title: "Desconto de R$ 10,00", desc: "Cria um cupom de desconto real de R$ 10,00.", category: "Cupom", isActive: true },
+                              { key: "cupom_15_00", title: "Desconto de R$ 15,00", desc: "Cria um cupom de desconto real de R$ 15,00.", category: "Cupom", isActive: true },
+                              { key: "cupom_20_00", title: "Desconto de R$ 20,00", desc: "Cria um cupom de desconto real de R$ 20,00.", category: "Cupom", isActive: true },
+                              { key: "cupom_30_00", title: "Desconto de R$ 30,00", desc: "Cria um cupom de desconto de R$ 30,00.", category: "Cupom", isActive: true }
+                            ];
+
+                        const newPrizeObj = {
+                          key: computedKey,
+                          title: newPrizeTitle.trim(),
+                          desc: newPrizeDesc.trim() || newPrizeTitle.trim(),
+                          category: newPrizeType,
+                          isActive: true
+                        };
+
+                        const nextPrizes = [...currentList, newPrizeObj];
+                        setLocalPrizes(nextPrizes);
+
+                        const allowedKeys = nextPrizes.filter(p => p.isActive).map(p => p.key);
+                        setLocalAllowedPrizes(allowedKeys);
+
+                        setNewPrizeTitle("");
+                        setNewPrizeDesc("");
+                        setNewPrizeValue("");
+                        playSound("click");
+                        alert(`Prêmio "${newPrizeObj.title}" adicionado com sucesso! Clique em "Salvar Parâmetros & Persona" de sua raspadinha no rodapé para consolidar.`);
+                      }}
+                      className="w-full bg-red-650 hover:bg-red-500 text-white font-extrabold text-xs py-2 rounded-lg cursor-pointer transition uppercase tracking-wider"
+                    >
+                      Criar & Incluir Prêmio no Pool 🎁
+                    </button>
                   </div>
                 </div>
               </div>
@@ -4402,7 +4595,7 @@ export default function AdminPanel({
                     },
                     {
                       label: "Chef Sarcástico 👨‍🍳",
-                      prompt: "Adote a persona de um Chef de Pizzaria italiano extremamente debochado e sarcástico. Ele julga amigavelmente a fome dos clientes, faz piadas irônicas sobre dietas e comemora a sorte deles com muito drama e teatralidade italiana!"
+                      prompt: "Adote a persona de um Chef de Pizzaria italiano extremamente debochado e sarcástico. He julga amigavelmente a fome dos clientes, faz piadas irônicas sobre dietas e comemora a sorte deles com muito drama e teatralidade italiana!"
                     },
                     {
                       label: "Amigo Fanfarrão 🍕",
@@ -4450,8 +4643,22 @@ export default function AdminPanel({
                   type="button"
                   onClick={() => {
                     playSound("status-change");
-                    onUpdateScratchcardSettings(localMaxBonuses, localWinProb, localAllowedPrizes, localCustomPrompt);
-                    alert("Configurações e Persona da Raspadinha da IA salvas com sucesso!");
+                    const prizesToSave = (localPrizes && localPrizes.length > 0)
+                      ? localPrizes
+                      : [
+                          { key: "borda_gratis", title: "Borda Recheada Grátis", desc: "Fornece borda recheada gratuita na comanda.", category: "Produto", isActive: true },
+                          { key: "guarana_lata", title: "Guaraná Lata Grátis", desc: "Fornece uma lata de Guaraná Antártica.", category: "Produto", isActive: true },
+                          { key: "cerveja_lata", title: "Cerveja Lata Grátis", desc: "Fornece uma lata de cerveja do estoque.", category: "Produto", isActive: true },
+                          { key: "cupom_0_50", title: "Desconto de R$ 0,50", desc: "Cria um cupom de desconto real de R$ 0,50.", category: "Cupom", isActive: true },
+                          { key: "cupom_1_00", title: "Desconto de R$ 1,00", desc: "Cria um cupom de desconto real de R$ 1,00.", category: "Cupom", isActive: true },
+                          { key: "cupom_10_00", title: "Desconto de R$ 10,00", desc: "Cria um cupom de desconto real de R$ 10,00.", category: "Cupom", isActive: true },
+                          { key: "cupom_15_00", title: "Desconto de R$ 15,00", desc: "Cria um cupom de desconto real de R$ 15,00.", category: "Cupom", isActive: true },
+                          { key: "cupom_20_00", title: "Desconto de R$ 20,00", desc: "Cria um cupom de desconto real de R$ 20,00.", category: "Cupom", isActive: true },
+                          { key: "cupom_30_00", title: "Desconto de R$ 30,00", desc: "Cria um cupom de desconto de R$ 30,00.", category: "Cupom", isActive: true }
+                        ];
+                    // Save both keys list and the prize object pool
+                    onUpdateScratchcardSettings(localMaxBonuses, localWinProb, localAllowedPrizes, localCustomPrompt, prizesToSave);
+                    alert("Configurações, Prêmios Customizados e Persona da Raspadinha salvos com sucesso!");
                   }}
                   disabled={localAllowedPrizes.length === 0}
                   className="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-6 py-2.5 rounded-xl text-xs uppercase flex items-center shadow-lg transition-all duration-300 disabled:bg-slate-705 disabled:text-slate-500 cursor-pointer"

@@ -274,6 +274,7 @@ interface ClientAppProps {
   scratchcardWinProbability?: number;
   scratchcardAllowedBonuses?: string[];
   scratchcardCustomPrompt?: string;
+  scratchcardPrizes?: any[];
   promotions?: any[];
   onUpdateOrderStatus?: (orderId: string, status: OrderStatus) => void;
   onUpdateOrderScratchcard?: (orderId: string, result: any) => void;
@@ -303,6 +304,7 @@ export default function ClientApp({
     "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
   ],
   scratchcardCustomPrompt = "",
+  scratchcardPrizes = [],
   promotions = [],
   onUpdateOrderStatus,
   onUpdateOrderScratchcard = () => {},
@@ -529,7 +531,9 @@ export default function ClientApp({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             customerName: activeOrder.address?.clientName || "Cliente",
-            allowedPrizes: scratchcardAllowedBonuses,
+            allowedPrizes: (scratchcardPrizes && scratchcardPrizes.length > 0)
+              ? scratchcardPrizes.filter((p: any) => p.isActive)
+              : scratchcardAllowedBonuses,
             winProbability: scratchcardWinProbability,
             maxBonusesPerDay: scratchcardMaxBonusesPerDay,
             bonusesDrawnTodayCount: drawnCount,
@@ -588,19 +592,30 @@ export default function ClientApp({
     
     // If they won a coupon (prizeKey starts with 'cupom_')
     if (scratchResult.won && scratchResult.prizeKey && scratchResult.prizeKey.startsWith("cupom_")) {
+      const isPercentage = scratchResult.prizeKey.includes("_pct_") || scratchResult.prizeKey.includes("_pct") || scratchResult.prizeKey.includes("pct");
       const parts = scratchResult.prizeKey.split("_");
-      const value = parts.length > 2 ? parseFloat(parts[1] + "." + parts[2]) : parseFloat(parts[1] || "10");
+      
+      let value = 10;
+      if (isPercentage) {
+        value = parseFloat(parts[parts.length - 1] || "10");
+        if (isNaN(value)) value = 10;
+      } else {
+        value = parts.length > 2 ? parseFloat(parts[1] + "." + parts[2]) : parseFloat(parts[1] || "10");
+        if (isNaN(value)) value = 10;
+      }
       
       const randomCodeSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
       const uniqueCouponCode = `RASPA-${randomCodeSuffix}`;
 
       const generatedCoupon = {
         code: uniqueCouponCode,
-        discountType: "fixed" as const,
+        discountType: (isPercentage ? "percentage" : "fixed") as "percentage" | "fixed",
         value: value,
         minOrderValue: 20,
         isActive: true,
-        description: `Bônus da Raspadinha IA: R$ ${value.toFixed(2).replace(".", ",")} de Desconto!`
+        description: isPercentage 
+          ? `Bônus da Raspadinha IA: ${value}% de Desconto!`
+          : `Bônus da Raspadinha IA: R$ ${value.toFixed(2).replace(".", ",")} de Desconto!`
       };
 
       // Add to database/state pool
