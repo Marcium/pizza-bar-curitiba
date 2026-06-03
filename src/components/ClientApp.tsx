@@ -28,7 +28,9 @@ import {
   HeartOff,
   AlertCircle,
   MessageSquare,
-  X
+  X,
+  Ticket,
+  Gift
 } from "lucide-react";
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, OrderStatus } from "../types";
 import { playSound } from "../sound";
@@ -590,18 +592,43 @@ export default function ClientApp({
     if (!activeOrder || !scratchResult) return;
     if (activeOrder.scratchcardResult?.drawn) return; // already compiled
     
-    // If they won a coupon (prizeKey starts with 'cupom_')
-    if (scratchResult.won && scratchResult.prizeKey && scratchResult.prizeKey.startsWith("cupom_")) {
-      const isPercentage = scratchResult.prizeKey.includes("_pct_") || scratchResult.prizeKey.includes("_pct") || scratchResult.prizeKey.includes("pct");
+    // If they won a coupon or a physical item
+    if (scratchResult.won && scratchResult.prizeKey) {
       const parts = scratchResult.prizeKey.split("_");
-      
       let value = 10;
-      if (isPercentage) {
-        value = parseFloat(parts[parts.length - 1] || "10");
-        if (isNaN(value)) value = 10;
+      let discountType: "percentage" | "fixed" = "fixed";
+      let description = "";
+
+      if (scratchResult.prizeKey.startsWith("cupom_")) {
+        const isPercentage = scratchResult.prizeKey.includes("_pct_") || scratchResult.prizeKey.includes("_pct") || scratchResult.prizeKey.includes("pct");
+        if (isPercentage) {
+          value = parseFloat(parts[parts.length - 1] || "10");
+          if (isNaN(value)) value = 10;
+          discountType = "percentage";
+        } else {
+          value = parts.length > 2 ? parseFloat(parts[1] + "." + parts[2]) : parseFloat(parts[1] || "10");
+          if (isNaN(value)) value = 10;
+          discountType = "fixed";
+        }
+        description = discountType === "percentage"
+          ? `Bônus da Raspadinha IA: ${value}% de Desconto!`
+          : `Bônus da Raspadinha IA: R$ ${value.toFixed(2).replace(".", ",")} de Desconto!`;
+      } else if (scratchResult.prizeKey === "borda_gratis") {
+        value = 10;
+        discountType = "fixed";
+        description = "Bônus Raspadinha: Borda Recheada Grátis (R$ 10,00 de desconto)";
+      } else if (scratchResult.prizeKey === "guarana_lata") {
+        value = 6;
+        discountType = "fixed";
+        description = "Bônus Raspadinha: Guaraná Lata Grátis (R$ 6,00 de desconto)";
+      } else if (scratchResult.prizeKey === "cerveja_lata") {
+        value = 9;
+        discountType = "fixed";
+        description = "Bônus Raspadinha: Cerveja Lata Grátis (R$ 9,00 de desconto)";
       } else {
-        value = parts.length > 2 ? parseFloat(parts[1] + "." + parts[2]) : parseFloat(parts[1] || "10");
-        if (isNaN(value)) value = 10;
+        value = 5;
+        discountType = "fixed";
+        description = "Bônus Raspadinha: R$ 5,00 de Desconto!";
       }
       
       const randomCodeSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
@@ -609,23 +636,27 @@ export default function ClientApp({
 
       const generatedCoupon = {
         code: uniqueCouponCode,
-        discountType: (isPercentage ? "percentage" : "fixed") as "percentage" | "fixed",
+        discountType,
         value: value,
         minOrderValue: 20,
         isActive: true,
-        description: isPercentage 
-          ? `Bônus da Raspadinha IA: ${value}% de Desconto!`
-          : `Bônus da Raspadinha IA: R$ ${value.toFixed(2).replace(".", ",")} de Desconto!`
+        description
       };
 
       // Add to database/state pool
       onAddCoupon(generatedCoupon);
+
+      // Add to Customer's local Coupon Bank
+      setCouponBank(prev => {
+        if (prev.some(c => c.code.toUpperCase() === uniqueCouponCode.toUpperCase())) return prev;
+        return [...prev, generatedCoupon];
+      });
       
       // Update result with unique code for user display
       const resultWithCode = {
         ...scratchResult,
         couponCodeGenerated: uniqueCouponCode,
-        prizeDescription: `${scratchResult.prizeDescription} (CUPOM: ${uniqueCouponCode})`
+        prizeDescription: `${scratchResult.prizeDescription || description} (CUPOM: ${uniqueCouponCode})`
       };
 
       onUpdateOrderScratchcard(activeOrder.id, resultWithCode);
@@ -763,6 +794,18 @@ export default function ClientApp({
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [clientErrorBanner, setClientErrorBanner] = useState<string | null>(null);
   const [clientSuccessBanner, setClientSuccessBanner] = useState<string | null>(null);
+
+  // Coupon Bank (Banco de Cupons) states
+  const [couponBank, setCouponBank] = useState<Coupon[]>(() => {
+    const saved = localStorage.getItem("pizza_customer_coupon_bank");
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [isCouponBankModalOpen, setIsCouponBankModalOpen] = useState(false);
+  const [showClaimPrizeButton, setShowClaimPrizeButton] = useState(false);
+
+  useEffect(() => {
+    localStorage.setItem("pizza_customer_coupon_bank", JSON.stringify(couponBank));
+  }, [couponBank]);
 
   // Subtotal cart
   const cartSubtotal = useMemo(() => {
@@ -1009,6 +1052,46 @@ export default function ClientApp({
     setCouponSuccess(`Cupom ${found.code} aplicado com sucesso!`);
   };
 
+  // Apply Coupon directly from the customer's Coupon Bank
+  const handleApplyCouponFromBank = (couponCode: string) => {
+    playSound("new-order");
+    setCouponError("");
+    setCouponSuccess("");
+    
+    const code = couponCode.trim().toUpperCase();
+    const found = coupons.find(c => c.code.toUpperCase() === code);
+    if (!found) {
+      // If for some reason it's not in the memory coupons list, try to check if it represents a valid coupon from our bank
+      const bankFound = couponBank.find(c => c.code.toUpperCase() === code);
+      if (bankFound) {
+        if (bankFound.minOrderValue && cartSubtotal < bankFound.minOrderValue) {
+          setCouponError(`Este cupom requer um valor mínimo de compra de R$ ${bankFound.minOrderValue.toFixed(2)}.`);
+          setAppliedCouponCode(bankFound.code);
+          return;
+        }
+        setAppliedCouponCode(bankFound.code);
+        setCouponSuccess(`Cupom ${bankFound.code} aplicado com sucesso!`);
+      } else {
+        setCouponError("Cupom inválido ou inexistente.");
+      }
+      return;
+    }
+    
+    if (!found.isActive) {
+      setCouponError("Este cupom já expirou.");
+      return;
+    }
+
+    if (found.minOrderValue && cartSubtotal < found.minOrderValue) {
+      setCouponError(`Este cupom requer um valor mínimo de compra de R$ ${found.minOrderValue.toFixed(2)}.`);
+      setAppliedCouponCode(found.code);
+      return;
+    }
+
+    setAppliedCouponCode(found.code);
+    setCouponSuccess(`Cupom ${found.code} aplicado com sucesso!`);
+  };
+
   // Submit delivery form
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1094,6 +1177,9 @@ export default function ClientApp({
 
       // Clear client structures
       setCart([]);
+      if (couponSuccess && appliedCouponCode) {
+        setCouponBank(prev => prev.filter(c => c.code.toUpperCase() !== appliedCouponCode.toUpperCase()));
+      }
       setAppliedCouponCode("");
       setCouponSuccess("");
       
@@ -1162,9 +1248,23 @@ export default function ClientApp({
             <button 
               onClick={() => {
                 playSound("click");
+                setIsCouponBankModalOpen(true);
+              }}
+              className="relative bg-gradient-to-r from-yellow-500 to-amber-500 hover:scale-105 hover:shadow-md hover:shadow-yellow-650/30 transform text-slate-950 font-black text-[10px] md:text-xs px-3.5 py-2.5 rounded-l-xl transition-all flex items-center gap-1.5 border border-yellow-405/40 shadow-sm cursor-pointer"
+            >
+              🎫 Meus Cupons
+              {couponBank.length > 0 && (
+                <span className="bg-red-600 text-white text-[8px] h-4 w-4 rounded-full flex items-center justify-center font-black animate-pulse">
+                  {couponBank.length}
+                </span>
+              )}
+            </button>
+            <button 
+              onClick={() => {
+                playSound("click");
                 setIsProfileModalOpen(true);
               }}
-              className="bg-black/25 hover:bg-black/45 hover:scale-105 transform text-white font-black text-[10px] md:text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1 border border-white/10 shadow-sm cursor-pointer"
+              className="bg-black/25 hover:bg-black/45 hover:scale-105 transform text-white font-black text-[10px] md:text-xs px-3.5 py-2.5 rounded-r-xl transition-all flex items-center gap-1 border border-white/10 shadow-sm cursor-pointer border-l-0"
             >
               👤 Meu Cadastro
             </button>
@@ -1586,14 +1686,42 @@ export default function ClientApp({
             )}
 
             {!scratchLoading && scratchResult && (
-              <div className="mt-4">
+              <div className="mt-4 space-y-3.5">
                 <CanvasScratchCard
                   won={scratchResult.won}
                   prizeDescription={scratchResult.prizeDescription}
                   message={scratchResult.message}
-                  onComplete={handleScratchcardComplete}
+                  onComplete={() => {
+                    handleScratchcardComplete();
+                    setShowClaimPrizeButton(true);
+                  }}
                   couponUsed={!!activeOrder.couponCode || activeOrder.discount > 0}
                 />
+
+                {showClaimPrizeButton && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("new-order");
+                      if (onClearActiveOrder) {
+                        onClearActiveOrder();
+                      }
+                      setShowClaimPrizeButton(false);
+                      if (scratchResult.won) {
+                        setIsCouponBankModalOpen(true);
+                        setClientSuccessBanner("🎁 Recompensa resgatada! Seu bônus da raspadinha foi guardado no seu Banco de Cupons. Clique para usá-lo em sua próxima compra!");
+                      } else {
+                        setClientSuccessBanner("👍 Rastreamento concluído com sucesso!");
+                      }
+                      setTimeout(() => setClientSuccessBanner(null), 8000);
+                    }}
+                    className="w-full bg-gradient-to-r from-emerald-600 via-green-650 to-emerald-500 hover:from-emerald-500 hover:to-green-500 text-white font-black text-xs py-3.5 px-4 rounded-2xl uppercase tracking-wider shadow-lg shadow-emerald-600/25 active:scale-[0.98] transition-all cursor-pointer animate-pulse border border-emerald-500/20 text-center leading-none"
+                  >
+                    {scratchResult.won 
+                      ? "🎁 RECLAMAR BÔNUS NO MEU BANCO DE CUPONS & VOLTAR AO CARDÁPIO ➔" 
+                      : "👍 VOLTAR PARA O CARDÁPIO PRINCIPAL ➔"}
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -1921,6 +2049,55 @@ export default function ClientApp({
                     <p className="text-[9.5px] text-green-700 font-bold bg-green-50 p-1 rounded flex items-center gap-1">
                       <Check className="w-3 h-3 text-green-700" /> {couponSuccess}
                     </p>
+                  )}
+
+                  {couponBank && couponBank.length > 0 && (
+                    <div className="border-t border-slate-100 pt-2.5 mt-2 space-y-1.5">
+                      <p className="text-[9.5px] font-black uppercase text-amber-700 tracking-wider flex items-center gap-1">
+                        🎫 BANCO DE CUPONS ({couponBank.length} DISPONÍVEIS):
+                      </p>
+                      <p className="text-[8.5px] text-slate-400 font-medium leading-none">
+                        Clique em um cupom para aplicar automaticamente ao seu pedido:
+                      </p>
+                      <div className="flex flex-col gap-1.5 max-h-32 overflow-y-auto pr-0.5 mt-1 scrollbar-thin">
+                        {couponBank.map((c) => {
+                          const isSelected = appliedCouponCode.toUpperCase() === c.code.toUpperCase() && couponSuccess;
+                          return (
+                            <button
+                              key={c.code}
+                              type="button"
+                              onClick={() => handleApplyCouponFromBank(c.code)}
+                              className={`w-full p-2 rounded-lg text-left transition flex items-center justify-between border ${
+                                isSelected
+                                  ? "bg-amber-500 border-amber-600 text-white shadow-sm"
+                                  : "bg-amber-50/45 hover:bg-amber-50 border-amber-100/60 text-slate-800 cursor-pointer"
+                              }`}
+                            >
+                              <div className="space-y-0.5 text-left flex-grow min-w-0 pr-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span className={`font-mono font-extrabold text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded leading-none ${
+                                    isSelected ? "bg-amber-600 text-white font-black" : "bg-amber-100 text-amber-800"
+                                  }`}>
+                                    {c.code}
+                                  </span>
+                                  {c.minOrderValue && (
+                                    <span className={`text-[8.5px] font-bold ${isSelected ? "text-amber-100" : "text-slate-400"}`}>
+                                      Min: R$ {c.minOrderValue}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className={`text-[9.5px] leading-tight font-sans font-medium truncate ${isSelected ? "text-amber-50" : "text-slate-500"}`}>
+                                  {c.description}
+                                </p>
+                              </div>
+                              <span className="text-[9.5px] font-extrabold shrink-0 uppercase tracking-widest pl-2">
+                                {isSelected ? "Ativo ✓" : "Usar ➔"}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
                 </div>
 
@@ -2394,11 +2571,20 @@ export default function ClientApp({
         </button>
 
         <button 
-          onClick={() => { playSound("click"); alert("Para realizar pedidos e rastrear em tempo real, use os botões da tela!"); }}
-          className="flex flex-col items-center hover:text-slate-600 opacity-60 cursor-pointer"
+          onClick={() => { playSound("click"); setIsCouponBankModalOpen(true); }}
+          className={`relative flex flex-col items-center transition cursor-pointer ${
+            isCouponBankModalOpen ? "text-amber-600 font-bold font-mono" : "text-amber-500 hover:text-amber-600"
+          }`}
         >
-          <User className="w-5 h-5 mb-0.5" />
-          <span>Perfil</span>
+          <div className="relative">
+            <Ticket className="w-5 h-5 mb-0.5" />
+            {couponBank.length > 0 && (
+              <span className="absolute -top-1 -right-1.5 bg-red-600 text-white text-[8px] h-4 w-4 rounded-full flex items-center justify-center font-black animate-scale-in">
+                {couponBank.length}
+              </span>
+            )}
+          </div>
+          <span>Meus Cupons</span>
         </button>
       </div>
 
@@ -2823,6 +3009,138 @@ export default function ClientApp({
                   💾 Salvar Dados
                 </button>
               </div>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          BANCO DE CUPONS (COUPON BANK MODAL)
+          ======================================================== */}
+      {isCouponBankModalOpen && (
+        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-[100] animate-fade-in backdrop-blur-xs">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm max-h-[90vh] overflow-hidden border border-slate-100 flex flex-col">
+            
+            {/* Modal Header */}
+            <div className="p-4 bg-gradient-to-r from-yellow-500 via-amber-500 to-red-600 text-white flex justify-between items-center shrink-0 rounded-t-3xl shadow-md">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+                  <Ticket className="w-4 h-4 text-white animate-pulse" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-xs uppercase text-white tracking-wider">Meu Banco de Cupons 🎫</h3>
+                  <p className="text-[10px] text-yellow-100 font-semibold">Seus prêmios e cupons acumulados da Raspadinha!</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => {
+                  playSound("click");
+                  setIsCouponBankModalOpen(false);
+                }}
+                className="p-1 hover:bg-white/20 rounded-full transition cursor-pointer"
+              >
+                <X className="w-5 h-5 text-white" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-5 flex-grow overflow-y-auto space-y-4 text-slate-700 text-xs text-left">
+              <p className="text-slate-500 text-[10.5px] leading-relaxed">
+                Aqui estão guardados todos os cupons que você ganhou ao raspar a Raspadinha! Clique em "Aplicar" para usar diretamente na sua compra atual.
+              </p>
+
+              {couponBank.length === 0 ? (
+                <div className="bg-slate-50 border border-slate-100 rounded-2xl p-6 text-center space-y-2 mt-2">
+                  <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 mx-auto">
+                    <Ticket className="w-6 h-6 shrink-0" />
+                  </div>
+                  <h4 className="font-bold text-slate-700 text-xs">Seu Banco está Vazio</h4>
+                  <p className="text-[10px] text-slate-400 max-w-xs mx-auto leading-normal">
+                    Faça pedidos sem usar cupons para liberar a <strong>Raspadinha da Sorte da IA!</strong> Sorteie prêmios incríveis e armazene-os aqui para compras futuras! 🍕🍀
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5 max-h-[50vh] overflow-y-auto pr-0.5 mt-2">
+                  {couponBank.map((c) => {
+                    const isSelected = appliedCouponCode.toUpperCase() === c.code.toUpperCase() && couponSuccess;
+                    return (
+                      <div 
+                        key={c.code}
+                        className={`p-3.5 rounded-2xl border transition relative flex flex-col justify-between overflow-hidden shadow-sm ${
+                          isSelected 
+                            ? "bg-amber-500 border-amber-600 text-white" 
+                            : "bg-gradient-to-br from-amber-50/65 to-yellow-50/20 border-yellow-250 text-slate-800"
+                        }`}
+                      >
+                        {/* Ticket decorative border left & right side cutouts */}
+                        <div className="absolute left-[-6px] top-1/2 -translate-y-1/2 w-3 h-6 bg-white rounded-r-full border-r border-yellow-200/50"></div>
+                        <div className="absolute right-[-6px] top-1/2 -translate-y-1/2 w-3 h-6 bg-white rounded-l-full border-l border-yellow-200/50"></div>
+
+                        <div className="flex justify-between items-start pl-2 pr-2">
+                          <div className="space-y-1">
+                            <span className={`font-mono font-black text-xs uppercase tracking-widest px-2.5 py-0.5 rounded shadow-xs inline-block leading-none ${
+                              isSelected ? "bg-amber-600 text-white" : "bg-yellow-200 text-yellow-905 border border-yellow-200/50 text-[10px]"
+                            }`}>
+                              {c.code}
+                            </span>
+                            <h4 className={`font-extrabold text-xs leading-snug ${isSelected ? "text-white" : "text-slate-800"}`}>
+                              {c.description}
+                            </h4>
+                          </div>
+
+                          <div className="text-right">
+                            <span className={`text-[10px] font-bold block ${isSelected ? "text-amber-100" : "text-slate-400"}`}>
+                              Raspadinha Sorte
+                            </span>
+                            {c.minOrderValue && (
+                              <span className={`text-[8.5px] font-extrabold px-1 py-0.2 rounded ${isSelected ? "text-amber-200 bg-amber-600/35" : "text-amber-700 bg-amber-50"}`}>
+                                Min: R$ {c.minOrderValue}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="border-t border-dashed border-amber-200/40 my-2 mx-2"></div>
+
+                        <div className="flex justify-between items-center pl-2 pr-2">
+                          <span className={`text-[9.5px] font-medium ${isSelected ? "text-amber-100" : "text-slate-500"}`}>
+                            Status: <strong className={isSelected ? "text-white" : "text-green-600"}>{isSelected ? "Aplicado no Carrinho" : "Voucher Disponível"}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleApplyCouponFromBank(c.code);
+                              setIsCouponBankModalOpen(false);
+                              setView("cart");
+                              setClientSuccessBanner(`🎫 Cupom [${c.code}] foi carregado e aplicado no seu carrinho de compras!`);
+                              setTimeout(() => setClientSuccessBanner(null), 5000);
+                            }}
+                            className={`px-3 py-1 rounded-xl font-bold text-[10px] uppercase tracking-wider transition shadow-sm ${
+                              isSelected
+                                ? "bg-white text-amber-700 hover:bg-amber-50 cursor-pointer"
+                                : "bg-slate-900 text-white hover:bg-slate-800 cursor-pointer"
+                            }`}
+                          >
+                            {isSelected ? "Ativo ✓" : "Aplicar ➔"}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  playSound("click");
+                  setIsCouponBankModalOpen(false);
+                }}
+                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold tracking-wide text-xs py-3 rounded-2xl cursor-pointer text-center mt-3"
+              >
+                Concluir & Voltar ao Cardápio
+              </button>
             </div>
 
           </div>

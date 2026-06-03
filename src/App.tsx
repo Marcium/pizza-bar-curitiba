@@ -664,6 +664,24 @@ export default function App() {
     }
   };
 
+  const handleSetAutoPrint = (val: boolean) => {
+    setAutoPrint(val);
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        autoPrint: val
+      }).catch(err => console.error("Error updating autoPrint in Firestore:", err));
+    }
+  };
+
+  const handleSetIsStoreOpen = (val: boolean) => {
+    setIsStoreOpen(val);
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        isStoreOpen: val
+      }).catch(err => console.error("Error updating isStoreOpen in Firestore:", err));
+    }
+  };
+
   const handleUpdateEstimates = (delivery: string, preparation: string) => {
     setDeliveryTimeEstimate(delivery);
     setPreparationTimeEstimate(preparation);
@@ -1413,9 +1431,9 @@ export default function App() {
                   coupons={coupons}
                   neighborhoods={neighborhoods}
                   autoPrint={autoPrint}
-                  setAutoPrint={setAutoPrint}
+                  setAutoPrint={handleSetAutoPrint}
                   isStoreOpen={isStoreOpen}
-                  setIsStoreOpen={setIsStoreOpen}
+                  setIsStoreOpen={handleSetIsStoreOpen}
                   onUpdateOrderStatus={handleUpdateOrderStatus}
                   onUpdateOrderPrinted={handleUpdateOrderPrinted}
                   onCancelOrder={handleCancelOrder}
