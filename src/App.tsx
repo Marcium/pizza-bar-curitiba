@@ -808,6 +808,27 @@ export default function App() {
     }
   };
 
+  const handleUpdateOrderPrinted = (orderId: string, printed: boolean) => {
+    if (isFirebaseReady) {
+      const orderRef = doc(db, "orders", orderId);
+      updateDoc(orderRef, {
+        printed,
+        updatedAt: new Date().toISOString()
+      }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+    } else {
+      setOrders(prev => prev.map(order => {
+        if (order.id === orderId) {
+          return {
+            ...order,
+            printed,
+            updatedAt: new Date().toISOString()
+          };
+        }
+        return order;
+      }));
+    }
+  };
+
   const handleAssignMotoboy = (orderId: string, motoboyName: string | undefined) => {
     if (isFirebaseReady) {
       const orderRef = doc(db, "orders", orderId);
@@ -951,7 +972,7 @@ export default function App() {
       ...orderData,
       id: newId,
       orderNumber: orderNum,
-      status: orderData.status || "pending",
+      status: orderData.status || "preparing",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       printed: false
@@ -1303,6 +1324,7 @@ export default function App() {
                   isStoreOpen={isStoreOpen}
                   setIsStoreOpen={setIsStoreOpen}
                   onUpdateOrderStatus={handleUpdateOrderStatus}
+                  onUpdateOrderPrinted={handleUpdateOrderPrinted}
                   onCancelOrder={handleCancelOrder}
                   onCreateOrder={handleCreateOrder}
                   motoboys={motoboys}

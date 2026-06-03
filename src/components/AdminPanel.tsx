@@ -49,6 +49,7 @@ interface AdminPanelProps {
   isStoreOpen: boolean;
   setIsStoreOpen: (open: boolean) => void;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  onUpdateOrderPrinted?: (orderId: string, printed: boolean) => void;
   onCancelOrder: (orderId: string) => void;
   // Motoboys custom lists and links callbacks
   motoboys: string[];
@@ -99,6 +100,7 @@ export default function AdminPanel({
   isStoreOpen,
   setIsStoreOpen,
   onUpdateOrderStatus,
+  onUpdateOrderPrinted,
   onCancelOrder,
   motoboys,
   onAddMotoboy,
@@ -435,25 +437,31 @@ export default function AdminPanel({
     setPrevMsgCount(currentMsgCount);
   }, [orders, prevMsgCount]);
 
-  // Watch for new incoming pending orders and automatically print them if autoPrint is active
+  // Watch for new incoming preparing (auto-accepted) orders and automatically print them if autoPrint is active
   useEffect(() => {
     if (autoPrint) {
-      const pendingOrders = orders.filter(o => o.status === "pending");
-      if (pendingOrders.length > 0) {
-        // Find the newest pending order in the array
-        const sortedPending = [...pendingOrders].sort(
+      const targetOrders = orders.filter(o => o.status === "preparing" && o.printed !== true);
+      if (targetOrders.length > 0) {
+        // Find the newest preparing order in the array
+        const sortedTarget = [...targetOrders].sort(
           (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         );
-        const newestPending = sortedPending[0];
+        const newestTarget = sortedTarget[0];
         
         // Check if the order was created within the last 120 seconds (2 minutes) to prevent historical prints on reload
         const nowTime = Date.now();
-        const createdAtTime = new Date(newestPending.createdAt).getTime();
+        const createdAtTime = new Date(newestTarget.createdAt).getTime();
         
-        if (newestPending && newestPending.id !== lastAutoPrintedOrderId && (nowTime - createdAtTime < 120000)) {
-          setLastAutoPrintedOrderId(newestPending.id);
+        if (newestTarget && newestTarget.id !== lastAutoPrintedOrderId && (nowTime - createdAtTime < 120000)) {
+          setLastAutoPrintedOrderId(newestTarget.id);
           // Set selection so that its receipt markup is populated in '#receipt-print-root'
-          setSelectedReceiptOrder(newestPending);
+          setSelectedReceiptOrder(newestTarget);
+          
+          // Mark order as printed inside database/state so it won't print automatically again
+          if (onUpdateOrderPrinted) {
+            onUpdateOrderPrinted(newestTarget.id, true);
+          }
+          
           playSound("print-beep");
           // Trigger the system print dialogue
           setTimeout(() => {
@@ -462,7 +470,7 @@ export default function AdminPanel({
         }
       }
     }
-  }, [orders, autoPrint, lastAutoPrintedOrderId]);
+  }, [orders, autoPrint, lastAutoPrintedOrderId, onUpdateOrderPrinted]);
 
   // Border Form
   const [newBorderName, setNewBorderName] = useState("");
@@ -620,20 +628,22 @@ export default function AdminPanel({
 
     return (
       <div className="relative text-black bg-white p-6 font-mono text-center select-text w-full">
-        {/* Universal Large Circular Qty Badge for anything NOT pizza */}
-        {nonPizzaQty > 0 && !isKitchenCopy && (
+        {/* Universal Outstanding Qty Badge for anything NOT pizza */}
+        {nonPizzaQty > 0 && (
           <div 
-            className="absolute top-2 right-4 w-14 h-14 rounded-full border-4 border-black text-black bg-white flex flex-col items-center justify-center font-sans z-10 select-none shadow-md"
+            className="absolute top-1 right-2 border-2 border-black text-black bg-white flex flex-col items-center justify-center p-1.5 z-10 select-none shadow-sm"
             style={{
-              fontWeight: 950,
-              fontSize: "20px",
-              lineHeight: "1.0",
-              borderWidth: "4px"
+              minWidth: "85px",
+              borderWidth: "3px"
             }}
             title="Quantidade de não-pizzas"
           >
-            <span className="text-[8px] font-black tracking-wider text-zinc-500 uppercase leading-none mb-0.5">ITENS</span>
-            <span className="leading-none">{nonPizzaQty}</span>
+            <span className="text-[7px] font-black tracking-tighter text-red-600 uppercase leading-none mb-1 font-sans text-center">
+              ITENS DE NÃO-PIZZA
+            </span>
+            <span className="text-xl font-black leading-none font-sans bg-black text-white px-2.5 py-1 rounded">
+              {nonPizzaQty}
+            </span>
           </div>
         )}
 
@@ -1610,8 +1620,7 @@ export default function AdminPanel({
                             onClick={() => {
                               onUpdateOrderStatus(order.id, "preparing");
                               playSound("status-change");
-                              // Automatically show in printer simulation and trigger physical print instantly!
-                              handlePhysicalPrint(order);
+                              // Originally: handlePhysicalPrint(order); -- Removed as per request (manually accepted order won't print again)
                             }}
                             className="bg-green-600 hover:bg-green-700 text-white rounded py-1.5 uppercase transition shrink-0 cursor-pointer text-center"
                           >
