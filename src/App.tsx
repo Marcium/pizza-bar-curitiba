@@ -14,7 +14,10 @@ import {
   Sparkles,
   Layers,
   Heart,
-  Bike
+  Bike,
+  Lock,
+  LogOut,
+  Key
 } from "lucide-react";
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus } from "./types";
 import { 
@@ -211,6 +214,62 @@ export default function App() {
   });
 
   const [lastFirebaseError, setLastFirebaseError] = useState<string | null>(firebaseInitError);
+
+  // Separated Password Authentication States
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
+    return localStorage.getItem("pizza_admin_authenticated") === "true";
+  });
+  const [isMotoboyAuthenticated, setIsMotoboyAuthenticated] = useState<boolean>(() => {
+    return localStorage.getItem("pizza_motoboy_authenticated") === "true";
+  });
+
+  const [adminPasswordInput, setAdminPasswordInput] = useState("");
+  const [adminLoginError, setAdminLoginError] = useState("");
+
+  const [motoboyPasswordInput, setMotoboyPasswordInput] = useState("");
+  const [motoboyLoginError, setMotoboyLoginError] = useState("");
+
+  const handleAdminLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminLoginError("");
+    const cleaned = adminPasswordInput.trim();
+    if (cleaned === "admin" || cleaned === "admin289" || cleaned === "123") {
+      playSound("click");
+      setIsAdminAuthenticated(true);
+      localStorage.setItem("pizza_admin_authenticated", "true");
+      setAdminPasswordInput("");
+    } else {
+      playSound("error");
+      setAdminLoginError("Senha de administrador incorreta. Tente novamente.");
+    }
+  };
+
+  const handleMotoboyLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    setMotoboyLoginError("");
+    const cleaned = motoboyPasswordInput.trim();
+    if (cleaned === "motoboy" || cleaned === "123") {
+      playSound("click");
+      setIsMotoboyAuthenticated(true);
+      localStorage.setItem("pizza_motoboy_authenticated", "true");
+      setMotoboyPasswordInput("");
+    } else {
+      playSound("error");
+      setMotoboyLoginError("Senha de motoboy incorreta. Tente novamente.");
+    }
+  };
+
+  const handleLogoutAdmin = () => {
+    playSound("click");
+    setIsAdminAuthenticated(false);
+    localStorage.removeItem("pizza_admin_authenticated");
+  };
+
+  const handleLogoutMotoboy = () => {
+    playSound("click");
+    setIsMotoboyAuthenticated(false);
+    localStorage.removeItem("pizza_motoboy_authenticated");
+  };
 
   // Register real-time database connection error listener on mount
   useEffect(() => {
@@ -940,88 +999,292 @@ export default function App() {
     >
       
       {isRestrictedMotoboy ? (
-        <div id="restrito-motoboy-portal" className="max-w-md mx-auto w-full px-4 mt-6 flex-grow flex flex-col justify-center animate-fade-in">
-          <MotoboyPortal
-            orders={orders}
-            onUpdateOrderStatus={handleUpdateOrderStatus}
-            onAssignMotoboy={handleAssignMotoboy}
-            onUpdateMotoboyLocation={handleUpdateMotoboyLocation}
-            onSendOrderChatMessage={handleSendOrderChatMessage}
-            onSettleOrders={handleSettleOrders}
-            onBackToPortal={() => {}}
-            isRestricted={
-              !["true", "portal", "login", "select", "all"].includes(new URLSearchParams(window.location.search).get("motoboy") || "")
-            }
-            motoboys={motoboys}
-          />
-        </div>
-      ) : portalMode !== "client" ? (
-        <>
-          {/* GLOBAL HUB PORTAL HEADER (SWITCHER DESIGN) */}
-          <div className="bg-slate-950/80 backdrop-blur-md border-b border-slate-800 p-4 sticky top-0 z-40 animate-fade-in no-print">
-            <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-              
-              <div className="flex items-center gap-4">
-                <PizzaBarLogo className="w-28 h-28 hover:scale-105 transition-all duration-300 transform select-none" />
-                <div>
-                  <h1 className="text-sm md:text-base font-black tracking-wider uppercase text-white flex items-center gap-1.5">
-                    Portal Pizza Bar Curitiba <span className="bg-red-500/10 border border-red-500/20 text-red-400 font-normal text-[10px] px-1.5 py-0.2 rounded-full font-mono">MVP FULL-STACK</span>
-                  </h1>
-                  <p className="text-[10.5px] text-slate-400 font-medium">
-                    Altere categorias, pause sabores/bordas no Admin e teste em tempo real no Site do Cliente!
-                  </p>
-                </div>
+        !isMotoboyAuthenticated ? (
+          <div className="flex-grow flex flex-col justify-center items-center px-4 py-12 bg-slate-950 animate-fade-in text-slate-100">
+            <div className="bg-slate-900 border border-slate-800 p-8 rounded-3xl w-full max-w-sm shadow-2xl space-y-6 text-center animate-scale-in">
+              <div className="w-16 h-16 rounded-2xl bg-red-600/10 border border-red-500/20 text-red-500 flex items-center justify-center mx-auto text-2xl animate-pulse">
+                🏍️
               </div>
+              <div className="space-y-1.5">
+                <h2 className="text-xl font-black uppercase tracking-wider text-white">Portal do Motoboy</h2>
+                <p className="text-xs text-slate-400 font-medium leading-relaxed">
+                  Digite a senha de segurança do Pizza Bar Curitiba para ver e despachar corridas.
+                </p>
+              </div>
+              
+              <form onSubmit={handleMotoboyLogin} className="space-y-4">
+                <div className="space-y-1 text-left">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Senha do Motoboy</label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 font-mono">
+                      <Lock className="w-4 h-4" />
+                    </span>
+                    <input
+                      type="password"
+                      placeholder="Senha do motoboy..."
+                      value={motoboyPasswordInput}
+                      onChange={(e) => setMotoboyPasswordInput(e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-800 focus:border-red-500 outline-none text-white text-sm py-3 pl-10 pr-4 rounded-xl transition duration-250 font-medium font-mono"
+                      autoFocus
+                    />
+                  </div>
+                  {motoboyLoginError && (
+                    <p className="text-[10.5px] text-red-500 font-bold mt-1.5 animate-pulse">❌ {motoboyLoginError}</p>
+                  )}
+                </div>
 
-              {/* Swith controllers */}
-              <div className="flex bg-slate-900 p-1 rounded-xl border border-slate-800 self-start md:self-auto gap-1">
                 <button
+                  type="submit"
+                  className="w-full bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-extrabold text-xs py-3.5 uppercase tracking-widest rounded-xl transition cursor-pointer shadow-lg shadow-red-600/10"
+                >
+                  🔐 Acessar Painel
+                </button>
+              </form>
+
+              <div className="text-[10px] text-slate-500 font-medium border-t border-slate-800/80 pt-4 flex flex-col gap-1">
+                <span>Dica de senha padrão: <strong className="text-slate-400 font-bold">motoboy</strong> ou <strong className="text-slate-400 font-bold">123</strong></span>
+                <button
+                  type="button"
                   onClick={() => {
                     playSound("click");
-                    setPortalMode("admin");
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete("motoboy");
+                    window.history.replaceState({}, "", url.toString());
+                    setIsRestrictedMotoboy(false);
+                    setPortalMode("client");
                   }}
-                  className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
-                    portalMode === "admin" 
-                      ? "bg-red-600 text-white shadow-md shadow-red-600/20" 
-                      : "text-slate-400 hover:text-white"
-                  }`}
+                  className="text-slate-400 hover:text-white underline font-bold mt-2 text-[11px] bg-none border-none cursor-pointer"
                 >
-                  <Tv className="w-4 h-4" /> 💻 Painel Admin (Windows)
+                  Voltar para o Cardápio (Cliente)
                 </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div id="restrito-motoboy-portal" className="max-w-md mx-auto w-full px-4 mt-6 flex-grow flex flex-col justify-center animate-fade-in pb-12">
+            <div className="flex justify-end mb-2">
+              <button
+                onClick={handleLogoutMotoboy}
+                className="bg-slate-800 hover:bg-red-900 border border-slate-700 hover:border-red-800 px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-heavy text-[10px] transition flex items-center gap-1 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" /> Sair do Portal
+              </button>
+            </div>
+            <MotoboyPortal
+              orders={orders}
+              onUpdateOrderStatus={handleUpdateOrderStatus}
+              onAssignMotoboy={handleAssignMotoboy}
+              onUpdateMotoboyLocation={handleUpdateMotoboyLocation}
+              onSendOrderChatMessage={handleSendOrderChatMessage}
+              onSettleOrders={handleSettleOrders}
+              onBackToPortal={() => {}}
+              isRestricted={
+                !["true", "portal", "login", "select", "all"].includes(new URLSearchParams(window.location.search).get("motoboy") || "")
+              }
+              motoboys={motoboys}
+            />
+          </div>
+        )
+      ) : portalMode !== "client" ? (
+        portalMode === "admin" && !isAdminAuthenticated ? (
+          <div className="flex-grow flex flex-col justify-center items-center px-4 py-12 bg-slate-950 animate-fade-in text-slate-100">
+            <div className="bg-slate-900 border border-slate-800 p-8 rounded-3xl w-full max-w-sm shadow-2xl space-y-6 text-center animate-scale-in">
+              <div className="w-16 h-16 rounded-2xl bg-red-600/10 border border-red-500/20 text-red-500 flex items-center justify-center mx-auto text-2xl animate-pulse">
+                💻
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-xl font-black uppercase tracking-wider text-white">Painel Administrativo</h2>
+                <p className="text-xs text-slate-400 font-medium leading-relaxed">
+                  Digite a senha de segurança do Pizza Bar Curitiba para acessar o financeiro, pedidos e cardápio.
+                </p>
+              </div>
+              
+              <form onSubmit={handleAdminLogin} className="space-y-4">
+                <div className="space-y-1 text-left">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Senha do Administrador</label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 font-mono">
+                      <Lock className="w-4 h-4" />
+                    </span>
+                    <input
+                      type="password"
+                      placeholder="Senha de acesso..."
+                      value={adminPasswordInput}
+                      onChange={(e) => setAdminPasswordInput(e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-800 focus:border-red-500 outline-none text-white text-sm py-3 pl-10 pr-4 rounded-xl transition duration-250 font-medium font-mono"
+                      autoFocus
+                    />
+                  </div>
+                  {adminLoginError && (
+                    <p className="text-[10.5px] text-red-500 font-bold mt-1.5 animate-pulse">❌ {adminLoginError}</p>
+                  )}
+                </div>
+
                 <button
-                  onClick={() => {
-                    playSound("click");
-                    setPortalMode("motoboy");
-                  }}
-                  className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
-                    portalMode === "motoboy" 
-                      ? "bg-red-600 text-white shadow-md shadow-red-600/20" 
-                      : "text-slate-400 hover:text-white"
-                  }`}
+                  type="submit"
+                  className="w-full bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-extrabold text-xs py-3.5 uppercase tracking-widest rounded-xl transition cursor-pointer shadow-lg shadow-red-600/10"
                 >
-                  <Bike className="w-4 h-4" /> 🏍️ Área do Motoboy
+                  🔐 Acessar Painel
                 </button>
+              </form>
+
+              <div className="text-[10px] text-slate-500 font-medium border-t border-slate-800/80 pt-4 flex flex-col gap-1">
+                <span>Dica de senha padrão: <strong className="text-slate-400 font-bold">admin</strong> ou <strong className="text-slate-400 font-bold">123</strong></span>
                 <button
+                  type="button"
                   onClick={() => {
                     playSound("click");
                     setPortalMode("client");
                   }}
-                  className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
-                    portalMode === "client" 
-                      ? "bg-red-600 text-white shadow-md shadow-red-600/20" 
-                      : "text-slate-400 hover:text-white"
-                  }`}
+                  className="text-slate-400 hover:text-white underline font-bold mt-2 text-[11px] bg-none border-none cursor-pointer"
                 >
-                  <Smartphone className="w-4 h-4" /> 📱 Site do Cliente
+                  Voltar para o Cardápio (Cliente)
                 </button>
               </div>
-
             </div>
           </div>
+        ) : portalMode === "motoboy" && !isMotoboyAuthenticated ? (
+          <div className="flex-grow flex flex-col justify-center items-center px-4 py-12 bg-slate-950 animate-fade-in text-slate-100">
+            <div className="bg-slate-900 border border-slate-800 p-8 rounded-3xl w-full max-w-sm shadow-2xl space-y-6 text-center animate-scale-in">
+              <div className="w-16 h-16 rounded-2xl bg-red-600/10 border border-red-500/20 text-red-500 flex items-center justify-center mx-auto text-2xl animate-pulse">
+                🏍️
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-xl font-black uppercase tracking-wider text-white">Área do Motoboy</h2>
+                <p className="text-xs text-slate-400 font-medium leading-relaxed">
+                  Digite a senha de acesso para visualizar e despachar as entregas do Pizza Bar Curitiba.
+                </p>
+              </div>
+              
+              <form onSubmit={handleMotoboyLogin} className="space-y-4">
+                <div className="space-y-1 text-left">
+                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Senha do Motoboy</label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 font-mono">
+                      <Lock className="w-4 h-4" />
+                    </span>
+                    <input
+                      type="password"
+                      placeholder="Senha do motoboy..."
+                      value={motoboyPasswordInput}
+                      onChange={(e) => setMotoboyPasswordInput(e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-800 focus:border-red-500 outline-none text-white text-sm py-3 pl-10 pr-4 rounded-xl transition duration-250 font-medium font-mono"
+                      autoFocus
+                    />
+                  </div>
+                  {motoboyLoginError && (
+                    <p className="text-[10.5px] text-red-500 font-bold mt-1.5 animate-pulse">❌ {motoboyLoginError}</p>
+                  )}
+                </div>
 
-          {/* INTERACTIVE WORKSPACE SCREEN */}
-          <div className="max-w-6xl mx-auto w-full px-4 mt-6 flex-grow flex flex-col justify-center animate-fade-in">
-            {portalMode === "admin" ? (
+                <button
+                  type="submit"
+                  className="w-full bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-extrabold text-xs py-3.5 uppercase tracking-widest rounded-xl transition cursor-pointer shadow-lg shadow-red-600/10"
+                >
+                  🔐 Acessar Painel
+                </button>
+              </form>
+
+              <div className="text-[10px] text-slate-500 font-medium border-t border-slate-800/80 pt-4 flex flex-col gap-1">
+                <span>Dica de senha padrão: <strong className="text-slate-400 font-bold">motoboy</strong> ou <strong className="text-slate-400 font-bold">123</strong></span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound("click");
+                    setPortalMode("client");
+                  }}
+                  className="text-slate-400 hover:text-white underline font-bold mt-2 text-[11px] bg-none border-none cursor-pointer"
+                >
+                  Voltar para o Cardápio (Cliente)
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* GLOBAL HUB PORTAL HEADER (SWITCHER DESIGN) */}
+            <div className="bg-slate-950/80 backdrop-blur-md border-b border-slate-800 p-4 sticky top-0 z-40 animate-fade-in no-print">
+              <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                
+                <div className="flex items-center gap-4">
+                  <PizzaBarLogo className="w-28 h-28 hover:scale-105 transition-all duration-300 transform select-none" />
+                  <div>
+                    <h1 className="text-sm md:text-base font-black tracking-wider uppercase text-white flex items-center gap-1.5">
+                      Portal Pizza Bar Curitiba <span className="bg-red-500/10 border border-red-500/20 text-red-400 font-normal text-[10px] px-1.5 py-0.2 rounded-full font-mono">MVP FULL-STACK</span>
+                    </h1>
+                    <p className="text-[10.5px] text-slate-400 font-medium">
+                      Altere categorias, pause sabores/bordas no Admin e teste em tempo real no Site do Cliente!
+                    </p>
+                  </div>
+                </div>
+
+                {/* Swith controllers */}
+                <div className="flex bg-slate-900 p-1 rounded-xl border border-slate-800 self-start md:self-auto gap-1 items-center">
+                  <button
+                    onClick={() => {
+                      playSound("click");
+                      setPortalMode("admin");
+                    }}
+                    className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+                      portalMode === "admin" 
+                        ? "bg-red-600 text-white shadow-md shadow-red-600/20" 
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <Tv className="w-4 h-4" /> 💻 Painel Admin (Windows)
+                  </button>
+                  <button
+                    onClick={() => {
+                      playSound("click");
+                      setPortalMode("motoboy");
+                    }}
+                    className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+                      portalMode === "motoboy" 
+                        ? "bg-red-600 text-white shadow-md shadow-red-600/20" 
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <Bike className="w-4 h-4" /> 🏍️ Área do Motoboy
+                  </button>
+                  <button
+                    onClick={() => {
+                      playSound("click");
+                      setPortalMode("client");
+                    }}
+                    className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+                      portalMode === "client" 
+                        ? "bg-red-600 text-white shadow-md shadow-red-600/20" 
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <Smartphone className="w-4 h-4" /> 📱 Site do Cliente
+                  </button>
+                  
+                  {portalMode === "admin" ? (
+                    <button
+                      onClick={handleLogoutAdmin}
+                      className="ml-2 bg-slate-800 hover:bg-red-900 border border-slate-700 hover:border-red-800 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1 shadow-sm transition cursor-pointer"
+                      title="Sair / Trancar Sessão"
+                    >
+                      <LogOut className="w-3.5 h-3.5" /> Sair Admin
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleLogoutMotoboy}
+                      className="ml-2 bg-slate-800 hover:bg-red-900 border border-slate-700 hover:border-red-800 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1 shadow-sm transition cursor-pointer"
+                      title="Sair / Trancar Sessão"
+                    >
+                      <LogOut className="w-3.5 h-3.5" /> Sair Motoboy
+                    </button>
+                  )}
+                </div>
+
+              </div>
+            </div>
+
+            {/* INTERACTIVE WORKSPACE SCREEN */}
+            <div className="max-w-6xl mx-auto w-full px-4 mt-6 flex-grow flex flex-col justify-center animate-fade-in">
+              {portalMode === "admin" ? (
               <>
                 <div className="bg-slate-950 px-4 py-1.5 text-[11px] font-mono text-slate-500 flex justify-between rounded-t-2xl border-t border-x border-slate-800/60 shrink-0">
                   <span>PIZZARIA_PORTAL_ADMIN_SYS.EXE</span>
@@ -1090,7 +1353,7 @@ export default function App() {
             )}
           </div>
         </>
-      ) : (
+      )) : (
         /* ========================================================
            RENDER GORGEOUS RESPONSIVE WEBSITE FOR CUSTOMERS (PIZZA BAR)
            ======================================================== */
@@ -1158,31 +1421,6 @@ export default function App() {
         </div>
 
         <p className="text-[10px] opacity-75">Estado local persistido em cache: {categories.length} categorias de pizza</p>
-        {portalMode === "client" && !isClientRestricted && (
-          <div className="flex flex-wrap justify-center gap-3.5 mt-2">
-            <button 
-              onClick={() => {
-                playSound("click");
-                setPortalMode("admin");
-              }}
-              className="text-red-600 hover:underline font-black text-[10.5px] cursor-pointer"
-            >
-              🔑 Cozinha & Administrador
-            </button>
-            <span className="text-slate-300">|</span>
-            <a 
-              href={`${window.location.origin}${window.location.pathname}?motoboy=portal`}
-              target="_blank"
-              rel="noreferrer"
-              onClick={() => {
-                playSound("click");
-              }}
-              className="text-green-600 hover:underline font-black text-[10.5px] cursor-pointer inline-flex items-center gap-1"
-            >
-              🏍️ Área do Motoboy (Página Própria & Isolada)
-            </a>
-          </div>
-        )}
       </div>
 
     </div>

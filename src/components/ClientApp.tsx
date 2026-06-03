@@ -1008,14 +1008,6 @@ export default function ClientApp({
             >
               👤 Meu Cadastro
             </button>
-            {!isClientRestricted && (
-              <button 
-                onClick={onBackToPortal}
-                className="bg-black/25 hover:bg-black/45 hover:scale-105 transform text-white font-heavy text-[10px] md:text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1 border border-white/10 shadow-sm cursor-pointer"
-              >
-                🔑 Painel Administrativo
-              </button>
-            )}
           </div>
         </div>
 
@@ -1425,34 +1417,6 @@ export default function ClientApp({
               </div>
             )}
             
-            {/* FIGURINHA PREMIADA DE DESCONTO */}
-            <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-dashed border-amber-350 p-3.5 rounded-2xl shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left relative overflow-hidden animate-fade-in group">
-              <div className="absolute right-2 -bottom-2 text-6xl opacity-10 font-black pointer-events-none group-hover:scale-110 transition-transform duration-300 select-none">
-                🍕
-              </div>
-              <div className="flex items-center gap-3 flex-col sm:flex-row">
-                <span className="text-3xl sm:text-4xl animate-bounce">🎁</span>
-                <div>
-                  <h4 className="font-extrabold text-amber-900 text-xs sm:text-sm uppercase tracking-wide flex items-center justify-center sm:justify-start gap-1">
-                    Figurinha Premiada Pizza Bar! <span className="bg-red-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full uppercase">RASPOU, GANHOU!</span>
-                  </h4>
-                  <p className="text-[10px] text-slate-500 font-medium leading-relaxed mt-1">
-                    Temos um bilhete premiado reservado para você. Raspe a figurinha digital e ganhe um cupom de desconto real agora mesmo!
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  playSound("click");
-                  setIsScratchModalOpen(true);
-                }}
-                className="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-black text-xs px-4 py-2 rounded-xl border border-amber-400 cursor-pointer shadow-sm shadow-amber-500/10 transition-all uppercase tracking-wider shrink-0"
-              >
-                🎰 Raspar Figurinha
-              </button>
-            </div>
-
             {/* Card de Pizza Meio a Meio removido conforme solicitado */}
 
             {/* STICKY QUICK CART SUMMARY WIDGET */}
