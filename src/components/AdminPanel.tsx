@@ -17,6 +17,7 @@ import {
   Database, 
   Clock, 
   Tag, 
+  Gift, 
   MapPin, 
   Layers, 
   Sliders, 
@@ -86,6 +87,10 @@ interface AdminPanelProps {
   onUpdateEstimates?: (delivery: string, preparation: string) => void;
   printSettings?: any;
   onUpdatePrintSettings?: (settings: any) => void;
+  scratchcardMaxBonusesPerDay?: number;
+  scratchcardWinProbability?: number;
+  scratchcardAllowedBonuses?: string[];
+  onUpdateScratchcardSettings?: (maxBonuses: number, winProb: number, allowedBonuses: string[]) => void;
 }
 
 export default function AdminPanel({
@@ -148,10 +153,16 @@ export default function AdminPanel({
     footerMessage: "Recibo de concordância do entregador. Obrigado!"
   },
   onUpdatePrintSettings = () => {},
+  scratchcardMaxBonusesPerDay = 5,
+  scratchcardWinProbability = 0.5,
+  scratchcardAllowedBonuses = [
+    "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
+  ],
+  onUpdateScratchcardSettings = () => {},
 }: AdminPanelProps) {
   
   // Active Management Tab: "pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao"
-  const [activeTab, setActiveTab] = useState<"pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao">(() => {
+  const [activeTab, setActiveTab] = useState<"pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao" | "raspadinha_config">(() => {
     return pdvOnly ? "vendas_presenciais" : "pedidos";
   });
   
@@ -168,6 +179,32 @@ export default function AdminPanel({
   const [receiptPrintType, setReceiptPrintType] = useState<"standard" | "both">("standard");
   const [directPrintMarkup, setDirectPrintMarkup] = useState<any | null>(null);
   const [settlingMotoboy, setSettlingMotoboy] = useState<string | null>(null);
+
+  // Scratchcard Admin Local Panel States
+  const [localMaxBonuses, setLocalMaxBonuses] = useState(scratchcardMaxBonusesPerDay);
+  const [localWinProb, setLocalWinProb] = useState(scratchcardWinProbability);
+  const [localAllowedPrizes, setLocalAllowedPrizes] = useState<string[]>(scratchcardAllowedBonuses);
+
+  useEffect(() => {
+    setLocalMaxBonuses(scratchcardMaxBonusesPerDay);
+  }, [scratchcardMaxBonusesPerDay]);
+
+  useEffect(() => {
+    setLocalWinProb(scratchcardWinProbability);
+  }, [scratchcardWinProbability]);
+
+  useEffect(() => {
+    setLocalAllowedPrizes(scratchcardAllowedBonuses);
+  }, [scratchcardAllowedBonuses]);
+
+  const scratchcardBonusesDrawnToday = useMemo(() => {
+    const today = new Date().toISOString().split("T")[0];
+    return orders.filter(o => {
+      if (!o.createdAt || !o.scratchcardResult) return false;
+      const orderDate = o.createdAt.split("T")[0];
+      return orderDate === today && o.scratchcardResult.won === true;
+    }).length;
+  }, [orders]);
 
   const triggerDirectPrint = (orderInfo: any) => {
     playSound("print-beep");
@@ -1207,6 +1244,15 @@ export default function AdminPanel({
                 }`}
               >
                 <Printer className="w-4 h-4 text-emerald-400" /> Configurar Impressão
+              </button>
+
+              <button
+                onClick={() => { playSound("click"); setActiveTab("raspadinha_config"); }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                  activeTab === "raspadinha_config" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                <Gift className="w-4 h-4 text-yellow-400 animate-pulse" /> Raspadinha com IA 🎰
               </button>
 
               <button
@@ -4171,6 +4217,165 @@ export default function AdminPanel({
                       )}
                     </tbody>
                   </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "raspadinha_config" && (
+            <div className="space-y-6 animate-fade-in text-left">
+              <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col md:flex-row justify-between items-center gap-4 shadow-xl">
+                <div>
+                  <h2 className="text-xl font-black text-white uppercase tracking-tight flex items-center gap-2 font-mono">
+                    <Gift className="text-yellow-400 animate-pulse w-6 h-6" /> Raspadinha da Sorte com IA 🎰
+                  </h2>
+                  <p className="text-xs text-slate-400">Configure as premiações sorteadas e as mensagens bem-humoradas geradas e controladas pela Inteligência Artificial.</p>
+                </div>
+                <div className="bg-slate-950 px-4 py-2.5 rounded-xl border border-slate-850 flex items-center gap-3">
+                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                  <span className="text-xs font-mono text-slate-300">
+                    Sorteios Hoje: <strong className="text-emerald-400">{scratchcardBonusesDrawnToday}</strong> / {localMaxBonuses} limitados
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* 1. Limits & Probability Block */}
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-5 shadow-sm lg:col-span-1">
+                  <h3 className="text-sm font-bold text-slate-200 border-b border-slate-850 pb-2.5 uppercase tracking-wide flex items-center gap-1.5 font-mono">
+                    ⚙️ Parâmetros Básicos
+                  </h3>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs text-slate-300 font-extrabold flex justify-between">
+                      <span>Limite Diário de Bônus</span>
+                      <span className="text-yellow-400">{localMaxBonuses} p/ Dia</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={localMaxBonuses}
+                      onChange={(e) => setLocalMaxBonuses(Math.max(0, parseInt(e.target.value) || 0))}
+                      className="w-full bg-slate-950 border border-slate-805 text-slate-100 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-red-500 font-mono"
+                    />
+                    <p className="text-[10px] text-slate-500 leading-tight">
+                      Número máximo de prêmios que a IA pode sortear por dia. Ao atingir o limite, os sorteios dão "Quase lá" automaticamente.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-xs text-slate-300 font-extrabold flex justify-between">
+                      <span>Chance de Ganhar</span>
+                      <strong className="text-green-400">{Math.round(localWinProb * 100)}%</strong>
+                    </label>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={Math.round(localWinProb * 100)}
+                      onChange={(e) => setLocalWinProb(parseFloat(e.target.value) / 100)}
+                      className="w-full accent-red-650 cursor-ew-resize bg-slate-950 h-1.5 rounded-lg"
+                    />
+                    <div className="flex justify-between text-[9px] text-slate-500 font-mono">
+                      <span>Sempre Perde (0%)</span>
+                      <span>Equilibrado (50%)</span>
+                      <span>Sempre Ganha (100%)</span>
+                    </div>
+                    <p className="text-[10px] text-slate-500 leading-tight">
+                      Define a probabilidade matemática do algoritmo (fiscalizado pela IA) premiar um cliente elegível.
+                    </p>
+                  </div>
+
+                  <div className="bg-slate-950 p-3 rounded-lg border border-slate-850 space-y-1 text-slate-300 text-[10.5px]">
+                    <span className="text-[11px] font-extrabold text-red-400 block uppercase">★ Regras do Sistema</span>
+                    <ul className="list-disc pl-3.5 space-y-1">
+                      <li>Clientes que usam cupom de desconto <strong>NÃO</strong> ganham raspadinha.</li>
+                      <li>Apenas um sorteio permitido por pedido elegível.</li>
+                      <li>Todas as mensagens bem-humoradas são geradas e customizadas de forma exclusiva pelo Gemini.</li>
+                    </ul>
+                  </div>
+                </div>
+
+                {/* 2. Allowed Prizes Selection Block */}
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-sm lg:col-span-2 flex flex-col">
+                  <h3 className="text-sm font-bold text-slate-200 border-b border-slate-850 pb-2.5 uppercase tracking-wide flex items-center gap-1.5 font-mono">
+                    🎟️ Pool de Prêmios Ativos (Selecionados para a IA escolher)
+                  </h3>
+
+                  <p className="text-xs text-slate-400">
+                    Marque os prêmios que você deseja disponibilizar na roleta da IA. Prêmios desmarcados nunca serão sorteados.
+                  </p>
+
+                  {/* List of custom award items */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-grow overflow-y-auto max-h-[350px] pr-1">
+                    {[
+                      { key: "borda_gratis", title: "Borda Recheada Grátis", desc: "Fornece borda recheada gratuita na comanda.", category: "Produto" },
+                      { key: "guarana_lata", title: "Guaraná Lata Grátis", desc: "Fornece uma lata de Guaraná Antártica.", category: "Produto" },
+                      { key: "cerveja_lata", title: "Cerveja Lata Grátis", desc: "Fornece uma lata de cerveja do estoque.", category: "Produto" },
+                      { key: "cupom_0_50", title: "Desconto de R$ 0,50", desc: "Cria um cupom de desconto real de R$ 0,50.", category: "Cupom" },
+                      { key: "cupom_1_00", title: "Desconto de R$ 1,00", desc: "Cria um cupom de desconto real de R$ 1,00.", category: "Cupom" },
+                      { key: "cupom_10_00", title: "Desconto de R$ 10,00", desc: "Cria um cupom de desconto real de R$ 10,00.", category: "Cupom" },
+                      { key: "cupom_15_00", title: "Desconto de R$ 15,00", desc: "Cria um cupom de desconto real de R$ 15,00.", category: "Cupom" },
+                      { key: "cupom_20_00", title: "Desconto de R$ 20,00", desc: "Cria um cupom de desconto real de R$ 20,00.", category: "Cupom" },
+                      { key: "cupom_30_00", title: "Desconto de R$ 30,00", desc: "Cria um cupom de desconto de R$ 30,00.", category: "Cupom" },
+                    ].map((award) => {
+                      const isChecked = localAllowedPrizes.includes(award.key);
+                      return (
+                        <div
+                          key={award.key}
+                          onClick={() => {
+                            playSound("click");
+                            const next = isChecked
+                              ? localAllowedPrizes.filter((k) => k !== award.key)
+                              : [...localAllowedPrizes, award.key];
+                            setLocalAllowedPrizes(next);
+                          }}
+                          className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-3 select-none ${
+                            isChecked
+                              ? "bg-red-950/20 border-red-500 text-slate-100"
+                              : "bg-slate-950/40 border-slate-800 text-slate-400 hover:border-slate-700"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => {}} // handled by div click
+                            className="mt-1 accent-red-650 rounded cursor-pointer"
+                          />
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-black text-slate-200">{award.title}</span>
+                              <span className={`text-[8px] px-1.5 py-0.3 rounded-full font-bold uppercase ${
+                                award.category === "Product" || award.category === "Produto"
+                                  ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                                  : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                              }`}>
+                                {award.category}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-slate-400 mt-0.5 leading-snug">{award.desc}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Save button and actions */}
+                  <div className="pt-2 border-t border-slate-850 flex justify-end">
+                    <button
+                      onClick={() => {
+                        playSound("status-change");
+                        onUpdateScratchcardSettings(localMaxBonuses, localWinProb, localAllowedPrizes);
+                        // Brief browser notify fallback
+                        alert("Configurações da Raspadinha salvas com sucesso!");
+                      }}
+                      disabled={localAllowedPrizes.length === 0}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-6 py-2.5 rounded-xl text-xs uppercase flex items-center shadow-lg transition-all duration-300 disabled:bg-slate-705 disabled:text-slate-500 cursor-pointer"
+                    >
+                      Salvar Alterações da Raspadinha ⚡
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

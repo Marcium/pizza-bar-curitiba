@@ -146,6 +146,12 @@ export default function App() {
     };
   });
 
+  const [scratchcardMaxBonusesPerDay, setScratchcardMaxBonusesPerDay] = useState<number>(5);
+  const [scratchcardWinProbability, setScratchcardWinProbability] = useState<number>(0.5);
+  const [scratchcardAllowedBonuses, setScratchcardAllowedBonuses] = useState<string[]>([
+    "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
+  ]);
+
   // Check if session is a restricted client (opened via exclusive client link - hides admin panel and motoboy features)
   const [isClientRestricted, setIsClientRestricted] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -451,6 +457,9 @@ export default function App() {
         if (data.fixedMotoboy !== undefined) setFixedMotoboy(data.fixedMotoboy);
         if (data.deliveryTimeEstimate !== undefined) setDeliveryTimeEstimate(data.deliveryTimeEstimate);
         if (data.preparationTimeEstimate !== undefined) setPreparationTimeEstimate(data.preparationTimeEstimate);
+        if (data.scratchcardMaxBonusesPerDay !== undefined) setScratchcardMaxBonusesPerDay(data.scratchcardMaxBonusesPerDay);
+        if (data.scratchcardWinProbability !== undefined) setScratchcardWinProbability(data.scratchcardWinProbability);
+        if (data.scratchcardAllowedBonuses !== undefined) setScratchcardAllowedBonuses(data.scratchcardAllowedBonuses);
         if (data.printSettings !== undefined) {
           setPrintSettings(data.printSettings);
           localStorage.setItem("pizza_print_settings", JSON.stringify(data.printSettings));
@@ -464,6 +473,11 @@ export default function App() {
           fixedMotoboy: null,
           deliveryTimeEstimate: "35-50 min",
           preparationTimeEstimate: "20 a 30 minutos",
+          scratchcardMaxBonusesPerDay: 5,
+          scratchcardWinProbability: 0.5,
+          scratchcardAllowedBonuses: [
+            "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
+          ],
           printSettings: {
             paperWidth: 76,
             titleFontSize: 20,
@@ -626,6 +640,19 @@ export default function App() {
         deliveryTimeEstimate: delivery,
         preparationTimeEstimate: preparation,
       }).catch(err => console.error("Error updating estimates in Firestore:", err));
+    }
+  };
+
+  const handleUpdateScratchcardSettings = (maxBonuses: number, winProb: number, allowedBonuses: string[]) => {
+    setScratchcardMaxBonusesPerDay(maxBonuses);
+    setScratchcardWinProbability(winProb);
+    setScratchcardAllowedBonuses(allowedBonuses);
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        scratchcardMaxBonusesPerDay: maxBonuses,
+        scratchcardWinProbability: winProb,
+        scratchcardAllowedBonuses: allowedBonuses,
+      }).catch(err => console.error("Error updating scratchcard settings in Firestore:", err));
     }
   };
 
@@ -826,6 +853,17 @@ export default function App() {
         }
         return order;
       }));
+    }
+  };
+
+  const handleUpdateOrderScratchcard = (orderId: string, result: any) => {
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "orders", orderId), {
+        scratchcardResult: result,
+        updatedAt: new Date().toISOString()
+      }).catch(err => console.error("Error updating scratchcardResult in Firestore:", err));
+    } else {
+      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, scratchcardResult: result, updatedAt: new Date().toISOString() } : o));
     }
   };
 
@@ -1355,6 +1393,10 @@ export default function App() {
                   onUpdateEstimates={handleUpdateEstimates}
                   printSettings={printSettings}
                   onUpdatePrintSettings={handleUpdatePrintSettings}
+                  scratchcardMaxBonusesPerDay={scratchcardMaxBonusesPerDay}
+                  scratchcardWinProbability={scratchcardWinProbability}
+                  scratchcardAllowedBonuses={scratchcardAllowedBonuses}
+                  onUpdateScratchcardSettings={handleUpdateScratchcardSettings}
                 />
               </>
             ) : (
@@ -1400,6 +1442,11 @@ export default function App() {
             isClientRestricted={isClientRestricted}
             deliveryTimeEstimate={deliveryTimeEstimate}
             preparationTimeEstimate={preparationTimeEstimate}
+            scratchcardMaxBonusesPerDay={scratchcardMaxBonusesPerDay}
+            scratchcardWinProbability={scratchcardWinProbability}
+            scratchcardAllowedBonuses={scratchcardAllowedBonuses}
+            onUpdateOrderScratchcard={handleUpdateOrderScratchcard}
+            onAddCoupon={handleAddCoupon}
           />
         </div>
       )}

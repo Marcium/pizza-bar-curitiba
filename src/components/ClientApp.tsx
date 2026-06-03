@@ -33,6 +33,7 @@ import {
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
+import { ScratchCard as CanvasScratchCard } from "./ScratchCard";
 
 // Safe confirmation helper to prevent silent drops/errors in iframe-sandboxed environments
 const safeConfirm = (message: string): boolean => {
@@ -269,6 +270,11 @@ interface ClientAppProps {
   isClientRestricted?: boolean;
   deliveryTimeEstimate?: string;
   preparationTimeEstimate?: string;
+  scratchcardMaxBonusesPerDay?: number;
+  scratchcardWinProbability?: number;
+  scratchcardAllowedBonuses?: string[];
+  onUpdateOrderScratchcard?: (orderId: string, result: any) => void;
+  onAddCoupon?: (coupon: Coupon) => void;
 }
 
 export default function ClientApp({
@@ -287,7 +293,14 @@ export default function ClientApp({
   onBackToPortal,
   isClientRestricted = false,
   deliveryTimeEstimate = "35-50 min",
-  preparationTimeEstimate = "20 a 30 minutos"
+  preparationTimeEstimate = "20 a 30 minutos",
+  scratchcardMaxBonusesPerDay = 5,
+  scratchcardWinProbability = 0.5,
+  scratchcardAllowedBonuses = [
+    "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
+  ],
+  onUpdateOrderScratchcard = () => {},
+  onAddCoupon = () => {}
 }: ClientAppProps) {
   
   // Navigation: "browse" | "cart" | "checkout"
@@ -475,6 +488,131 @@ export default function ClientApp({
   const spokenMsgKeys = useRef<Set<string>>(new Set());
   const lastStatusRef = useRef<string>("");
   const [clientChatTab, setClientChatTab] = useState<"admin" | "motoboy">("admin");
+
+  // --- SCRATCHCARD SYSTEM INTEGRATION ---
+  const [scratchResult, setScratchResult] = useState<any>(null);
+  const [scratchLoading, setScratchLoading] = useState(false);
+
+  useEffect(() => {
+    // If there is an active tracking order
+    if (activeOrder && isTracking) {
+      const couponUsed = !!activeOrder.couponCode || activeOrder.discount > 0;
+      if (couponUsed) {
+        setScratchResult(null); // No raffle possible
+        return;
+      }
+
+      // If the order already contains a scratchcardResult, load it directly
+      if (activeOrder.scratchcardResult && activeOrder.scratchcardResult.drawn) {
+        setScratchResult(activeOrder.scratchcardResult);
+        return;
+      }
+
+      // If we don't have a result and aren't loading, execute the draw via real server API!
+      if (!scratchResult && !scratchLoading) {
+        setScratchLoading(true);
+
+        const todayStr = new Date().toISOString().split("T")[0];
+        const drawnCount = orders.filter(o => {
+          if (!o.createdAt || !o.scratchcardResult) return false;
+          return o.createdAt.split("T")[0] === todayStr && o.scratchcardResult.won === true;
+        }).length;
+
+        fetch("/api/scratchcard/draw", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customerName: activeOrder.address?.clientName || "Cliente",
+            allowedPrizes: scratchcardAllowedBonuses,
+            winProbability: scratchcardWinProbability,
+            maxBonusesPerDay: scratchcardMaxBonusesPerDay,
+            bonusesDrawnTodayCount: drawnCount
+          })
+        })
+          .then(res => {
+            if (!res.ok) throw new Error("HTTP error " + res.status);
+            return res.json();
+          })
+          .then(data => {
+            const finalResult = { ...data, drawn: true };
+            setScratchResult(finalResult);
+          })
+          .catch(err => {
+            console.error("Scratchcard draw error, using local secure fallback:", err);
+            // Local fallback raffle that mathematically implements the rules perfectly!
+            const won = Math.random() < scratchcardWinProbability && drawnCount < scratchcardMaxBonusesPerDay;
+            const prizeKey = scratchcardAllowedBonuses[Math.floor(Math.random() * scratchcardAllowedBonuses.length)] || "borda_gratis";
+            const map: Record<string, string> = {
+              borda_gratis: "Borda Recheada Grátis",
+              guarana_lata: "Guaraná Lata Grátis",
+              cerveja_lata: "Cerveja Lata Grátis",
+              cupom_0_50: "Desconto de R$ 0,50",
+              cupom_1_00: "Desconto de R$ 1,00",
+              cupom_10_00: "Desconto de R$ 10,00",
+              cupom_15_00: "Desconto de R$ 15,00",
+              cupom_20_00: "Desconto de R$ 20,00",
+              cupom_30_00: "Desconto de R$ 30,00",
+            };
+            const fallbackResult = {
+              won,
+              prizeKey: won ? prizeKey : null,
+              prizeDescription: won ? map[prizeKey] : null,
+              message: won 
+                ? `Parabéns, piá! Você sorteou e ganhou: ${map[prizeKey]}! 🍕🔥`
+                : "Não foi hoje, mas pelo menos a melhor pizza de Curitiba está a caminho! 🌧️🍕",
+              drawn: true
+            };
+            setScratchResult(fallbackResult);
+          })
+          .finally(() => {
+            setScratchLoading(false);
+          });
+      }
+    } else {
+      setScratchResult(null);
+    }
+  }, [activeOrder?.id, isTracking]);
+
+  // When physical scratch completed/revealed, persist to database/order state
+  // and register new coupon if won with code format RASPA-X
+  const handleScratchcardComplete = () => {
+    if (!activeOrder || !scratchResult) return;
+    if (activeOrder.scratchcardResult?.drawn) return; // already compiled
+    
+    // If they won a coupon (prizeKey starts with 'cupom_')
+    if (scratchResult.won && scratchResult.prizeKey && scratchResult.prizeKey.startsWith("cupom_")) {
+      const parts = scratchResult.prizeKey.split("_");
+      const value = parts.length > 2 ? parseFloat(parts[1] + "." + parts[2]) : parseFloat(parts[1] || "10");
+      
+      const randomCodeSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const uniqueCouponCode = `RASPA-${randomCodeSuffix}`;
+
+      const generatedCoupon = {
+        code: uniqueCouponCode,
+        discountType: "fixed" as const,
+        value: value,
+        minOrderValue: 20,
+        isActive: true,
+        description: `Bônus da Raspadinha IA: R$ ${value.toFixed(2).replace(".", ",")} de Desconto!`
+      };
+
+      // Add to database/state pool
+      onAddCoupon(generatedCoupon);
+      
+      // Update result with unique code for user display
+      const resultWithCode = {
+        ...scratchResult,
+        couponCodeGenerated: uniqueCouponCode,
+        prizeDescription: `${scratchResult.prizeDescription} (CUPOM: ${uniqueCouponCode})`
+      };
+
+      onUpdateOrderScratchcard(activeOrder.id, resultWithCode);
+      setScratchResult(resultWithCode);
+    } else {
+      // Physical products or No win
+      onUpdateOrderScratchcard(activeOrder.id, scratchResult);
+    }
+  };
 
   // Curitiba - Pizza Bar Coordinates
   const RESTAURANT_COORDS = { lat: -25.4265, lng: -49.2745 };
@@ -1396,6 +1534,27 @@ export default function ClientApp({
                 </div>
               )}
             </div>
+
+            {/* CENTRAL DA RASPADINHA COM IA */}
+            {scratchLoading && (
+              <div className="p-5 text-center space-y-3 animate-pulse bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-400">
+                <div className="w-8 h-8 rounded-full border-2 border-yellow-500 border-t-transparent animate-spin mx-auto"></div>
+                <p className="font-black text-slate-200">A Inteligência Artificial do Pizza Bar está sorteando o seu bônus...</p>
+                <p className="text-[10px] text-slate-500 font-mono">Calibrando as probabilidades do dia 🎲</p>
+              </div>
+            )}
+
+            {!scratchLoading && scratchResult && (
+              <div className="mt-4">
+                <CanvasScratchCard
+                  won={scratchResult.won}
+                  prizeDescription={scratchResult.prizeDescription}
+                  message={scratchResult.message}
+                  onComplete={handleScratchcardComplete}
+                  couponUsed={!!activeOrder.couponCode || activeOrder.discount > 0}
+                />
+              </div>
+            )}
           </div>
         )}
 
