@@ -1,0 +1,19 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;900&family=Lilita+One&family=Pacifico&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;700&family=Caveat+Brush&family=Satisfy&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Outfit", sans-serif;
+  --font-lilita: "Lilita One", cursive, sans-serif;
+  --font-pacifico: "Pacifico", cursive, sans-serif;
+  --font-playfair: "Playfair Display", serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+input:not(.chat-input),
+textarea:not(.chat-input) {
+  text-transform: uppercase;
+}
+input:not(.chat-input)::placeholder,
+textarea:not(.chat-input)::placeholder {
+  text-transform: none;
+}

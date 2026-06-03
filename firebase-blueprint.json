@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "Category": {
+      "title": "Category",
+      "description": "Pizza menu category",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["pizza", "bebida", "outros"] },
+        "isAvailable": { "type": "boolean" }
+      },
+      "required": ["id", "name", "type", "isAvailable"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "A single menu item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "categoryId": { "type": "string" },
+        "image": { "type": "string" },
+        "isAvailable": { "type": "boolean" }
+      },
+      "required": ["id", "name", "price", "categoryId", "isAvailable"]
+    },
+    "Border": {
+      "title": "Border",
+      "description": "Stuffed border option",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "price": { "type": "number" },
+        "isAvailable": { "type": "boolean" }
+      },
+      "required": ["id", "name", "price", "isAvailable"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Discount coupon definitions",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "discountType": { "type": "string", "enum": ["percentage", "fixed", "free_delivery"] },
+        "value": { "type": "number" },
+        "minOrderValue": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "description": { "type": "string" }
+      },
+      "required": ["code", "discountType", "value", "isActive", "description"]
+    },
+    "NeighborhoodFee": {
+      "title": "NeighborhoodFee",
+      "description": "Neighborhood delivery fee configuration",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "fee": { "type": "number" }
+      },
+      "required": ["name", "fee"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A customer order",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orderNumber": { "type": "string" },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "deliveryFee": { "type": "number" },
+        "discount": { "type": "number" },
+        "total": { "type": "number" },
+        "couponCode": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["dinheiro", "cartao_credito", "cartao_debito"] },
+        "changeValue": { "type": "number" },
+        "address": { "type": "object" },
+        "status": { "type": "string", "enum": ["pending", "preparing", "delivery", "completed", "cancelled"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" },
+        "printed": { "type": "boolean" },
+        "assignedMotoboy": { "type": "string" },
+        "motoboyLocation": { "type": "object" },
+        "chatMessages": { "type": "array" }
+      },
+      "required": ["id", "orderNumber", "items", "subtotal", "deliveryFee", "discount", "total", "paymentMethod", "address", "status", "createdAt", "updatedAt", "printed"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Global shop settings",
+      "type": "object",
+      "properties": {
+        "isStoreOpen": { "type": "boolean" },
+        "autoPrint": { "type": "boolean" },
+        "motoboys": { "type": "array" }
+      },
+      "required": ["isStoreOpen", "autoPrint", "motoboys"]
+    }
+  },
+  "firestore": {
+    "/categories/{categoryId}": {
+      "schema": "Category",
+      "description": "Menu categories collection"
+    },
+    "/menuItems/{menuItemId}": {
+      "schema": "MenuItem",
+      "description": "Menu pizza/drink items collection"
+    },
+    "/borders/{borderId}": {
+      "schema": "Border",
+      "description": "Borders collection"
+    },
+    "/coupons/{couponId}": {
+      "schema": "Coupon",
+      "description": "Coupons collection"
+    },
+    "/neighborhoods/{neighborhoodId}": {
+      "schema": "NeighborhoodFee",
+      "description": "Neighborhood delivery feeds collection"
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Customer orders collection"
+    },
+    "/systemSettings/{settingId}": {
+      "schema": "SystemSettings",
+      "description": "Global app parameters"
+    }
+  }
+}

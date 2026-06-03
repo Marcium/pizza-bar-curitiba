@@ -1,0 +1,1190 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect } from "react";
+import { 
+  Pizza, 
+  Settings, 
+  ShoppingBag, 
+  Tv, 
+  Smartphone, 
+  HelpCircle,
+  Sparkles,
+  Layers,
+  Heart,
+  Bike
+} from "lucide-react";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus } from "./types";
+import { 
+  collection, 
+  doc, 
+  setDoc, 
+  onSnapshot, 
+  deleteDoc, 
+  updateDoc
+} from "firebase/firestore";
+import { 
+  db, 
+  isFirebaseReady, 
+  OperationType, 
+  handleFirestoreError, 
+  firebaseInitError, 
+  registerFirebaseErrorListener,
+  sanitizeForFirestore
+} from "./firebase";
+import { 
+  DEFAULT_CATEGORIES, 
+  DEFAULT_MENU_ITEMS, 
+  DEFAULT_BORDERS, 
+  DEFAULT_COUPONS, 
+  DEFAULT_NEIGHBORHOODS 
+} from "./data";
+import AdminPanel from "./components/AdminPanel";
+import ClientApp from "./components/ClientApp";
+import MotoboyPortal from "./components/MotoboyPortal";
+import { playSound } from "./sound";
+import PizzaBarLogo from "./components/PizzaBarLogo";
+import { moderateChatMessage } from "./utils/moderation";
+
+export default function App() {
+  
+  // Persistent items using standard browser localStorage
+  const [categories, setCategories] = useState<Category[]>(() => {
+    const saved = localStorage.getItem("pizza_categories");
+    const parsed = saved ? JSON.parse(saved) : DEFAULT_CATEGORIES;
+    return parsed.filter((c: any) => c.id !== "cat_doce");
+  });
+
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(() => {
+    const saved = localStorage.getItem("pizza_menu_items_v2");
+    const parsed = saved ? JSON.parse(saved) : DEFAULT_MENU_ITEMS;
+    return parsed.map((item: any) => {
+      if (item.categoryId === "cat_doce") {
+        return { ...item, categoryId: "cat_salgada" };
+      }
+      return item;
+    });
+  });
+
+  const [borders, setBorders] = useState<Border[]>(() => {
+    const saved = localStorage.getItem("pizza_borders_v2");
+    return saved ? JSON.parse(saved) : DEFAULT_BORDERS;
+  });
+
+  const [orders, setOrders] = useState<Order[]>(() => {
+    const saved = localStorage.getItem("pizza_orders");
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [coupons, setCoupons] = useState<Coupon[]>(() => {
+    const saved = localStorage.getItem("pizza_coupons");
+    return saved ? JSON.parse(saved) : DEFAULT_COUPONS;
+  });
+
+  const [neighborhoods, setNeighborhoods] = useState<NeighborhoodFee[]>(() => {
+    const saved = localStorage.getItem("pizza_neighborhoods");
+    return saved ? JSON.parse(saved) : DEFAULT_NEIGHBORHOODS;
+  });
+
+  // Global settings
+  const [autoPrint, setAutoPrint] = useState<boolean>(() => {
+    const saved = localStorage.getItem("pizza_autoprint");
+    return saved ? saved === "true" : true;
+  });
+
+  const [activeOrderId, setActiveOrderId] = useState<string | null>(() => {
+    return localStorage.getItem("pizza_active_order_id");
+  });
+
+  const [isStoreOpen, setIsStoreOpen] = useState<boolean>(() => {
+    const saved = localStorage.getItem("pizza_store_open");
+    return saved ? saved === "true" : true;
+  });
+
+  const [motoboys, setMotoboys] = useState<string[]>(() => {
+    const saved = localStorage.getItem("pizza_motoboys");
+    if (saved) return JSON.parse(saved);
+    return ["Augusto Raposo", "Bruno Motoboy"];
+  });
+
+  const [fixedMotoboy, setFixedMotoboy] = useState<string | null>(() => {
+    return localStorage.getItem("pizza_fixed_motoboy") || null;
+  });
+
+  const [deliveryTimeEstimate, setDeliveryTimeEstimate] = useState<string>(() => {
+    return localStorage.getItem("pizza_delivery_time_estimate") || "35-50 min";
+  });
+
+  const [preparationTimeEstimate, setPreparationTimeEstimate] = useState<string>(() => {
+    return localStorage.getItem("pizza_preparation_time_estimate") || "20 a 30 minutos";
+  });
+
+  const [printSettings, setPrintSettings] = useState<any>(() => {
+    const saved = localStorage.getItem("pizza_print_settings");
+    return saved ? JSON.parse(saved) : {
+      paperWidth: 76,
+      titleFontSize: 20,
+      headerFontSize: 17,
+      itemFontSize: 14,
+      subtotalFontSize: 13.5,
+      showStoreHeader: true,
+      storeName: "PIZZA BAR CURITIBA",
+      storeAddress: "Trajano Reis, 289 • Curitiba",
+      showLogo: true,
+      showItemFlavorsConcat: true,
+      showItemObservations: true,
+      showItemBorders: true,
+      showAddressDetails: true,
+      showPaymentStatusBadge: true,
+      showMotoboySignature: true,
+      footerMessage: "Recibo de concordância do entregador. Obrigado!"
+    };
+  });
+
+  // Check if session is a restricted client (opened via exclusive client link - hides admin panel and motoboy features)
+  const [isClientRestricted, setIsClientRestricted] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("admin") === "true") {
+      localStorage.removeItem("pizza_client_restricted");
+      localStorage.removeItem("pizza_motoboy_restricted");
+      localStorage.removeItem("pizza_motoboy_active_name");
+      return false;
+    }
+    const clientParam = params.get("clientOnly") === "true" || params.get("client") === "true";
+    if (clientParam) {
+      localStorage.setItem("pizza_client_restricted", "true");
+      localStorage.removeItem("pizza_motoboy_restricted");
+      localStorage.removeItem("pizza_motoboy_active_name");
+      return true;
+    }
+    const motoboyParam = params.get("motoboy");
+    if (motoboyParam) {
+      localStorage.removeItem("pizza_client_restricted");
+      return false;
+    }
+    return localStorage.getItem("pizza_client_restricted") === "true";
+  });
+
+  // Check if session is a restricted motoboy (opened via exclusive delivery link)
+  const [isRestrictedMotoboy, setIsRestrictedMotoboy] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("admin") === "true") {
+      localStorage.removeItem("pizza_motoboy_restricted");
+      localStorage.removeItem("pizza_motoboy_active_name");
+      return false;
+    }
+    const clientParam = params.get("clientOnly") === "true" || params.get("client") === "true";
+    if (clientParam) {
+      localStorage.removeItem("pizza_motoboy_restricted");
+      localStorage.removeItem("pizza_motoboy_active_name");
+      return false;
+    }
+    const motoboyParam = params.get("motoboy");
+    if (motoboyParam) {
+      localStorage.setItem("pizza_motoboy_restricted", "true");
+      localStorage.removeItem("pizza_client_restricted");
+      return true;
+    }
+    return localStorage.getItem("pizza_motoboy_restricted") === "true";
+  });
+
+  // Current Interface View: "admin" | "client" | "motoboy"
+  const [portalMode, setPortalMode] = useState<"admin" | "client" | "motoboy">(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("pdv") === "true") {
+      return "admin";
+    }
+    if (isClientRestricted) {
+      return "client";
+    }
+    if (isRestrictedMotoboy) {
+      return "motoboy";
+    }
+    const motoboyParam = params.get("motoboy");
+    if (motoboyParam) {
+      localStorage.setItem("pizza_motoboy_active_name", motoboyParam);
+      return "motoboy";
+    }
+    return "client";
+  });
+
+  const [lastFirebaseError, setLastFirebaseError] = useState<string | null>(firebaseInitError);
+
+  // Register real-time database connection error listener on mount
+  useEffect(() => {
+    registerFirebaseErrorListener((err) => {
+      setLastFirebaseError(err);
+    });
+  }, []);
+
+  // Dynamically sync URL query variables on browser URL changes to handle restricted portals beautifully
+  useEffect(() => {
+    const syncQueryParams = () => {
+      const params = new URLSearchParams(window.location.search);
+      const isPdvParam = params.get("pdv") === "true";
+      const adminParam = params.get("admin") === "true";
+      const clientParam = params.get("clientOnly") === "true" || params.get("client") === "true";
+      const motoboyParam = params.get("motoboy");
+
+      if (isPdvParam) {
+        localStorage.removeItem("pizza_client_restricted");
+        localStorage.removeItem("pizza_motoboy_restricted");
+        localStorage.removeItem("pizza_motoboy_active_name");
+        setIsClientRestricted(false);
+        setIsRestrictedMotoboy(false);
+        setPortalMode("admin");
+      } else if (adminParam) {
+        localStorage.removeItem("pizza_client_restricted");
+        localStorage.removeItem("pizza_motoboy_restricted");
+        localStorage.removeItem("pizza_motoboy_active_name");
+        setIsClientRestricted(false);
+        setIsRestrictedMotoboy(false);
+        setPortalMode("admin");
+      } else if (clientParam) {
+        localStorage.setItem("pizza_client_restricted", "true");
+        localStorage.removeItem("pizza_motoboy_restricted");
+        localStorage.removeItem("pizza_motoboy_active_name");
+        setIsClientRestricted(true);
+        setIsRestrictedMotoboy(false);
+        setPortalMode("client");
+      } else if (motoboyParam) {
+        localStorage.setItem("pizza_motoboy_restricted", "true");
+        localStorage.removeItem("pizza_client_restricted");
+        localStorage.setItem("pizza_motoboy_active_name", motoboyParam);
+        setIsClientRestricted(false);
+        setIsRestrictedMotoboy(true);
+        setPortalMode("motoboy");
+      } else {
+        // Fallback: load state from localStorage to persist existing user choices
+        const wasClientRestricted = localStorage.getItem("pizza_client_restricted") === "true";
+        const wasMotoboyRestricted = localStorage.getItem("pizza_motoboy_restricted") === "true";
+        
+        setIsClientRestricted(wasClientRestricted);
+        setIsRestrictedMotoboy(wasMotoboyRestricted);
+        
+        if (wasClientRestricted) {
+          setPortalMode("client");
+        } else if (wasMotoboyRestricted) {
+          setPortalMode("motoboy");
+        }
+      }
+    };
+
+    // Run sync on mount and register popstate navigation listener
+    syncQueryParams();
+    window.addEventListener("popstate", syncQueryParams);
+
+    // Watch for internal transitions and URL updates in sandbox container environment
+    const queryCheckInterval = setInterval(syncQueryParams, 1200);
+
+    return () => {
+      window.removeEventListener("popstate", syncQueryParams);
+      clearInterval(queryCheckInterval);
+    };
+  }, []);
+
+  // Real-time Firestore synchronization and database auto-bootstrapping
+  useEffect(() => {
+    if (!isFirebaseReady) return;
+
+    // Listen to menu categories
+    const unsubCategories = onSnapshot(collection(db, "categories"), (snapshot) => {
+      const data: Category[] = [];
+      snapshot.forEach((doc) => {
+        data.push(doc.data() as Category);
+      });
+      if (data.length > 0) {
+        setCategories(data);
+      } else {
+        // Bootstrap Firestore with default categories if empty
+        DEFAULT_CATEGORIES.filter((c: any) => c.id !== "cat_doce").forEach((cat) => {
+          setDoc(doc(db, "categories", cat.id), cat).catch(err => console.error("Error bootstrapping default categories:", err));
+        });
+      }
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "categories");
+    });
+
+    // Listen to menu items
+    const unsubMenuItems = onSnapshot(collection(db, "menuItems"), (snapshot) => {
+      const data: MenuItem[] = [];
+      snapshot.forEach((doc) => {
+        data.push(doc.data() as MenuItem);
+      });
+      if (data.length > 0) {
+        setMenuItems(data);
+      } else {
+        // Bootstrap Firestore with default menu items if empty
+        DEFAULT_MENU_ITEMS.map((item: any) => {
+          if (item.categoryId === "cat_doce") {
+            return { ...item, categoryId: "cat_salgada" };
+          }
+          return item;
+        }).forEach((item) => {
+          setDoc(doc(db, "menuItems", item.id), item).catch(err => console.error("Error bootstrapping default menuItems:", err));
+        });
+      }
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "menuItems");
+    });
+
+    // Listen to borders
+    const unsubBorders = onSnapshot(collection(db, "borders"), (snapshot) => {
+      const data: Border[] = [];
+      snapshot.forEach((doc) => {
+        data.push(doc.data() as Border);
+      });
+      if (data.length > 0) {
+        setBorders(data);
+      } else {
+        DEFAULT_BORDERS.forEach((border) => {
+          setDoc(doc(db, "borders", border.id), border).catch(err => console.error("Error bootstrapping default borders:", err));
+        });
+      }
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "borders");
+    });
+
+    // Listen to coupons
+    const unsubCoupons = onSnapshot(collection(db, "coupons"), (snapshot) => {
+      const data: Coupon[] = [];
+      snapshot.forEach((doc) => {
+        data.push(doc.data() as Coupon);
+      });
+      if (data.length > 0) {
+        setCoupons(data);
+      } else {
+        DEFAULT_COUPONS.forEach((coupon) => {
+          setDoc(doc(db, "coupons", coupon.code), coupon).catch(err => console.error("Error bootstrapping default coupons:", err));
+        });
+      }
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "coupons");
+    });
+
+    // Listen to neighborhoods
+    const unsubNeighborhoods = onSnapshot(collection(db, "neighborhoods"), (snapshot) => {
+      const data: NeighborhoodFee[] = [];
+      snapshot.forEach((doc) => {
+        data.push(doc.data() as NeighborhoodFee);
+      });
+      if (data.length > 0) {
+        setNeighborhoods(data);
+      } else {
+        DEFAULT_NEIGHBORHOODS.forEach((n) => {
+          const docId = n.name.replace(/[^a-zA-Z0-9]/g, "_");
+          setDoc(doc(db, "neighborhoods", docId), n).catch(err => console.error("Error bootstrapping default neighborhoods:", err));
+        });
+      }
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "neighborhoods");
+    });
+
+    // Listen to system settings (store open, beep, motoboys status)
+    const unsubSettings = onSnapshot(doc(db, "systemSettings", "global"), (snapshot) => {
+      if (snapshot.exists()) {
+        const data = snapshot.data();
+        if (data.isStoreOpen !== undefined) setIsStoreOpen(data.isStoreOpen);
+        if (data.autoPrint !== undefined) setAutoPrint(data.autoPrint);
+        if (data.motoboys !== undefined) setMotoboys(data.motoboys);
+        if (data.fixedMotoboy !== undefined) setFixedMotoboy(data.fixedMotoboy);
+        if (data.deliveryTimeEstimate !== undefined) setDeliveryTimeEstimate(data.deliveryTimeEstimate);
+        if (data.preparationTimeEstimate !== undefined) setPreparationTimeEstimate(data.preparationTimeEstimate);
+        if (data.printSettings !== undefined) {
+          setPrintSettings(data.printSettings);
+          localStorage.setItem("pizza_print_settings", JSON.stringify(data.printSettings));
+        }
+      } else {
+        // Bootstrap settings if not present
+        setDoc(doc(db, "systemSettings", "global"), {
+          isStoreOpen: true,
+          autoPrint: true,
+          motoboys: ["Augusto Raposo", "Bruno Motoboy"],
+          fixedMotoboy: null,
+          deliveryTimeEstimate: "35-50 min",
+          preparationTimeEstimate: "20 a 30 minutos",
+          printSettings: {
+            paperWidth: 76,
+            titleFontSize: 20,
+            headerFontSize: 17,
+            itemFontSize: 14,
+            subtotalFontSize: 13.5,
+            showStoreHeader: true,
+            storeName: "PIZZA BAR CURITIBA",
+            storeAddress: "Trajano Reis, 289 • Curitiba",
+            showLogo: true,
+            showItemFlavorsConcat: true,
+            showItemObservations: true,
+            showItemBorders: true,
+            showAddressDetails: true,
+            showPaymentStatusBadge: true,
+            showMotoboySignature: true,
+            footerMessage: "Recibo de concordância do entregador. Obrigado!"
+          }
+        }).catch(err => console.error("Error bootstrapping systemSettings:", err));
+      }
+    }, (error) => {
+      handleFirestoreError(error, OperationType.GET, "systemSettings/global");
+    });
+
+    // Listen to orders
+    const unsubOrders = onSnapshot(collection(db, "orders"), (snapshot) => {
+      const data: Order[] = [];
+      snapshot.forEach((doc) => {
+        data.push(doc.data() as Order);
+      });
+      // Sort orders by createdAt descending
+      data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      setOrders(data);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "orders");
+    });
+
+    return () => {
+      unsubCategories();
+      unsubMenuItems();
+      unsubBorders();
+      unsubCoupons();
+      unsubNeighborhoods();
+      unsubSettings();
+      unsubOrders();
+    };
+  }, []);
+
+  // Save changes to localStorage on any state modification
+  useEffect(() => {
+    localStorage.setItem("pizza_store_open", String(isStoreOpen));
+  }, [isStoreOpen]);
+
+  useEffect(() => {
+    localStorage.setItem("pizza_motoboys", JSON.stringify(motoboys));
+  }, [motoboys]);
+
+  useEffect(() => {
+    if (fixedMotoboy) {
+      localStorage.setItem("pizza_fixed_motoboy", fixedMotoboy);
+    } else {
+      localStorage.removeItem("pizza_fixed_motoboy");
+    }
+  }, [fixedMotoboy]);
+  useEffect(() => {
+    localStorage.setItem("pizza_categories", JSON.stringify(categories));
+  }, [categories]);
+
+  useEffect(() => {
+    localStorage.setItem("pizza_menu_items_v2", JSON.stringify(menuItems));
+  }, [menuItems]);
+
+  useEffect(() => {
+    localStorage.setItem("pizza_borders_v2", JSON.stringify(borders));
+  }, [borders]);
+
+  useEffect(() => {
+    localStorage.setItem("pizza_orders", JSON.stringify(orders));
+  }, [orders]);
+
+  useEffect(() => {
+    localStorage.setItem("pizza_coupons", JSON.stringify(coupons));
+  }, [coupons]);
+
+  useEffect(() => {
+    localStorage.setItem("pizza_neighborhoods", JSON.stringify(neighborhoods));
+  }, [neighborhoods]);
+
+  useEffect(() => {
+    localStorage.setItem("pizza_autoprint", String(autoPrint));
+  }, [autoPrint]);
+
+  useEffect(() => {
+    localStorage.setItem("pizza_delivery_time_estimate", deliveryTimeEstimate);
+  }, [deliveryTimeEstimate]);
+
+  useEffect(() => {
+    localStorage.setItem("pizza_preparation_time_estimate", preparationTimeEstimate);
+  }, [preparationTimeEstimate]);
+
+  useEffect(() => {
+    if (activeOrderId) {
+      localStorage.setItem("pizza_active_order_id", activeOrderId);
+    } else {
+      localStorage.removeItem("pizza_active_order_id");
+    }
+  }, [activeOrderId]);
+
+  // -------------------------------------------------------------
+  // HANDLERS & CALLBACK ACTIONS FOR ADMIN SYNCING
+  // -------------------------------------------------------------
+
+  // Motoboy custom management handlers
+  const handleAddMotoboy = (name: string) => {
+    const nextMotoboys = motoboys.includes(name) ? motoboys : [...motoboys, name];
+    if (isFirebaseReady) {
+      setDoc(doc(db, "systemSettings", "global"), {
+        isStoreOpen,
+        autoPrint,
+        motoboys: nextMotoboys
+      }).catch(err => handleFirestoreError(err, OperationType.WRITE, "systemSettings/global"));
+    } else {
+      setMotoboys(nextMotoboys);
+    }
+  };
+
+  const handleDeleteMotoboy = (name: string) => {
+    const nextMotoboys = motoboys.filter(m => m !== name);
+    // If the deleted motoboy was the fixed motoboy, clear fixed motoboy
+    const nextFixed = fixedMotoboy === name ? null : fixedMotoboy;
+    if (nextFixed !== fixedMotoboy) {
+      setFixedMotoboy(nextFixed);
+    }
+    if (isFirebaseReady) {
+      setDoc(doc(db, "systemSettings", "global"), {
+        isStoreOpen,
+        autoPrint,
+        motoboys: nextMotoboys,
+        fixedMotoboy: nextFixed
+      }).catch(err => handleFirestoreError(err, OperationType.WRITE, "systemSettings/global"));
+    } else {
+      setMotoboys(nextMotoboys);
+    }
+  };
+
+  const handleSetFixedMotoboy = (name: string | null) => {
+    setFixedMotoboy(name);
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        fixedMotoboy: name
+      }).catch(err => console.error("Error updating fixedMotoboy in Firestore:", err));
+    }
+  };
+
+  const handleUpdateEstimates = (delivery: string, preparation: string) => {
+    setDeliveryTimeEstimate(delivery);
+    setPreparationTimeEstimate(preparation);
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        deliveryTimeEstimate: delivery,
+        preparationTimeEstimate: preparation,
+      }).catch(err => console.error("Error updating estimates in Firestore:", err));
+    }
+  };
+
+  const handleUpdatePrintSettings = (newSettings: any) => {
+    setPrintSettings(newSettings);
+    localStorage.setItem("pizza_print_settings", JSON.stringify(newSettings));
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        printSettings: newSettings
+      }).catch(err => console.error("Error updating printSettings in Firestore:", err));
+    }
+  };
+  
+  // Category management
+  const handleAddCategory = (newCat: Omit<Category, "id">) => {
+    const id = "cat_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
+    const catDoc = { ...newCat, id };
+    if (isFirebaseReady) {
+      setDoc(doc(db, "categories", id), catDoc).catch(err => handleFirestoreError(err, OperationType.WRITE, `categories/${id}`));
+    } else {
+      setCategories(prev => [...prev, catDoc]);
+    }
+  };
+
+  const handleUpdateCategory = (id: string, updatedCat: Category) => {
+    if (isFirebaseReady) {
+      setDoc(doc(db, "categories", id), updatedCat).catch(err => handleFirestoreError(err, OperationType.WRITE, `categories/${id}`));
+    } else {
+      setCategories(prev => prev.map(c => c.id === id ? updatedCat : c));
+    }
+  };
+
+  const handleDeleteCategory = (id: string) => {
+    if (isFirebaseReady) {
+      deleteDoc(doc(db, "categories", id))
+        .then(() => {
+          menuItems.filter(item => item.categoryId === id).forEach(item => {
+            deleteDoc(doc(db, "menuItems", item.id)).catch(err => console.error(err));
+          });
+        })
+        .catch(err => handleFirestoreError(err, OperationType.DELETE, `categories/${id}`));
+    } else {
+      setCategories(prev => prev.filter(c => c.id !== id));
+      setMenuItems(prev => prev.filter(item => item.categoryId !== id));
+    }
+  };
+
+  // Menu Items management
+  const handleAddMenuItem = (newItem: Omit<MenuItem, "id">) => {
+    const id = "p_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
+    const itemDoc = { ...newItem, id };
+    if (isFirebaseReady) {
+      setDoc(doc(db, "menuItems", id), itemDoc).catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
+    } else {
+      setMenuItems(prev => [...prev, itemDoc]);
+    }
+  };
+
+  const handleUpdateMenuItem = (id: string, updatedItem: MenuItem) => {
+    if (isFirebaseReady) {
+      setDoc(doc(db, "menuItems", id), updatedItem).catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
+    } else {
+      setMenuItems(prev => prev.map(item => item.id === id ? updatedItem : item));
+    }
+  };
+
+  const handleDeleteMenuItem = (id: string) => {
+    if (isFirebaseReady) {
+      deleteDoc(doc(db, "menuItems", id)).catch(err => handleFirestoreError(err, OperationType.DELETE, `menuItems/${id}`));
+    } else {
+      setMenuItems(prev => prev.filter(item => item.id !== id));
+    }
+  };
+
+  // Stuffed Borders management
+  const handleAddBorder = (newBorder: Omit<Border, "id">) => {
+    const id = "b_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
+    const borderDoc = { ...newBorder, id };
+    if (isFirebaseReady) {
+      setDoc(doc(db, "borders", id), borderDoc).catch(err => handleFirestoreError(err, OperationType.WRITE, `borders/${id}`));
+    } else {
+      setBorders(prev => [...prev, borderDoc]);
+    }
+  };
+
+  const handleUpdateBorder = (id: string, updatedBorder: Border) => {
+    if (isFirebaseReady) {
+      setDoc(doc(db, "borders", id), updatedBorder).catch(err => handleFirestoreError(err, OperationType.WRITE, `borders/${id}`));
+    } else {
+      setBorders(prev => prev.map(b => b.id === id ? updatedBorder : b));
+    }
+  };
+
+  const handleDeleteBorder = (id: string) => {
+    if (isFirebaseReady) {
+      deleteDoc(doc(db, "borders", id)).catch(err => handleFirestoreError(err, OperationType.DELETE, `borders/${id}`));
+    } else {
+      setBorders(prev => prev.filter(b => b.id !== id));
+    }
+  };
+
+  // Coupon actions
+  const handleAddCoupon = (newCoupon: Coupon) => {
+    if (isFirebaseReady) {
+      setDoc(doc(db, "coupons", newCoupon.code), newCoupon).catch(err => handleFirestoreError(err, OperationType.WRITE, `coupons/${newCoupon.code}`));
+    } else {
+      setCoupons(prev => {
+        const filtered = prev.filter(c => c.code !== newCoupon.code);
+        return [...filtered, newCoupon];
+      });
+    }
+  };
+
+  const handleDeleteCoupon = (code: string) => {
+    if (isFirebaseReady) {
+      deleteDoc(doc(db, "coupons", code)).catch(err => handleFirestoreError(err, OperationType.DELETE, `coupons/${code}`));
+    } else {
+      setCoupons(prev => prev.filter(c => c.code !== code));
+    }
+  };
+
+  // Neighborhood delivery actions
+  const handleAddNeighborhood = (newFee: NeighborhoodFee) => {
+    const docId = newFee.name.replace(/[^a-zA-Z0-9]/g, "_");
+    if (isFirebaseReady) {
+      setDoc(doc(db, "neighborhoods", docId), newFee).catch(err => handleFirestoreError(err, OperationType.WRITE, `neighborhoods/${docId}`));
+    } else {
+      setNeighborhoods(prev => {
+        const filtered = prev.filter(n => n.name !== newFee.name);
+        return [...filtered, newFee];
+      });
+    }
+  };
+
+  const handleDeleteNeighborhood = (name: string) => {
+    const docId = name.replace(/[^a-zA-Z0-9]/g, "_");
+    if (isFirebaseReady) {
+      deleteDoc(doc(db, "neighborhoods", docId)).catch(err => handleFirestoreError(err, OperationType.DELETE, `neighborhoods/${docId}`));
+    } else {
+      setNeighborhoods(prev => prev.filter(n => n.name !== name));
+    }
+  };
+
+  // Order workflow status modifiers
+  const handleUpdateOrderStatus = (orderId: string, status: OrderStatus) => {
+    let autoMotoboy: string | null = null;
+    if (status === "preparing" || status === "delivery") {
+      const order = orders.find(o => o.id === orderId);
+      if (order && order.orderType === "entrega" && !order.assignedMotoboy) {
+        if (fixedMotoboy && motoboys.includes(fixedMotoboy)) {
+          autoMotoboy = fixedMotoboy;
+        } else if (motoboys.length === 1) {
+          autoMotoboy = motoboys[0];
+        }
+      }
+    }
+
+    if (isFirebaseReady) {
+      const orderRef = doc(db, "orders", orderId);
+      const updateData: any = {
+        status,
+        updatedAt: new Date().toISOString()
+      };
+      if (autoMotoboy) {
+        updateData.assignedMotoboy = autoMotoboy;
+      }
+      updateDoc(orderRef, updateData).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+    } else {
+      setOrders(prev => prev.map(order => {
+        if (order.id === orderId) {
+          return {
+            ...order,
+            status,
+            ...(autoMotoboy ? { assignedMotoboy: autoMotoboy } : {}),
+            updatedAt: new Date().toISOString()
+          };
+        }
+        return order;
+      }));
+    }
+  };
+
+  const handleAssignMotoboy = (orderId: string, motoboyName: string | undefined) => {
+    if (isFirebaseReady) {
+      const orderRef = doc(db, "orders", orderId);
+      updateDoc(orderRef, {
+        assignedMotoboy: motoboyName || null,
+        updatedAt: new Date().toISOString()
+      }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+    } else {
+      setOrders(prev => prev.map(order => {
+        if (order.id === orderId) {
+          return {
+            ...order,
+            assignedMotoboy: motoboyName,
+            updatedAt: new Date().toISOString()
+          };
+        }
+        return order;
+      }));
+    }
+  };
+
+  const handleUpdateMotoboyLocation = (orderId: string, latitude: number, longitude: number) => {
+    if (isFirebaseReady) {
+      const orderRef = doc(db, "orders", orderId);
+      updateDoc(orderRef, {
+        motoboyLocation: {
+          latitude,
+          longitude,
+          updatedAt: new Date().toISOString()
+        },
+        updatedAt: new Date().toISOString()
+      }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+    } else {
+      setOrders(prev => prev.map(order => {
+        if (order.id === orderId) {
+          return {
+            ...order,
+            motoboyLocation: {
+              latitude,
+              longitude,
+              updatedAt: new Date().toISOString()
+            },
+            updatedAt: new Date().toISOString()
+          };
+        }
+        return order;
+      }));
+    }
+  };
+
+  const handleSendOrderChatMessage = (orderId: string, sender: "admin" | "motoboy" | "client", text: string, to?: "admin" | "motoboy" | "client") => {
+    // Real-time content moderation check
+    const moderation = moderateChatMessage(text);
+    if (!moderation.isValid) {
+      playSound("error");
+      let categoryDesc = "linguagem inadequada ou termos impróprios";
+      if (moderation.category === "racista") {
+        categoryDesc = "ofensas de cunho racista ou injúria racial";
+      } else if (moderation.category === "xenofobica") {
+        categoryDesc = "comportamento xenofóbico ou preconceito geográfico";
+      } else if (moderation.category === "ofensiva") {
+        categoryDesc = "xingamentos, insultos pesados ou má conduta verbal";
+      } else if (moderation.category === "vulgar") {
+        categoryDesc = "termos vulgares ou obscenos não permitidos";
+      }
+      
+      alert(
+        `🛡️ [IA MODERATION PROTECTION] MENSAGEM BLOQUEADA!\n\n` +
+        `Detectamos: ${categoryDesc}.\n\n` +
+        `No Pizza Bar valorizamos o respeito mútuo entre clientes, motoboys e atendentes. Por favor, reescreva sua mensagem de forma cordial.`
+      );
+      return;
+    }
+
+    const newMessage = {
+      id: "msg_" + Date.now().toString() + Math.random().toString(36).substring(2, 5),
+      sender,
+      text,
+      to: to || null,
+      timestamp: new Date().toISOString()
+    };
+
+    if (isFirebaseReady) {
+      const existingOrder = orders.find(o => o.id === orderId);
+      const currentMessages = existingOrder?.chatMessages || [];
+      const orderRef = doc(db, "orders", orderId);
+      updateDoc(orderRef, {
+        chatMessages: [...currentMessages, newMessage],
+        updatedAt: new Date().toISOString()
+      }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+    } else {
+      setOrders(prev => prev.map(order => {
+        if (order.id === orderId) {
+          const currentMessages = order.chatMessages || [];
+          return {
+            ...order,
+            chatMessages: [...currentMessages, newMessage],
+            updatedAt: new Date().toISOString()
+          };
+        }
+        return order;
+      }));
+    }
+  };
+
+  const handleCancelOrder = (orderId: string) => {
+    handleUpdateOrderStatus(orderId, "cancelled");
+  };
+
+  const handleSettleOrders = (orderIds: string[]) => {
+    if (isFirebaseReady) {
+      orderIds.forEach(orderId => {
+        const orderRef = doc(db, "orders", orderId);
+        updateDoc(orderRef, {
+          motoboySettled: true,
+          motoboySettledAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+      });
+    } else {
+      setOrders(prev => prev.map(order => {
+        if (orderIds.includes(order.id)) {
+          return {
+            ...order,
+            motoboySettled: true,
+            motoboySettledAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
+        }
+        return order;
+      }));
+    }
+  };
+
+  // Client creates order
+  const handleCreateOrder = (orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed"> & { status?: OrderStatus }) => {
+    const orderNum = (orders.length + 101).toString();
+    const newId = "ord_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
+    
+    const newOrder: Order = {
+      ...orderData,
+      id: newId,
+      orderNumber: orderNum,
+      status: orderData.status || "pending",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      printed: false
+    };
+
+    if (isFirebaseReady) {
+      return setDoc(doc(db, "orders", newId), sanitizeForFirestore(newOrder))
+        .then(() => {
+          setActiveOrderId(newId);
+          if (autoPrint) {
+            setTimeout(() => {
+              playSound("print-beep");
+            }, 800);
+          }
+        })
+        .catch(err => {
+          handleFirestoreError(err, OperationType.WRITE, `orders/${newId}`);
+        });
+    } else {
+      setOrders(prev => [newOrder, ...prev]);
+      setActiveOrderId(newId);
+      if (autoPrint) {
+        setTimeout(() => {
+          playSound("print-beep");
+        }, 800);
+      }
+      return Promise.resolve();
+    }
+  };
+
+  // Client cancels their active tracking order
+  const handleCancelActiveOrder = (orderId: string) => {
+    handleUpdateOrderStatus(orderId, "cancelled");
+    setActiveOrderId(null);
+    playSound("error");
+    alert("Seu pedido foi cancelado com sucesso no sistema!");
+  };
+
+  return (
+    <div 
+      id="portal-root-layout" 
+      className={`min-h-screen flex flex-col font-sans selection:bg-red-500 selection:text-white ${
+        portalMode === "admin" || portalMode === "motoboy" ? "bg-slate-900 text-slate-100 pb-8" : "bg-slate-50 text-slate-800"
+      }`}
+    >
+      
+      {isRestrictedMotoboy ? (
+        <div id="restrito-motoboy-portal" className="max-w-md mx-auto w-full px-4 mt-6 flex-grow flex flex-col justify-center animate-fade-in">
+          <MotoboyPortal
+            orders={orders}
+            onUpdateOrderStatus={handleUpdateOrderStatus}
+            onAssignMotoboy={handleAssignMotoboy}
+            onUpdateMotoboyLocation={handleUpdateMotoboyLocation}
+            onSendOrderChatMessage={handleSendOrderChatMessage}
+            onSettleOrders={handleSettleOrders}
+            onBackToPortal={() => {}}
+            isRestricted={
+              !["true", "portal", "login", "select", "all"].includes(new URLSearchParams(window.location.search).get("motoboy") || "")
+            }
+            motoboys={motoboys}
+          />
+        </div>
+      ) : portalMode !== "client" ? (
+        <>
+          {/* GLOBAL HUB PORTAL HEADER (SWITCHER DESIGN) */}
+          <div className="bg-slate-950/80 backdrop-blur-md border-b border-slate-800 p-4 sticky top-0 z-40 animate-fade-in no-print">
+            <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              
+              <div className="flex items-center gap-4">
+                <PizzaBarLogo className="w-28 h-28 hover:scale-105 transition-all duration-300 transform select-none" />
+                <div>
+                  <h1 className="text-sm md:text-base font-black tracking-wider uppercase text-white flex items-center gap-1.5">
+                    Portal Pizza Bar Curitiba <span className="bg-red-500/10 border border-red-500/20 text-red-400 font-normal text-[10px] px-1.5 py-0.2 rounded-full font-mono">MVP FULL-STACK</span>
+                  </h1>
+                  <p className="text-[10.5px] text-slate-400 font-medium">
+                    Altere categorias, pause sabores/bordas no Admin e teste em tempo real no Site do Cliente!
+                  </p>
+                </div>
+              </div>
+
+              {/* Swith controllers */}
+              <div className="flex bg-slate-900 p-1 rounded-xl border border-slate-800 self-start md:self-auto gap-1">
+                <button
+                  onClick={() => {
+                    playSound("click");
+                    setPortalMode("admin");
+                  }}
+                  className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+                    portalMode === "admin" 
+                      ? "bg-red-600 text-white shadow-md shadow-red-600/20" 
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <Tv className="w-4 h-4" /> 💻 Painel Admin (Windows)
+                </button>
+                <button
+                  onClick={() => {
+                    playSound("click");
+                    setPortalMode("motoboy");
+                  }}
+                  className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+                    portalMode === "motoboy" 
+                      ? "bg-red-600 text-white shadow-md shadow-red-600/20" 
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <Bike className="w-4 h-4" /> 🏍️ Área do Motoboy
+                </button>
+                <button
+                  onClick={() => {
+                    playSound("click");
+                    setPortalMode("client");
+                  }}
+                  className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+                    portalMode === "client" 
+                      ? "bg-red-600 text-white shadow-md shadow-red-600/20" 
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <Smartphone className="w-4 h-4" /> 📱 Site do Cliente
+                </button>
+              </div>
+
+            </div>
+          </div>
+
+          {/* INTERACTIVE WORKSPACE SCREEN */}
+          <div className="max-w-6xl mx-auto w-full px-4 mt-6 flex-grow flex flex-col justify-center animate-fade-in">
+            {portalMode === "admin" ? (
+              <>
+                <div className="bg-slate-950 px-4 py-1.5 text-[11px] font-mono text-slate-500 flex justify-between rounded-t-2xl border-t border-x border-slate-800/60 shrink-0">
+                  <span>PIZZARIA_PORTAL_ADMIN_SYS.EXE</span>
+                  <span>127.0.0.1:3000</span>
+                </div>
+                
+                <AdminPanel
+                  categories={categories}
+                  menuItems={menuItems}
+                  borders={borders}
+                  orders={orders}
+                  coupons={coupons}
+                  neighborhoods={neighborhoods}
+                  autoPrint={autoPrint}
+                  setAutoPrint={setAutoPrint}
+                  isStoreOpen={isStoreOpen}
+                  setIsStoreOpen={setIsStoreOpen}
+                  onUpdateOrderStatus={handleUpdateOrderStatus}
+                  onCancelOrder={handleCancelOrder}
+                  onCreateOrder={handleCreateOrder}
+                  motoboys={motoboys}
+                  onAddMotoboy={handleAddMotoboy}
+                  onDeleteMotoboy={handleDeleteMotoboy}
+                  onAddCategory={handleAddCategory}
+                  onUpdateCategory={handleUpdateCategory}
+                  onDeleteCategory={handleDeleteCategory}
+                  onAddMenuItem={handleAddMenuItem}
+                  onUpdateMenuItem={handleUpdateMenuItem}
+                  onDeleteMenuItem={handleDeleteMenuItem}
+                  onAddBorder={handleAddBorder}
+                  onUpdateBorder={handleUpdateBorder}
+                  onDeleteBorder={handleDeleteBorder}
+                  onAddCoupon={handleAddCoupon}
+                  onDeleteCoupon={handleDeleteCoupon}
+                  onAddNeighborhood={handleAddNeighborhood}
+                  onDeleteNeighborhood={handleDeleteNeighborhood}
+                  onSendOrderChatMessage={handleSendOrderChatMessage}
+                  onAssignMotoboy={handleAssignMotoboy}
+                  onSettleOrders={handleSettleOrders}
+                  onUpdateMotoboyLocation={handleUpdateMotoboyLocation}
+                  fixedMotoboy={fixedMotoboy}
+                  onSetFixedMotoboy={handleSetFixedMotoboy}
+                  pdvOnly={window.location.search.includes("pdv=true")}
+                  deliveryTimeEstimate={deliveryTimeEstimate}
+                  preparationTimeEstimate={preparationTimeEstimate}
+                  onUpdateEstimates={handleUpdateEstimates}
+                  printSettings={printSettings}
+                  onUpdatePrintSettings={handleUpdatePrintSettings}
+                />
+              </>
+            ) : (
+              <MotoboyPortal
+                orders={orders}
+                onUpdateOrderStatus={handleUpdateOrderStatus}
+                onAssignMotoboy={handleAssignMotoboy}
+                onUpdateMotoboyLocation={handleUpdateMotoboyLocation}
+                onSendOrderChatMessage={handleSendOrderChatMessage}
+                onSettleOrders={handleSettleOrders}
+                onBackToPortal={() => {
+                  playSound("click");
+                  setPortalMode("admin");
+                }}
+                motoboys={motoboys}
+                printSettings={printSettings}
+              />
+            )}
+          </div>
+        </>
+      ) : (
+        /* ========================================================
+           RENDER GORGEOUS RESPONSIVE WEBSITE FOR CUSTOMERS (PIZZA BAR)
+           ======================================================== */
+        <div className="animate-fade-in flex-grow w-full">
+          <ClientApp
+            categories={categories}
+            menuItems={menuItems}
+            borders={borders}
+            coupons={coupons}
+            neighborhoods={neighborhoods}
+            activeOrderId={activeOrderId}
+            orders={orders}
+            isStoreOpen={isStoreOpen}
+            onCreateOrder={handleCreateOrder}
+            onCancelActiveOrder={handleCancelActiveOrder}
+            onClearActiveOrder={() => setActiveOrderId(null)}
+            onSendOrderChatMessage={handleSendOrderChatMessage}
+            onBackToPortal={() => {
+              playSound("click");
+              setPortalMode("admin");
+            }}
+            isClientRestricted={isClientRestricted}
+            deliveryTimeEstimate={deliveryTimeEstimate}
+            preparationTimeEstimate={preparationTimeEstimate}
+          />
+        </div>
+      )}
+
+      {/* FOOTER */}
+      <div className={`text-center py-6 text-xs font-mono space-y-1.5 ${
+        portalMode === "admin" || portalMode === "motoboy"
+          ? "text-slate-600 mt-10" 
+          : "text-slate-500 bg-slate-100 border-t border-slate-200 mt-0"
+      }`}>
+        <p>© 2026 Pizza Bar Curitiba - Site de Pedidos Online Integrado</p>
+        
+        {/* Connection Diagnostics Bar */}
+        <div className="flex flex-col items-center justify-center gap-1 my-2 text-[10px]">
+          {isFirebaseReady ? (
+            <div className="flex flex-col items-center gap-1 bg-slate-900/5 dark:bg-slate-100/5 px-3 py-1.5 rounded-lg max-w-lg mx-auto border border-dashed border-slate-200">
+              <div className="flex items-center gap-1.5 text-emerald-600 font-extrabold uppercase tracking-wide">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
+                Conectado ao Firebase
+              </div>
+              {lastFirebaseError ? (
+                <div className="text-[9.5px] text-red-500 font-bold bg-white p-1 rounded border border-red-200 mt-1 max-w-md break-all leading-snug">
+                  ⚠️ Alerta de Conexão: {lastFirebaseError}
+                </div>
+              ) : (
+                <p className="text-[9px] text-slate-500">Banco de dados ativo, sincronização de pedidos em tempo real operacional.</p>
+              )}
+            </div>
+          ) : (
+            <div className="bg-red-50 text-red-700 px-3 py-2 rounded-lg max-w-md mx-auto border border-red-200 space-y-1">
+              <div className="flex items-center gap-1.5 font-black uppercase text-xs text-red-800">
+                <span className="w-2.5 h-2.5 rounded-full bg-red-600 inline-block"></span>
+                Banco de Dados Offline
+              </div>
+              <p className="text-[9.5px] leading-normal font-sans">
+                Seus pedidos não estão sincronizando com o servidor e estão operando de forma offline. 
+                {lastFirebaseError && <span className="block font-bold text-red-950 mt-1">Detalhes do erro: {lastFirebaseError}</span>}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <p className="text-[10px] opacity-75">Estado local persistido em cache: {categories.length} categorias de pizza</p>
+        {portalMode === "client" && !isClientRestricted && (
+          <div className="flex flex-wrap justify-center gap-3.5 mt-2">
+            <button 
+              onClick={() => {
+                playSound("click");
+                setPortalMode("admin");
+              }}
+              className="text-red-600 hover:underline font-black text-[10.5px] cursor-pointer"
+            >
+              🔑 Cozinha & Administrador
+            </button>
+            <span className="text-slate-300">|</span>
+            <a 
+              href={`${window.location.origin}${window.location.pathname}?motoboy=portal`}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => {
+                playSound("click");
+              }}
+              className="text-green-600 hover:underline font-black text-[10.5px] cursor-pointer inline-flex items-center gap-1"
+            >
+              🏍️ Área do Motoboy (Página Própria & Isolada)
+            </a>
+          </div>
+        )}
+      </div>
+
+    </div>
+  );
+}

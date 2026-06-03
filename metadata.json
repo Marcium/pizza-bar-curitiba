@@ -1,0 +1,10 @@
+{
+  "name": "Remix: iFood Pizzaria",
+  "description": "Sistema de cardápio e delivery de pizza com painel administrativo Windows Desktop, categorias dinâmicas, pausa rápida de sabores e bordas, e montador de pizzas de 30 cm (até 2 sabores) e 40 cm (até 3 sabores).",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

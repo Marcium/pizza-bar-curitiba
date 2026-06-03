@@ -1,0 +1,5828 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useMemo, useEffect } from "react";
+import { 
+  Pizza, 
+  Bike,
+  Settings, 
+  Trash2, 
+  Plus, 
+  Check, 
+  X, 
+  Printer, 
+  Volume2, 
+  Database, 
+  Clock, 
+  Tag, 
+  MapPin, 
+  Layers, 
+  Sliders, 
+  Edit, 
+  AlertCircle,
+  TrendingUp,
+  HeartOff,
+  Lock,
+  RefreshCw,
+  ShoppingBag,
+  MessageSquare,
+  Navigation,
+  User,
+  Store,
+  Camera
+} from "lucide-react";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus } from "../types";
+import { playSound } from "../sound";
+import PizzaBarLogo from "./PizzaBarLogo";
+
+interface AdminPanelProps {
+  categories: Category[];
+  menuItems: MenuItem[];
+  borders: Border[];
+  orders: Order[];
+  coupons: Coupon[];
+  neighborhoods: NeighborhoodFee[];
+  autoPrint: boolean;
+  setAutoPrint: (val: boolean) => void;
+  isStoreOpen: boolean;
+  setIsStoreOpen: (open: boolean) => void;
+  onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  onCancelOrder: (orderId: string) => void;
+  // Motoboys custom lists and links callbacks
+  motoboys: string[];
+  onAddMotoboy: (name: string) => void;
+  onDeleteMotoboy: (name: string) => void;
+  // Category callbacks
+  onAddCategory: (category: Omit<Category, "id">) => void;
+  onUpdateCategory: (id: string, category: Category) => void;
+  onDeleteCategory: (id: string) => void;
+  // Menu item callbacks
+  onAddMenuItem: (item: Omit<MenuItem, "id">) => void;
+  onUpdateMenuItem: (id: string, item: MenuItem) => void;
+  onDeleteMenuItem: (id: string) => void;
+  // Border callbacks
+  onAddBorder: (border: Omit<Border, "id">) => void;
+  onUpdateBorder: (id: string, border: Border) => void;
+  onDeleteBorder: (id: string) => void;
+  // Coupon callbacks
+  onAddCoupon: (coupon: Coupon) => void;
+  onDeleteCoupon: (code: string) => void;
+  // Neighborhood callbacks
+  onAddNeighborhood: (fee: NeighborhoodFee) => void;
+  onDeleteNeighborhood: (name: string) => void;
+  onSendOrderChatMessage?: (orderId: string, sender: "admin" | "motoboy" | "client", text: string, to?: "admin" | "motoboy" | "client") => void;
+  onAssignMotoboy?: (orderId: string, motoboyName: string | undefined) => void;
+  onSettleOrders?: (orderIds: string[]) => void;
+  onUpdateMotoboyLocation?: (orderId: string, latitude: number, longitude: number) => void;
+  fixedMotoboy?: string | null;
+  onSetFixedMotoboy?: (name: string | null) => void;
+  onCreateOrder?: (orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">) => Promise<void> | void;
+  pdvOnly?: boolean;
+  deliveryTimeEstimate?: string;
+  preparationTimeEstimate?: string;
+  onUpdateEstimates?: (delivery: string, preparation: string) => void;
+  printSettings?: any;
+  onUpdatePrintSettings?: (settings: any) => void;
+}
+
+export default function AdminPanel({
+  categories,
+  menuItems,
+  borders,
+  orders,
+  coupons,
+  neighborhoods,
+  autoPrint,
+  setAutoPrint,
+  isStoreOpen,
+  setIsStoreOpen,
+  onUpdateOrderStatus,
+  onCancelOrder,
+  motoboys,
+  onAddMotoboy,
+  onDeleteMotoboy,
+  onAddCategory,
+  onUpdateCategory,
+  onDeleteCategory,
+  onAddMenuItem,
+  onUpdateMenuItem,
+  onDeleteMenuItem,
+  onAddBorder,
+  onUpdateBorder,
+  onDeleteBorder,
+  onAddCoupon,
+  onDeleteCoupon,
+  onAddNeighborhood,
+  onDeleteNeighborhood,
+  onSendOrderChatMessage,
+  onAssignMotoboy,
+  onSettleOrders,
+  onUpdateMotoboyLocation,
+  fixedMotoboy,
+  onSetFixedMotoboy,
+  onCreateOrder,
+  pdvOnly = false,
+  deliveryTimeEstimate = "35-50 min",
+  preparationTimeEstimate = "20 a 30 minutos",
+  onUpdateEstimates,
+  printSettings = {
+    paperWidth: 76,
+    titleFontSize: 20,
+    headerFontSize: 17,
+    itemFontSize: 14,
+    subtotalFontSize: 13.5,
+    showStoreHeader: true,
+    storeName: "PIZZA BAR CURITIBA",
+    storeAddress: "Trajano Reis, 289 • Curitiba",
+    showLogo: true,
+    showItemFlavorsConcat: true,
+    showItemObservations: true,
+    showItemBorders: true,
+    showAddressDetails: true,
+    showPaymentStatusBadge: true,
+    showMotoboySignature: true,
+    footerMessage: "Recibo de concordância do entregador. Obrigado!"
+  },
+  onUpdatePrintSettings = () => {},
+}: AdminPanelProps) {
+  
+  // Active Management Tab: "pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao"
+  const [activeTab, setActiveTab] = useState<"pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao">(() => {
+    return pdvOnly ? "vendas_presenciais" : "pedidos";
+  });
+  
+  // Active Pedidos Subtab: "esteira" | "historico" | "motoboys_fluxo"
+  const [pedidosSubTab, setPedidosSubTab] = useState<"esteira" | "historico" | "motoboys_fluxo">("esteira");
+  const [selectedFluxoMotoboy, setSelectedFluxoMotoboy] = useState<string>("all");
+  const [fluxoMotoboyQuickName, setFluxoMotoboyQuickName] = useState<string>("");
+  
+  // Active Cardapio Subtab: "categorias" | "sabores" | "bordas"
+  const [cardapioSubtab, setCardapioSubtab] = useState<"categorias" | "sabores" | "bordas">("sabores");
+
+  // Thermal Printer preview selection state
+  const [selectedReceiptOrder, setSelectedReceiptOrder] = useState<Order | null>(null);
+  const [receiptPrintType, setReceiptPrintType] = useState<"standard" | "both">("standard");
+  const [directPrintMarkup, setDirectPrintMarkup] = useState<any | null>(null);
+  const [settlingMotoboy, setSettlingMotoboy] = useState<string | null>(null);
+
+  const triggerDirectPrint = (orderInfo: any) => {
+    playSound("print-beep");
+    setDirectPrintMarkup(orderInfo);
+
+    // Keep the receipt structure in the DOM for at least 10 seconds to guarantee
+    // the spooler of thermal printers captures the exact printable markup.
+    setTimeout(() => {
+      window.print();
+    }, 650);
+
+    setTimeout(() => {
+      setDirectPrintMarkup(null);
+    }, 10000); // 10-second safety window
+  };
+  // Keep track of auto-printed order to prevent repetitive window.print loops
+  const [lastAutoPrintedOrderId, setLastAutoPrintedOrderId] = useState<string | null>(null);
+
+  // Smart Time Assistant states
+  const [smartWeather, setSmartWeather] = useState<"sun" | "rainy">("sun");
+  const [smartTraffic, setSmartTraffic] = useState<"normal" | "moderate" | "heavy">("normal");
+  const [isSmartTimeOpen, setIsSmartTimeOpen] = useState(false);
+
+  // Helper to calculate smart suggestions
+  const getSmartSuggestedTime = () => {
+    const activeKitchenOrders = orders.filter(o => o.status === "pending" || o.status === "preparing").length;
+    let prepMin = 20;
+    let prepMax = 30;
+    if (activeKitchenOrders > 0) {
+      prepMin += activeKitchenOrders * 3;
+      prepMax += activeKitchenOrders * 5;
+    } else {
+      prepMin = 15;
+      prepMax = 20;
+    }
+    if (smartWeather === "rainy") {
+      prepMin += 5;
+      prepMax += 5;
+    }
+
+    let delMin = 35;
+    let delMax = 50;
+    const activeDeliveryOrders = orders.filter(o => o.status === "delivery").length;
+    delMin += activeDeliveryOrders * 5;
+    delMax += activeDeliveryOrders * 8;
+
+    if (smartWeather === "rainy") {
+      delMin += 15;
+      delMax += 20;
+    }
+
+    if (smartTraffic === "heavy") {
+      delMin += 10;
+      delMax += 15;
+    } else if (smartTraffic === "moderate") {
+      delMin += 5;
+      delMax += 8;
+    }
+
+    return {
+      delivery: `${delMin}-${delMax} min`,
+      preparation: `${prepMin} a ${prepMax} minutos`,
+      activeKitchenOrders,
+      activeDeliveryOrders
+    };
+  };
+
+  const smartSuggestion = getSmartSuggestedTime();
+
+  // Helper functions for parsing and formatting range values for sliders
+  const getDeliveryMinutes = (str: string): number => {
+    const match = str.match(/(\d+)/);
+    return match ? parseInt(match[1], 10) : 35;
+  };
+
+  const getPrepMinutes = (str: string): number => {
+    const match = str.match(/(\d+)/);
+    return match ? parseInt(match[1], 10) : 20;
+  };
+
+  const handleDeliverySliderChange = (newVal: number) => {
+    const formatted = `${newVal}-${newVal + 15} min`;
+    if (onUpdateEstimates) {
+      onUpdateEstimates(formatted, preparationTimeEstimate);
+    }
+  };
+
+  const handlePrepSliderChange = (newVal: number) => {
+    const formatted = `${newVal} a ${newVal + 10} minutos`;
+    if (onUpdateEstimates) {
+      onUpdateEstimates(deliveryTimeEstimate, formatted);
+    }
+  };
+
+  // Quick form state additions
+  // Categories Form
+  const [simulatedOrderType, setSimulatedOrderType] = useState<"entrega" | "estufa">("entrega");
+  const [newCatName, setNewCatName] = useState("");
+  const [newCatType, setNewCatType] = useState<"pizza" | "bebida" | "outros">("pizza");
+
+  // Menu Item Form
+  const [newItemName, setNewItemName] = useState("");
+  const [newItemDescription, setNewItemDescription] = useState("");
+  const [newItemPrice, setNewItemPrice] = useState("");
+  const [newItemCategoryId, setNewItemCategoryId] = useState("");
+  const [newItemImage, setNewItemImage] = useState("");
+  const [editingMenuItemId, setEditingMenuItemId] = useState<string | null>(null);
+
+  // Filters for Catalog (Sabores / Produtos) list
+  const [cardapioSearch, setCardapioSearch] = useState("");
+  const [cardapioFilter, setCardapioFilter] = useState<"all" | "pizza" | "refri" | "suco" | "cerveja">("all");
+
+  // New catalog item fields
+  const [newItemFlavorType, setNewItemFlavorType] = useState<"tradicional" | "promocional" | "especial" | "">("");
+  const [newItemDeliveryPrice, setNewItemDeliveryPrice] = useState("");
+  const [newItemDeliveryPrice30cm, setNewItemDeliveryPrice30cm] = useState("");
+
+  // Helper to calculate exact presencial/POS category-based pizza prices
+  const calculatePresencialPizzaPrice = (flavorNames: string[], size: "30cm" | "40cm") => {
+    if (flavorNames.length === 0) return 0;
+    const selectedFlavorItems = menuItems.filter(mi => flavorNames.includes(mi.name));
+    
+    const flavorPrices = selectedFlavorItems.map(mi => {
+      const type = mi.flavorType || "tradicional";
+      if (size === "30cm") {
+        if (mi.price30cm !== undefined && mi.price30cm > 0) return mi.price30cm;
+        if (type === "promocional") return 39.90;
+        if (type === "tradicional") return 44.90;
+        if (type === "especial") return 56.90;
+      } else { // 40cm
+        if (mi.price !== undefined && mi.price > 0) return mi.price;
+        if (type === "promocional") return 44.90;
+        if (type === "tradicional") return 49.90; 
+        if (type === "especial") return 69.90;
+      }
+      // Out of bounds config fallback
+      return mi.price * (size === "30cm" ? 0.8 : 1.0);
+    });
+    
+    return flavorPrices.length > 0 ? Math.max(...flavorPrices, 0) : 0;
+  };
+
+  // Helper to calculate real-time flavor/product popularity rankings based on non-cancelled orders
+  const getMenuItemRankings = () => {
+    const counts: Record<string, number> = {};
+    
+    // Initialize all items with count 0 so everything has a score
+    menuItems.forEach(item => {
+      counts[item.id] = 0;
+    });
+
+    // Populate counts
+    orders.forEach(order => {
+      if (order.status === "cancelled") return;
+      if (!order.items) return;
+      order.items.forEach(item => {
+        const q = item.quantity || 1;
+        if (item.type === "simple" && item.menuItem) {
+          counts[item.menuItem.id] = (counts[item.menuItem.id] || 0) + q;
+        } else if (item.type === "pizza_multi" && item.flavors) {
+          item.flavors.forEach(flv => {
+            counts[flv.id] = (counts[flv.id] || 0) + q;
+          });
+        }
+      });
+    });
+
+    // Sort IDs by count descending
+    const sortedIds = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+
+    // Build position dictionary
+    const rankings: Record<string, number> = {};
+    let currentRank = 1;
+    for (let i = 0; i < sortedIds.length; i++) {
+      const id = sortedIds[i];
+      if (i > 0 && counts[sortedIds[i]] < counts[sortedIds[i - 1]]) {
+        currentRank = i + 1;
+      }
+      rankings[id] = currentRank;
+    }
+
+    return { rankings, counts };
+  };
+
+  // Chat tracking states inside AdminPanel
+  const [openChatOrderId, setOpenChatOrderId] = useState<string | null>(null);
+  const [adminTypedMessage, setAdminTypedMessage] = useState("");
+  const [adminChatRecipient, setAdminChatRecipient] = useState<"motoboy" | "client">("motoboy");
+  const [showGlobalBilling, setShowGlobalBilling] = useState(false);
+
+  // Local states for on-site order creation (Balcão, Mesa, Estufa POS UI)
+  const [presencialType, setPresencialType] = useState<"mesa" | "retirada" | "estufa">("retirada");
+  const [presencialClientName, setPresencialClientName] = useState("");
+
+  // Get autocomplete client names for Balcão
+  const getMostUsedBalcaoClients = () => {
+    const names = orders
+      .filter(o => o.orderType === "mesa" || o.orderType === "retirada")
+      .map(o => o.address?.clientName || (o as any).clientName)
+      .filter((n): n is string => typeof n === "string" && n.trim().length > 0 && n.toUpperCase() !== "REPOSIÇÃO DE ESTUFA");
+
+    const freq: Record<string, number> = {};
+    names.forEach(n => {
+      const clean = n.trim().toUpperCase();
+      freq[clean] = (freq[clean] || 0) + 1;
+    });
+
+    return Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 15);
+  };
+
+  const [presencialTableNumber, setPresencialTableNumber] = useState("");
+  const [balcaoOption, setBalcaoOption] = useState<"VIAGEM" | "MESA">("VIAGEM");
+  const [presencialPaymentStatus, setPresencialPaymentStatus] = useState<"pago" | "pendente">("pendente");
+  const [presencialPaymentMethod, setPresencialPaymentMethod] = useState<"dinheiro" | "cartao_credito" | "cartao_debito" | "pix">("pix");
+  
+  const [liveDateTime, setLiveDateTime] = useState<Date>(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setLiveDateTime(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  
+  // Custom pizza states
+  const [pizzaBuilderSize, setPizzaBuilderSize] = useState<"30cm" | "40cm">("40cm");
+  const [pizzaBuilderFlavors, setPizzaBuilderFlavors] = useState<string[]>([]); // names of selected pizza menuitems
+  const [pizzaBuilderBorder, setPizzaBuilderBorder] = useState<string>("Sem Borda Recheada");
+  const [pizzaBuilderObs, setPizzaBuilderObs] = useState("");
+  
+  // Other single menu item states
+  const [nonPizzaSelectedId, setNonPizzaSelectedId] = useState("");
+  const [nonPizzaQuantity, setNonPizzaQuantity] = useState<number>(1);
+  
+  // Estufa specific state
+  const [estufaFlavorsList, setEstufaFlavorsList] = useState<string[]>([
+    "CALABRESA", "FRANGO", "BACON", "LOMBO", "ESPECIAL", "PORTUGUESA", "BOLONHESA", "BROCOLIS", "4 QUEIJOS", "MUSSARELA", "MARGUERITA", "PALMITO/MILHO", "ALHO", "DOCE"
+  ]);
+  const [customEstufaFlavor, setCustomEstufaFlavor] = useState("");
+  const [selectedEstufaFlavor, setSelectedEstufaFlavor] = useState<string>("CALABRESA");
+  const [selectedEstufaFlavors, setSelectedEstufaFlavors] = useState<string[]>([]);
+  const [lastEstufaSentTime, setLastEstufaSentTime] = useState<string | null>(null);
+  const [estufaSlicePrice, setEstufaSlicePrice] = useState<string>("9.00");
+  const [estufaQuantity, setEstufaQuantity] = useState<number>(1);
+  const [estufaObs, setEstufaObs] = useState("");
+
+  // Presencial cart structure
+  const [presencialCart, setPresencialCart] = useState<any[]>([]);
+
+  const [prevMsgCount, setPrevMsgCount] = useState<number>(() => {
+    return orders.flatMap(o => o.chatMessages || []).length;
+  });
+
+  useEffect(() => {
+    const currentMsgCount = orders.flatMap(o => o.chatMessages || []).length;
+    if (currentMsgCount > prevMsgCount) {
+      const allMessages = orders
+        .flatMap(o => (o.chatMessages || []))
+        .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+      
+      if (allMessages.length > 0) {
+        const latestMsg = allMessages[allMessages.length - 1];
+        if (latestMsg.sender !== "admin") {
+          playSound("message-beep");
+        }
+      }
+    }
+    setPrevMsgCount(currentMsgCount);
+  }, [orders, prevMsgCount]);
+
+  // Watch for new incoming pending orders and automatically print them if autoPrint is active
+  useEffect(() => {
+    if (autoPrint) {
+      const pendingOrders = orders.filter(o => o.status === "pending");
+      if (pendingOrders.length > 0) {
+        // Find the newest pending order in the array
+        const sortedPending = [...pendingOrders].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        const newestPending = sortedPending[0];
+        
+        // Check if the order was created within the last 120 seconds (2 minutes) to prevent historical prints on reload
+        const nowTime = Date.now();
+        const createdAtTime = new Date(newestPending.createdAt).getTime();
+        
+        if (newestPending && newestPending.id !== lastAutoPrintedOrderId && (nowTime - createdAtTime < 120000)) {
+          setLastAutoPrintedOrderId(newestPending.id);
+          // Set selection so that its receipt markup is populated in '#receipt-print-root'
+          setSelectedReceiptOrder(newestPending);
+          playSound("print-beep");
+          // Trigger the system print dialogue
+          setTimeout(() => {
+            window.print();
+          }, 600);
+        }
+      }
+    }
+  }, [orders, autoPrint, lastAutoPrintedOrderId]);
+
+  // Border Form
+  const [newBorderName, setNewBorderName] = useState("");
+  const [newBorderPrice, setNewBorderPrice] = useState("");
+
+  // Coupon Form
+  const [newCouponCode, setNewCouponCode] = useState("");
+  const [newCouponType, setNewCouponType] = useState<"percentage" | "fixed" | "free_delivery">("percentage");
+  const [newCouponValue, setNewCouponValue] = useState("");
+  const [newCouponMinVal, setNewCouponMinVal] = useState("");
+  const [newCouponDesc, setNewCouponDesc] = useState("");
+
+  // Neighborhood Form
+  const [newNeighName, setNewNeighName] = useState("");
+  const [newNeighFee, setNewNeighFee] = useState("");
+
+  // System statistics
+  const dashboardStats = useMemo(() => {
+    const completedOrders = orders.filter(o => o.status === "completed");
+    const totalEarnings = completedOrders.reduce((sum, o) => sum + o.total, 0);
+    const pendingCount = orders.filter(o => o.status === "pending").length;
+    const itemsCount = menuItems.length;
+    const activeCuponCount = coupons.filter(c => c.isActive).length;
+    
+    return {
+      totalEarnings,
+      pendingCount,
+      itemsCount,
+      activeCuponCount,
+      completedCount: completedOrders.length
+    };
+  }, [orders, menuItems, coupons]);
+
+  // Dynamic grouping for receipts lists
+  const ordersByStatus = useMemo(() => {
+    return {
+      pending: orders.filter(o => o.status === "pending"),
+      preparing: orders.filter(o => o.status === "preparing"),
+      delivery: orders.filter(o => o.status === "delivery"),
+      finished: orders.filter(o => o.status === "completed" || o.status === "cancelled")
+    };
+  }, [orders]);
+
+  const ordersCompletedToday = useMemo(() => {
+    const todayStr = new Date().toISOString().substring(0, 10);
+    return orders.filter(o => 
+      (o.status === "completed" || o.status === "cancelled") && 
+      o.createdAt.substring(0, 10) === todayStr
+    ).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [orders]);
+
+  const ordersCompletedOlder = useMemo(() => {
+    const todayStr = new Date().toISOString().substring(0, 10);
+    return orders.filter(o => 
+      (o.status === "completed" || o.status === "cancelled") && 
+      o.createdAt.substring(0, 10) !== todayStr
+    ).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [orders]);
+
+  // Trigger simulated printer receipt sound
+  const handlePrintReceipt = (order: Order) => {
+    playSound("print-beep");
+    setSelectedReceiptOrder(order);
+  };
+
+  // Trigger physical standard system printing
+  const handlePhysicalPrint = (order: Order, printType: "standard" | "both" = "standard") => {
+    setReceiptPrintType(printType);
+    setSelectedReceiptOrder(order);
+    playSound("print-beep");
+    setTimeout(() => {
+      window.print();
+    }, 450);
+  };
+
+  // Check if an item is a pizza (used for unified printing)
+  const isItemPizza = (it: any) => {
+    if (!it) return false;
+    if (it.type === "pizza_multi") return true;
+    if (it.type === "simple") {
+      const menuItem = it.menuItem;
+      if (!menuItem) return false;
+      const cat = categories.find(c => c.id === menuItem.categoryId);
+      if (cat) {
+        const catType = (cat.type || "").toLowerCase();
+        const catName = (cat.name || "").toLowerCase();
+        if (catType === "pizza" || catName.includes("pizza") || catName.includes("salgada") || catName.includes("doce")) return true;
+      }
+      if (menuItem.name?.toLowerCase().includes("pizza")) return true;
+    }
+    // Fallback for strings
+    if (typeof it === "string") {
+      return it.toLowerCase().includes("pizza");
+    }
+    return false;
+  };
+  const renderUniversalComandaMarkup = (orderInfo: {
+    orderNumber: string | number;
+    createdAt: Date | string | number;
+    clientName?: string;
+    orderType?: string;
+    items: any[];
+    observations?: string;
+    isEstufa?: boolean;
+    tableNumber?: string;
+    total?: number;
+    paymentMethod?: string;
+    changeValue?: number;
+    address?: {
+      street?: string;
+      number?: string;
+      neighborhood?: string;
+      reference?: string;
+      phone?: string;
+      clientName?: string;
+    };
+  }, isKitchenCopy: boolean = false) => {
+    const { 
+      orderNumber, 
+      createdAt, 
+      clientName, 
+      orderType, 
+      items, 
+      observations, 
+      isEstufa, 
+      tableNumber,
+      total,
+      paymentMethod,
+      changeValue,
+      address
+    } = orderInfo;
+
+    // Filter items to calculate quantity of anything NOT pizza (such as drinks, beers, sides etc.)
+    const nonPizzaQty = items.reduce((sum: number, it: any) => {
+      if (isItemPizza(it)) return sum;
+      return sum + (it.quantity || 1);
+    }, 0);
+
+    const formattedDate = new Date(createdAt).toLocaleString("pt-BR", {
+      dateStyle: "short",
+      timeStyle: "short"
+    });
+
+    const isActualEstufa = isEstufa || orderType === "estufa";
+    
+    // Explicit requested titles:
+    const headerTitle = isActualEstufa 
+      ? "ESTUFA" 
+      : orderType === "mesa" 
+        ? "MESA" 
+        : (orderType === "retirada" ? "VIAGEM" : "DELIVERY");
+
+    const displayClientName = clientName || address?.clientName || "";
+    const displayTableNumber = tableNumber || address?.number || "";
+
+    return (
+      <div className="relative text-black bg-white p-6 font-mono text-center select-text w-full">
+        {/* Universal Large Circular Qty Badge for anything NOT pizza */}
+        {nonPizzaQty > 0 && !isKitchenCopy && (
+          <div 
+            className="absolute top-2 right-4 w-14 h-14 rounded-full border-4 border-black text-black bg-white flex flex-col items-center justify-center font-sans z-10 select-none shadow-md"
+            style={{
+              fontWeight: 950,
+              fontSize: "20px",
+              lineHeight: "1.0",
+              borderWidth: "4px"
+            }}
+            title="Quantidade de não-pizzas"
+          >
+            <span className="text-[8px] font-black tracking-wider text-zinc-500 uppercase leading-none mb-0.5">ITENS</span>
+            <span className="leading-none">{nonPizzaQty}</span>
+          </div>
+        )}
+
+        {/* 1. Logo & Store Header (Not in kitchen copy to preserve paper and focus on production) */}
+        {!isKitchenCopy && printSettings.showStoreHeader && (
+          <div className="text-center mb-3 pb-2 border-b border-black border-dashed">
+            {printSettings.showLogo && (
+              <img 
+                src="/src/assets/images/pizzabar_logo.webp" 
+                alt="Logo" 
+                className="w-10 h-10 mx-auto mb-1 rounded-full object-contain shadow-sm" 
+                referrerPolicy="no-referrer"
+              />
+            )}
+            <p className="font-mono font-black uppercase text-center" style={{ fontSize: `${printSettings.titleFontSize || 20}px` }}>
+              {printSettings.storeName || "PIZZA BAR"}
+            </p>
+            {printSettings.storeAddress && (
+              <p className="font-mono text-center text-zinc-600 tracking-tight" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 3}px` }}>
+                {printSettings.storeAddress}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Top Type Indicator with SAME high prominence / size (48px) */}
+        {(headerTitle || isKitchenCopy) && (
+          <div className="text-center">
+            <p 
+              className="text-center font-black uppercase tracking-widest my-0 py-1 inline-block mx-auto"
+              style={{
+                fontSize: isActualEstufa ? "54px" : "44px",
+                fontWeight: 999,
+                lineHeight: "1.0",
+                backgroundColor: (isActualEstufa || isKitchenCopy) ? "black" : "transparent",
+                color: (isActualEstufa || isKitchenCopy) ? "white" : "black",
+                padding: (isActualEstufa || isKitchenCopy) ? "6px 12px" : "0px",
+                border: "4px solid black",
+                borderRadius: "4px",
+                marginBottom: "8px"
+              }}
+            >
+              {isKitchenCopy ? (orderType?.toUpperCase() === "MESA" ? "MESA" : orderType?.toUpperCase() === "RETIRADA" ? "VIAGEM" : "DELIVERY") : (isActualEstufa ? "🔥 ESTUFA 🔥" : headerTitle)}
+            </p>
+          </div>
+        )}
+
+        {/* Small Date & Time Directly Beneath */}
+        <p className="text-center font-bold mt-2 mb-2 font-mono" style={{ fontSize: `${printSettings.itemFontSize || 14}px` }}>
+          {formattedDate}
+        </p>
+
+        {/* Order Number & Client/Location Header */}
+        <div className="text-center border-t-2 border-b-2 border-black border-dashed py-2.5 space-y-1.5 my-2 leading-tight">
+          {orderNumber !== "BALCÃO" && (
+            <p className="font-black uppercase tracking-wider" style={{ fontSize: `${(printSettings.titleFontSize || 20) + 2}px` }}>Nº: {orderNumber}</p>
+          )}
+          {displayClientName && displayClientName.toUpperCase() !== "REPOSIÇÃO DE ESTUFA" && !isKitchenCopy && (
+            <p className="font-extrabold uppercase" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
+              CLIENTE: {displayClientName}
+            </p>
+          )}
+          {orderType === "mesa" && displayTableNumber && (
+            <p className="font-black uppercase bg-black text-white px-3 py-1.5 inline-block mx-auto mt-1 rounded" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
+              MESA: {displayTableNumber}
+            </p>
+          )}
+          {orderType === "retirada" && !isKitchenCopy && (
+            <p className="font-black uppercase border-2 border-black px-2 py-0.5 inline-block mx-auto mt-1 rounded bg-zinc-50" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
+              🛍️ RETIRADA
+            </p>
+          )}
+        </div>
+
+        {/* Items representation with focused layout */}
+        <div className="space-y-4 my-3 text-center">
+          {items.length === 0 ? (
+            <p className="text-zinc-400 text-sm italic py-4">Nenhum item selecionado</p>
+          ) : (
+            items.map((it, idx) => {
+              const checkPizza = isItemPizza(it);
+
+              if (!checkPizza) {
+                // Non-pizza item representation
+                const name = it.type === "simple" ? (it.menuItem?.name || "Bebida/Extra") : "Item Extra";
+                
+                // If it's cooking copy, build a thick bold border-filled block
+                if (isKitchenCopy) {
+                  return (
+                    <div key={idx} className="border-4 border-black p-3.5 my-3 bg-white text-black rounded-lg text-center flex flex-col items-center justify-center space-y-1">
+                      <div className="w-12 h-12 rounded-full border-4 border-black bg-black text-white flex items-center justify-center font-bold text-lg font-sans">
+                        {it.quantity}X
+                      </div>
+                      <p className="font-extrabold uppercase text-black leading-tight" style={{ fontSize: `${printSettings.titleFontSize || 20}px` }}>
+                        {name}
+                      </p>
+                      {it.observations && (
+                        <p className="italic font-black text-black bg-zinc-100 p-0.5 inline-block border border-black" style={{ fontSize: `${printSettings.itemFontSize || 14}px` }}>
+                          OBS: {it.observations.toUpperCase()}
+                        </p>
+                      )}
+                    </div>
+                  );
+                } else {
+                  return (
+                    <div key={idx} className="text-center py-2 border-b border-zinc-150 last:border-0">
+                      <p className="font-extrabold uppercase text-zinc-900" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
+                        • {it.quantity}x {name}
+                      </p>
+                      {it.observations && (
+                        <p className="italic font-black text-zinc-805 bg-zinc-100 p-0.5 inline-block rounded border border-zinc-300" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 1}px` }}>
+                          OBS: {it.observations.toUpperCase()}
+                        </p>
+                      )}
+                    </div>
+                  );
+                }
+              }
+
+              // Pizza representation (Big prominent circular size badge)
+              const flavorsArr = it.flavors || (it.menuItem ? [it.menuItem] : []);
+              const numFlavors = flavorsArr.length;
+
+              const is30 = it.size?.includes("30") || it.size === "30cm";
+              const is40 = it.size?.includes("40") || it.size === "40cm" || !is30; // default 40 highlighted as requested
+
+              return (
+                <div key={idx} className="space-y-2 py-2 border-b border-dashed border-zinc-350 last:border-0 text-center">
+                  {!isActualEstufa && (
+                    <div className="flex flex-col items-center justify-center my-3 mx-auto">
+                      {isKitchenCopy && is40 ? (
+                        // Solid black circle with white text for 40
+                        <div 
+                          className="rounded-full flex items-center justify-center font-mono font-black text-center select-none"
+                          style={{
+                            width: "82px",
+                            height: "82px",
+                            fontSize: "28px",
+                            backgroundColor: "black",
+                            color: "white",
+                            border: "6px solid black"
+                          }}
+                        >
+                          40
+                        </div>
+                      ) : (
+                        // Regular border circle
+                        <div 
+                          className="rounded-full flex items-center justify-center font-mono select-none"
+                          style={{
+                            width: "82px",
+                            height: "82px",
+                            fontSize: "24px",
+                            fontWeight: 999,
+                            borderStyle: "solid",
+                            borderWidth: "6px",
+                            borderColor: "black",
+                            color: "black",
+                            backgroundColor: "transparent"
+                          }}
+                        >
+                          {it.size === "30cm" ? "30cm" : "40cm"}
+                        </div>
+                      )}
+                      
+                      {it.quantity > 1 && (
+                        <span className="mt-1 font-mono font-black text-black" style={{ fontSize: `${printSettings.itemFontSize || 14}px` }}>
+                          QTD: {it.quantity}X
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Flavors listed individually, NOT on the same line, with front fractional indicators */}
+                  <div className="space-y-1.5 my-1.5">
+                    {flavorsArr.map((fl: any, fIdx: number) => {
+                      const fraction = isActualEstufa ? "" : (numFlavors <= 1 ? "1/1 " : `1/${numFlavors} `);
+                      return (
+                        <p 
+                          key={fIdx} 
+                          className="font-black uppercase tracking-wide leading-tight text-center text-zinc-950"
+                          style={{ fontSize: `${(printSettings.titleFontSize || 20) + 2}px`, fontWeight: 950 }}
+                        >
+                          {fraction}{fl.name?.toUpperCase() || fl}
+                        </p>
+                      );
+                    })}
+                  </div>
+
+                  {/* Borda highlighted */}
+                  {it.selectedBorder && it.selectedBorder !== "Sem Borda Recheada" && it.selectedBorder !== "Sem Borda" ? (
+                    <p className="font-black uppercase text-center text-zinc-900 border-2 border-black inline-block px-2 py-0.5 mt-1 bg-zinc-50 rounded" style={{ fontSize: `${printSettings.itemFontSize || 14}px` }}>
+                      + BORDA: {it.selectedBorder.toUpperCase()}
+                    </p>
+                  ) : (
+                    isKitchenCopy && (
+                      <p className="font-bold text-zinc-500 uppercase text-center" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 2}px` }}>
+                        SEM BORDA
+                      </p>
+                    )
+                  )}
+
+                  {/* Observations */}
+                  {it.observations && (
+                    <div className="border-2 border-black p-1.5 uppercase tracking-tight font-black mx-auto max-w-[310px] bg-zinc-50 leading-tight" style={{ fontSize: `${(printSettings.itemFontSize || 14) + 0.5}px` }}>
+                      OBS: {it.observations.toUpperCase()}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* General observations */}
+        {observations && (
+          <div className="border-2 border-black p-2 text-center mt-3 font-black uppercase mx-auto max-w-[310px] bg-zinc-50 leading-tight" style={{ fontSize: `${(printSettings.itemFontSize || 14) + 0.5}px` }}>
+            ⚠️ OBSERVAÇÃO GERAL:<br />
+            {observations.toUpperCase()}
+          </div>
+        )}
+
+        {/* DELIVERY ADDRESS (ONLY if not kitchen copy and orderType is delivery) */}
+        {orderType === "delivery" && address && !isKitchenCopy && (
+          <div className="border border-black p-2 bg-zinc-50 text-left my-2 font-mono leading-snug space-y-0.5" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 1.5}px` }}>
+            <p className="font-extrabold uppercase bg-black text-white p-0.5 text-center mb-1">📍 ENTREGA</p>
+            <p className="font-black">CLIENTE: {displayClientName.toUpperCase()}</p>
+            <p className="font-black">FONE: {address.phone}</p>
+            <p className="font-black">END: {address.street?.toUpperCase()}, {address.number}</p>
+            <p className="font-black">BAIRRO: {address.neighborhood?.toUpperCase()}</p>
+            {address.reference && (
+              <p className="italic border-t border-black border-dashed pt-0.5 mt-1">REF: {address.reference.toUpperCase()}</p>
+            )}
+          </div>
+        )}
+
+        {/* Total Price details if matching (ONLY if not kitchen copy) */}
+        {typeof total === "number" && !isKitchenCopy && (
+          <div className="border-t-2 border-b-2 border-black py-2 my-2 leading-tight space-y-0.5 text-center">
+            <p className="font-bold" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 1}px` }}>PAGAMENTO: <span className="underline font-black">{paymentMethod?.replace("_", " ").toUpperCase() || "N/A"}</span></p>
+            {changeValue && changeValue > 0 && (
+              <p className="font-black" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 2}px` }}>TROCO PARA R$ {changeValue.toFixed(2)} (REPASSAR: R$ {(changeValue - total).toFixed(2)})</p>
+            )}
+            <p className="font-black" style={{ fontSize: `${printSettings.titleFontSize || 20}px` }}>TOTAL COMANDA: R$ {total.toFixed(2)}</p>
+          </div>
+        )}
+
+        {/* Decorative Ticket Cut line indicator */}
+        <div className="border-t-2 border-dashed border-zinc-350 pt-3 text-center text-zinc-500 font-extrabold select-none tracking-widest mt-4" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 3}px` }}>
+          {isKitchenCopy ? "--- VIA IMPRESSÃO COZINHA ---" : "--- VIA CLIENTE / MOTOBOY ---"}
+        </div>
+
+        {/* Generous blank space for physical tear-off/cutting on thermal printers */}
+        <div className="h-32 print:block hidden" />
+      </div>
+    );
+  };
+
+  // Quick category submit
+  const handleCreateCategory = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCatName.trim()) return;
+    onAddCategory({
+      name: newCatName.trim(),
+      type: newCatType,
+      isAvailable: true
+    });
+    setNewCatName("");
+    playSound("status-change");
+  };
+
+  // Quick menu item submit (or save edits)
+  const handleSaveMenuItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    const catObj = categories.find(c => c.id === newItemCategoryId);
+    const isPizza = catObj?.type === "pizza" || (catObj?.name || "").toLowerCase().includes("pizza");
+
+    if (!newItemName.trim() || !newItemCategoryId || (!isPizza && !newItemPrice)) {
+      playSound("error");
+      alert("Por favor preencha Nome e Categoria.");
+      return;
+    }
+
+    let priceVal = 0;
+    if (!isPizza) {
+      const parsedPrice = parseFloat(newItemPrice.replace(",", "."));
+      if (isNaN(parsedPrice) || parsedPrice <= 0) {
+        playSound("error");
+        alert("Insira um preço de Balcão válido maior do que zero.");
+        return;
+      }
+      priceVal = parsedPrice;
+    }
+
+    const imageUrl = newItemImage.trim() !== "" ? newItemImage.trim() : "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80";
+
+    // Set pizza pricing defaults or custom values
+    let calculatedFlavorType: "tradicional" | "promocional" | "especial" = "tradicional";
+    if (isPizza) {
+      calculatedFlavorType = (newItemFlavorType || "tradicional") as any;
+      if (calculatedFlavorType === "promocional") {
+        priceVal = 44.90; // Default Balcão 40cm
+      } else if (calculatedFlavorType === "especial") {
+        priceVal = 69.90; // Default Balcão 40cm
+      } else {
+        priceVal = 49.90; // Default Balcão 40cm
+      }
+    }
+
+    let deliveryPriceNum = parseFloat(newItemDeliveryPrice.replace(",", "."));
+    if (isNaN(deliveryPriceNum) || deliveryPriceNum <= 0) {
+      deliveryPriceNum = priceVal; // fallback to balcão
+    }
+
+    let deliveryPrice30cmNum = parseFloat(newItemDeliveryPrice30cm.replace(",", "."));
+    if (isNaN(deliveryPrice30cmNum) || deliveryPrice30cmNum <= 0) {
+      if (isPizza) {
+        if (calculatedFlavorType === "promocional") {
+          deliveryPrice30cmNum = 39.90;
+        } else if (calculatedFlavorType === "especial") {
+          deliveryPrice30cmNum = 56.90;
+        } else {
+          deliveryPrice30cmNum = 44.90;
+        }
+      } else {
+        deliveryPrice30cmNum = priceVal;
+      }
+    }
+
+    if (editingMenuItemId) {
+      // Find the existing one
+      const existing = menuItems.find(i => i.id === editingMenuItemId);
+      if (existing) {
+        onUpdateMenuItem(editingMenuItemId, {
+          ...existing,
+          name: newItemName.trim(),
+          description: newItemDescription.trim(),
+          price: priceVal,
+          categoryId: newItemCategoryId,
+          image: imageUrl,
+          flavorType: isPizza ? calculatedFlavorType : undefined,
+          deliveryPrice: deliveryPriceNum,
+          deliveryPrice30cm: isPizza ? deliveryPrice30cmNum : undefined
+        });
+      }
+      setEditingMenuItemId(null);
+    } else {
+      onAddMenuItem({
+        name: newItemName.trim(),
+        description: newItemDescription.trim(),
+        price: priceVal,
+        categoryId: newItemCategoryId,
+        image: imageUrl,
+        isAvailable: true,
+        flavorType: isPizza ? calculatedFlavorType : undefined,
+        deliveryPrice: deliveryPriceNum,
+        deliveryPrice30cm: isPizza ? deliveryPrice30cmNum : undefined
+      });
+    }
+
+    // Reset fields
+    setNewItemName("");
+    setNewItemDescription("");
+    setNewItemPrice("");
+    setNewItemImage("");
+    setNewItemCategoryId("");
+    setNewItemFlavorType("");
+    setNewItemDeliveryPrice("");
+    setNewItemDeliveryPrice30cm("");
+    playSound("status-change");
+  };
+
+  const handleEditItemClick = (item: MenuItem) => {
+    setEditingMenuItemId(item.id);
+    setNewItemName(item.name);
+    setNewItemDescription(item.description);
+    setNewItemPrice(item.price.toString());
+    setNewItemCategoryId(item.categoryId);
+    setNewItemImage(item.image);
+    setNewItemFlavorType(item.flavorType || "");
+    setNewItemDeliveryPrice(item.deliveryPrice ? item.deliveryPrice.toString() : "");
+    setNewItemDeliveryPrice30cm(item.deliveryPrice30cm ? item.deliveryPrice30cm.toString() : "");
+    playSound("click");
+  };
+
+  const handleCancelEditItem = () => {
+    setEditingMenuItemId(null);
+    setNewItemName("");
+    setNewItemDescription("");
+    setNewItemPrice("");
+    setNewItemImage("");
+    setNewItemCategoryId("");
+    setNewItemFlavorType("");
+    setNewItemDeliveryPrice("");
+    setNewItemDeliveryPrice30cm("");
+    playSound("click");
+  };
+
+  // Border saving
+  const handleSaveBorder = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newBorderName.trim() || !newBorderPrice) return;
+    const priceNum = parseFloat(newBorderPrice.replace(",", "."));
+    if (isNaN(priceNum)) return;
+
+    onAddBorder({
+      name: newBorderName.trim(),
+      price: priceNum,
+      isAvailable: true
+    });
+
+    setNewBorderName("");
+    setNewBorderPrice("");
+    playSound("status-change");
+  };
+
+  // Coupon saving
+  const handleSaveCoupon = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCouponCode.trim() || !newCouponValue) return;
+    
+    const val = parseFloat(newCouponValue.replace(",", "."));
+    if (isNaN(val)) return;
+
+    const minV = newCouponMinVal ? parseFloat(newCouponMinVal.replace(",", ".")) : undefined;
+
+    onAddCoupon({
+      code: newCouponCode.trim().toUpperCase(),
+      discountType: newCouponType,
+      value: val,
+      minOrderValue: isNaN(minV as number) ? undefined : minV,
+      isActive: true,
+      description: newCouponDesc.trim() || `${val}% de desconto`
+    });
+
+    setNewCouponCode("");
+    setNewCouponValue("");
+    setNewCouponMinVal("");
+    setNewCouponDesc("");
+    playSound("status-change");
+  };
+
+  // Neighborhood saving
+  const handleSaveNeighborhood = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newNeighName.trim() || !newNeighFee) return;
+
+    const feeNum = parseFloat(newNeighFee.replace(",", "."));
+    if (isNaN(feeNum)) return;
+
+    onAddNeighborhood({
+      name: newNeighName.trim(),
+      fee: feeNum
+    });
+
+    setNewNeighName("");
+    setNewNeighFee("");
+    playSound("status-change");
+  };
+
+  return (
+    <div id="admin-panel-root" className={`w-full bg-slate-100 flex flex-col md:flex-row shadow-2xl rounded-2xl overflow-hidden border border-slate-300 ${pdvOnly ? "md:h-auto" : "md:h-[750px]"} font-sans`}>
+      
+      {/* LEFT SIDEBAR: WINDOW OS BANNER & SUBSECTIONS */}
+      {!pdvOnly && (
+        <div className="w-full md:w-64 bg-slate-900 text-slate-100 flex flex-col justify-between shrink-0">
+          <div>
+            {/* OS Title Header */}
+            <div className="bg-slate-950 p-4 border-b border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="h-6 w-6 rounded bg-red-600 flex items-center justify-center text-xs font-black text-white shadow-md">P</span>
+                <span className="font-mono text-[11px] font-bold tracking-tight text-slate-300">ADMIN-SYS v2.4</span>
+              </div>
+              <div className="flex gap-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-700 block"></span>
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-700 block"></span>
+                <span className="w-2.5 h-2.5 rounded-full bg-red-500 block"></span>
+              </div>
+            </div>
+
+            {/* Quick stats panel left */}
+            <div className="p-4 bg-slate-950/40 text-slate-400 space-y-1.5 border-b border-slate-800/60 font-mono text-[10px]">
+              <p className="font-bold text-slate-200 text-xs">💻 DESKTOP MONITOR</p>
+              <p>Conexão Local: <span className="text-green-400 font-semibold">ONLINE [127.0.0.1]</span></p>
+              <p>Aguardando: <span className={`font-semibold ${dashboardStats.pendingCount > 0 ? "text-yellow-400 font-black animate-pulse" : "text-slate-400"}`}>{dashboardStats.pendingCount} Pedido(s)</span></p>
+              <p>Impressora: <span className="bg-green-800/60 border border-green-500 text-green-300 px-1.5 py-0.2 rounded font-bold text-[9px]">BEMATECH-OK</span></p>
+            </div>
+
+            {/* Menu Sections Navigation */}
+            <div className="p-3 space-y-1">
+              <h4 className="text-[10px] text-slate-500 font-black tracking-widest uppercase px-3 py-1.5">Painéis de Fluxo</h4>
+              
+              <button
+                onClick={() => { playSound("click"); setActiveTab("pedidos"); }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
+                  activeTab === "pedidos" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <ShoppingBag className="w-4 h-4" /> Esteira de Pedidos
+                </span>
+                {dashboardStats.pendingCount > 0 && (
+                  <span className="bg-yellow-400 text-slate-950 font-black text-[9px] px-1.5 py-0.5 rounded-full animate-pulse shrink-0">
+                    {dashboardStats.pendingCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                onClick={() => {
+                  playSound("click");
+                  window.open(window.location.origin + window.location.pathname + "?pdv=true", "_blank");
+                }}
+                className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer text-slate-300 hover:bg-slate-800"
+              >
+                <span className="flex items-center gap-2">
+                  <Store className="w-4 h-4 text-emerald-400" /> Balcão
+                </span>
+                <span className="text-[8.5px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-normal px-1 md:px-1.5 py-0.2 rounded-full font-mono scale-95 shrink-0 font-bold">NOVA ABA ↗</span>
+              </button>
+
+              <button
+                onClick={() => { playSound("click"); setActiveTab("cardapio"); }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                  activeTab === "cardapio" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                <Settings className="w-4 h-4" /> Gerenciador de Cardápio
+              </button>
+
+              <button
+                onClick={() => { playSound("click"); setActiveTab("motoboys"); }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
+                  activeTab === "motoboys" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <Bike className="w-4 h-4 text-orange-400" /> Gestão de Motoboys
+                </span>
+                {orders.filter(o => o.status === "delivery").length > 0 && (
+                  <span className="bg-orange-500 text-white font-mono text-[9px] px-1.5 py-0.5 rounded-full shrink-0 animate-pulse">
+                    {orders.filter(o => o.status === "delivery").length} na rua
+                  </span>
+                )}
+              </button>
+
+              <button
+                onClick={() => { playSound("click"); setActiveTab("bairros_cupons"); }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                  activeTab === "bairros_cupons" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                <Tag className="w-4 h-4" /> Bairros & Cupons de Desconto
+              </button>
+
+              <button
+                onClick={() => { playSound("click"); setActiveTab("config_impressao"); }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                  activeTab === "config_impressao" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                <Printer className="w-4 h-4 text-emerald-400" /> Configurar Impressão
+              </button>
+
+              <button
+                onClick={() => { playSound("click"); setActiveTab("banco"); }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                  activeTab === "banco" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                <Database className="w-4 h-4" /> Banco de Dados (Futuro)
+              </button>
+            </div>
+
+            {/* INTERACTIVE ESTIMATES CONTROLLERS & RANGE SLIDERS */}
+            <div id="sidebar-time-controls" className="p-3 mx-3 mb-3 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-yellow-500 font-extrabold uppercase tracking-wider flex items-center gap-1 font-mono">
+                  ⏱️ Tempo do Site
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound("click");
+                    setIsSmartTimeOpen(!isSmartTimeOpen);
+                  }}
+                  className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded cursor-pointer transition-all ${
+                    isSmartTimeOpen ? "bg-amber-500 text-slate-950 shadow" : "bg-slate-800 hover:bg-slate-705 text-slate-300"
+                  }`}
+                  title="Assistente de Tempo Inteligente"
+                >
+                  🧙‍♂️ {isSmartTimeOpen ? "Ocultar IP" : "Fórmula IP"}
+                </button>
+              </div>
+
+              {isSmartTimeOpen ? (
+                <div className="space-y-1.5 bg-slate-900/60 p-2 rounded border border-slate-800/80 text-[10px] leading-snug">
+                  <div className="flex justify-between items-center gap-1">
+                    <span className="text-slate-400 text-[9px] font-bold">☀️ Clima:</span>
+                    <select
+                      value={smartWeather}
+                      onChange={(e) => { playSound("click"); setSmartWeather(e.target.value as any); }}
+                      className="bg-slate-950 text-white border border-slate-800 rounded px-1.5 py-0.5 text-[8.5px] outline-none"
+                    >
+                      <option value="sun">☀️ Sol/Limpo</option>
+                      <option value="rainy">☔ Chovendo</option>
+                    </select>
+                  </div>
+                  <div className="flex justify-between items-center gap-1">
+                    <span className="text-slate-400 text-[9px] font-bold">🚦 Tráfego:</span>
+                    <select
+                      value={smartTraffic}
+                      onChange={(e) => { playSound("click"); setSmartTraffic(e.target.value as any); }}
+                      className="bg-slate-950 text-white border border-slate-800 rounded px-1.5 py-0.5 text-[8.5px] outline-none"
+                    >
+                      <option value="normal">🚗 Normal</option>
+                      <option value="moderate">🚗 Moderado</option>
+                      <option value="heavy">🚦 Intenso</option>
+                    </select>
+                  </div>
+                  <div className="text-[8.5px] border-t border-slate-800 pt-1.5 mt-1 text-slate-400 space-y-0.5 font-mono">
+                    <div className="flex justify-between">
+                      <span>Cozinha:</span>
+                      <span className="text-white font-bold">{smartSuggestion.activeKitchenOrders} itens</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Entregas:</span>
+                      <span className="text-white font-bold">{smartSuggestion.activeDeliveryOrders} itens</span>
+                    </div>
+                    <div className="text-yellow-300 font-extrabold text-[9px] border-t border-slate-800 pt-1 mt-1 text-center bg-slate-950/40 py-1 rounded">
+                      Gerado: {smartSuggestion.delivery} • {smartSuggestion.preparation}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("click");
+                      if (onUpdateEstimates) {
+                        onUpdateEstimates(smartSuggestion.delivery, smartSuggestion.preparation);
+                      }
+                      setIsSmartTimeOpen(false);
+                    }}
+                    className="w-full bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black py-1 rounded text-[8.5px] transition cursor-pointer mt-1 font-mono tracking-wider shadow animate-pulse"
+                  >
+                    APLICAR FÓRMULA
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="space-y-1">
+                    <div className="flex justify-between items-center text-[9px]">
+                      <span className="text-slate-400 font-bold uppercase">🛵 Entrega</span>
+                      <span className="text-yellow-300 font-black font-mono text-[10px]">{deliveryTimeEstimate}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          const currentVal = getDeliveryMinutes(deliveryTimeEstimate);
+                          const newVal = Math.max(15, currentVal - 5);
+                          handleDeliverySliderChange(newVal);
+                        }}
+                        className="bg-slate-800 hover:bg-slate-700 text-slate-300 w-5 h-5 rounded flex items-center justify-center font-bold text-xs select-none active:scale-95 transition cursor-pointer"
+                        title="Diminuir 5 min"
+                      >
+                        -
+                      </button>
+                      <input
+                        type="range"
+                        min="15"
+                        max="90"
+                        step="5"
+                        value={getDeliveryMinutes(deliveryTimeEstimate)}
+                        onChange={(e) => {
+                          const val = parseInt(e.target.value, 10);
+                          handleDeliverySliderChange(val);
+                        }}
+                        className="w-full accent-red-600 h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          const currentVal = getDeliveryMinutes(deliveryTimeEstimate);
+                          const newVal = Math.min(90, currentVal + 5);
+                          handleDeliverySliderChange(newVal);
+                        }}
+                        className="bg-slate-800 hover:bg-slate-700 text-slate-300 w-5 h-5 rounded flex items-center justify-center font-bold text-xs select-none active:scale-95 transition cursor-pointer"
+                        title="Aumentar 5 min"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex justify-between items-center text-[9px]">
+                      <span className="text-slate-400 font-bold uppercase">🏪 Retirada</span>
+                      <span className="text-yellow-300 font-black font-mono text-[10px]">{preparationTimeEstimate}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          const currentVal = getPrepMinutes(preparationTimeEstimate);
+                          const newVal = Math.max(5, currentVal - 5);
+                          handlePrepSliderChange(newVal);
+                        }}
+                        className="bg-slate-800 hover:bg-slate-700 text-slate-300 w-5 h-5 rounded flex items-center justify-center font-bold text-xs select-none active:scale-95 transition cursor-pointer"
+                        title="Diminuir 5 min"
+                      >
+                        -
+                      </button>
+                      <input
+                        type="range"
+                        min="5"
+                        max="60"
+                        step="5"
+                        value={getPrepMinutes(preparationTimeEstimate)}
+                        onChange={(e) => {
+                          const val = parseInt(e.target.value, 10);
+                          handlePrepSliderChange(val);
+                        }}
+                        className="w-full accent-amber-500 h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          const currentVal = getPrepMinutes(preparationTimeEstimate);
+                          const newVal = Math.min(60, currentVal + 5);
+                          handlePrepSliderChange(newVal);
+                        }}
+                        className="bg-slate-800 hover:bg-slate-700 text-slate-300 w-5 h-5 rounded flex items-center justify-center font-bold text-xs select-none active:scale-95 transition cursor-pointer"
+                        title="Aumentar 5 min"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Info label in footer */}
+          <div className="p-4 bg-slate-950 border-t border-slate-800 text-[10px] text-slate-500 font-mono space-y-1">
+            <p>Uptime: 04:22:15</p>
+            <p>Dispositivo: <span className="text-light-200">Terminal01_Windows</span></p>
+          </div>
+        </div>
+      )}
+
+      {/* RIGHT CONTENT WORKSPACE */}
+      <div className="flex-grow flex flex-col min-w-0">
+        
+        {/* Upper horizontal statistics bar */}
+        {activeTab !== "vendas_presenciais" && (
+          <div className="bg-white border-b border-slate-200 p-4 shrink-0 grid grid-cols-2 lg:grid-cols-5 gap-3.5 shadow-xs">
+            
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Faturamento Hoje</span>
+                <button
+                  onClick={() => {
+                    playSound("click");
+                    setShowGlobalBilling(!showGlobalBilling);
+                  }}
+                  className="text-[9px] hover:text-slate-900 transition cursor-pointer font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 flex items-center gap-0.5"
+                  title={showGlobalBilling ? "Ocultar faturamento geral" : "Revelar faturamento geral"}
+                >
+                  {showGlobalBilling ? "🙈 Ocultar" : "👁️ Revelar"}
+                </button>
+              </div>
+              <div className="flex items-baseline gap-1 mt-1">
+                <span className="text-base font-extrabold text-slate-800">
+                  {showGlobalBilling ? `R$ ${dashboardStats.totalEarnings.toFixed(2)}` : "R$ ••••••"}
+                </span>
+                <span className="text-[8px] text-green-600 font-bold">({dashboardStats.completedCount} concl.)</span>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Pedidos Pendentes</span>
+              <span className={`text-base font-extrabold block mt-1 ${dashboardStats.pendingCount > 0 ? "text-red-600 font-black animate-pulse" : "text-slate-800"}`}>
+                {dashboardStats.pendingCount} novos pedidos
+              </span>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Itens no Cardápio</span>
+              <span className="text-base font-extrabold text-slate-800 block mt-1">
+                {dashboardStats.itemsCount} disponíveis
+              </span>
+            </div>
+
+            <div className="bg-amber-50/50 p-3 rounded-xl border border-amber-200">
+              <span className="text-[10px] text-amber-800 font-bold uppercase tracking-wider block">Controle de Motoboy (Repasse)</span>
+              <div className="flex items-baseline gap-1 mt-1">
+                <span className="text-base font-extrabold text-amber-700">
+                  R$ {orders.filter(o => o.status === "completed" && !o.motoboySettled).reduce((sum, o) => sum + (o.deliveryFee || 0), 0).toFixed(2)}
+                </span>
+                <span className="text-[8px] text-slate-500 font-bold">
+                  ({orders.filter(o => o.status === "completed" && !o.motoboySettled).length} aguardando acerto)
+                </span>
+              </div>
+            </div>
+
+            {/* Control Panel: Auto-Print & Loja Aberta/Fechada */}
+            <div className="bg-slate-900 text-white p-3 rounded-xl border border-slate-800 flex flex-col justify-between gap-1.5 text-[10px]">
+              <div className="flex justify-between items-center">
+                <span className="text-slate-400 font-bold uppercase tracking-widest flex items-center gap-1">
+                  <Printer className="w-3 h-3 text-red-500" /> Auto-Print
+                </span>
+                <button
+                  onClick={() => {
+                    playSound("click");
+                    setAutoPrint(!autoPrint);
+                  }}
+                  className={`w-8 h-4 rounded-full transition-all relative cursor-pointer ${autoPrint ? "bg-green-500" : "bg-slate-700"}`}
+                >
+                  <span className={`w-3 h-3 bg-white rounded-full absolute top-0.5 transition-transform ${autoPrint ? "right-0.5" : "left-0.5"}`}></span>
+                </button>
+              </div>
+              
+              <div className="flex justify-between items-center border-t border-slate-800 pt-1.5">
+                <span className="text-slate-400 font-bold uppercase tracking-widest flex items-center gap-1">
+                  💼 Loja Online
+                </span>
+                <button
+                  onClick={() => {
+                    playSound("click");
+                    setIsStoreOpen(!isStoreOpen);
+                  }}
+                  className={`w-8 h-4 rounded-full transition-all relative cursor-pointer ${isStoreOpen ? "bg-green-500" : "bg-red-500"}`}
+                >
+                  <span className={`w-3 h-3 bg-white rounded-full absolute top-0.5 transition-transform ${isStoreOpen ? "right-0.5" : "left-0.5"}`}></span>
+                </button>
+              </div>
+              
+              <span className={`text-[9.5px] font-black uppercase font-mono text-center py-0.5 rounded leading-none ${isStoreOpen ? "text-green-400 bg-green-950/40" : "text-red-400 bg-red-950/40"}`}>
+                {isStoreOpen ? "🟢 Loja ONLINE" : "🔴 Loja FECHADA"}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* MAIN BODY AREA AREA WITH CORRESPONDING TABS */}
+        <div className="flex-grow p-4 min-h-0 overflow-y-auto">
+          
+          {/* ========================================================
+              TAB 1: PEDIDOS / ESTEIRA DE PEDIDOS
+              ======================================================== */}
+          {activeTab === "pedidos" && (
+            <div className="space-y-4 h-full flex flex-col w-full">
+              {/* Subtab Selector */}
+              <div className="flex flex-col sm:flex-row pb-1.5 justify-between items-start sm:items-center bg-slate-100 p-2 rounded-xl border border-slate-200 gap-2">
+                <div className="flex gap-1.5">
+                  <button
+                    onClick={() => { playSound("click"); setPedidosSubTab("esteira"); }}
+                    className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
+                      pedidosSubTab === "esteira" 
+                        ? "bg-slate-900 text-white shadow" 
+                        : "text-slate-600 hover:text-slate-800 hover:bg-slate-200"
+                    }`}
+                  >
+                    Esteira de Pedidos Ativos
+                  </button>
+                  <button
+                    onClick={() => { playSound("click"); setPedidosSubTab("historico"); }}
+                    className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
+                      pedidosSubTab === "historico" 
+                        ? "bg-slate-900 text-white shadow" 
+                        : "text-slate-600 hover:text-slate-800 hover:bg-slate-200"
+                    }`}
+                  >
+                    Histórico e Arquivo de Vendas
+                  </button>
+                  <button
+                    onClick={() => { playSound("click"); setPedidosSubTab("motoboys_fluxo"); }}
+                    className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
+                      pedidosSubTab === "motoboys_fluxo" 
+                        ? "bg-red-650 text-white bg-red-600 shadow" 
+                        : "text-slate-600 hover:text-slate-800 hover:bg-slate-200"
+                    }`}
+                  >
+                    Fluxo dos Motoboys
+                  </button>
+                </div>
+                <div className="text-[9.5px] text-slate-500 font-mono italic pr-2 font-bold flex items-center gap-1">
+                  <span>{pedidosSubTab === "esteira" ? "Fluxo de Entrega em Tempo Real" : pedidosSubTab === "historico" ? "Pedidos Concluídos / Arquivados" : "Painel de Entregas e Repasses de Motoboys"}</span>
+                </div>
+              </div>
+
+              {pedidosSubTab === "esteira" && (
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-full min-h-[450px]">
+              
+              {/* Pipeline Col 1: Novos Pedidos */}
+              <div className="bg-red-50/50 p-3 rounded-xl border border-red-100 flex flex-col h-full">
+                <div className="flex items-center justify-between border-b border-red-200 pb-2 mb-3">
+                  <h3 className="text-xs font-black text-red-700 uppercase tracking-wider flex items-center gap-1">
+                    Novos Pedidos ({ordersByStatus.pending.length})
+                  </h3>
+                  {ordersByStatus.pending.length > 0 && (
+                    <span className="w-2.5 h-2.5 rounded-full bg-red-600 animate-ping"></span>
+                  )}
+                </div>
+
+                <div className="space-y-3 flex-grow overflow-y-auto pr-1">
+                  {ordersByStatus.pending.length === 0 ? (
+                    <div className="text-slate-400 text-center py-8 text-xs font-mono">Sem pedidos pendentes...</div>
+                  ) : (
+                    ordersByStatus.pending.map(order => (
+                      <div 
+                        key={order.id} 
+                        onClick={() => setSelectedReceiptOrder(order)}
+                        className={`bg-white rounded-xl p-3 border-2 transition cursor-pointer hover:shadow-lg ${selectedReceiptOrder?.id === order.id ? 'border-amber-400 ring-2 ring-amber-100 shadow-lg' : 'border-red-500 shadow-md'}`}
+                      >
+                        <div className="flex justify-between items-center font-black text-xs text-slate-900 border-b border-slate-100 pb-1.5 mb-2">
+                          <div className="flex flex-col gap-1">
+                            <span className="bg-red-100 text-red-800 px-1.5 py-0.5 rounded font-mono w-fit">#{order.orderNumber}</span>
+                            {(() => {
+                              const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
+                              const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
+                              if (isMes) {
+                                const tbl = order.address?.number && order.address?.number !== "N/A" ? `Mesa ${order.address.number}` : "Na Mesa";
+                                return <span className="bg-teal-100 text-teal-850 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-teal-305 w-fit">Mesa {tbl}</span>;
+                              }
+                              if (isRet) {
+                                return <span className="bg-amber-100 text-amber-800 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-amber-300 w-fit">Balcão</span>;
+                              }
+                              return <span className="bg-blue-105 bg-blue-100 text-blue-800 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-blue-300 w-fit">Entrega</span>;
+                            })()}
+                          </div>
+                          <span className="text-red-600">R$ {order.total.toFixed(2)}</span>
+                        </div>
+
+                        {/* Order details items */}
+                        <div className="space-y-1 mb-3">
+                          {order.items.map((item, idx) => (
+                            <div key={item.id || idx} className="text-[11px] text-slate-700 font-mono">
+                              {item.type === "simple" ? (
+                                <span>{item.quantity}x {item.menuItem?.name} {item.menuItem?.category === "pizza" ? "- M" : ""}</span>
+                              ) : (
+                                <div>
+                                  <span className="font-bold">{item.quantity}x Pizza {item.size === "30cm" ? "30 cm(Méd.)" : "40 cm(Fam.)"}:</span>
+                                  <ul className="pl-2 border-l border-slate-200 text-[10px] text-slate-500 font-sans italic">
+                                    {item.flavors?.map((fl, fIdx) => (
+                                      <li key={fIdx}>• Frac. {fl.name}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                              {item.selectedBorder && item.selectedBorder !== "Sem Borda Recheada" && item.selectedBorder !== "Sem Borda" && (
+                                <p className="text-[10px] text-amber-700">+ Borda {item.selectedBorder}</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="bg-slate-50 p-2 rounded text-[10px] text-slate-500 leading-tight mb-3">
+                          <p><strong>Bairro:</strong> {order.address.neighborhood}</p>
+                          <p><strong>Cliente:</strong> {order.address.clientName}</p>
+                          <p className="mt-1 text-slate-900 border-t border-slate-100 pt-1 font-bold">Pgto: {order.paymentMethod.toUpperCase()}</p>
+                          {order.changeValue && <p className="text-red-600 font-bold">Troco p/ R$ {order.changeValue.toFixed(2)}</p>}
+                        </div>
+
+                        {/* Action buttons */}
+                        <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
+                          <button
+                            onClick={() => {
+                              onUpdateOrderStatus(order.id, "preparing");
+                              playSound("status-change");
+                              // Automatically show in printer simulation and trigger physical print instantly!
+                              handlePhysicalPrint(order);
+                            }}
+                            className="bg-green-600 hover:bg-green-700 text-white rounded py-1.5 uppercase transition shrink-0 cursor-pointer text-center"
+                          >
+                            Aceitar
+                          </button>
+                          <button
+                            onClick={() => {
+                              if (confirm("Rejeitar este pedido?")) {
+                                onCancelOrder(order.id);
+                                playSound("error");
+                              }
+                            }}
+                            className="bg-slate-200 hover:bg-slate-300 text-slate-700 rounded py-1.5 uppercase transition shrink-0 cursor-pointer text-center"
+                          >
+                            Recusar
+                          </button>
+                          <button
+                            onClick={() => handlePrintReceipt(order)}
+                            className="col-span-2 border border-slate-300 hover:bg-slate-100 rounded py-1 flex items-center justify-center gap-1 text-[9px] uppercase transition cursor-pointer text-slate-600"
+                          >
+                            <Printer className="w-3 h-3" /> Ver Cupom Impresso
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Pipeline Col 2: Na Produção */}
+              <div className="bg-orange-50/50 p-3 rounded-xl border border-orange-100 flex flex-col h-full">
+                <div className="border-b border-orange-200 pb-2 mb-3">
+                  <h3 className="text-xs font-black text-orange-800 uppercase tracking-wider flex items-center gap-1">
+                    Na Produção ({ordersByStatus.preparing.length})
+                  </h3>
+                </div>
+
+                <div className="space-y-3 flex-grow overflow-y-auto pr-1">
+                  {ordersByStatus.preparing.length === 0 ? (
+                    <div className="text-slate-400 text-center py-8 text-xs font-mono">Produção vazia...</div>
+                  ) : (
+                    ordersByStatus.preparing.map(order => (
+                      <div 
+                        key={order.id} 
+                        onClick={() => setSelectedReceiptOrder(order)}
+                        className={`bg-white rounded-xl p-3 border transition cursor-pointer hover:shadow-md ${selectedReceiptOrder?.id === order.id ? 'border-orange-500 ring-2 ring-orange-100 shadow' : 'border-orange-200 shadow-xs'}`}
+                      >
+                        <div className="flex justify-between items-center font-bold text-xs text-slate-950 border-b border-slate-50 pb-1 mb-2">
+                          <div className="flex flex-col gap-1">
+                            <span className="bg-orange-100 text-orange-800 px-1.5 py-0.5 rounded font-mono w-fit">#{order.orderNumber}</span>
+                            {(() => {
+                              const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
+                              const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
+                              if (isMes) {
+                                const tbl = order.address?.number && order.address?.number !== "N/A" ? `Mesa ${order.address.number}` : "Na Mesa";
+                                return <span className="bg-teal-100 text-teal-850 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-teal-305 w-fit font-sans">🍽️ {tbl}</span>;
+                              }
+                              if (isRet) {
+                                return <span className="bg-amber-100 text-amber-800 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-amber-300 w-fit font-sans">🏪 Balcão</span>;
+                              }
+                              return <span className="bg-blue-100 text-blue-800 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-blue-300 w-fit font-sans">🏍️ Entrega</span>;
+                            })()}
+                          </div>
+                          <span>R$ {order.total.toFixed(2)}</span>
+                        </div>
+
+                        <p className="text-[11px] text-slate-600 line-clamp-2 mb-2 font-mono">
+                          {order.items.map(item => item.type === "simple" ? item.menuItem?.name : `${item.flavors?.map(f => f.name).join("/")}`).join(", ")}
+                        </p>
+
+                        <div className="bg-slate-50 p-1.5 rounded text-[10px] text-slate-500 mb-2 font-mono">
+                          <p><strong>Bairro:</strong> {order.address.neighborhood}</p>
+                          <p><strong>Cliente:</strong> {order.address.clientName}</p>
+                        </div>
+
+                        {/* Motoboy Assignment Area (Hidden if Pickup or Mesa) */}
+                        {(() => {
+                          const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
+                          const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
+                          if (isRet || isMes) return null;
+                          return (
+                            <div className="bg-slate-50 p-1.5 rounded text-[10px] text-slate-600 mb-2 font-mono border border-slate-100 flex flex-col gap-1">
+                              <label className="font-bold text-slate-500 text-[9px] uppercase tracking-wider block">🚚 Delegar Entregador:</label>
+                              <div className="flex gap-1.5">
+                                <select
+                                  value={order.assignedMotoboy || ""}
+                                  onChange={(e) => {
+                                    if (onAssignMotoboy) {
+                                      onAssignMotoboy(order.id, e.target.value ? e.target.value : undefined);
+                                      playSound("click");
+                                    }
+                                  }}
+                                  className="flex-grow bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[9.5px] outline-none font-sans"
+                                >
+                                  <option value="">A escolher...</option>
+                                  {motoboys.map(m => (
+                                    <option key={m} value={m}>{m}</option>
+                                  ))}
+                                  {motoboys.length === 0 && (
+                                    <>
+                                      <option value="Manoel">Manoel (Giro Rápido)</option>
+                                      <option value="Cleiton">Cleiton (Rodas de Aço)</option>
+                                      <option value="Everton">Everton (Foguete Curitiba)</option>
+                                      <option value="Sandro">Sandro (A Jato)</option>
+                                      <option value="Raimundo">Raimundo (Asa Branca)</option>
+                                    </>
+                                  )}
+                                </select>
+                              </div>
+                            </div>
+                          );
+                        })()}
+
+                        {(() => {
+                          const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
+                          const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
+                          if (isRet || isMes) {
+                            return (
+                              <button
+                                onClick={() => {
+                                  onUpdateOrderStatus(order.id, "completed");
+                                  playSound("status-change");
+                                }}
+                                className="w-full bg-emerald-650 hover:bg-emerald-700 text-white text-[10px] font-bold py-1.5 uppercase rounded transition cursor-pointer"
+                              >
+                                Concluir e Entregar
+                              </button>
+                            );
+                          }
+                          return (
+                            <button
+                              onClick={() => {
+                                onUpdateOrderStatus(order.id, "delivery");
+                                playSound("status-change");
+                              }}
+                              className="w-full bg-orange-500 hover:bg-orange-600 text-white text-[10px] font-bold py-1.5 uppercase rounded transition cursor-pointer"
+                            >
+                              Saiu para Entrega
+                            </button>
+                          );
+                        })()}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Pipeline Col 3: Saiu para Entrega */}
+              <div className="bg-green-50/50 p-3 rounded-xl border border-green-100 flex flex-col h-full">
+                <div className="border-b border-green-200 pb-2 mb-3">
+                  <h3 className="text-xs font-black text-green-800 uppercase tracking-wider flex items-center gap-1">
+                    Em Rota de Entrega ({ordersByStatus.delivery.length})
+                  </h3>
+                </div>
+
+                <div className="space-y-3 flex-grow overflow-y-auto pr-1">
+                  {ordersByStatus.delivery.length === 0 ? (
+                    <div className="text-slate-400 text-center py-8 text-xs font-mono">Nenhum motoboy na rua...</div>
+                  ) : (
+                    ordersByStatus.delivery.map(order => (
+                      <div 
+                        key={order.id} 
+                        onClick={() => setSelectedReceiptOrder(order)}
+                        className={`bg-white rounded-xl p-3 border transition cursor-pointer hover:shadow-md space-y-2 ${selectedReceiptOrder?.id === order.id ? 'border-green-500 ring-2 ring-green-150 shadow' : 'border-green-200 shadow-xs'}`}
+                      >
+                        <div className="flex justify-between items-center font-bold text-xs text-slate-950 border-b border-slate-100 pb-1 pb-1">
+                          <div className="flex flex-col gap-1">
+                            <span className="bg-green-100 text-green-800 px-1.5 py-0.5 rounded font-mono w-fit">#{order.orderNumber}</span>
+                            <span className="bg-blue-105 text-blue-800 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-blue-200 w-fit">Entrega</span>
+                          </div>
+                          <span className="text-emerald-700">R$ {order.total.toFixed(2)}</span>
+                        </div>
+
+                        <div className="bg-slate-50 p-1.5 rounded text-[10px] text-slate-500 font-mono space-y-0.5">
+                          <p className="font-bold text-green-700">Rua: {order.address.street}, {order.address.number}</p>
+                          <p><strong>Bairro:</strong> {order.address.neighborhood}</p>
+                          <p><strong>Cliente:</strong> {order.address.clientName} ({order.address.phone})</p>
+                        </div>
+
+                        {/* Motoboy Assignment details & GPS tracking status */}
+                        <div className="bg-slate-50 p-1.5 rounded text-[10px] space-y-1 border border-slate-100">
+                          <div className="flex justify-between items-center text-slate-600">
+                            <span className="font-bold flex items-center gap-1">
+                              <User className="w-3.5 h-3.5 text-slate-400" />
+                              {order.assignedMotoboy ? (
+                                <span className="text-green-700 bg-green-50 px-1.5 py-0.2 rounded font-sans">{order.assignedMotoboy}</span>
+                              ) : (
+                                <span className="text-yellow-600 bg-yellow-50 px-1.5 py-0.2 rounded font-sans">Aguardando Retirada</span>
+                              )}
+                            </span>
+                            {order.motoboyLocation && (
+                              <span className="text-[8px] bg-blue-100 text-blue-700 font-mono font-bold px-1 py-0.2 rounded animate-pulse">
+                                GPS ATIVO
+                              </span>
+                            )}
+                          </div>
+
+                          {order.motoboyLocation && (
+                            <a 
+                              href={`https://www.google.com/maps/search/?api=1&query=${order.motoboyLocation.latitude},${order.motoboyLocation.longitude}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[9px] text-blue-600 hover:underline block font-semibold text-right"
+                            >
+                              Ver Localização no GPS
+                            </a>
+                          )}
+                        </div>
+
+                        {/* Chat Expand toggle */}
+                        <div className="text-center pt-0.5">
+                          <button
+                            onClick={() => {
+                              playSound("click");
+                              setOpenChatOrderId(openChatOrderId === order.id ? null : order.id);
+                            }}
+                            className="bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-600 hover:text-red-600 px-2 py-1 rounded-lg transition-colors flex items-center justify-center gap-1 mx-auto cursor-pointer"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            {openChatOrderId === order.id ? "Fechar Conversas" : `Mural de Conversas do Pedido (${order.chatMessages?.length || 0})`}
+                          </button>
+                        </div>
+
+                        {/* Direct chat block */}
+                        {openChatOrderId === order.id && (
+                          <div className="p-2 bg-slate-900 text-slate-100 rounded-lg text-[10px] space-y-2 border border-slate-800">
+                            <p className="text-[8px] uppercase tracking-wider text-slate-500 font-bold border-b border-slate-800 pb-1 flex justify-between">
+                              <span>CHAT UNIFICADO DO PEDIDO</span>
+                              <span className="text-green-400">Tempo Real</span>
+                            </p>
+
+                            {/* Messages Feed */}
+                            <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1 scrollbar-thin text-left">
+                              {(() => {
+                                const relevantMessages = order.chatMessages || [];
+                                if (relevantMessages.length === 0) {
+                                  return (
+                                    <p className="text-slate-500 italic text-[9px] text-center py-2">Sem mensagens trocadas neste pedido ainda.</p>
+                                  );
+                                }
+                                return relevantMessages.map(msg => {
+                                  const isMe = msg.sender === "admin";
+                                  const isClient = msg.sender === "client";
+                                  const isMotoboy = msg.sender === "motoboy";
+                                  
+                                  let nameTag = "";
+                                  let bubbleStyle = "";
+                                  
+                                  if (isMe) {
+                                    nameTag = `Você (Loja) para ` + (msg.to === "motoboy" ? "Motoboy" : "Cliente");
+                                    bubbleStyle = "bg-red-700 text-white animate-scale-in";
+                                  } else if (isClient) {
+                                    nameTag = `Cliente [${order.address.clientName}] para ` + (msg.to === "motoboy" ? "Motoboy" : "Loja");
+                                    bubbleStyle = "bg-blue-950 text-blue-100 border border-blue-900 animate-scale-in";
+                                  } else if (isMotoboy) {
+                                    nameTag = `Motoboy [${order.assignedMotoboy || "Entregador"}] para ` + (msg.to === "client" ? "Cliente" : "Loja");
+                                    bubbleStyle = "bg-green-950 text-emerald-100 border border-emerald-900 animate-scale-in";
+                                  }
+
+                                  return (
+                                    <div key={msg.id} className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}>
+                                      <div className={`p-1.5 rounded-lg max-w-[85%] leading-normal ${bubbleStyle}`}>
+                                        <p className="font-semibold text-[7.5px] opacity-75 leading-tight mb-0.5">
+                                          {nameTag}
+                                        </p>
+                                        <p className="text-[9.5px] whitespace-pre-wrap">{msg.text}</p>
+                                      </div>
+                                      <span className="text-[7.5px] text-slate-500 font-mono mt-0.5">
+                                        {new Date(msg.timestamp).toLocaleTimeString("pt-BR", {hour: '2-digit', minute: '2-digit'})}
+                                      </span>
+                                    </div>
+                                  );
+                                });
+                              })()}
+                            </div>
+
+                            {/* Target selector */}
+                            <div className="flex items-center justify-between text-[8px] border-t border-slate-800 pt-1.5 pb-1">
+                              <span className="text-slate-400 font-semibold uppercase">Enviar resposta para:</span>
+                              <div className="flex gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => { playSound("click"); setAdminChatRecipient("client"); }}
+                                  className={`px-1.5 py-0.5 rounded font-black transition cursor-pointer text-[8px] ${
+                                    adminChatRecipient === "client"
+                                      ? "bg-blue-600 text-white shadow"
+                                      : "bg-slate-800 text-slate-400 hover:text-white"
+                                  }`}
+                                >
+                                  Cliente
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!order.assignedMotoboy}
+                                  onClick={() => { playSound("click"); setAdminChatRecipient("motoboy"); }}
+                                  className={`px-1.5 py-0.5 rounded font-black transition cursor-pointer text-[8px] ${
+                                    !order.assignedMotoboy ? "opacity-35 cursor-not-allowed" : ""
+                                  } ${
+                                    adminChatRecipient === "motoboy"
+                                      ? "bg-emerald-600 text-slate-950 font-black"
+                                      : "bg-slate-800 text-slate-400 hover:text-white"
+                                  }`}
+                                  title={!order.assignedMotoboy ? "Atribua um motoboy primeiro!" : ""}
+                                >
+                                  Motoboy
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Form typing */}
+                            <div className="flex gap-1">
+                              <input
+                                type="text"
+                                placeholder={adminChatRecipient === "client" ? "Responder para o Cliente..." : "Responder para o Entregador..."}
+                                value={adminTypedMessage}
+                                onChange={(e) => setAdminTypedMessage(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" && adminTypedMessage.trim() && onSendOrderChatMessage) {
+                                    onSendOrderChatMessage(order.id, "admin", adminTypedMessage, adminChatRecipient);
+                                    setAdminTypedMessage("");
+                                    playSound("click");
+                                  }
+                                }}
+                                className="chat-input flex-grow bg-slate-800 text-slate-100 border border-slate-700 rounded px-1.5 py-1 text-[9.5px] outline-none focus:border-red-500"
+                              />
+                              <button
+                                onClick={() => {
+                                  if (adminTypedMessage.trim() && onSendOrderChatMessage) {
+                                    onSendOrderChatMessage(order.id, "admin", adminTypedMessage, adminChatRecipient);
+                                    setAdminTypedMessage("");
+                                    playSound("click");
+                                  }
+                                }}
+                                disabled={!adminTypedMessage.trim()}
+                                className="bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white font-bold px-2 py-1 rounded transition cursor-pointer shrink-0"
+                              >
+                                Enviar
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        <button
+                          onClick={() => {
+                            onUpdateOrderStatus(order.id, "completed");
+                            playSound("new-order"); // joy bells
+                          }}
+                          className="w-full bg-green-600 hover:bg-green-700 text-white text-[10px] font-bold py-1.5 uppercase rounded transition cursor-pointer flex items-center justify-center gap-1"
+                        >
+                          Concluir Entrega
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Pipeline Col 4: Print Emulator (BEMATECH THERMAL PRINTER RENDER) */}
+              <div className="bg-slate-200 p-3 rounded-xl border border-slate-300 flex flex-col h-full">
+                <div className="border-b border-slate-300 pb-2 mb-3">
+                  <h3 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1 justify-center">
+                    <Printer className="w-4 h-4" /> Impressora Térmica
+                  </h3>
+                </div>
+                  {selectedReceiptOrder ? (
+                    <div className="bg-[#fafaf0] text-black border-2 border-dashed border-slate-400 p-4 rounded shadow-md font-mono text-[9px] leading-relaxed relative select-all flex-grow overflow-y-auto max-h-[500px]">
+                      {renderUniversalComandaMarkup({
+                        orderNumber: selectedReceiptOrder.orderNumber,
+                        createdAt: selectedReceiptOrder.createdAt,
+                        clientName: selectedReceiptOrder.address?.clientName,
+                        orderType: selectedReceiptOrder.orderType,
+                        items: selectedReceiptOrder.items,
+                        observations: selectedReceiptOrder.observations,
+                        tableNumber: selectedReceiptOrder.address?.number,
+                        total: selectedReceiptOrder.total,
+                        paymentMethod: selectedReceiptOrder.paymentMethod,
+                        changeValue: selectedReceiptOrder.changeValue,
+                        address: selectedReceiptOrder.address
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-slate-400 text-center py-16 text-xs italic">
+                      Selecione um pedido ao lado e clique em "Ver Cupom Impresso" para simular a impressão térmica da cozinha e motoboy.
+                    </div>
+                  )}
+
+                  {selectedReceiptOrder && (
+                    <div className="space-y-2 mt-4 text-left">
+                      <button
+                        onClick={() => {
+                          handlePhysicalPrint(selectedReceiptOrder, "standard");
+                        }}
+                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-2.5 text-[10px] rounded uppercase transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-blue-900/10 active:scale-[0.99]"
+                      >
+                        <Printer className="w-3.5 h-3.5" /> Imprimir Cupom Físico Unificado
+                      </button>
+                      <button
+                        onClick={() => {
+                          handlePhysicalPrint(selectedReceiptOrder, "both");
+                        }}
+                        className="w-full bg-slate-900 hover:bg-black text-white font-black py-3 text-[10.5px] rounded uppercase transition flex items-center justify-center gap-1.5 cursor-pointer shadow-lg active:scale-[0.99] border-2 border-slate-950"
+                      >
+                        <Printer className="w-3.5 h-3.5 text-amber-400 font-bold" /> Imprimir Vias (Motoboy + Cozinha)
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+          )}
+
+          {pedidosSubTab === "historico" && (
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 flex-grow min-h-[450px] text-left">
+              {/* Left Side: Today vs Older lists (take parts 3 of cols) */}
+              <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4">
+                
+                {/* column 1: Completed today */}
+                <div className="bg-green-50/20 p-3.5 rounded-xl border border-green-200/30 flex flex-col h-[520px]">
+                  <div className="border-b border-green-200 pb-2 mb-3 flex items-center justify-between">
+                    <h3 className="text-xs font-black text-green-800 uppercase tracking-wider flex items-center gap-1.5">
+                      ✓ Pedidos Entregues do Dia ({ordersCompletedToday.length})
+                    </h3>
+                    <span className="text-[9px] bg-green-100 text-green-800 font-black px-1.5 py-0.5 rounded uppercase tracking-wider border border-green-200">Hoje</span>
+                  </div>
+                  
+                  <div className="space-y-2.5 flex-grow overflow-y-auto pr-1">
+                    {ordersCompletedToday.length === 0 ? (
+                      <div className="text-slate-400 text-center py-24 italic text-xs">
+                        Nenhum pedido entregue hoje até o momento.
+                      </div>
+                    ) : (
+                       ordersCompletedToday.map(order => {
+                         const isCancelled = order.status === "cancelled";
+                         return (
+                           <div 
+                             key={order.id} 
+                             onClick={() => setSelectedReceiptOrder(order)}
+                             className={`p-3 rounded-xl border relative flex flex-col justify-between transition animate-fade-in text-[11px] cursor-pointer hover:shadow-md ${selectedReceiptOrder?.id === order.id ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-100 shadow-sm' : 'bg-white border-slate-200 shadow-xs hover:border-slate-350'}`}
+                           >
+                            <div>
+                              <div className="flex justify-between items-center mb-1.5 font-sans">
+                                <span className="font-extrabold text-slate-800 text-[11px]">Pedido #{order.orderNumber}</span>
+                                <span className={`px-1.5 py-0.5 rounded text-[8px] uppercase font-black tracking-widest ${
+                                  isCancelled ? "bg-red-100 text-red-700 border border-red-200" : "bg-green-100 text-green-700 border border-green-200"
+                                }`}>
+                                  {isCancelled ? "CANCELADO" : "CONCLUÍDO"}
+                                </span>
+                              </div>
+                              
+                              <div className="text-slate-500 space-y-0.5 leading-tight text-[10px]">
+                                <p><strong>Cliente:</strong> {order.address.clientName}</p>
+                                <p><strong>Bairro:</strong> {order.address.neighborhood}</p>
+                                <p><strong>Endereço:</strong> {order.address.street}, {order.address.number}</p>
+                                {order.assignedMotoboy && (
+                                  <p className="text-slate-600 font-semibold flex items-center gap-1 mt-1 text-[9.5px]">
+                                    Entregador: <span className="text-slate-800 font-black underline">{order.assignedMotoboy}</span>
+                                  </p>
+                                )}
+                              </div>
+                              
+                              <div className="bg-slate-50 p-1 rounded-lg border border-slate-100 text-[9px] mt-2 font-mono flex justify-between items-center">
+                                <span className="text-slate-400">
+                                  {new Date(order.createdAt).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"})}
+                                </span>
+                                <span className="text-red-655 font-black font-sans">R$ {order.total.toFixed(2)}</span>
+                              </div>
+                            </div>
+                            
+                            <div className="mt-2.5 pt-1.5 border-t border-slate-100 flex justify-end">
+                              <button
+                                onClick={() => handlePrintReceipt(order)}
+                                className="bg-slate-50 hover:bg-slate-150 border border-slate-200 text-slate-700 hover:text-red-655 font-black uppercase text-[8.5px] px-2 py-1 rounded transition cursor-pointer flex items-center gap-1.5 font-sans"
+                              >
+                                <Printer className="w-3 h-3" /> Ver Cupom Impresso
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* column 2: Historical orders of some other day */}
+                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-col h-[520px]">
+                  <div className="border-b border-slate-250 pb-2 mb-3 flex items-center justify-between">
+                    <h3 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5 font-sans">
+                      Arquivos de Outros Dias ({ordersCompletedOlder.length})
+                    </h3>
+                    <span className="text-[9px] bg-slate-200 text-slate-700 font-black px-1.5 py-0.5 rounded uppercase tracking-wider border border-slate-300">Histórico</span>
+                  </div>
+                  
+                  <div className="space-y-2.5 flex-grow overflow-y-auto pr-1">
+                    {ordersCompletedOlder.length === 0 ? (
+                      <div className="text-slate-400 text-center py-24 italic text-xs">
+                        Nenhum registro de dias passados arquivado.
+                      </div>
+                    ) : (
+                       ordersCompletedOlder.map(order => {
+                         const isCancelled = order.status === "cancelled";
+                         return (
+                           <div 
+                             key={order.id} 
+                             onClick={() => setSelectedReceiptOrder(order)}
+                             className={`p-3 rounded-xl border relative flex flex-col justify-between transition animate-fade-in text-[11px] cursor-pointer hover:shadow-md ${selectedReceiptOrder?.id === order.id ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-100 shadow-sm' : 'bg-white border-slate-200 shadow-xs hover:border-slate-350'}`}
+                           >
+                            <div>
+                              <div className="flex justify-between items-center mb-1.5 font-sans font-sans">
+                                <span className="font-extrabold text-slate-800 text-[11px]">Pedido #{order.orderNumber}</span>
+                                <span className={`px-1.5 py-0.5 rounded text-[8px] uppercase font-black tracking-widest ${
+                                  isCancelled ? "bg-red-100 text-red-700 border border-red-200" : "bg-green-100 text-green-700 border border-green-200"
+                                }`}>
+                                  {isCancelled ? "CANCELADO" : "CONCLUÍDO"}
+                                </span>
+                              </div>
+                              
+                              <div className="text-slate-500 space-y-0.5 leading-tight text-[10px]">
+                                <p><strong>Cliente:</strong> {order.address.clientName}</p>
+                                <p><strong>Bairro:</strong> {order.address.neighborhood}</p>
+                                <p><strong>Endereço:</strong> {order.address.street}, {order.address.number}</p>
+                                {order.assignedMotoboy && (
+                                  <p className="text-slate-600 font-semibold flex items-center gap-1 mt-1 text-[9.5px]">
+                                    Entregador: <span className="text-slate-800 font-black underline">{order.assignedMotoboy}</span>
+                                  </p>
+                                )}
+                              </div>
+                              
+                              <div className="bg-slate-50 p-1 rounded-lg border border-slate-100 text-[9px] mt-2 font-mono flex justify-between items-center">
+                                <span className="text-slate-400 font-sans">
+                                  {new Date(order.createdAt).toLocaleDateString("pt-BR")}
+                                </span>
+                                <span className="text-red-655 font-black font-sans">R$ {order.total.toFixed(2)}</span>
+                              </div>
+                            </div>
+                            
+                            <div className="mt-2.5 pt-1.5 border-t border-slate-105 flex justify-end">
+                              <button
+                                onClick={() => handlePrintReceipt(order)}
+                                className="bg-slate-50 hover:bg-slate-150 border border-slate-200 text-slate-700 hover:text-red-655 font-black uppercase text-[8.5px] px-2 py-1 rounded transition cursor-pointer flex items-center gap-1.5 font-sans"
+                              >
+                                <Printer className="w-3 h-3" /> Ver Cupom Impresso
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Right Side: Reusable Thermal Printer Preview Screen (occupies 1 grid col) */}
+              <div className="bg-slate-900 border border-slate-800 rounded-xl text-slate-100 p-3 flex flex-col justify-start h-[520px]">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2 mb-3">
+                  <h3 className="text-xs font-black text-slate-300 uppercase tracking-wider flex items-center gap-1 font-sans">
+                    <Printer className="w-3.5 h-3.5 text-red-500 animate-pulse" /> Cupom Reimobilizado
+                  </h3>
+                  <span className="text-[8px] bg-slate-800 text-slate-400 font-mono border border-slate-700 rounded px-1">Histórico</span>
+                </div>
+
+                <div className="flex-grow bg-[#fafaf0] text-black p-2.5 rounded-lg overflow-y-auto max-h-[380px] text-[8.5px] font-mono leading-relaxed select-text border-2 border-dashed border-slate-400 scrollbar-thin">
+                  {selectedReceiptOrder ? (
+                    <div className="space-y-1 text-black">
+                      {selectedReceiptOrder.orderType === "estufa" ? (
+                        <div className="bg-white p-1.5 border-2 border-black border-double text-center mb-1">
+                          <p className="text-[10px] font-black tracking-widest text-black uppercase">ESTUFA</p>
+                        </div>
+                      ) : selectedReceiptOrder.orderType === "mesa" ? (
+                        <div className="bg-white p-1 border border-black border-dashed text-center mb-1">
+                          <p className="text-[10px] font-black tracking-widest text-black">MESA: {selectedReceiptOrder.address.number || "CONSUMO"}</p>
+                          <p className="text-[8px] font-black text-black mt-0.5">CLIENTE: {selectedReceiptOrder.address.clientName.toUpperCase()}</p>
+                        </div>
+                      ) : selectedReceiptOrder.orderType === "retirada" ? (
+                        <div className="bg-white p-1 border border-black text-center mb-1">
+                          <p className="text-[10px] font-black tracking-widest text-black">VIAGEM (RETIRADA)</p>
+                          <p className="text-[8px] font-black text-black mt-0.5">CLIENTE: {selectedReceiptOrder.address.clientName.toUpperCase()}</p>
+                        </div>
+                      ) : null}
+
+                      <div className="text-center font-bold text-black">
+                        <p className="text-[10px] uppercase font-black text-black">PIZZA BAR COZINHA</p>
+                        <p className="text-[8px] italic text-slate-800">O Sabor Que Conecta</p>
+                        <p className="text-black font-bold">----------------------------</p>
+                        <p className="text-xs font-sans font-black text-black">PEDIDO #{selectedReceiptOrder.orderNumber}</p>
+                        {selectedReceiptOrder.orderType && (
+                          <p className="text-[8.5px] font-black uppercase text-black">MODALIDADE: {selectedReceiptOrder.orderType === "retirada" ? "RETIRADA (VIAGEM)" : selectedReceiptOrder.orderType.toUpperCase()}</p>
+                        )}
+                        <p className="text-[8px] text-black font-bold">{new Date(selectedReceiptOrder.createdAt).toLocaleString("pt-BR")}</p>
+                        {selectedReceiptOrder.paymentStatus ? (
+                          <p className={`font-black uppercase text-[9px] tracking-wide mt-1 p-0.5 border border-black text-center bg-white text-black`}>
+                            PAGAMENTO: {selectedReceiptOrder.paymentStatus === "pago" ? "JÁ FOI PAGO (OK)" : "DEVE SER COBRADO"}
+                          </p>
+                        ) : null}
+                        <p className="text-black font-bold">----------------------------</p>
+                      </div>
+
+                      <p className="font-black text-black text-[9px] border-b border-black pb-0.5 mb-1">DETALHAMENTO DE ITENS:</p>
+                      <ul className="list-none space-y-1.5 pl-0">
+                        {selectedReceiptOrder.items.map((it, i) => (
+                          <li key={i} className="border-b border-dashed border-black/25 pb-1">
+                            <div className="flex justify-between items-start font-bold">
+                              <span className="text-black font-black">
+                                {it.quantity}x{" "}
+                                {it.type === "pizza_multi" ? (
+                                  <span>
+                                    PIZZA{" "}
+                                    <strong className="text-[15px] font-black bg-black text-white px-1.5 py-0.2 font-sans select-none leading-none inline-block mx-0.5">
+                                      {it.size === "30cm" ? "30" : "40"}
+                                    </strong>
+                                    CM
+                                  </span>
+                                ) : (
+                                  it.menuItem?.name.toUpperCase()
+                                )}
+                              </span>
+                              <span className="text-[8.5px] font-mono text-black">R$ {it.price.toFixed(2)}</span>
+                            </div>
+                            {it.type === "pizza_multi" && (
+                              <div className="text-[9.5px] text-black font-black uppercase pl-2 mt-0.5 space-y-0.5">
+                                {it.flavors?.map((fl, f) => (
+                                  <div key={f}>• {fl.name.toUpperCase()}</div>
+                                ))}
+                              </div>
+                            )}
+                            {it.selectedBorder && it.selectedBorder !== "Sem Borda Recheada" && it.selectedBorder !== "Sem Borda" && (
+                              <div className="text-[9px] text-black font-extrabold pl-2 mt-0.5">
+                                + BORDA: {it.selectedBorder.toUpperCase()}
+                              </div>
+                            )}
+                            {it.observations && (
+                              <div className="bg-white text-[8.5px] p-1 border border-dashed border-black rounded font-sans italic mt-1 text-black font-extrabold">
+                                OBS: "{it.observations.toUpperCase()}"
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+
+                      <p className="text-black font-bold">----------------------------</p>
+                      {/* Pricing with smaller font values */}
+                      <div className="space-y-0.5 font-bold text-black text-[8.5px] border-b border-dashed border-black pb-1">
+                        <div className="flex justify-between"><span>SUBTOTAL:</span><span>R$ {selectedReceiptOrder.subtotal.toFixed(2)}</span></div>
+                        <div className="flex justify-between"><span>DESCONTO:</span><span>- R$ {selectedReceiptOrder.discount.toFixed(2)}</span></div>
+                        <div className="flex justify-between"><span>TAXA ENTREGA:</span><span>R$ {selectedReceiptOrder.deliveryFee.toFixed(2)}</span></div>
+                        <div className="flex justify-between border-t border-black pt-1 text-[11px] text-black font-black">
+                          <span>TOTAL DEVIDO:</span>
+                          <span className="text-xs">R$ {selectedReceiptOrder.total.toFixed(2)}</span>
+                        </div>
+                      </div>
+
+                      <p className="text-black font-bold">----------------------------</p>
+                      {selectedReceiptOrder.orderType === "estufa" ? (
+                        <div className="text-black">
+                          <p className="font-extrabold text-[9px]">DIRETÓRIO ESTUFA:</p>
+                          <p>Balcão de Vidro / Salgados Quentes</p>
+                        </div>
+                      ) : selectedReceiptOrder.orderType === "mesa" ? (
+                        <div className="bg-white border border-black p-1 text-black">
+                          <p className="font-extrabold text-[9px]">LOCALIDADE CONSUMO:</p>
+                          <p className="font-black text-center text-xs bg-black text-white py-0.5 uppercase mt-0.5">MESA: {selectedReceiptOrder.address.number || "Geral"}</p>
+                          <p className="font-black text-[11px] uppercase mt-1">CLIENTE: {selectedReceiptOrder.address.clientName.toUpperCase()}</p>
+                        </div>
+                      ) : selectedReceiptOrder.orderType === "retirada" ? (
+                        <div className="bg-white border border-black p-1 text-black">
+                          <p className="font-extrabold text-[9px]">LOCALIDADE RETIRADA:</p>
+                          <p className="font-black text-center text-[10px] bg-black text-white py-0.5 uppercase mt-0.5">BALCÃO EXPEDIÇÃO</p>
+                          <p className="font-black text-[11px] uppercase mt-1">CLIENTE: {selectedReceiptOrder.address.clientName.toUpperCase()}</p>
+                        </div>
+                      ) : (
+                        <div className="border border-black p-1.5 space-y-1.5 bg-white text-black">
+                          <p className="font-black text-[9.5px] bg-black text-white text-center p-0.5 uppercase tracking-wide">ENTREGA DOMICÍLIO</p>
+                          <div className="text-[10px] space-y-0.5 uppercase">
+                            <p className="font-black text-[11px]">CLIENTE: {selectedReceiptOrder.address.clientName.toUpperCase()}</p>
+                            <p className="font-extrabold">FONE: {selectedReceiptOrder.address.phone}</p>
+                            <div className="border border-dashed border-black p-1">
+                              <p className="font-semibold text-[10.5px]">RUA: {selectedReceiptOrder.address.street.toUpperCase()}, {selectedReceiptOrder.address.number}</p>
+                              <p className="font-bold">BAIRRO: {selectedReceiptOrder.address.neighborhood.toUpperCase()}</p>
+                            </div>
+                            {selectedReceiptOrder.address.reference && (
+                              <p className="italic text-[9px]">REF: "{selectedReceiptOrder.address.reference.toUpperCase()}"</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      <p className="text-black font-bold">----------------------------</p>
+                      <div className="border border-black p-1.5 text-center bg-white text-black">
+                        <p className="font-extrabold text-[9px]">FORMA DE PAGAMENTO:</p>
+                        <p className="uppercase text-[12px] font-black tracking-widest bg-black text-white inline-block px-1.5 py-0.2 leading-none mt-0.5">
+                          {selectedReceiptOrder.paymentMethod.replace("_", " ").toUpperCase()}
+                        </p>
+                        {selectedReceiptOrder.changeValue && (
+                          <div className="mt-1 border-t border-dashed border-black/40 pt-1 text-[9px]">
+                            <p>Troco para: R$ {selectedReceiptOrder.changeValue.toFixed(2)}</p>
+                            <p className="text-black font-black">Leve: R$ {(selectedReceiptOrder.changeValue - selectedReceiptOrder.total).toFixed(2)}</p>
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-center mt-3 scale-95">
+                        <p className="p-1 border border-black text-black font-black text-[8px] uppercase bg-white">SISTEMA COZINHA INTEGRADO</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-slate-400 text-center py-20 italic font-sans text-xs">
+                      Selecione um pedido (do Dia ou Arquivado anterior) para visualizar a fita de impressão.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+            </div>
+          )}
+
+          {pedidosSubTab === "motoboys_fluxo" && (
+            <div className="space-y-4 animate-fade-in text-slate-100 text-left">
+              
+              {/* TOP SELECTOR BAR */}
+              <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] uppercase font-black tracking-wider text-yellow-400">MOTOBOY ATIVO EM OPERAÇÃO:</span>
+                    <select
+                      value={selectedFluxoMotoboy}
+                      onChange={(e) => { playSound("click"); setSelectedFluxoMotoboy(e.target.value); }}
+                      className="bg-slate-900 border border-slate-700 text-white font-sans text-xs font-black p-2 rounded-lg outline-none cursor-pointer focus:border-red-500"
+                    >
+                      <option value="all">Todos os Entregadores (Geral)</option>
+                      {motoboys.map(name => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 shrink-0">Contratar Rápido:</span>
+                  <input
+                    type="text"
+                    placeholder="Nome do Entregador..."
+                    value={fluxoMotoboyQuickName}
+                    onChange={(e) => setFluxoMotoboyQuickName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && fluxoMotoboyQuickName.trim()) {
+                        onAddMotoboy(fluxoMotoboyQuickName.trim());
+                        setSelectedFluxoMotoboy(fluxoMotoboyQuickName.trim());
+                        setFluxoMotoboyQuickName("");
+                        playSound("status-change");
+                      }
+                    }}
+                    className="bg-slate-900 border border-slate-750 text-white rounded text-xs px-2.5 py-1.5 outline-none max-w-[180px] focus:border-red-500"
+                  />
+                  <button
+                    onClick={() => {
+                      if (fluxoMotoboyQuickName.trim()) {
+                        onAddMotoboy(fluxoMotoboyQuickName.trim());
+                        setSelectedFluxoMotoboy(fluxoMotoboyQuickName.trim());
+                        setFluxoMotoboyQuickName("");
+                        playSound("status-change");
+                      }
+                    }}
+                    className="bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-lg transition"
+                  >
+                    + Adicionar
+                  </button>
+                </div>
+              </div>
+
+              {/* THREE COLUMN GRID */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                
+                {/* COLUMN 1: PEDIDOS DISPONÍVEIS (Aguardando Motoboy) */}
+                <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 flex flex-col min-h-[460px]">
+                  <div className="border-b border-slate-800 pb-2.5 mb-3 flex items-center justify-between">
+                    <h3 className="text-xs font-black uppercase text-yellow-500 tracking-wider flex items-center gap-1">
+                      PIZZAS PRONTAS DA COZINHA ({
+                        orders.filter(o => o.status === "preparing" && o.orderType === "entrega" && !o.assignedMotoboy).length
+                      })
+                    </h3>
+                    <span className="h-2 w-2 rounded-full bg-yellow-500 animate-ping"></span>
+                  </div>
+
+                  <div className="space-y-3 flex-grow overflow-y-auto max-h-[500px] pr-1 scrollbar-thin">
+                    {orders.filter(o => o.status === "preparing" && o.orderType === "entrega" && !o.assignedMotoboy).length === 0 ? (
+                      <div className="text-slate-500 text-center py-16 text-xs italic">
+                        Aguardando a cozinha preparar ou finalizar novas pizzas de entrega para despacho...
+                      </div>
+                    ) : (
+                      orders.filter(o => o.status === "preparing" && o.orderType === "entrega" && !o.assignedMotoboy).map(order => (
+                        <div key={order.id} className="bg-slate-900 border border-yellow-500/20 rounded-xl p-3 shadow space-y-2">
+                          <div className="flex justify-between items-center font-bold font-mono text-xs text-yellow-400">
+                            <span>#{order.orderNumber} • {order.address.clientName}</span>
+                            <span>R$ {order.total.toFixed(2)}</span>
+                          </div>
+                          
+                          <div className="text-[10px] text-slate-350 space-y-1">
+                            <p><strong>Bairro:</strong> {order.address.neighborhood} • {order.address.street}, {order.address.number}</p>
+                            <p><strong>Taxa de Repasse:</strong> <span className="text-emerald-400 font-extrabold text-[11px]">R$ {(order.deliveryFee || 0).toFixed(2)}</span></p>
+                            <p><strong>Forma de Pgto:</strong> {order.paymentMethod === "dinheiro" ? " Dinheiro (em mãos)" : order.paymentMethod === "cartao_credito" ? "Cartão Crédito" : order.paymentMethod === "cartao_debito" ? "Cartão Débito" : "PIX"}</p>
+                          </div>
+
+                          {selectedFluxoMotoboy === "all" ? (
+                            <div className="bg-amber-950/20 border border-amber-900/40 p-2 rounded text-[9.5px] text-amber-500 text-center">
+                              Selecione um motoboy específico acima para poder assumir esta corrida.
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                playSound("click");
+                                onAssignMotoboy?.(order.id, selectedFluxoMotoboy);
+                              }}
+                              className="w-full bg-yellow-600 hover:bg-yellow-550 text-slate-950 font-black text-[10.5px] py-1.5 rounded-lg uppercase transition tracking-wider cursor-pointer text-center"
+                            >
+                              Assumir esta Corrida
+                            </button>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {/* COLUMN 2: MINHAS CORRIDAS ATIVAS (assigned) */}
+                <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 flex flex-col min-h-[460px]">
+                  <div className="border-b border-slate-800 pb-2.5 mb-3 flex items-center justify-between">
+                    <h3 className="text-xs font-black uppercase text-indigo-400 tracking-wider flex items-center gap-1">
+                      MINHAS CORRIDAS EM ANDAMENTO ({
+                        orders.filter(o => 
+                          (o.status === "preparing" || o.status === "delivery") && 
+                          (selectedFluxoMotoboy === "all" ? !!o.assignedMotoboy : o.assignedMotoboy === selectedFluxoMotoboy)
+                        ).length
+                      })
+                    </h3>
+                    <span className="h-2 w-2 rounded-full bg-indigo-400 animate-pulse"></span>
+                  </div>
+
+                  <div className="space-y-3.5 flex-grow overflow-y-auto max-h-[500px] pr-1 scrollbar-thin">
+                    {orders.filter(o => 
+                      (o.status === "preparing" || o.status === "delivery") && 
+                      (selectedFluxoMotoboy === "all" ? !!o.assignedMotoboy : o.assignedMotoboy === selectedFluxoMotoboy)
+                    ).length === 0 ? (
+                      <div className="text-slate-500 text-center py-16 text-xs italic">
+                        Nenhuma corrida em andamento no momento. Pegue um pedido da produção na coluna ao lado!
+                      </div>
+                    ) : (
+                      orders.filter(o => 
+                        (o.status === "preparing" || o.status === "delivery") && 
+                        (selectedFluxoMotoboy === "all" ? !!o.assignedMotoboy : o.assignedMotoboy === selectedFluxoMotoboy)
+                      ).map(order => {
+                        const isEnRoute = order.status === "delivery";
+                        return (
+                          <div key={order.id} className={`rounded-xl p-3.5 border shadow space-y-3 ${
+                            isEnRoute ? "bg-slate-900 border-green-500/30" : "bg-slate-900/60 border-slate-800"
+                          }`}>
+                            <div className="flex justify-between items-start font-mono border-b border-slate-800 pb-2">
+                              <div>
+                                <span className="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded text-[9.5px]">#{order.orderNumber}</span>
+                                <h4 className="font-extrabold text-[11px] text-white mt-1 uppercase max-w-xs truncate">{order.address.clientName}</h4>
+                              </div>
+                              <div className="text-right">
+                                <span className="text-[9.5px] uppercase font-sans font-black text-slate-500 block">PGTO</span>
+                                <span className="text-yellow-400 font-extrabold text-xs">R$ {order.total.toFixed(2)}</span>
+                              </div>
+                            </div>
+
+                            <div className="text-[10px] text-slate-300 space-y-1.5">
+                              <p><strong>Destinatário:</strong> {order.address.clientName} ({order.address.phone})</p>
+                              <p><strong>Endereço:</strong> {order.address.street}, {order.address.number}</p>
+                              <p><strong>Bairro / Referência:</strong> {order.address.neighborhood} {order.address.reference ? `(${order.address.reference})` : ""}</p>
+                              <p className="flex items-center gap-1">
+                                <strong>pgto:</strong> 
+                                <span className="bg-slate-800 px-1.5 py-0.5 rounded text-[9px] uppercase font-black text-amber-400 font-mono">
+                                  {order.paymentMethod === "dinheiro" ? "Dinheiro vivo" : order.paymentMethod?.replace("_", " ")}
+                                </span>
+                              </p>
+                              {order.paymentMethod === "dinheiro" && order.changeValue && order.changeValue > order.total && (
+                                <div className="bg-amber-950/40 border border-amber-900/40 p-2 rounded text-[10px]">
+                                  <p className="text-slate-400">Levar troco de <span className="font-bold text-white font-mono">R$ {order.changeValue.toFixed(2)}</span></p>
+                                  <p className="font-black text-amber-400">Troco a entregar: R$ {(order.changeValue - order.total).toFixed(2)}</p>
+                                </div>
+                              )}
+                              <p className="pt-1.5 border-t border-slate-800/60 font-semibold text-emerald-400 text-xs">
+                                Repasse delivery: R$ {(order.deliveryFee || 0).toFixed(2)}
+                              </p>
+                              {order.assignedMotoboy && (
+                                <p className="text-[9.5px] text-slate-400 italic">
+                                  Entregador escalado: <strong>{order.assignedMotoboy}</strong>
+                                </p>
+                              )}
+                            </div>
+
+                            {/* CHAT INLINE */}
+                            <div className="bg-slate-950 p-2 rounded-lg border border-slate-850 space-y-1 text-[9.5px]">
+                              <p className="text-slate-400 uppercase font-black tracking-wider text-[8px] flex items-center justify-between border-b border-slate-850 pb-1">
+                                <span>Papo com Cliente</span>
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                              </p>
+                              
+                              <div className="max-h-20 overflow-y-auto space-y-1 mb-1 font-sans">
+                                {(!order.chatMessages || order.chatMessages.filter(m => m.sender === "motoboy" || m.to === "motoboy").length === 0) ? (
+                                  <p className="text-slate-600 italic text-[8.5px] py-1 text-center">Nenhum aviso ativo com o cliente...</p>
+                                ) : (
+                                  order.chatMessages
+                                    .filter(m => m.sender === "motoboy" || m.to === "motoboy")
+                                    .map(msg => {
+                                      const isMe = msg.sender === "motoboy";
+                                      return (
+                                        <div key={msg.id} className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}>
+                                          <div className={`p-1 px-1.5 rounded max-w-[85%] leading-tight text-[9px] ${
+                                            isMe ? "bg-slate-800 text-slate-100" : "bg-green-700 text-white font-semibold"
+                                          }`}>
+                                            {msg.text}
+                                          </div>
+                                        </div>
+                                      );
+                                    })
+                                )}
+                              </div>
+
+                              <div className="flex gap-1">
+                                <input
+                                  type="text"
+                                  id={`moto-text-inp-${order.id}`}
+                                  placeholder="Digitar aviso..."
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter" && e.currentTarget.value.trim() && onSendOrderChatMessage) {
+                                      onSendOrderChatMessage(order.id, "motoboy", e.currentTarget.value.trim(), "client");
+                                      e.currentTarget.value = "";
+                                      playSound("click");
+                                    }
+                                  }}
+                                  className="flex-grow bg-slate-900 border border-slate-800 text-white rounded text-[9px] px-1.5 outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const inp = document.getElementById(`moto-text-inp-${order.id}`) as HTMLInputElement;
+                                    if (inp && inp.value.trim() && onSendOrderChatMessage) {
+                                      onSendOrderChatMessage(order.id, "motoboy", inp.value.trim(), "client");
+                                      inp.value = "";
+                                      playSound("click");
+                                    }
+                                  }}
+                                  className="bg-slate-800 hover:bg-slate-700 text-slate-200 text-[8.5px] px-2 rounded"
+                                >
+                                  Mandar
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* CONTROLS */}
+                            <div className="space-y-1.5 pt-1.5 border-t border-slate-800/80">
+                              {!isEnRoute ? (
+                                <button
+                                  onClick={() => {
+                                    playSound("status-change");
+                                    onUpdateOrderStatus(order.id, "delivery");
+                                  }}
+                                  className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-heavy font-sans text-[10.5px] py-1.5 rounded-lg uppercase tracking-wider font-extrabold transition text-center cursor-pointer flex items-center justify-center gap-1"
+                                >
+                                  INICIAR ENTREGA (SAIR EM ROTA)
+                                </button>
+                              ) : (
+                                <div className="space-y-2">
+                                  {/* GPS simulator */}
+                                  <div className="bg-slate-950 p-2 rounded-lg border border-slate-850 text-[9.5px] space-y-1.5">
+                                    <p className="text-[8px] uppercase tracking-wider text-slate-400 font-extrabold flex items-center justify-between">
+                                      <span>Simulador Tracking GPS Ativo</span>
+                                      <span className="text-green-500 font-bold font-mono">
+                                        Lat: {order.motoboyLocation?.latitude?.toFixed(4) || "-25.4280"} / Lon: {order.motoboyLocation?.longitude?.toFixed(4) || "-49.2730"}
+                                      </span>
+                                    </p>
+                                    <button
+                                      onClick={() => {
+                                        playSound("click");
+                                        const baseLat = order.motoboyLocation?.latitude || -25.4284;
+                                        const baseLon = order.motoboyLocation?.longitude || -49.2733;
+                                        onUpdateMotoboyLocation(order.id, baseLat + (Math.random() - 0.5) * 0.003, baseLon + (Math.random() - 0.5) * 0.003);
+                                      }}
+                                      className="w-full bg-slate-900 border border-slate-800 hover:bg-slate-800 hover:border-slate-750 text-slate-300 py-1 rounded text-[8.5px] transition text-center cursor-pointer"
+                                    >
+                                      Simular Movimento GPS (Atualiza Mapa do Cliente)
+                                    </button>
+                                  </div>
+
+                                  <div className="flex gap-1.5">
+                                    <button
+                                      onClick={() => {
+                                        playSound("click");
+                                        onAssignMotoboy?.(order.id, undefined);
+                                      }}
+                                      className="bg-slate-800 hover:bg-slate-755 text-slate-300 py-1.5 text-[10px] px-2 rounded-lg transition text-center cursor-pointer font-bold"
+                                      title="Desistir e devolver corrida para a esteira"
+                                    >
+                                      Devolver
+                                    </button>
+                                    <button
+                                      onClick={() => {
+                                        playSound("status-change");
+                                        onUpdateOrderStatus(order.id, "completed");
+                                      }}
+                                      className="flex-grow bg-green-600 hover:bg-green-550 text-white font-heavy text-[10.5px] py-1.5 rounded-lg uppercase tracking-wider font-extrabold tracking-tight transition text-center cursor-pointer"
+                                    >
+                                      CONCLUÍDO (ENTREGUE!)
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* COLUMN 3: HISTÓRICO FINANCEIRO (Earnings/Extrato) */}
+                <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 flex flex-col min-h-[460px]">
+                  <div className="border-b border-slate-800 pb-2.5 mb-3">
+                    <h3 className="text-xs font-black uppercase text-emerald-400 tracking-wider">
+                      FECHAMENTO DE HOJE ({
+                        orders.filter(o => 
+                          (o.status === "completed") && 
+                          (selectedFluxoMotoboy === "all" ? !!o.assignedMotoboy : o.assignedMotoboy === selectedFluxoMotoboy)
+                        ).length
+                      } entregas)
+                    </h3>
+                  </div>
+
+                  <div className="space-y-4 flex-grow">
+                    {/* STATS Renders */}
+                    {(() => {
+                      const completedExt = orders.filter(o => 
+                        o.status === "completed" && 
+                        (selectedFluxoMotoboy === "all" ? !!o.assignedMotoboy : o.assignedMotoboy === selectedFluxoMotoboy)
+                      );
+                      const pendingSettle = completedExt.filter(o => !o.motoboySettled);
+                      const sumFees = completedExt.reduce((sum, o) => sum + (o.deliveryFee || 0), 0);
+                      const activeFeesUnsettled = pendingSettle.reduce((sum, o) => sum + (o.deliveryFee || 0), 0);
+                      const cashInHandsUnsettled = pendingSettle
+                        .filter(o => o.paymentMethod === "dinheiro")
+                        .reduce((sum, o) => sum + o.total, 0);
+
+                      return (
+                        <div className="space-y-3.5 text-left text-xs font-sans">
+                          <div className="bg-slate-900 border border-slate-800 p-3 rounded-lg text-[11px] space-y-1.5 leading-normal">
+                            <p className="text-slate-400 uppercase font-bold text-[9px] tracking-wide text-yellow-105 flex justify-between">
+                              <span>Período Ativo</span>
+                              <span>Filtro: {selectedFluxoMotoboy === "all" ? "Geral" : selectedFluxoMotoboy}</span>
+                            </p>
+                            <hr className="border-slate-850" />
+                            <p className="flex justify-between"><span>Soma Total de Taxas Ganhas:</span> <span className="font-bold text-white font-mono">R$ {sumFees.toFixed(2)}</span></p>
+                            <p className="flex justify-between text-yellow-405 font-extrabold rounded"><span>Saldo Pendente de Acerto:</span> <span className="font-black font-mono text-emerald-400">R$ {activeFeesUnsettled.toFixed(2)}</span></p>
+                            <p className="flex justify-between text-amber-400"><span>Dinheiro vivo em mãos a prestar:</span> <span className="font-extrabold font-mono text-white">R$ {cashInHandsUnsettled.toFixed(2)}</span></p>
+                          </div>
+
+                          <div className="space-y-2">
+                            <h4 className="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">Fita de Entregas Realizadas:</h4>
+                            <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1 text-[10px] font-mono scrollbar-thin">
+                              {completedExt.length === 0 ? (
+                                <p className="text-slate-500 italic text-[10px] text-center py-8">Nenhuma corrida concluída hoje...</p>
+                              ) : (
+                                completedExt.map(o => (
+                                  <div key={o.id} className="bg-slate-900 p-2 rounded border border-slate-850 text-[10.5px] flex items-center justify-between">
+                                    <div>
+                                      <p className="font-bold text-slate-200">#{o.orderNumber} • Bairro: {o.address.neighborhood}</p>
+                                      <p className="text-[9.5px] text-slate-500">{o.assignedMotoboy || "Motoboy"} • {o.paymentMethod === "dinheiro" ? "Dinheiro" : "Vias Digitais"}</p>
+                                    </div>
+                                    <div className="text-right">
+                                      <p className="text-emerald-400 font-extrabold">Repasse R$ {(o.deliveryFee || 0).toFixed(2)}</p>
+                                      {o.motoboySettled ? (
+                                        <span className="text-[8px] bg-slate-800 text-slate-400 px-1 rounded uppercase">Acertado</span>
+                                      ) : (
+                                        <span className="text-[8px] bg-red-950 text-red-400 px-1 rounded uppercase">Em Aberto</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          </div>
+
+                          {pendingSettle.length > 0 && onSettleOrders && (
+                            <button
+                              onClick={() => {
+                                playSound("status-change");
+                                onSettleOrders(pendingSettle.map(o => o.id));
+                                alert(`Acerto efetuado com sucesso! Saldo pendente zerado para ${selectedFluxoMotoboy === "all" ? "todos os motoboys" : selectedFluxoMotoboy}.`);
+                              }}
+                              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-heavy text-xs py-2.5 rounded-lg uppercase tracking-wide font-extrabold transition text-center cursor-pointer"
+                            >
+                              ACERTAR CONTAS / PRESTAR HOJE
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+          )}
+
+          </div>
+          )}
+
+          {/* ========================================================
+              TAB 2: GERENCIADOR DE CARDÁPIO COMPLETO
+              ======================================================== */}
+          {activeTab === "cardapio" && (
+            <div className="bg-white rounded-2xl p-4 border border-slate-200">
+              
+              {/* Category selector subtabs */}
+              <div className="flex border-b border-slate-200 pb-2 mb-4 gap-2 text-xs font-bold">
+                <button
+                  onClick={() => { playSound("click"); setCardapioSubtab("sabores"); }}
+                  className={`px-4 py-2 rounded-lg transition shrink-0 cursor-pointer ${cardapioSubtab === "sabores" ? "bg-red-50 text-red-600 border border-red-200" : "text-slate-500 hover:bg-slate-100"}`}
+                >
+                  🍕 Sabores & Produtos
+                </button>
+                <button
+                  onClick={() => { playSound("click"); setCardapioSubtab("categorias"); }}
+                  className={`px-4 py-2 rounded-lg transition shrink-0 cursor-pointer ${cardapioSubtab === "categorias" ? "bg-red-50 text-red-600 border border-red-200" : "text-slate-500 hover:bg-slate-100"}`}
+                >
+                  📁 Categorias do Cardápio
+                </button>
+                <button
+                  onClick={() => { playSound("click"); setCardapioSubtab("bordas"); }}
+                  className={`px-4 py-2 rounded-lg transition shrink-0 cursor-pointer ${cardapioSubtab === "bordas" ? "bg-red-50 text-red-600 border border-red-200" : "text-slate-500 hover:bg-slate-100"}`}
+                >
+                  ✨ Bordas Opcionais
+                </button>
+              </div>
+
+              {/* Cardapio Subtab: SABORES / PRODUTOS */}
+              {cardapioSubtab === "sabores" && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    
+                    {/* Left item list */}
+                    <div className="lg:col-span-2 space-y-3">
+                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-slate-100 p-3 rounded-xl gap-2 font-sans border border-slate-200">
+                        <div className="flex items-center gap-2 w-full sm:w-auto">
+                          <input
+                            type="text"
+                            placeholder="Buscar sabor ou bebida..."
+                            value={cardapioSearch}
+                            onChange={(e) => setCardapioSearch(e.target.value)}
+                            className="bg-white text-slate-800 border border-slate-300 rounded-lg px-2.5 py-1 text-xs w-full sm:w-48 outline-none focus:border-red-500 font-medium"
+                          />
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {[
+                            { id: "all", label: "TUDO" },
+                            { id: "pizza", label: "Pizzas 🍕" },
+                            { id: "refri", label: "Refri 🥤" },
+                            { id: "suco", label: "Sucos 🧃" },
+                            { id: "cerveja", label: "Cerveja 🍺" }
+                          ].map(opt => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => { playSound("click"); setCardapioFilter(opt.id as any); }}
+                              className={`px-2 py-1 rounded text-[10px] font-extrabold uppercase transition cursor-pointer ${
+                                cardapioFilter === opt.id
+                                  ? "bg-red-600 text-white shadow-xs"
+                                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex justify-between items-center bg-slate-50 p-2 rounded-md border border-slate-200">
+                        <span className="text-xs text-slate-500 uppercase font-black tracking-wider">Produtos Cadastrados</span>
+                        <span className="text-xs font-bold text-slate-600 bg-white px-2 py-0.5 rounded shadow-xs">
+                          {
+                            menuItems.filter(item => {
+                              const matchesSearch = item.name.toLowerCase().includes(cardapioSearch.toLowerCase()) || 
+                                                    item.description.toLowerCase().includes(cardapioSearch.toLowerCase());
+                              if (!matchesSearch) return false;
+
+                              const cat = categories.find(c => c.id === item.categoryId);
+                              const typeStr = cat?.type || "";
+                              const catName = (cat?.name || "").toLowerCase();
+
+                              if (cardapioFilter === "pizza") {
+                                return typeStr === "pizza" || catName.includes("pizza");
+                              }
+                              if (cardapioFilter === "refri") {
+                                return catName.includes("refri") || item.name.toLowerCase().includes("coca") || item.name.toLowerCase().includes("guaraná") || item.name.toLowerCase().includes("pepsi") || item.name.toLowerCase().includes("fanta") || item.name.toLowerCase().includes("lata");
+                              }
+                              if (cardapioFilter === "suco") {
+                                return catName.includes("suco") || item.name.toLowerCase().includes("suco");
+                              }
+                              if (cardapioFilter === "cerveja") {
+                                return catName.includes("cerveja") || item.name.toLowerCase().includes("cerveja") || item.name.toLowerCase().includes("heineken") || item.name.toLowerCase().includes("brahma") || item.name.toLowerCase().includes("skol");
+                              }
+                              return true;
+                            }).length
+                          } Sabores Encontrados
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-1">
+                        {(() => {
+                          const { rankings, counts } = getMenuItemRankings();
+                          return menuItems
+                            .filter(item => {
+                              const matchesSearch = item.name.toLowerCase().includes(cardapioSearch.toLowerCase()) || 
+                                                    item.description.toLowerCase().includes(cardapioSearch.toLowerCase());
+                              if (!matchesSearch) return false;
+
+                              const cat = categories.find(c => c.id === item.categoryId);
+                              const typeStr = cat?.type || "";
+                              const catName = (cat?.name || "").toLowerCase();
+
+                              if (cardapioFilter === "pizza") {
+                                return typeStr === "pizza" || catName.includes("pizza");
+                              }
+                              if (cardapioFilter === "refri") {
+                                return catName.includes("refri") || item.name.toLowerCase().includes("coca") || item.name.toLowerCase().includes("guaraná") || item.name.toLowerCase().includes("pepsi") || item.name.toLowerCase().includes("fanta") || item.name.toLowerCase().includes("lata");
+                              }
+                              if (cardapioFilter === "suco") {
+                                return catName.includes("suco") || item.name.toLowerCase().includes("suco");
+                              }
+                              if (cardapioFilter === "cerveja") {
+                                return catName.includes("cerveja") || item.name.toLowerCase().includes("cerveja") || item.name.toLowerCase().includes("heineken") || item.name.toLowerCase().includes("brahma") || item.name.toLowerCase().includes("skol");
+                              }
+                              return true;
+                            })
+                            .map(item => {
+                              const cat = categories.find(c => c.id === item.categoryId);
+                              const catName = cat?.name || "N/D";
+                              const isPizza = cat?.type === "pizza" || (cat?.name || "").toLowerCase().includes("pizza");
+
+                              // Values for Balcão
+                              let balcao30 = 0;
+                              let balcao40 = item.price;
+                              if (isPizza) {
+                                const type = item.flavorType || "tradicional";
+                                if (item.price30cm !== undefined && item.price30cm > 0) {
+                                  balcao30 = item.price30cm;
+                                } else {
+                                  if (type === "promocional") {
+                                    balcao30 = 39.90;
+                                  } else if (type === "especial") {
+                                    balcao30 = 56.90;
+                                  } else {
+                                    balcao30 = 44.90;
+                                  }
+                                }
+                                if (item.price !== undefined && item.price > 0 && item.price !== 44.90 && item.price !== 49.90 && item.price !== 69.90) {
+                                  balcao40 = item.price;
+                                } else {
+                                  if (type === "promocional") {
+                                    balcao40 = 44.90;
+                                  } else if (type === "especial") {
+                                    balcao40 = 69.90;
+                                  } else {
+                                    balcao40 = 49.90;
+                                  }
+                                }
+                              }
+
+                              // Values for Delivery
+                              let delivery30 = item.deliveryPrice30cm || (item.price * 0.8);
+                              let delivery40 = item.deliveryPrice || item.price;
+                              if (isPizza) {
+                                const type = item.flavorType || "tradicional";
+                                if (item.deliveryPrice30cm === undefined || item.deliveryPrice30cm <= 0) {
+                                  if (type === "promocional") delivery30 = 39.90;
+                                  else if (type === "especial") delivery30 = 56.90;
+                                  else delivery30 = 44.90;
+                                }
+                                if (item.deliveryPrice === undefined || item.deliveryPrice <= 0) {
+                                  if (type === "promocional") delivery40 = 44.90;
+                                  else if (type === "especial") delivery40 = 69.90;
+                                  else delivery40 = 49.90;
+                                }
+                              }
+
+                              const itemRank = rankings[item.id] || 1;
+                              const itemOrdersCount = counts[item.id] || 0;
+
+                              return (
+                                <div key={item.id} className="bg-white rounded-xl p-3 select-text border border-slate-200 flex gap-3 shadow-xs hover:border-slate-350 relative justify-between transition-all">
+                                  <div className="flex gap-3 min-w-0 flex-1">
+                                    {/* Image block container with Upload Button above the image */}
+                                    <div className="flex flex-col items-center gap-1 shrink-0 select-none">
+                                      <label className="text-[8px] font-black uppercase text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded px-1.5 py-0.5 cursor-pointer text-center select-none transition-all duration-150 active:scale-95 flex items-center justify-center gap-0.5 w-14" title="Upload foto">
+                                        <Camera className="w-2.5 h-2.5 shrink-0" />
+                                        <span>FOTO</span>
+                                        <input
+                                          type="file"
+                                          accept="image/*"
+                                          className="hidden"
+                                          onChange={(e) => {
+                                            const file = e.target.files?.[0];
+                                            if (file) {
+                                              const reader = new FileReader();
+                                              reader.onloadend = () => {
+                                                if (typeof reader.result === "string") {
+                                                  onUpdateMenuItem(item.id, { ...item, image: reader.result });
+                                                  playSound("status-change");
+                                                }
+                                              };
+                                              reader.readAsDataURL(file);
+                                            }
+                                          }}
+                                        />
+                                      </label>
+                                      <img src={item.image} alt={item.name} className="w-14 h-14 rounded-lg object-cover bg-slate-100 border border-slate-200 self-center" referrerPolicy="no-referrer" />
+                                    </div>
+
+                                    <div className="min-w-0 flex-1 space-y-1.5 text-left">
+                                      {/* Badges line: Availability select & Classification select */}
+                                      <div className="flex flex-wrap items-center gap-1.5 select-none">
+                                        <select
+                                          value={item.isAvailable ? "disponivel" : "pausado"}
+                                          onChange={(e) => {
+                                            const available = e.target.value === "disponivel";
+                                            onUpdateMenuItem(item.id, { ...item, isAvailable: available });
+                                            playSound("status-change");
+                                          }}
+                                          className={`px-1.5 py-0.5 text-[9px] font-black rounded cursor-pointer border tracking-wider outline-none ${
+                                            item.isAvailable
+                                              ? "bg-green-50 text-green-700 border-green-200"
+                                              : "bg-red-50 text-red-600 border-red-200"
+                                          }`}
+                                        >
+                                          <option value="disponivel">DISPONÍVEL</option>
+                                          <option value="pausado">PAUSADO</option>
+                                        </select>
+
+                                        {isPizza ? (
+                                          <select
+                                            value={item.flavorType || "tradicional"}
+                                            onChange={(e) => {
+                                              const val = e.target.value as "promocional" | "tradicional" | "especial";
+                                              onUpdateMenuItem(item.id, {
+                                                ...item,
+                                                flavorType: val,
+                                                price30cm: val === "promocional" ? 39.90 : val === "especial" ? 56.90 : 44.90,
+                                                price: val === "promocional" ? 44.90 : val === "especial" ? 69.90 : 49.90,
+                                                deliveryPrice30cm: val === "promocional" ? 39.90 : val === "especial" ? 56.90 : 44.90,
+                                                deliveryPrice: val === "promocional" ? 44.90 : val === "especial" ? 69.90 : 49.90
+                                              });
+                                              playSound("click");
+                                            }}
+                                            className={`px-1.5 py-0.5 text-[9px] font-black rounded cursor-pointer border tracking-wider uppercase outline-none ${
+                                              item.flavorType === "promocional"
+                                                ? "bg-amber-50 text-amber-600 border-amber-200"
+                                                : item.flavorType === "especial"
+                                                ? "bg-purple-50 text-purple-600 border-purple-200"
+                                                : "bg-teal-50 text-teal-600 border-teal-200"
+                                            }`}
+                                          >
+                                            <option value="promocional">PROMOCIONAL</option>
+                                            <option value="tradicional">TRADICIONAL</option>
+                                            <option value="especial">ESPECIAL</option>
+                                          </select>
+                                        ) : (
+                                          <select
+                                            value={item.categoryId}
+                                            onChange={(e) => {
+                                              onUpdateMenuItem(item.id, { ...item, categoryId: e.target.value });
+                                              playSound("click");
+                                            }}
+                                            className="text-[9px] text-slate-700 font-bold bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded uppercase outline-none cursor-pointer"
+                                          >
+                                            {categories.map(c => (
+                                              <option key={c.id} value={c.id}>{c.name}</option>
+                                            ))}
+                                          </select>
+                                        )}
+                                      </div>
+
+                                      {/* Flavor / Product name in entire layout height with Delete button directly next to it */}
+                                      <div className="flex items-start gap-1.5 w-full">
+                                        <textarea
+                                          value={item.name}
+                                          onChange={(e) => {
+                                            onUpdateMenuItem(item.id, { ...item, name: e.target.value });
+                                          }}
+                                          rows={2}
+                                          className="font-extrabold text-[12px] uppercase text-slate-900 border border-slate-200 focus:border-red-500 focus:bg-slate-50 rounded px-2 py-1 w-full outline-none transition-all resize-none leading-tight"
+                                          placeholder="Nome do Sabor"
+                                          title="Clique para editar o nome diretamente. Use as linhas que desejar."
+                                        />
+                                        <button
+                                          onClick={() => {
+                                            if (confirm(`Deseja realmente remover o sabor ${item.name}?`)) {
+                                              onDeleteMenuItem(item.id);
+                                              playSound("error");
+                                            }
+                                          }}
+                                          className="p-1 px-2 text-slate-400 hover:text-red-500 hover:bg-rose-50 rounded-lg transition shrink-0 border border-slate-200 hover:border-red-200 cursor-pointer"
+                                          title="Remover sabor"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+
+                                      {/* Prices edit block - Increased layout width significantly */}
+                                      <div className="flex flex-col gap-1.5 mt-2 font-mono text-[10px] text-slate-600 border-t border-slate-100 pt-2 text-left">
+                                        {isPizza ? (
+                                          <>
+                                            <div className="flex flex-col sm:flex-row sm:items-center gap-1">
+                                              <span className="font-extrabold text-slate-700 text-[9px] uppercase min-w-[55px]">BALCÃO:</span>
+                                              <div className="flex flex-wrap items-center gap-2">
+                                                <div className="flex items-center gap-0.5">
+                                                  <span className="text-slate-400 text-[9px] font-bold">30cm R$</span>
+                                                  <input
+                                                    type="number"
+                                                    step="0.01"
+                                                    value={balcao30}
+                                                    onChange={(e) => {
+                                                      const val = parseFloat(e.target.value) || 0;
+                                                      onUpdateMenuItem(item.id, { ...item, price30cm: val });
+                                                    }}
+                                                    className="w-24 text-[10px] font-black text-[#f43f5e] bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-center outline-none focus:border-red-500 focus:bg-white"
+                                                  />
+                                                </div>
+                                                <div className="flex items-center gap-0.5">
+                                                  <span className="text-slate-400 text-[9px] font-bold">40cm R$</span>
+                                                  <input
+                                                    type="number"
+                                                    step="0.01"
+                                                    value={balcao40}
+                                                    onChange={(e) => {
+                                                      const val = parseFloat(e.target.value) || 0;
+                                                      onUpdateMenuItem(item.id, { ...item, price: val });
+                                                    }}
+                                                    className="w-24 text-[10px] font-black text-[#f43f5e] bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-center outline-none focus:border-red-500 focus:bg-white"
+                                                  />
+                                                </div>
+                                              </div>
+                                            </div>
+
+                                            <div className="flex flex-col sm:flex-row sm:items-center gap-1">
+                                              <span className="font-extrabold text-slate-700 text-[9px] uppercase min-w-[55px]">DELIVERY:</span>
+                                              <div className="flex flex-wrap items-center gap-2">
+                                                <div className="flex items-center gap-0.5">
+                                                  <span className="text-slate-400 text-[9px] font-bold">30cm R$</span>
+                                                  <input
+                                                    type="number"
+                                                    step="0.01"
+                                                    value={delivery30}
+                                                    onChange={(e) => {
+                                                      const val = parseFloat(e.target.value) || 0;
+                                                      onUpdateMenuItem(item.id, { ...item, deliveryPrice30cm: val });
+                                                    }}
+                                                    className="w-24 text-[10px] font-black text-[#f43f5e] bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-center outline-none focus:border-red-500 focus:bg-white"
+                                                  />
+                                                </div>
+                                                <div className="flex items-center gap-0.5">
+                                                  <span className="text-slate-400 text-[9px] font-bold">40cm R$</span>
+                                                  <input
+                                                    type="number"
+                                                    step="0.01"
+                                                    value={delivery40}
+                                                    onChange={(e) => {
+                                                      const val = parseFloat(e.target.value) || 0;
+                                                      onUpdateMenuItem(item.id, { ...item, deliveryPrice: val });
+                                                    }}
+                                                    className="w-24 text-[10px] font-black text-[#f43f5e] bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-center outline-none focus:border-red-500 focus:bg-white"
+                                                  />
+                                                </div>
+                                              </div>
+                                            </div>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <div className="flex items-center gap-1.5">
+                                              <span className="font-extrabold text-slate-700 text-[9px] uppercase min-w-[55px]">BALCÃO:</span>
+                                              <div className="flex items-center gap-1">
+                                                <span className="text-slate-400 text-[9px] font-bold">R$</span>
+                                                <input
+                                                  type="number"
+                                                  step="0.01"
+                                                  value={item.price}
+                                                  onChange={(e) => {
+                                                    const val = parseFloat(e.target.value) || 0;
+                                                    onUpdateMenuItem(item.id, { ...item, price: val });
+                                                  }}
+                                                  className="w-28 text-[10px] font-black text-slate-800 bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-center outline-none focus:border-red-500 focus:bg-white"
+                                                />
+                                              </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-1.5">
+                                              <span className="font-extrabold text-[#f43f5e] text-[9px] uppercase min-w-[55px]">DELIVERY:</span>
+                                              <div className="flex items-center gap-1">
+                                                <span className="text-[#f43f5e] text-[9px] font-bold">R$</span>
+                                                <input
+                                                  type="number"
+                                                  step="0.01"
+                                                  value={item.deliveryPrice ?? item.price}
+                                                  onChange={(e) => {
+                                                    const val = parseFloat(e.target.value) || 0;
+                                                    onUpdateMenuItem(item.id, { ...item, deliveryPrice: val });
+                                                  }}
+                                                  className="w-28 text-[10px] font-black text-[#f43f5e] bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-center outline-none focus:border-red-500 focus:bg-white"
+                                                />
+                                              </div>
+                                            </div>
+                                          </>
+                                        )}
+                                      </div>
+
+                                      {/* Dynamic Popularity Ranking inside Card content */}
+                                      <div className="text-[10px] text-slate-500 font-extrabold mt-2 uppercase flex items-center gap-1 pt-1.5 border-t border-dashed border-slate-100 leading-none">
+                                        🏆 RANKING: 
+                                        <span className="text-amber-500 font-black">
+                                          #{itemRank}º lugar {itemOrdersCount > 0 ? `(${itemOrdersCount} ${itemOrdersCount === 1 ? 'pedido' : 'pedidos'})` : '(sem pedidos)'}
+                                        </span>
+                                      </div>
+
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            });
+                        })()}
+                      </div>
+                    </div>
+
+                    {/* Right add / edit form */}
+                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 h-fit">
+                      <div className="flex justify-between items-center border-b border-slate-200 pb-1.5 mb-3">
+                        <h4 className="font-extrabold text-xs text-slate-800 flex items-center gap-1">
+                          {editingMenuItemId ? "✏️ Editar Sabor" : "➕ Adicionar Sabor / Produto"}
+                        </h4>
+                        {editingMenuItemId && (
+                          <button onClick={handleCancelEditItem} className="text-xs text-red-500 hover:underline">
+                            Cancelar
+                          </button>
+                        )}
+                      </div>
+
+                      <form onSubmit={handleSaveMenuItem} className="space-y-3 text-xs">
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Nome do sabor ou Bebida</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Ex: Frango com Requeijão, Coca lata"
+                            value={newItemName}
+                            onChange={(e) => setNewItemName(e.target.value)}
+                            className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-red-500 font-medium"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Categoria Pertencente</label>
+                          <select
+                            required
+                            value={newItemCategoryId}
+                            onChange={(e) => setNewItemCategoryId(e.target.value)}
+                            className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-medium"
+                          >
+                            <option value="">Selecione categoria...</option>
+                            {categories.map(cat => (
+                              <option key={cat.id} value={cat.id}>{cat.name} ({cat.type === "pizza" ? "Pizza 🍕" : "Bebida/Outro 🥤"})</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {/* Dynamic category-specific pricing settings */}
+                        {(() => {
+                          const catObj = categories.find(c => c.id === newItemCategoryId);
+                          const isPizza = catObj?.type === "pizza" || (catObj?.name || "").toLowerCase().includes("pizza");
+
+                          if (isPizza) {
+                            return (
+                              <div className="space-y-2.5 border-t border-slate-200 pt-2.5">
+                                <div>
+                                  <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Tipo do Sabor (Classificação)</label>
+                                  <select
+                                    value={newItemFlavorType || "tradicional"}
+                                    onChange={(e) => setNewItemFlavorType(e.target.value as any)}
+                                    className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold"
+                                  >
+                                    <option value="promocional">PROMOCIONAIS</option>
+                                    <option value="tradicional">TRADICIONAIS</option>
+                                    <option value="especial">ESPECIAIS</option>
+                                  </select>
+                                </div>
+
+                                <div className="bg-amber-50 border border-amber-200 p-2.5 rounded-lg text-[10.5px] text-amber-900 space-y-1 font-sans">
+                                  <p className="font-extrabold text-[11px] text-amber-950">💰 Valores Fixos de Venda Balcão / Viagem:</p>
+                                  {newItemFlavorType === "promocional" && (
+                                    <>
+                                      <p>• Pizza 30cm (Média): <strong className="text-red-700">R$ 39,90</strong></p>
+                                      <p>• Pizza 40cm (Grande): <strong className="text-red-700">R$ 44,90</strong></p>
+                                    </>
+                                  )}
+                                  {newItemFlavorType === "especial" && (
+                                    <>
+                                      <p>• Pizza 30cm (Média): <strong className="text-red-700">R$ 56,90</strong></p>
+                                      <p>• Pizza 40cm (Grande): <strong className="text-red-700">R$ 69,90</strong></p>
+                                    </>
+                                  )}
+                                  {(newItemFlavorType === "tradicional" || !newItemFlavorType) && (
+                                    <>
+                                      <p>• Pizza 30cm (Média): <strong className="text-red-700">R$ 44,90</strong></p>
+                                      <p>• Pizza 40cm (Grande): <strong className="text-red-700">R$ 49,90</strong></p>
+                                    </>
+                                  )}
+                                </div>
+
+                                <div className="space-y-2 border-t border-slate-200 pt-2 pb-1">
+                                  <p className="text-[10px] font-black uppercase text-slate-500">Configuração de Valores Delivery / Site Cliente</p>
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <div>
+                                      <label className="text-[9px] font-bold text-slate-400 uppercase block mb-0.5">🌐 Site 30cm (R$)</label>
+                                      <input
+                                        type="text"
+                                        placeholder="Ex: 44.90"
+                                        value={newItemDeliveryPrice30cm}
+                                        onChange={(e) => setNewItemDeliveryPrice30cm(e.target.value)}
+                                        className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2 py-1 outline-none font-mono font-bold"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="text-[9px] font-bold text-slate-400 uppercase block mb-0.5">🌐 Site 40cm (R$)</label>
+                                      <input
+                                        type="text"
+                                        placeholder="Ex: 52.90"
+                                        value={newItemDeliveryPrice}
+                                        onChange={(e) => setNewItemDeliveryPrice(e.target.value)}
+                                        className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2 py-1 outline-none font-mono font-bold"
+                                      />
+                                    </div>
+                                  </div>
+                                  <p className="text-[9px] text-slate-400 leading-snug">Se deixado em branco, o sistema usará automaticamente os valores fixos de Balcão correspondente ao tipo do sabor.</p>
+                                </div>
+                              </div>
+                            );
+                          } else {
+                            return (
+                              <div className="space-y-2.5 border-t border-slate-200 pt-2.5">
+                                <div className="grid grid-cols-2 gap-2">
+                                  <div>
+                                    <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Preço Balcão (R$)</label>
+                                    <input
+                                      type="text"
+                                      required={!isPizza}
+                                      placeholder="Ex: 6.50"
+                                      value={newItemPrice}
+                                      onChange={(e) => setNewItemPrice(e.target.value)}
+                                      className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-mono font-bold"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Preço Delivery (R$)</label>
+                                    <input
+                                      type="text"
+                                      placeholder="Ex: 7.50"
+                                      value={newItemDeliveryPrice}
+                                      onChange={(e) => setNewItemDeliveryPrice(e.target.value)}
+                                      className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-mono font-bold"
+                                    />
+                                  </div>
+                                </div>
+                                <p className="text-[9px] text-slate-400 leading-snug">Preço Balcão é para consumo presencial/viagem da pág Admin. Preço Delivery é exibido e faturado na pág externa do cliente.</p>
+                              </div>
+                            );
+                          }
+                        })()}
+
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">URL da Imagem (Opcional)</label>
+                          <input
+                            type="text"
+                            placeholder="Link https://..."
+                            value={newItemImage}
+                            onChange={(e) => setNewItemImage(e.target.value)}
+                            className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-mono text-[10px]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Descrição Detalhada</label>
+                          <textarea
+                            placeholder="Ingredientes e detalhes adicionais de preparo..."
+                            value={newItemDescription}
+                            onChange={(e) => setNewItemDescription(e.target.value)}
+                            className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none min-h-[50px] font-medium"
+                          ></textarea>
+                        </div>
+
+                        <button
+                          type="submit"
+                          className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded uppercase transition cursor-pointer"
+                        >
+                          {editingMenuItemId ? "Salvar Alterações 💾" : "Cadastrar Item 🍕"}
+                        </button>
+                      </form>
+                    </div>
+
+                  </div>
+                </div>
+              )}
+
+              {/* Cardapio Subtab: CATEGORIAS */}
+              {cardapioSubtab === "categorias" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+                  
+                  {/* Left categories panel */}
+                  <div className="space-y-3">
+                    <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider block">Categorias Cadastradas</span>
+                    
+                    <div className="space-y-2">
+                      {categories.map(category => (
+                        <div key={category.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
+                          <div>
+                            <span className="font-bold text-slate-900">{category.name}</span>
+                            <span className="ml-2 bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full text-[9px] uppercase font-bold">
+                              {category.type === "pizza" ? "🍕 Pizza" : "🥤 Bebida / Outros"}
+                            </span>
+                          </div>
+                          
+                          <div className="flex items-center gap-2">
+                            {/* Toggle category availability */}
+                            <button
+                              onClick={() => {
+                                playSound("status-change");
+                                onUpdateCategory(category.id, {
+                                  ...category,
+                                  isAvailable: !category.isAvailable
+                                });
+                              }}
+                              className={`p-1 px-2 text-[9px] font-extrabold rounded cursor-pointer ${
+                                category.isAvailable ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"
+                              }`}
+                            >
+                              {category.isAvailable ? "ATIVO" : "PAUSADO"}
+                            </button>
+
+                            <button
+                              onClick={() => {
+                                if (confirm("Deseja realmente remover esta categoria?")) {
+                                  onDeleteCategory(category.id);
+                                  playSound("error");
+                                }
+                              }}
+                              className="p-1.5 text-slate-400 hover:text-red-500 rounded transition cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Right form category creator */}
+                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 h-fit">
+                    <h4 className="font-black border-b border-slate-200 pb-1.5 mb-3 text-slate-800">
+                      📂 Criar Nova Categoria Customizada
+                    </h4>
+
+                    <form onSubmit={handleCreateCategory} className="space-y-3">
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Nome da Categoria</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ex: Cervejas Artesanais, Pizza Vegetariana"
+                          value={newCatName}
+                          onChange={(e) => setNewCatName(e.target.value)}
+                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-3 py-1.5 outline-none focus:ring-1 focus:ring-red-500 text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Tipo de Customizador</label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => { playSound("click"); setNewCatType("pizza"); }}
+                            className={`p-2 rounded-lg border text-center transition cursor-pointer ${
+                              newCatType === "pizza" ? "bg-red-50 border-red-500 text-red-700 font-bold" : "bg-white border-slate-200 text-slate-600"
+                            }`}
+                          >
+                            🍕 Pizza (Possui tamanhos de 30/40cm com multi-sabores)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { playSound("click"); setNewCatType("bebida"); }}
+                            className={`p-2 rounded-lg border text-center transition cursor-pointer ${
+                              newCatType === "bebida" ? "bg-red-50 border-red-500 text-red-700 font-bold" : "bg-white border-slate-200 text-slate-600"
+                            }`}
+                          >
+                            🥤 Outros / Bebida em Geral
+                          </button>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="w-full bg-slate-900 hover:bg-black text-white font-bold py-2 rounded transition uppercase cursor-pointer"
+                      >
+                        Cadastrar Categoria 💾
+                      </button>
+                    </form>
+                  </div>
+
+                </div>
+              )}
+
+              {/* Cardapio Subtab: BORDAS RECHEADAS */}
+              {cardapioSubtab === "bordas" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+                  
+                  {/* Left borders panel */}
+                  <div className="space-y-3">
+                    <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider block">Bordas de Pizza Cadastradas</span>
+                    
+                    <div className="space-y-2">
+                      {borders.map(border => (
+                        <div key={border.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
+                          <div>
+                            <span className="font-bold text-slate-900">{border.name}</span>
+                            <span className="ml-2.5 text-red-600 font-black">+ R$ {border.price.toFixed(2)}</span>
+                          </div>
+                          
+                          <div className="flex items-center gap-2">
+                            {/* Toggle border availability */}
+                            <button
+                              onClick={() => {
+                                playSound("status-change");
+                                onUpdateBorder(border.id, {
+                                  ...border,
+                                  isAvailable: !border.isAvailable
+                                });
+                              }}
+                              className={`p-1 px-2 text-[9px] font-extrabold rounded cursor-pointer ${
+                                border.isAvailable ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"
+                              }`}
+                              title="Pausar Borda ativa"
+                            >
+                              {border.isAvailable ? "🟢 DISPONÍVEL" : "⏸️ PAUSADO"}
+                            </button>
+
+                            <button
+                              onClick={() => {
+                                if (confirm(`Deseja remover a opção de borda: ${border.name}?`)) {
+                                  onDeleteBorder(border.id);
+                                  playSound("error");
+                                }
+                              }}
+                              className="p-1.5 text-slate-400 hover:text-red-500 rounded transition cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Right border creator */}
+                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 h-fit">
+                    <h4 className="font-black border-b border-slate-200 pb-1.5 mb-3 text-slate-800">
+                      ✨ Adicionar Nova Borda Recheada
+                    </h4>
+
+                    <form onSubmit={handleSaveBorder} className="space-y-3">
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Nome da Borda</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ex: Borda de Catupiry Artesanal"
+                          value={newBorderName}
+                          onChange={(e) => setNewBorderName(e.target.value)}
+                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-3 py-1.5 outline-none focus:ring-1 focus:ring-red-500 text-xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Preço Adicional (R$)</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ex: 7.50"
+                          value={newBorderPrice}
+                          onChange={(e) => setNewBorderPrice(e.target.value)}
+                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-3 py-1.5 outline-none focus:ring-1 focus:ring-red-500 font-mono text-xs"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="w-full bg-slate-900 hover:bg-black text-white font-bold py-2 rounded transition uppercase cursor-pointer"
+                      >
+                        Cadastrar Opção de Borda 💾
+                      </button>
+                    </form>
+                  </div>
+
+                </div>
+              )}
+
+            </div>
+          )}
+
+          {/* ========================================================
+              TAB 3: CONFIGURAÇÃO DE BAIRROS E CUPONS DE DESCONTO
+              ======================================================== */}
+          {activeTab === "bairros_cupons" && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              
+              {/* Box 1: Cupons de Desconto */}
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-4">
+                <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5">
+                  <Tag className="w-4 h-4 text-red-500" /> Cupons de Desconto Configurados
+                </h3>
+
+                <div className="space-y-2 max-h-[220px] overflow-y-auto">
+                  {coupons.map(coupon => (
+                    <div key={coupon.code} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
+                      <div className="text-xs">
+                        <p className="font-bold text-amber-700 font-mono text-sm uppercase">{coupon.code}</p>
+                        <p className="text-slate-500 font-sans italic">{coupon.description}</p>
+                        <span className="text-[10px] text-slate-400">Min. Compra: R$ {coupon.minOrderValue?.toFixed(2) || "0.00"}</span>
+                      </div>
+                      <button
+                        onClick={() => {
+                          onDeleteCoupon(coupon.code);
+                          playSound("error");
+                        }}
+                        className="text-slate-400 hover:text-red-500 transition p-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 mt-2 text-xs">
+                  <h4 className="font-bold mb-2">➕ Criar Novo Cupom de Desconto</h4>
+                  <form onSubmit={handleSaveCoupon} className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[9px] uppercase font-bold text-slate-400">Código</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="PIZZA20"
+                          value={newCouponCode}
+                          onChange={(e) => setNewCouponCode(e.target.value)}
+                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1 uppercase outline-none font-mono text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9px] uppercase font-bold text-slate-400">Desconto Tipo</label>
+                        <select
+                          value={newCouponType}
+                          onChange={(e) => {
+                            playSound("click");
+                            setNewCouponType(e.target.value as any);
+                          }}
+                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1 text-xs"
+                        >
+                          <option value="percentage">Porcentagem (%)</option>
+                          <option value="fixed">Valor Fixo (R$)</option>
+                          <option value="free_delivery">Entrega Grátis</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[9px] uppercase font-bold text-slate-400">Valor do Desc.</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ex: 10 ou 15.00"
+                          value={newCouponValue}
+                          onChange={(e) => setNewCouponValue(e.target.value)}
+                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1 font-mono text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9px] uppercase font-bold text-slate-400">Mín. Pedido (Opcional)</label>
+                        <input
+                          type="text"
+                          placeholder="Ex: 50.00"
+                          value={newCouponMinVal}
+                          onChange={(e) => setNewCouponMinVal(e.target.value)}
+                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1 font-mono text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[9px] uppercase font-bold text-slate-400">Descrição do cupom</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: Ganhe 10% de desconto em tudo"
+                        value={newCouponDesc}
+                        onChange={(e) => setNewCouponDesc(e.target.value)}
+                        className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1 text-xs"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="w-full bg-slate-900 hover:bg-black text-white font-bold py-1.5 rounded transition font-sans text-[11px] uppercase cursor-pointer"
+                    >
+                      Cadastrar Cupom 💾
+                    </button>
+                  </form>
+                </div>
+              </div>
+
+              {/* Box 2: Bairros & Taxas de Entrega */}
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-4">
+                <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-red-500" /> Bairros e Taxas de Entrega Mapeadas
+                </h3>
+
+                <div className="space-y-2 max-h-[220px] overflow-y-auto">
+                  {neighborhoods.map(fee => (
+                    <div key={fee.name} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+                      <div className="text-xs flex-grow">
+                        <p className="font-bold text-slate-800 text-[13px]">{fee.name}</p>
+                        <div className="flex items-center gap-1.5 mt-1.5">
+                          <span className="text-[10px] text-zinc-400 font-extrabold uppercase">Taxa R$:</span>
+                          <input
+                            type="number"
+                            step="0.50"
+                            min="0"
+                            className="bg-white text-slate-800 font-mono text-[11px] font-bold border border-slate-300 rounded px-1.5 py-0.5 w-16 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-200"
+                            defaultValue={fee.fee}
+                            id={`neigh-fee-input-${fee.name.replace(/\s+/g, "-")}`}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                const newVal = parseFloat((e.target as HTMLInputElement).value);
+                                if (!isNaN(newVal)) {
+                                  onAddNeighborhood({ name: fee.name, fee: newVal });
+                                  playSound("click");
+                                  (e.target as HTMLInputElement).blur();
+                                }
+                              }
+                            }}
+                          />
+                          <button
+                            onClick={() => {
+                              const inputEl = document.getElementById(`neigh-fee-input-${fee.name.replace(/\s+/g, "-")}`) as HTMLInputElement;
+                              if (inputEl) {
+                                const newVal = parseFloat(inputEl.value);
+                                if (!isNaN(newVal)) {
+                                  onAddNeighborhood({ name: fee.name, fee: newVal });
+                                  playSound("click");
+                                }
+                              }
+                            }}
+                            className="bg-zinc-800 hover:bg-black text-[9px] text-white px-2 py-0.5 rounded font-bold uppercase cursor-pointer flex items-center gap-0.5 transition active:scale-95"
+                            title="Salvar alteração da taxa"
+                          >
+                            💾 Alterar
+                          </button>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          onDeleteNeighborhood(fee.name);
+                          playSound("error");
+                        }}
+                        className="text-slate-400 hover:text-red-500 transition p-1.5 cursor-pointer shrink-0 self-start mt-0.5"
+                        title="Remover Bairro"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 mt-2 text-xs">
+                  <h4 className="font-bold mb-2">➕ Cadastrar Novo Bairro e Taxa</h4>
+                  <form onSubmit={handleSaveNeighborhood} className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2">
+                       <div>
+                         <label className="text-[9px] uppercase font-bold text-slate-400">Nome do Bairro</label>
+                         <input
+                           type="text"
+                           required
+                           placeholder="Parque das Flores"
+                           value={newNeighName}
+                           onChange={(e) => setNewNeighName(e.target.value)}
+                           className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1 text-xs"
+                         />
+                       </div>
+                       <div>
+                         <label className="text-[9px] uppercase font-bold text-slate-400">Taxa de Entrega (R$)</label>
+                         <input
+                           type="text"
+                           required
+                           placeholder="Ex: 8.50"
+                           value={newNeighFee}
+                           onChange={(e) => setNewNeighFee(e.target.value)}
+                           className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1 font-mono text-xs"
+                         />
+                       </div>
+                    </div>
+                    <button
+                      type="submit"
+                      className="w-full bg-slate-900 hover:bg-black text-white font-bold py-1.5 rounded transition font-sans text-[11px] uppercase cursor-pointer"
+                    >
+                      Salvar Novo Bairro 💾
+                    </button>
+                  </form>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Box 2.5: Link Exclusivo para Clientes */}
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4 text-left mt-6 animate-fade-in shadow-xs">
+              <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2.5 flex items-center gap-1.5">
+                <span className="text-lg">📱</span> Link de Autoatendimento Exclusivo para Clientes (Sem Painéis)
+              </h3>
+
+              <div className="bg-blue-50/50 border border-blue-100 p-4 rounded-xl flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <p className="font-extrabold text-blue-900 text-xs uppercase tracking-wide">Link 100% Protegido (Esconde Painel Admin e Motoboy)</p>
+                  <p className="text-slate-500 text-[11.5px] leading-relaxed max-w-2xl">
+                    Utilize este link para divulgar em suas redes sociais ou colocar no seu link da bio (Instagram, WhatsApp).
+                    Este link força o aplicativo a abrir **somente na tela do cliente**, ocultando o botão da Cozinha, Atalhos Administrativos e a Área do Motoboy no rodapé.
+                  </p>
+                  <p className="text-[10px] text-red-600 font-bold flex items-center gap-1 mt-1">
+                    <span>💡</span> <span>Dica de segurança: Para voltar do modo cliente para o painel de administrador, acesse a URL adicionando <code className="bg-red-50 px-1 py-0.5 rounded font-mono text-[9.5px]">?admin=true</code></span>
+                  </p>
+                </div>
+
+                <div className="w-full lg:w-auto shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 font-mono text-[10px] text-slate-600 truncate max-w-xs select-all">
+                    {`${window.location.origin}${window.location.pathname}?clientOnly=true`}
+                  </div>
+                  <button
+                    onClick={() => {
+                      const clientLink = `${window.location.origin}${window.location.pathname}?clientOnly=true`;
+                      navigator.clipboard.writeText(clientLink);
+                      playSound("click");
+                      alert("Link exclusivo de autoatendimento copiado! Compartilhe com seus clientes.");
+                    }}
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-heavy font-sans text-[10px] px-4 py-2.5 uppercase rounded-lg transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm font-bold"
+                  >
+                    COPIAR LINK DO CLIENTE 📋
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+          {/* ========================================================
+              TAB 3.5: CONTROLE EXCLUSIVO DE MOTOBOYS
+              ======================================================== */}
+          {activeTab === "motoboys" && (
+            <div className="space-y-6 animate-fade-in text-slate-800">
+              {/* Header Stats */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs text-left">
+                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Total Repasses Devidos</span>
+                  <div className="flex items-baseline gap-1 mt-1">
+                    <span className="text-xl font-black text-emerald-600">
+                      R$ {orders.filter(o => o.status === "completed" && !o.motoboySettled).reduce((sum, o) => sum + (o.deliveryFee || 0), 0).toFixed(2)}
+                    </span>
+                  </div>
+                  <span className="text-[9px] text-slate-500 font-mono">
+                    Soma de taxas de entregas concluídas
+                  </span>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs text-left">
+                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Entregas em Rota</span>
+                  <div className="flex items-baseline gap-1 mt-1">
+                    <span className="text-xl font-black text-orange-500">
+                      {orders.filter(o => o.status === "delivery").length} Ativas
+                    </span>
+                  </div>
+                  <span className="text-[9px] text-slate-500 font-mono">
+                    Motoboys na rua no momento
+                  </span>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs text-left">
+                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Dinheiro em Mãos (Prestar)</span>
+                  <div className="flex items-baseline gap-1 mt-1">
+                    <span className="text-xl font-black text-amber-600">
+                      R$ {orders.filter(o => o.status === "completed" && !o.motoboySettled && o.paymentMethod === "dinheiro").reduce((sum, o) => sum + o.total, 0).toFixed(2)}
+                    </span>
+                  </div>
+                  <span className="text-[9px] text-slate-500 font-mono">
+                    Dinheiro vivo com entregadores
+                  </span>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs text-left">
+                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Créditos/Cartão/Pix</span>
+                  <div className="flex items-baseline gap-1 mt-1">
+                    <span className="text-xl font-black text-cyan-600">
+                      R$ {orders.filter(o => o.status === "completed" && !o.motoboySettled && o.paymentMethod !== "dinheiro").reduce((sum, o) => sum + o.total, 0).toFixed(2)}
+                    </span>
+                  </div>
+                  <span className="text-[9px] text-slate-500 font-mono">
+                    Recebidos por vias digitais
+                  </span>
+                </div>
+              </div>
+
+              {/* Box 1: Link do Portal Geral de Motoboys */}
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 text-left space-y-4">
+                <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-xl flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+                  <div className="space-y-1 block">
+                    <p className="font-extrabold text-emerald-950 text-xs uppercase tracking-wide flex items-center gap-1.5 font-sans">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                      🔗 PORTAL INDEPENDENTE DO MOTOBOY (ACESSO ISOLADO)
+                    </p>
+                    <p className="text-slate-650 text-[11px] leading-relaxed max-w-2xl font-sans">
+                      Este link permite que os entregadores acessem a Área do Motoboy de forma 100% isolada. Eles podem se registrar na hora por lá, ver suas entregas ativas e históricas, ou gerenciar finanças sem visualizar o painel admin ou cardápio! Copie e envie no grupo de WhatsApp com sua equipe de entregas.
+                    </p>
+                  </div>
+
+                  <div className="w-full lg:w-auto shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-mono text-[10px] text-slate-600 truncate max-w-xs select-all">
+                      {`${window.location.origin}${window.location.pathname}?motoboy=portal`}
+                    </div>
+                    <div className="flex gap-1.5 shrink-0">
+                      <button
+                        onClick={() => {
+                          const link = `${window.location.origin}${window.location.pathname}?motoboy=portal`;
+                          navigator.clipboard.writeText(link);
+                          playSound("click");
+                          alert("Link do Portal Geral de Motoboys copiado! Envie no grupo de entregadores do WhatsApp.");
+                        }}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-heavy font-sans text-[10px] px-3.5 py-2.5 uppercase rounded-lg transition cursor-pointer flex items-center justify-center gap-1 shadow-sm font-bold"
+                      >
+                        Copiar Link 📋
+                      </button>
+                      <a
+                        href={`${window.location.origin}${window.location.pathname}?motoboy=portal`}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => playSound("click")}
+                        className="bg-slate-900 hover:bg-black text-white font-heavy font-sans text-[10px] px-3.5 py-2.5 uppercase rounded-lg transition inline-flex items-center justify-center gap-1 shadow-sm font-bold text-center"
+                      >
+                        Abrir Canhão 🌎
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* BOX 2: Cadastrar e Listar */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-left">
+                {/* Cadastrar form */}
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 text-xs space-y-4 h-fit">
+                  <div>
+                    <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5 mb-1">
+                      <Plus className="w-4 h-4 text-orange-500" /> Cadastrar Novo Motoboy
+                    </h3>
+                    <p className="text-slate-400 text-[10.5px] leading-relaxed">
+                      Insira o nome completo ou apelido do entregador para gerar seu link exclusivo.
+                    </p>
+                  </div>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const f = e.currentTarget;
+                      const nameInput = f.elements.namedItem("motoboyName") as HTMLInputElement;
+                      if (nameInput && nameInput.value.trim()) {
+                        onAddMotoboy(nameInput.value.trim());
+                        playSound("click");
+                        nameInput.value = "";
+                      }
+                    }}
+                    className="space-y-3"
+                  >
+                    <div>
+                      <label className="text-[9px] uppercase font-bold text-slate-400 block mb-1">Apelido do Entregador</label>
+                      <input
+                        type="text"
+                        name="motoboyName"
+                        required
+                        placeholder="Ex: Augusto Raposo"
+                        className="w-full bg-white text-slate-800 border border-slate-200 rounded-lg px-2.5 py-2 text-xs outline-none focus:ring-1 focus:ring-red-500"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="w-full bg-slate-900 hover:bg-black text-white font-heavy font-sans text-[10px] py-1.5 uppercase rounded-lg transition cursor-pointer font-bold shadow-sm"
+                    >
+                      Criar e Gerar Link 💾
+                    </button>
+                  </form>
+                </div>
+
+                {/* List and Links */}
+                <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 text-xs space-y-4">
+                  <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5">
+                    <Bike className="w-4 h-4 text-orange-500" /> Entregadores Ativos e Fechamento de Caixa (Acerto)
+                  </h3>
+
+                  {/* Informações de Motoboy Fixo */}
+                  <div className="bg-amber-50/50 border border-amber-200/80 p-3 rounded-xl space-y-1 block">
+                    <p className="font-extrabold text-amber-950 text-[10px] uppercase tracking-wide flex items-center gap-1 font-sans">
+                      📌 CONFIGURAÇÃO DE MOTOBOY FIXO / PADRÃO
+                    </p>
+                    <p className="text-slate-650 text-[10.5px] leading-relaxed font-sans">
+                      Se você tem apenas 1 motoboy ou prefere que o mesmo entregador atenda todas as corridas, defina-o como <strong>Fixo</strong> abaixo. O sistema atribuirá <strong>automaticamente</strong> todas as novas entregas de Delivery a ele quando passarem para a Produção ou Saída, poupando o trabalho de escolher manualmente um motoboy para cada novo pedido!
+                    </p>
+                  </div>
+
+                  <div className="space-y-2.5 max-h-[350px] overflow-y-auto pr-1">
+                    {motoboys.length === 0 ? (
+                      <div className="text-center py-12 text-slate-400 italic text-xs bg-slate-50 rounded-xl border border-dashed border-slate-250">
+                        Nenhum entregador cadastrado no sistema. Cadastre ao lado.
+                      </div>
+                    ) : (
+                      motoboys.map(name => {
+                        const driverLink = `${window.location.origin}${window.location.pathname}?motoboy=${encodeURIComponent(name)}`;
+                        const unpaidOrders = orders.filter(
+                          o => o.assignedMotoboy === name && o.status === "completed" && !o.motoboySettled
+                        );
+                        const unpaidEarnings = unpaidOrders.reduce((sum, o) => sum + o.deliveryFee, 0);
+
+                        return (
+                          <div key={name} className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs animate-fade-in hover:bg-white transition">
+                            <div className="space-y-1 truncate flex-grow">
+                              <p className="font-extrabold text-slate-850 text-[11.5px] flex items-center gap-1.5 flex-wrap">
+                                <span>🏍️ {name}</span>
+                                {fixedMotoboy === name && (
+                                  <span className="text-[8.5px] text-amber-805 bg-amber-100 border border-amber-300 px-1.5 py-0.2 font-heavy rounded uppercase tracking-wider font-sans font-bold">
+                                    📌 Fixo
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-slate-400 font-mono text-[9px] truncate select-all">{driverLink}</p>
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                <span className={`px-2 py-0.5 rounded-full font-black text-[9px] ${
+                                  unpaidEarnings > 0 
+                                    ? "bg-emerald-100 text-emerald-800 border border-emerald-250" 
+                                    : "bg-slate-100 text-slate-500 border border-slate-200"
+                                }`}>
+                                  Repasse Coletará: R$ {unpaidEarnings.toFixed(2)}
+                                </span>
+                                {unpaidOrders.length > 0 && (
+                                  <span className="text-slate-500 font-mono text-[9px]">({unpaidOrders.length} {unpaidOrders.length === 1 ? "corrida" : "corridas"})</span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {unpaidEarnings > 0 && (
+                                <button
+                                  onClick={() => {
+                                    playSound("click");
+                                    setSettlingMotoboy(name);
+                                  }}
+                                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[9px] px-2 py-1.5 rounded-md uppercase transition cursor-pointer flex items-center gap-0.5 shadow-sm font-bold"
+                                  title="Fechar caixa e emitir recibo"
+                                >
+                                  💵 Acerto
+                                </button>
+                              )}
+                              <button
+                                onClick={() => {
+                                  playSound("click");
+                                  if (onSetFixedMotoboy) {
+                                    onSetFixedMotoboy(fixedMotoboy === name ? null : name);
+                                  }
+                                }}
+                                className={`font-heavy text-[9.5px] px-2 py-1.5 rounded-md uppercase transition cursor-pointer font-bold ${
+                                  fixedMotoboy === name
+                                    ? "bg-amber-500 hover:bg-amber-600 text-white shadow-xs"
+                                    : "bg-slate-250 hover:bg-slate-300 text-slate-700"
+                                }`}
+                                title={fixedMotoboy === name ? "Retirar fixação geral" : "Definir como motoboy fixo para todas as entregas"}
+                              >
+                                {fixedMotoboy === name ? "📌 Fixo Ativo" : "📌 Deixar Fixo"}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard.writeText(driverLink);
+                                  playSound("click");
+                                  alert(`Link de acesso copiado do motoboy ${name}! Cole na conversa com seu WhatsApp p/ ele.`);
+                                }}
+                                className="bg-orange-500 hover:bg-orange-600 text-white font-heavy text-[9px] px-2 py-1.5 rounded-md uppercase transition cursor-pointer font-bold"
+                              >
+                                Copiar Link 📋
+                              </button>
+                              <button
+                                onClick={() => {
+                                  onDeleteMotoboy(name);
+                                  playSound("error");
+                                }}
+                                className="text-slate-400 hover:text-red-500 hover:bg-red-50 p-1.5 rounded-md transition cursor-pointer"
+                                title="Excluir entregador"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* BOX 3: Monitor de Fluxo de Entregas Ativo */}
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 text-left space-y-4 shadow-xs">
+                <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5">
+                  <Navigation className="w-4 h-4 text-blue-500" /> Monitor e Atribuição de Entregas em Tempo Real
+                </h3>
+
+                <p className="text-slate-500 text-[10.5px] leading-relaxed font-sans">
+                  Gerencie o status de entrega e a designação do profissional diretamente abaixo. Pedidos em <strong>mãos do entregador</strong> (Em Rota) ou em <strong>preparação</strong> aguardam envio rápido.
+                </p>
+
+                <div className="overflow-x-auto border border-slate-150 rounded-xl">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-400 uppercase tracking-wider text-[9px] font-black pointer-events-none">
+                        <th className="px-4 py-3">Código/Cliente</th>
+                        <th className="px-4 py-3">Endereço / Bairro</th>
+                        <th className="px-4 py-3">Cobrança Total</th>
+                        <th className="px-4 py-3">Taxa Repasse</th>
+                        <th className="px-4 py-3">Entregador Designado</th>
+                        <th className="px-4 py-3">Ações rápidas</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {orders.filter(o => o.status === "preparing" || o.status === "delivery" || (o.status === "completed" && !o.motoboySettled)).length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="px-4 py-12 text-center text-slate-400 italic font-medium">
+                            Nenhum pedido em preparação, expedição ou aguardando acerto no momento.
+                          </td>
+                        </tr>
+                      ) : (
+                        orders.filter(o => o.status === "preparing" || o.status === "delivery" || (o.status === "completed" && !o.motoboySettled)).map(order => {
+                          return (
+                            <tr key={order.id} className="hover:bg-slate-50/50 transition font-sans text-slate-700 text-xs">
+                              <td className="px-4 py-3.5">
+                                <span className="font-mono font-black text-slate-800 block">#{order.id.slice(-4).toUpperCase()}</span>
+                                <span className="text-[10px] text-slate-500 block max-w-[120px] truncate font-bold">{order.address.clientName}</span>
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <div className="max-w-[200px] truncate font-medium text-slate-800" title={`${order.address.street}, ${order.address.number}`}>
+                                  {order.address.street}, {order.address.number}
+                                </div>
+                                <span className="text-[9.5px] bg-slate-200 text-slate-700 px-1.5 py-0.2 rounded font-extrabold">{order.address.neighborhood}</span>
+                              </td>
+                              <td className="px-4 py-3.5 font-mono text-slate-800 font-bold">
+                                R$ {order.total.toFixed(2)}
+                                <span className="text-[9px] text-slate-400 block lowercase font-sans font-normal">({order.paymentMethod === "dinheiro" ? "💰 Dinheiro" : "💳 Cartão/PIX"})</span>
+                              </td>
+                              <td className="px-4 py-3.5 font-mono text-teal-600 font-extrabold bg-teal-50/30">
+                                R$ {order.deliveryFee.toFixed(2)}
+                              </td>
+                              <td className="px-4 py-3.5">
+                                {(() => {
+                                  const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
+                                  const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
+                                  if (isMes) {
+                                    const tableText = order.address?.number && order.address?.number !== "N/A" ? `Mesa ${order.address.number}` : "Na Mesa";
+                                    return <span className="bg-teal-100 text-teal-800 text-[10px] font-extrabold px-2 py-1 rounded border border-teal-300 block text-center uppercase tracking-tight">🍽️ {tableText}</span>;
+                                  }
+                                  if (isRet) {
+                                    return <span className="bg-amber-100 text-amber-800 text-[10px] font-extrabold px-2 py-1 rounded border border-amber-300 block text-center uppercase tracking-tight">🏪 Balcão</span>;
+                                  }
+                                  return (
+                                    <select
+                                      value={order.assignedMotoboy || ""}
+                                      onChange={(e) => {
+                                        const mVal = e.target.value;
+                                        onAssignMotoboy?.(order.id, mVal ? mVal : undefined);
+                                        playSound("click");
+                                      }}
+                                      className="bg-white border border-slate-250 text-slate-700 text-[11px] rounded px-1.5 py-1 outline-none font-bold focus:ring-1 focus:ring-orange-500 cursor-pointer w-full"
+                                    >
+                                      <option value="">🚫 Sem Entregador</option>
+                                      {motoboys.map(m => (
+                                        <option key={m} value={m}>🏍️ {m}</option>
+                                      ))}
+                                    </select>
+                                  );
+                                })()}
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <div className="flex items-center gap-1.5">
+                                  {order.status === "preparing" && (
+                                    <button
+                                      onClick={() => {
+                                        onUpdateOrderStatus(order.id, "delivery");
+                                        playSound("status-change");
+                                      }}
+                                      className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-white font-black text-[9px] rounded uppercase transition cursor-pointer"
+                                    >
+                                      Expedir 🚀
+                                    </button>
+                                  )}
+                                  {order.status === "delivery" && (
+                                    <button
+                                      onClick={() => {
+                                        onUpdateOrderStatus(order.id, "completed");
+                                        playSound("status-change");
+                                      }}
+                                      className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[9px] rounded uppercase transition cursor-pointer"
+                                    >
+                                      Concluir ✓
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => handlePrintReceipt(order)}
+                                    className="p-1 px-1.5 bg-slate-100 hover:bg-slate-200 hover:text-slate-900 text-slate-500 rounded transition border border-slate-200 cursor-pointer"
+                                    title="Imprimir Cupom de Viagem"
+                                  >
+                                    <Printer className="w-3.5 h-3.5" />
+                                  </button>
+                                  {order.chatMessages && order.chatMessages.length > 0 && (
+                                    <button
+                                      onClick={() => {
+                                        playSound("click");
+                                        setOpenChatOrderId(order.id);
+                                      }}
+                                      className="relative p-1 px-1.5 bg-red-150 hover:bg-red-200 text-red-600 border border-red-300 rounded transition cursor-pointer"
+                                      title="Abrir Chat do Pedido"
+                                    >
+                                      <MessageSquare className="w-3.5 h-3.5" />
+                                      <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-red-600 animate-pulse" />
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================
+              TAB 4: BANCO DE DADOS (EXPANSION INTERFACE)
+              ======================================================== */}
+          {activeTab === "banco" && (
+            <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl text-slate-100 text-center font-mono space-y-4 max-w-lg mx-auto">
+              <div className="h-14 w-14 bg-red-600 rounded-full flex items-center justify-center mx-auto text-white shadow-lg animate-bounce">
+                <Database className="w-7 h-7" />
+              </div>
+              
+              <h3 className="text-sm font-black uppercase text-slate-300">Estrutura Pronta para Firebase / PostgreSQL / MongoDB</h3>
+              
+              <p className="text-xs text-slate-400 leading-relaxed max-w-sm mx-auto font-sans">
+                Para manter simplicidade imediata, criamos um mecanismo robusto que persiste tudo no 
+                <strong> LocalStorage</strong>. Todas as adições, edições de novos sabores, pausa rápida e ordens são salvas de forma instantânea.
+              </p>
+
+              <div className="bg-black/40 text-[10px] p-3 text-left leading-normal rounded-xl space-y-1.5 inline-block w-full">
+                <p className="text-blue-400">// NODE SERVER JS CONFIG (FUTURE DB WORK)</p>
+                <p className="text-slate-400">const express = require('express');</p>
+                <p className="text-slate-400">const app = express();</p>
+                <p className="text-slate-500">// Prontos para expor rotas: GET /api/categories, POST /api/orders</p>
+                <p className="text-green-500">status: "Standby & Persistência Local Ativada"</p>
+              </div>
+
+              <div className="pt-2 text-xs text-slate-500 font-sans">
+                As tabelas para <strong>Categorias</strong>, <strong>Sabores</strong>, <strong>Bordas</strong> e <strong>Pedidos</strong> já possuem chaves estrangeiras totalmente mapeadas.
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================
+              TAB: CONFIGURAÇÕES DE IMPRESSÃO (THERMAL PRINT ENGINE)
+              ======================================================== */}
+          {activeTab === "config_impressao" && (
+            <div className="space-y-6 animate-fade-in text-left">
+              <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col md:flex-row justify-between items-center gap-4 shadow-xl">
+                <div>
+                  <h2 className="text-xl font-black text-white uppercase tracking-tight flex items-center gap-2 font-mono">
+                    <Printer className="text-emerald-400 w-6 h-6" /> Configurações de Impressão Térmica
+                  </h2>
+                  <p className="text-xs text-slate-400">Personalize o layout, fontes, larguras e colunas dos seus comandos e cupons impressos.</p>
+                </div>
+              </div>
+
+              {/* Grid 2 Columns */}
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                
+                {/* COLUMN 1: Settings Form (xl:span-7) */}
+                <div className="xl:col-span-7 bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-6 shadow-xl text-slate-100">
+                  
+                  {/* Seção 1: Papel e Tipografia */}
+                  <div>
+                    <h3 className="text-sm font-black text-emerald-400 uppercase tracking-wider mb-4 flex items-center gap-2 font-mono">
+                      📁 Papel e Tipografia
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Largura da bobina */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs text-slate-300 font-bold block">Largura da Bobina (Papel)</label>
+                        <select
+                          value={printSettings.paperWidth}
+                          onChange={(e) => {
+                            playSound("click");
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              paperWidth: parseInt(e.target.value, 10)
+                            });
+                          }}
+                          className="w-full bg-slate-950 text-white border border-slate-800 rounded-xl px-3 py-2 text-sm focus:border-red-600 outline-none"
+                        >
+                          <option value={58}>58mm (Salgados / Compacta)</option>
+                          <option value={76}>76mm (Padrão Curitiba / Térmica)</option>
+                          <option value={80}>80mm (Larga / Industrial)</option>
+                        </select>
+                      </div>
+
+                      {/* Nome da Pizzaria */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs text-slate-300 font-bold block">Nome da Pizzaria</label>
+                        <input
+                          type="text"
+                          value={printSettings.storeName}
+                          onChange={(e) => {
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              storeName: e.target.value
+                            });
+                          }}
+                          className="w-full bg-slate-950 text-white border border-slate-800 rounded-xl px-3 py-2 text-sm focus:border-red-600 outline-none uppercase font-bold"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 mt-4">
+                      {/* Subtítulo header */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs text-slate-300 font-bold block">Subtítulo (Endereço, CNPJ, etc.)</label>
+                        <input
+                          type="text"
+                          value={printSettings.storeAddress}
+                          onChange={(e) => {
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              storeAddress: e.target.value
+                            });
+                          }}
+                          className="w-full bg-slate-950 text-white border border-slate-800 rounded-xl px-3 py-2 text-sm focus:border-red-600 outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Seção 2: Ajuste de Tamanhos em Pixel */}
+                  <div className="border-t border-slate-800 pt-6">
+                    <h3 className="text-sm font-black text-amber-500 uppercase tracking-wider mb-4 flex items-center gap-2 font-mono">
+                      📐 Tamanho das Fontes (Pixels)
+                    </h3>
+                    <div className="space-y-4">
+                      {/* Título */}
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-xs">
+                          <span className="text-slate-300 font-bold">Tamanho do Título</span>
+                          <span className="text-yellow-400 font-bold font-mono">{printSettings.titleFontSize}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="12"
+                          max="28"
+                          value={printSettings.titleFontSize}
+                          onChange={(e) => {
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              titleFontSize: parseInt(e.target.value, 10)
+                            });
+                          }}
+                          className="w-full accent-amber-500 h-1 bg-slate-950 rounded-lg appearance-none cursor-pointer"
+                        />
+                      </div>
+
+                      {/* Cabeçalho */}
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-xs">
+                          <span className="text-slate-300 font-bold">Tamanho dos Sub-Cabeçalhos</span>
+                          <span className="text-yellow-400 font-bold font-mono">{printSettings.headerFontSize}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="11"
+                          max="24"
+                          value={printSettings.headerFontSize}
+                          onChange={(e) => {
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              headerFontSize: parseInt(e.target.value, 10)
+                            });
+                          }}
+                          className="w-full accent-amber-500 h-1 bg-slate-950 rounded-lg appearance-none cursor-pointer"
+                        />
+                      </div>
+
+                      {/* Itens */}
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-xs">
+                          <span className="text-slate-300 font-bold">Tamanho dos Itens do Pedido</span>
+                          <span className="text-yellow-400 font-bold font-mono">{printSettings.itemFontSize}px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min="10"
+                          max="20"
+                          value={printSettings.itemFontSize}
+                          onChange={(e) => {
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              itemFontSize: parseInt(e.target.value, 10)
+                            });
+                          }}
+                          className="w-full accent-amber-500 h-1 bg-slate-950 rounded-lg appearance-none cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Seção 3: Filtros e Colunas Configurar */}
+                  <div className="border-t border-slate-800 pt-6">
+                    <h3 className="text-sm font-black text-red-500 uppercase tracking-wider mb-4 flex items-center gap-2 font-mono">
+                      ⚙️ Seções e Colunas Ativas
+                    </h3>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {/* Checkboxes styled nicely */}
+                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
+                        <input
+                          type="checkbox"
+                          checked={printSettings.showStoreHeader}
+                          onChange={(e) => {
+                            playSound("click");
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              showStoreHeader: e.target.checked
+                            });
+                          }}
+                          className="w-4 h-4 rounded accent-red-650 bg-slate-950 border-slate-800 cursor-pointer"
+                        />
+                        <div className="text-xs">
+                          <p className="font-bold text-white">Cabeçalho da Loja</p>
+                          <p className="text-[10px] text-slate-400">Exibe dados de contato e CNPJ.</p>
+                        </div>
+                      </label>
+
+                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
+                        <input
+                          type="checkbox"
+                          checked={printSettings.showLogo}
+                          onChange={(e) => {
+                            playSound("click");
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              showLogo: e.target.checked
+                            });
+                          }}
+                          className="w-4 h-4 rounded accent-red-650 bg-slate-950 border-slate-800 cursor-pointer"
+                        />
+                        <div className="text-xs">
+                          <p className="font-bold text-white">Logo Decorativo 🍕</p>
+                          <p className="text-[10px] text-slate-400">Exibe emoji de Pizza no topo.</p>
+                        </div>
+                      </label>
+
+                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
+                        <input
+                          type="checkbox"
+                          checked={printSettings.showItemFlavorsConcat}
+                          onChange={(e) => {
+                            playSound("click");
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              showItemFlavorsConcat: e.target.checked
+                            });
+                          }}
+                          className="w-4 h-4 rounded accent-red-650 bg-slate-950 border-slate-800 cursor-pointer"
+                        />
+                        <div className="text-xs">
+                          <p className="font-bold text-white font-mono">Sabores na Mesma Linha</p>
+                          <p className="text-[10px] text-slate-400">Concatena sabores com " + ".</p>
+                        </div>
+                      </label>
+
+                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
+                        <input
+                          type="checkbox"
+                          checked={printSettings.showItemObservations}
+                          onChange={(e) => {
+                            playSound("click");
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              showItemObservations: e.target.checked
+                            });
+                          }}
+                          className="w-4 h-4 rounded accent-red-650 bg-slate-950 border-slate-800 cursor-pointer"
+                        />
+                        <div className="text-xs">
+                          <p className="font-bold text-white">Observação do Cliente (OBS)</p>
+                          <p className="text-[10px] text-slate-400">Desenha o bloco de observações do item.</p>
+                        </div>
+                      </label>
+
+                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
+                        <input
+                          type="checkbox"
+                          checked={printSettings.showItemBorders}
+                          onChange={(e) => {
+                            playSound("click");
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              showItemBorders: e.target.checked
+                            });
+                          }}
+                          className="w-4 h-4 rounded accent-red-655 bg-slate-950 border-slate-800 cursor-pointer"
+                        />
+                        <div className="text-xs">
+                          <p className="font-bold text-white">Bordas Recheadas</p>
+                          <p className="text-[10px] text-slate-400 font-mono">Exibe se há borda selecionada.</p>
+                        </div>
+                      </label>
+
+                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
+                        <input
+                          type="checkbox"
+                          checked={printSettings.showAddressDetails}
+                          onChange={(e) => {
+                            playSound("click");
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              showAddressDetails: e.target.checked
+                            });
+                          }}
+                          className="w-4 h-4 rounded accent-red-655 bg-slate-950 border-slate-800 cursor-pointer"
+                        />
+                        <div className="text-xs">
+                          <p className="font-bold text-white">Endereço Completo</p>
+                          <p className="text-[10px] text-slate-400">Exibe detalhes como fone, rua e bairro.</p>
+                        </div>
+                      </label>
+
+                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
+                        <input
+                          type="checkbox"
+                          checked={printSettings.showPaymentStatusBadge}
+                          onChange={(e) => {
+                            playSound("click");
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              showPaymentStatusBadge: e.target.checked
+                            });
+                          }}
+                          className="w-4 h-4 rounded accent-red-655 bg-slate-950 border-slate-800 cursor-pointer"
+                        />
+                        <div className="text-xs">
+                          <p className="font-bold text-white">Selo de Pagamento Pago/Cobrar</p>
+                          <p className="text-[10px] text-slate-400">Mostra aviso chamativo se já foi pago ou recolher.</p>
+                        </div>
+                      </label>
+
+                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
+                        <input
+                          type="checkbox"
+                          checked={printSettings.showMotoboySignature}
+                          onChange={(e) => {
+                            playSound("click");
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              showMotoboySignature: e.target.checked
+                            });
+                          }}
+                          className="w-4 h-4 rounded accent-red-655 bg-slate-950 border-slate-800 cursor-pointer"
+                        />
+                        <div className="text-xs">
+                          <p className="font-bold text-white">Linha de Assinatura do Motoboy</p>
+                          <p className="text-[10px] text-slate-400">Imprime campo para assinatura no fechamento.</p>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div className="space-y-1.5 mt-4">
+                      <label className="text-xs text-slate-300 font-bold block">Texto Legal / Rodapé</label>
+                      <input
+                        type="text"
+                        value={printSettings.footerMessage}
+                        onChange={(e) => {
+                          onUpdatePrintSettings({
+                            ...printSettings,
+                            footerMessage: e.target.value
+                          });
+                        }}
+                        className="w-full bg-slate-950 text-white border border-slate-800 rounded-xl px-3 py-2 text-sm focus:border-red-655 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="bg-yellow-500/10 border border-yellow-500/20 p-4 rounded-xl text-yellow-300 text-xs leading-relaxed font-sans">
+                    💡 <strong>Dica do Provedor Térmico:</strong> Bobinas de 58mm são ideais para mini-impressoras Bluetooth de aplicativo. 76mm ou 80mm são as impressoras de balcão Bematech ou Epson USB que operam em canais EPSON estándar.
+                  </div>
+                </div>
+
+                {/* COLUMN 2: Thermal Printer Mouth Roll Mockup Preview (xl:span-5) */}
+                <div className="xl:col-span-5 bg-slate-950 border border-slate-850 p-6 rounded-2xl flex flex-col items-center justify-start space-y-6 shadow-2xl relative select-none">
+                  <div className="text-center w-full">
+                    <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider block">Simulador Térmico (Tempo Real)</span>
+                    <span className="text-[9.5px] text-slate-600 font-sans mt-0.5 block font-medium">Visualize instantaneamente como o comando sairá na bobina</span>
+                    
+                    {/* Toggle Simulator Layout */}
+                    <div className="mt-2.5 inline-flex bg-slate-900 border border-slate-800 p-0.5 rounded-lg select-none">
+                      <button
+                        type="button"
+                        onClick={() => { playSound("click"); setSimulatedOrderType("entrega"); }}
+                        className={`px-3 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-md transition cursor-pointer ${
+                          simulatedOrderType === "entrega" ? "bg-red-600 text-white shadow" : "text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        Padrão (Entrega)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { playSound("click"); setSimulatedOrderType("estufa"); }}
+                        className={`px-3 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-md transition cursor-pointer ${
+                          simulatedOrderType === "estufa" ? "bg-emerald-600 text-white shadow" : "text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        Estufa Custom
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Physical Printer Mouth Frame */}
+                  <div className="relative w-full max-w-[420px] bg-slate-900 border-4 border-slate-800 rounded-t-3xl pt-8 pb-3 px-4 shadow-inner flex flex-col items-center">
+                    {/* Metal Laser Cut Mouth Line */}
+                    <div className="absolute top-0 left-0 right-0 h-4 bg-slate-950 rounded-t-2xl border-b border-zinc-800 flex items-center justify-between px-10 shadow-md">
+                      <div className="w-16 h-1 bg-yellow-400/20 rounded"></div>
+                      <div className="w-4 h-1 bg-emerald-500/50 rounded-full"></div>
+                    </div>
+
+                    {/* Paper roll extrusion wrapping */}
+                    <div 
+                      className="bg-white text-black p-3.5 shadow-2xl font-mono relative leading-tight text-left"
+                      style={{
+                        width: `${printSettings.paperWidth === 58 ? "260px" : printSettings.paperWidth === 76 ? "330px" : "370px"}`,
+                        borderBottom: "3px dashed #bbb"
+                      }}
+                    >
+                      {simulatedOrderType === "estufa" ? (
+                        renderUniversalComandaMarkup({
+                          orderNumber: "ESTUFA",
+                          createdAt: new Date(),
+                          clientName: "REPOSIÇÃO DE ESTUFA",
+                          orderType: "estufa",
+                          items: [
+                            {
+                              type: "pizza_multi",
+                              size: "40cm",
+                              flavors: [{ name: "FRANGO CATUPIRY" }, { name: "CALABRESA" }],
+                              selectedBorder: "Sem Borda",
+                              quantity: 1,
+                              observations: "REPOSIÇÃO DE VITRINE"
+                            }
+                          ]
+                        })
+                      ) : (
+                        renderUniversalComandaMarkup({
+                          orderNumber: "1245",
+                          createdAt: new Date(),
+                          clientName: "CARLOS AUGUSTO",
+                          orderType: "entrega",
+                          items: [
+                            {
+                              type: "pizza_multi",
+                              size: "40cm",
+                              flavors: [{ name: "CALABRESA" }, { name: "QUATRO QUEIJOS" }],
+                              selectedBorder: "Sem Borda",
+                              quantity: 1,
+                              observations: "ASSAR BEM"
+                            },
+                            {
+                              type: "simple",
+                              quantity: 2,
+                              menuItem: { name: "COCA-COLA LATA" }
+                            }
+                          ],
+                          observations: "PORTÃO BRANCO DE MADEIRA"
+                        })
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================
+              TAB: VENDAS PRESENCIAIS (BALCÃO, MESA, ESTUFA PDV)
+              ======================================================== */}
+          {activeTab === "vendas_presenciais" && (
+            <div className="space-y-6">
+              
+              {/* Header Title with quick type buttons */}
+              <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col md:flex-row justify-between items-center gap-4 shadow-xl">
+                <div>
+                  <h2 className="text-xl font-black text-white uppercase tracking-tight flex items-center gap-2 font-mono">
+                    <Store className="text-emerald-400 w-6 h-6 animate-pulse" /> {presencialType === "retirada" ? "BALCÃO" : "ESTUFA"}
+                  </h2>
+                </div>
+                
+                {/* Sector Toggles */}
+                <div className="flex bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => { playSound("click"); setPresencialType("retirada"); }}
+                    className={`px-6 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+                      presencialType === "retirada"
+                        ? "bg-emerald-500 text-slate-950 shadow font-bold"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    🏪 BALCÃO
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { playSound("click"); setPresencialType("estufa"); }}
+                    className={`px-6 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+                      presencialType === "estufa"
+                        ? "bg-amber-500 text-slate-950 shadow font-bold"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    🌡️ ESTUFA
+                  </button>
+                </div>
+              </div>
+
+              {/* TWO COLUMN GRID LAYOUT (12 cols) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                {/* LEFT CONSTRUCTING PANEL - 6 cols */}
+                <div className="lg:col-span-6 bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-6 shadow-xl">
+                  
+                  {presencialType === "retirada" ? (
+                    /* DYNAMIC BALCÃO SELECT VIEW */
+                    <div className="space-y-5">
+                      
+                      {/* Customer info & Live dynamic date timer */}
+                      <div className="space-y-2.5">
+                        <input
+                          type="text"
+                          placeholder="DIGITE O NOME DO CLIENTE..."
+                          value={presencialClientName}
+                          onChange={(e) => setPresencialClientName(e.target.value)}
+                          list="balcao-clients-datalist"
+                          className="w-full bg-slate-950 border border-slate-800 hover:border-slate-700 text-white p-3 rounded-xl outline-none focus:border-emerald-500 text-sm font-mono tracking-wide uppercase"
+                        />
+                        <datalist id="balcao-clients-datalist">
+                          {getMostUsedBalcaoClients().map(name => (
+                            <option key={name} value={name} />
+                          ))}
+                        </datalist>
+                        
+                        {/* Auto Live Dates */}
+                        <div className="flex gap-2 text-xs font-mono text-slate-400 justify-between items-center bg-slate-950/50 p-2.5 rounded-lg border border-slate-850/60 w-full">
+                          <span>📅 Data: <span className="text-emerald-400 font-bold">{liveDateTime.toLocaleDateString("pt-BR")}</span></span>
+                          <span>⏰ Hora: <span className="text-emerald-400 font-bold">{liveDateTime.toLocaleTimeString("pt-BR")}</span></span>
+                        </div>
+                      </div>
+
+                      {/* Travel Selector: Viagem vs Mesa */}
+                      <div className="space-y-2">
+                        <label className="text-[10.5px] font-black uppercase text-slate-400 tracking-wider block font-mono">
+                          📍 Consumo Local (Mesa) ou Viagem:
+                        </label>
+                        <div className="grid grid-cols-2 gap-3 font-mono">
+                          <button
+                            type="button"
+                            onClick={() => { playSound("click"); setBalcaoOption("VIAGEM"); }}
+                            className={`p-3 rounded-xl border font-black text-xs transition-all uppercase tracking-wider cursor-pointer flex items-center justify-center gap-1.5 ${
+                              balcaoOption === "VIAGEM"
+                                ? "bg-emerald-950 border-emerald-500 text-emerald-400 scale-[1.01] shadow"
+                                : "bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-400"
+                            }`}
+                          >
+                            🥡 PARA VIAGEM
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { playSound("click"); setBalcaoOption("MESA"); }}
+                            className={`p-3 rounded-xl border font-black text-xs transition-all uppercase tracking-wider cursor-pointer flex items-center justify-center gap-1.5 ${
+                              balcaoOption === "MESA"
+                                ? "bg-purple-950/80 border-purple-500 text-purple-400 scale-[1.01] shadow"
+                                : "bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-400"
+                            }`}
+                          >
+                            🍽️ CONSUMO NA MESA
+                          </button>
+                        </div>
+                        {balcaoOption === "MESA" && (
+                          <div className="mt-2.5 space-y-1 text-left animate-fade-in font-mono">
+                            <label className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block">
+                              Número da Mesa:
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={5}
+                              placeholder="Mesa nº"
+                              value={presencialTableNumber}
+                              onChange={(e) => setPresencialTableNumber(e.target.value)}
+                              className="w-full sm:w-1/3 bg-slate-950 border border-slate-800 text-white p-2 text-xs rounded-lg outline-none focus:border-purple-500 text-center font-bold"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    /* DYNAMIC ESTUFA SELECT REPLENISH VIEWER */
+                    <div className="space-y-4">
+                      <label className="text-[10.5px] font-black uppercase text-slate-400 tracking-wider block font-mono">
+                        Selecione os Sabores para a Estufa:
+                      </label>
+
+                      {/* 14 Predefined standard flavors */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {[
+                          "CALABRESA", "FRANGO", "BACON", "LOMBO", "ESPECIAL",
+                          "PORTUGUESA", "BOLONHESA", "BRÓCOLIS", "4 QUEIJOS",
+                          "MUSSARELA", "MARGUERITA", "PALMITO/MILHO", "ALHO", "DOCE"
+                        ].map(flavor => {
+                          const isSelected = selectedEstufaFlavors.includes(flavor);
+                          return (
+                            <button
+                              key={flavor}
+                              type="button"
+                              onClick={() => {
+                                playSound("click");
+                                if (isSelected) {
+                                  setSelectedEstufaFlavors(prev => prev.filter(f => f !== flavor));
+                                } else {
+                                  setSelectedEstufaFlavors(prev => [...prev, flavor]);
+                                }
+                              }}
+                              className={`p-3 rounded-xl border text-center text-[10px] font-black font-mono transition-all uppercase cursor-pointer ${
+                                isSelected
+                                  ? "bg-amber-500 text-slate-950 border-amber-400 shadow-md scale-102"
+                                  : "bg-slate-950 border-slate-850 text-slate-400 hover:text-slate-300 hover:border-slate-700"
+                              }`}
+                            >
+                              🍕 {flavor} {isSelected && "✓"}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Observations */}
+                      <div className="space-y-1.5 font-mono">
+                        <label className="text-[10px] font-bold uppercase text-slate-400 block">Observação:</label>
+                        <input
+                          type="text"
+                          placeholder="Ex: caprichar no queijo, bem assada..."
+                          value={estufaObs}
+                          onChange={(e) => setEstufaObs(e.target.value)}
+                          className="w-full bg-slate-950 border border-slate-850 text-white p-2.5 rounded-xl outline-none focus:border-amber-500 text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* MODIFIED CONTROLS FOR BALCÃO STREAMLINED FLOW */}
+                  {presencialType === "retirada" ? (
+                    <div className="space-y-5 pt-4">
+                      
+                      <div className="border-b border-slate-800 pb-2 flex justify-between items-center font-mono">
+                        <span className="text-[11px] font-extrabold uppercase tracking-widest text-emerald-400">
+                          🍕 Pizza Builder (Balcão)
+                        </span>
+                        <span className="text-[9.5px] text-slate-500">Balcão POS</span>
+                      </div>
+
+                      {/* Pizza Size Selection */}
+                      <div className="space-y-2">
+                        <label className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block">Escolha o Tamanho:</label>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => { playSound("click"); setPizzaBuilderSize("30cm"); setPizzaBuilderFlavors([]); }}
+                            className={`p-2.5 rounded-xl border text-xs font-black transition-all cursor-pointer ${
+                              pizzaBuilderSize === "30cm"
+                                ? "bg-slate-800 border-emerald-500 text-emerald-400 font-bold"
+                                : "bg-slate-900 border-slate-850 text-slate-400 hover:text-slate-300"
+                            }`}
+                          >
+                            🍕 MÉDIA 30cm (Até 2 sabores)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { playSound("click"); setPizzaBuilderSize("40cm"); setPizzaBuilderFlavors([]); }}
+                            className={`p-2.5 rounded-xl border text-xs font-black transition-all cursor-pointer ${
+                              pizzaBuilderSize === "40cm"
+                                ? "bg-slate-800 border-emerald-500 text-emerald-400 font-bold"
+                                : "bg-slate-900 border-slate-850 text-slate-400 hover:text-slate-300"
+                            }`}
+                          >
+                            🍕 GRANDE 40cm (Até 3 sabores)
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Pizza Flavors Selection */}
+                      <div className="space-y-2">
+                        <div className="flex justify-between items-center text-[10px] font-bold uppercase text-slate-400">
+                          <span>Escolha os Sabores ({pizzaBuilderFlavors.length} selecionados):</span>
+                          <span className="text-amber-500 font-mono">Limite: {pizzaBuilderSize === "30cm" ? "Max 2" : "Max 3"}</span>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[160px] overflow-y-auto pr-1 scrollbar-thin">
+                          {menuItems
+                            .filter(i => {
+                              const cat = categories.find(c => c.id === i.categoryId);
+                              return cat && (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza"));
+                            })
+                            .map(item => {
+                              const isChecked = pizzaBuilderFlavors.includes(item.name);
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => {
+                                    playSound("click");
+                                    if (isChecked) {
+                                      setPizzaBuilderFlavors(prev => prev.filter(f => f !== item.name));
+                                    } else {
+                                      const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                                      if (pizzaBuilderFlavors.length >= limit) {
+                                        alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
+                                        return;
+                                      }
+                                      setPizzaBuilderFlavors(prev => [...prev, item.name]);
+                                    }
+                                  }}
+                                  className={`p-2 rounded-lg text-left text-xs transition-all flex items-center justify-between border cursor-pointer ${
+                                    isChecked
+                                      ? "bg-red-500/15 border-red-500/60 text-red-400 font-bold"
+                                      : "bg-slate-900 border-slate-850 text-slate-400 hover:text-slate-300"
+                                  }`}
+                                >
+                                  <span className="truncate text-[10px] sm:text-[11px]">{item.name}</span>
+                                  {isChecked && <span className="text-red-400 font-mono text-[9.5px]">✓</span>}
+                                </button>
+                              );
+                            })}
+                        </div>
+                      </div>
+
+                      {/* Border selector */}
+                      <div className="space-y-1.5 font-sans">
+                        <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                          Borda Recheada Opcional:
+                        </span>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                          {borders.map(b => {
+                            const isSelected = pizzaBuilderBorder === b.name;
+                            return (
+                              <button
+                                key={b.id}
+                                type="button"
+                                onClick={() => {
+                                  playSound("click");
+                                  if (isSelected) {
+                                    setPizzaBuilderBorder("Sem Borda Recheada");
+                                  } else {
+                                    setPizzaBuilderBorder(b.name);
+                                  }
+                                }}
+                                className={`p-2 rounded text-center text-[10px] font-black border transition cursor-pointer uppercase ${
+                                  isSelected
+                                    ? "bg-amber-950 border-amber-600 text-amber-300"
+                                    : "bg-slate-950 border-slate-850 text-slate-400 hover:text-slate-300"
+                                }`}
+                              >
+                                {b.name} (+R$ {b.price.toFixed(2)})
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Observations */}
+                      <div className="space-y-1 font-sans">
+                        <span className="text-[10px] font-black uppercase text-slate-400 block tracking-wider uppercase">Observações da Pizza</span>
+                        <input
+                          type="text"
+                          placeholder="Ex: sem cebola, masa bem passada"
+                          value={pizzaBuilderObs}
+                          onChange={(e) => setPizzaBuilderObs(e.target.value)}
+                          className="bg-slate-950 text-white border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs w-full outline-none focus:border-red-500"
+                        />
+                      </div>
+
+                      {/* Add Pizza Button */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (pizzaBuilderFlavors.length === 0) {
+                            alert("Selecione pelo menos 1 sabor da pizza para adicionar!");
+                            return;
+                          }
+                          playSound("click");
+                          
+                          const selectedFlavorItems = menuItems.filter(mi => pizzaBuilderFlavors.includes(mi.name));
+                          const calculatedBasePrice = calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize);
+                          
+                          const borderItem = borders.find(b => b.name === pizzaBuilderBorder);
+                          const borderPrice = borderItem ? borderItem.price : 0;
+                          const finalUnitPrice = calculatedBasePrice + borderPrice;
+
+                          const newPizzaItem = {
+                            type: "pizza_multi",
+                            size: pizzaBuilderSize,
+                            flavors: selectedFlavorItems,
+                            selectedBorder: pizzaBuilderBorder,
+                            selectedBorderPrice: borderPrice,
+                            quantity: 1,
+                            price: finalUnitPrice,
+                            observations: pizzaBuilderObs
+                          };
+
+                          setPresencialCart(prev => [...prev, newPizzaItem]);
+                          setPizzaBuilderFlavors([]);
+                          setPizzaBuilderObs("");
+                        }}
+                        className="w-full bg-red-650 hover:bg-red-550 text-white text-[10.5px] font-black uppercase tracking-widest py-2.5 rounded-xl transition cursor-pointer font-sans"
+                      >
+                        ➕ ADICIONAR PIZZA MONTADA AO PEDIDO
+                      </button>
+
+                      {/* OTHER SINGLE ITEMS SELECT AREA */}
+                      <div className="border-t border-slate-800/80 pt-4 space-y-2.5">
+                        <span className="text-[10.5px] text-slate-400 font-bold uppercase tracking-tight block font-sans">🥤 Bebidas, Sobremesas & Outros Itens</span>
+                        <div className="flex flex-col sm:flex-row gap-2 font-sans">
+                          <select
+                            value={nonPizzaSelectedId}
+                            onChange={(e) => setNonPizzaSelectedId(e.target.value)}
+                            className="bg-slate-950 border border-slate-800 text-white text-xs p-2 rounded-lg outline-none focus:border-emerald-500 flex-grow"
+                          >
+                            <option value="">-- Escolha um item do Cardápio --</option>
+                            {menuItems
+                              .filter(i => {
+                                const cat = categories.find(c => c.id === i.categoryId);
+                                return cat && cat.type !== "pizza" && !cat.name.toLowerCase().includes("pizza");
+                              })
+                              .map(item => (
+                                <option key={item.id} value={item.id}>
+                                  {item.name} (R$ {item.price.toFixed(2)})
+                                </option>
+                              ))}
+                          </select>
+                          
+                          <div className="flex gap-2">
+                            <input
+                              type="number"
+                              min="1"
+                              value={nonPizzaQuantity}
+                              onChange={(e) => setNonPizzaQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                              className="bg-slate-955 bg-slate-950 border border-slate-800 text-white text-center font-mono text-xs p-2 rounded-lg w-16"
+                            />
+                            
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!nonPizzaSelectedId) return;
+                                playSound("click");
+                                const item = menuItems.find(mi => mi.id === nonPizzaSelectedId);
+                                if (!item) return;
+
+                                const newItem = {
+                                  type: "simple",
+                                  menuItem: item,
+                                  quantity: nonPizzaQuantity,
+                                  price: item.price,
+                                  observations: ""
+                                };
+
+                                setPresencialCart(prev => [...prev, newItem]);
+                                setNonPizzaSelectedId("");
+                                setNonPizzaQuantity(1);
+                              }}
+                              className="bg-slate-800 hover:bg-slate-700 text-emerald-400 hover:text-emerald-300 px-4 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer"
+                            >
+                              Adicionar Item
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                    </div>
+                  ) : null}
+
+                </div>
+
+                {presencialType === "retirada" ? (
+                  <div className="lg:col-span-6 bg-white border border-slate-300 rounded-xl p-5 shadow-2xl relative font-mono overflow-hidden text-slate-900 animate-fade-in flex flex-col justify-between">
+                    {/* Thermal Cut zigzag pattern header */}
+                    <div className="absolute top-0 left-0 right-0 h-1.5 bg-slate-200 border-b border-dashed border-slate-400" />
+                    
+                    <div className="space-y-4 pt-2">
+                      {/* Brand Header */}
+                      <div className="text-center border-b border-dashed border-slate-300 pb-3">
+                        <span className="text-2xl font-black uppercase tracking-wider block text-slate-900 font-sans">
+                          🏪 BALCÃO 🏪
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-bold block mt-0.5 tracking-wider uppercase font-sans">
+                          SIMULAÇÃO DA COMANDA
+                        </span>
+                      </div>
+
+                      {/* Interactive Cart Management Panel */}
+                      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs font-sans text-left">
+                        <p className="font-extrabold uppercase text-slate-800 border-b border-slate-200 pb-1 mb-2 tracking-wide text-[10px]">
+                          🛒 Gerenciar Itens (Clique em ✕ para remover)
+                        </p>
+                        {presencialCart.length === 0 && pizzaBuilderFlavors.length === 0 ? (
+                          <p className="text-slate-400 italic font-medium py-1">Nenhum item adicionado ainda. Escolha ao lado!</p>
+                        ) : (
+                          <div className="space-y-1.5 max-h-[140px] overflow-y-auto scrollbar-thin">
+                            {presencialCart.map((item, idx) => (
+                              <div key={idx} className="flex justify-between items-center bg-white border border-slate-200 p-2 rounded hover:shadow-xs transition">
+                                <div className="font-semibold text-slate-700 leading-tight">
+                                  {item.quantity}x {item.type === "pizza_multi" ? (
+                                    <span>
+                                      Pizza {item.size} <span className="text-[10px] text-zinc-500 font-mono">({item.flavors.map((f: any) => f.name).join(" + ")})</span>
+                                    </span>
+                                  ) : (
+                                    item.menuItem?.name
+                                  )}
+                                  {item.observations && <span className="block text-[10px] text-zinc-400 italic font-sans font-medium">OBS: {item.observations}</span>}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSound("click");
+                                    setPresencialCart(prev => prev.filter((_, i) => i !== idx));
+                                  }}
+                                  className="text-red-500 hover:text-red-700 hover:bg-red-50 text-[11px] font-black w-6 h-6 flex items-center justify-center rounded cursor-pointer border border-transparent hover:border-red-200"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            ))}
+                            
+                            {/* Pizza currently being built in builder */}
+                            {pizzaBuilderFlavors.length > 0 && (
+                              <div className="bg-amber-50 border-2 border-dashed border-amber-300 rounded p-2 text-[11px] transition duration-150 relative">
+                                <span className="absolute top-1 right-1 text-[8px] bg-amber-500 text-slate-950 font-black px-1.5 py-0.2 rounded font-sans uppercase tracking-tight scale-90">
+                                  Montando...
+                                </span>
+                                <div className="font-bold text-slate-800 pr-14 leading-tight">
+                                  1x Pizza {pizzaBuilderSize}
+                                </div>
+                                <div className="text-[10px] text-slate-600 mt-1.5 font-sans space-y-1">
+                                  <div className="flex flex-wrap gap-1">
+                                    {pizzaBuilderFlavors.map(flavor => (
+                                      <button
+                                        key={flavor}
+                                        type="button"
+                                        onClick={() => {
+                                          playSound("click");
+                                          setPizzaBuilderFlavors(prev => prev.filter(f => f !== flavor));
+                                        }}
+                                        className="bg-white hover:bg-red-50 border border-slate-300 hover:border-red-400 text-slate-900 hover:text-red-600 px-1 py-0.5 rounded text-[8.5px] font-bold flex items-center gap-1 transition uppercase cursor-pointer"
+                                        title="Clique para remover"
+                                      >
+                                        <span>{flavor}</span>
+                                        <span className="text-red-500 font-black">✕</span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Realistic Thermal Comanda Simulation - 100% same style as Delivery */}
+                      <div className="border border-dashed border-slate-300 p-2.5 rounded bg-[#fafaf0] text-black">
+                        {renderUniversalComandaMarkup({
+                          orderNumber: "PROVISÓRIO",
+                          createdAt: new Date(),
+                          clientName: presencialClientName.trim() || undefined,
+                          orderType: balcaoOption === "MESA" ? "mesa" : "retirada",
+                          items: [
+                            ...presencialCart,
+                            ...(pizzaBuilderFlavors.length > 0 ? [{
+                              type: "pizza_multi",
+                              size: pizzaBuilderSize,
+                              flavors: pizzaBuilderFlavors.map(name => ({ name })),
+                              selectedBorder: pizzaBuilderBorder,
+                              quantity: 1,
+                              observations: pizzaBuilderObs
+                            }] : [])
+                          ],
+                          tableNumber: balcaoOption === "MESA" ? presencialTableNumber : undefined
+                        })}
+                      </div>
+
+                    </div>
+
+                    {/* ACTION SUBMIT BUTTONLogo Abaixo */}
+                    <div className="pt-4 border-t border-slate-200 mt-4 font-sans">
+                      <button
+                        type="button"
+                        disabled={presencialCart.length === 0 && pizzaBuilderFlavors.length === 0}
+                        onClick={async () => {
+                          if (presencialCart.length === 0 && pizzaBuilderFlavors.length === 0) return;
+                          
+                          if (balcaoOption === "MESA" && !presencialTableNumber.trim()) {
+                            alert("Atenção: informe o número da mesa!");
+                            return;
+                          }
+
+                          playSound("print-beep");
+
+                          const clientStr = presencialClientName.trim() || (balcaoOption === "MESA" ? `MESA ${presencialTableNumber.trim()}` : "CLIENTE BALCÃO");
+                          const targetStreet = balcaoOption === "MESA" ? "Mesa Consumação Presencial" : "Atendimento no Balcão";
+                          const targetNumber = balcaoOption === "MESA" ? presencialTableNumber.trim() : "S/N";
+                          const targetNeigh = balcaoOption === "MESA" ? "Consumo na Mesa" : "Embalagem Viagem";
+
+                          // Compile full list combining pre-added cart items and active builder states
+                          const finalItems = [
+                            ...presencialCart,
+                            ...(pizzaBuilderFlavors.length > 0 ? [{
+                              type: "pizza_multi",
+                              size: pizzaBuilderSize,
+                              flavors: pizzaBuilderFlavors.map(name => {
+                                const mi = menuItems.find(x => x.name.toLowerCase() === name.toLowerCase()) || {
+                                  id: "builder_" + name,
+                                  name: name,
+                                  price: 0,
+                                  description: "Personalizada no Balcão",
+                                  categoryId: "cat_salgada",
+                                  isActive: true
+                                };
+                                return mi;
+                              }),
+                              selectedBorder: pizzaBuilderBorder || "Sem Borda",
+                              selectedBorderPrice: Number(borders.find(b => b.name === pizzaBuilderBorder)?.price || 0),
+                              quantity: 1,
+                              price: calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize) + Number(borders.find(b => b.name === pizzaBuilderBorder)?.price || 0),
+                              observations: pizzaBuilderObs
+                            }] : [])
+                          ];
+
+                          const orderSubtotal = finalItems.reduce((sum, it) => sum + (it.price * (it.quantity || 1)), 0);
+
+                          const orderObject: any = {
+                            items: finalItems,
+                            subtotal: orderSubtotal,
+                            deliveryFee: 0,
+                            discount: 0,
+                            total: orderSubtotal,
+                            paymentMethod: "pix",
+                            orderType: balcaoOption === "MESA" ? "mesa" : "retirada",
+                            paymentStatus: "pago",
+                            status: "completed",
+                            address: {
+                              clientName: clientStr,
+                              phone: "(41) 99999-9999",
+                              street: targetStreet,
+                              number: targetNumber,
+                              neighborhood: targetNeigh,
+                              reference: balcaoOption === "MESA" ? `Mesa: ${presencialTableNumber.trim()}` : "Balcão"
+                            }
+                          };
+
+                          try {
+                            if (onCreateOrder) {
+                              await onCreateOrder(orderObject);
+                            }
+                            
+                            // Instant physical print bypass
+                            triggerDirectPrint({
+                              orderNumber: "BALCÃO",
+                              createdAt: new Date(),
+                              clientName: clientStr,
+                              orderType: balcaoOption === "MESA" ? "mesa" : "retirada",
+                              items: finalItems,
+                              tableNumber: balcaoOption === "MESA" ? presencialTableNumber.trim() : undefined
+                            });
+
+                            setTimeout(() => {
+                              const targetType = balcaoOption === "MESA" ? "mesa" : "retirada";
+                              const matched = orders.find(o => o.orderType === targetType && o.address.clientName === clientStr);
+                              if (matched) {
+                                setSelectedReceiptOrder(matched);
+                              } else {
+                                if (orders.length > 0) {
+                                  setSelectedReceiptOrder(orders[orders.length - 1]);
+                                }
+                              }
+                            }, 600);
+                            
+                            setTimeout(() => {
+                              alert("🎉 Pedido presencial finalizado, registrado e impresso!");
+                            }, 2000);
+                          } catch (e: any) {
+                            alert("Houve um erro para cadastrar: " + e.message);
+                          }
+                        }}
+                        className={`w-full text-center py-3.5 rounded-xl font-extrabold uppercase transition tracking-widest text-xs flex items-center justify-center gap-2 cursor-pointer ${
+                          presencialCart.length === 0 && pizzaBuilderFlavors.length === 0
+                            ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                            : "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/10"
+                        }`}
+                      >
+                        🖨️ IMPRIMIR
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={presencialCart.length === 0 && pizzaBuilderFlavors.length === 0}
+                        onClick={() => {
+                          playSound("click");
+                          setPresencialCart([]);
+                          setPresencialClientName("");
+                          setPresencialTableNumber("");
+                          setPizzaBuilderFlavors([]);
+                          setPizzaBuilderObs("");
+                          alert("form-clear-ok");
+                        }}
+                        className={`w-full text-center py-2.5 rounded-xl font-semibold uppercase transition tracking-wider text-[11px] flex items-center justify-center gap-1 cursor-pointer mt-2.5 border ${
+                          presencialCart.length === 0 && pizzaBuilderFlavors.length === 0
+                            ? "bg-slate-800/40 text-slate-500 cursor-not-allowed border-slate-900"
+                            : "bg-slate-800 hover:bg-slate-700 text-slate-350 hover:text-white border-slate-700"
+                        }`}
+                      >
+                        🧹 LIMPAR E INICIAR NOVO PEDIDO
+                      </button>
+                    </div>
+
+                  </div>
+                ) : (
+                  <div className="lg:col-span-6 bg-white border border-slate-300 rounded-xl p-5 shadow-2xl relative font-mono overflow-hidden text-slate-900 animate-fade-in">
+                    {/* Thermal Cut zigzag pattern header */}
+                    <div className="absolute top-0 left-0 right-0 h-1.5 bg-slate-200 border-b border-dashed border-slate-400" />
+                    
+                    <div className="space-y-4 pt-2">
+                      {/* Brand Header */}
+                      <div className="text-center border-b border-dashed border-slate-300 pb-3">
+                        <span className="text-2xl font-black uppercase tracking-wider block text-slate-900 font-sans">
+                          🔥 ESTUFA 🔥
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-bold block mt-0.5 tracking-wider uppercase font-sans">
+                          REPOSIÇÃO DE SABORES
+                        </span>
+                      </div>
+
+                      {/* Selected Flavors List */}
+                      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs font-sans text-left">
+                        <p className="font-extrabold uppercase text-slate-800 border-b border-slate-200 pb-1 mb-2 tracking-wide text-[10px]">
+                          🍕 Sabores Selecionados ({selectedEstufaFlavors.length})
+                        </p>
+                        {selectedEstufaFlavors.length === 0 ? (
+                          <p className="text-slate-400 italic font-medium py-1">Nenhum sabor selecionado. Clique ao lado!</p>
+                        ) : (
+                          <div className="space-y-1.5 max-h-[140px] overflow-y-auto scrollbar-thin">
+                            {selectedEstufaFlavors.map((flavor, index) => (
+                              <div key={flavor} className="flex justify-between items-center bg-white border border-slate-200 p-2 rounded hover:shadow-xs transition">
+                                <span className="font-bold text-slate-900">
+                                  {index + 1}. {flavor}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSound("click");
+                                    setSelectedEstufaFlavors(prev => prev.filter(f => f !== flavor));
+                                  }}
+                                  className="text-red-500 hover:text-red-700 hover:bg-red-50 text-[11px] font-black w-6 h-6 flex items-center justify-center rounded cursor-pointer border border-transparent hover:border-red-200"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Real Thermal Ticket Simulation */}
+                      <div className="border border-dashed border-slate-300 p-2.5 rounded bg-[#fafaf0] text-black w-full text-left">
+                        {renderUniversalComandaMarkup({
+                          orderNumber: "ESTUFA",
+                          createdAt: new Date(),
+                          clientName: "REPOSIÇÃO DE ESTUFA",
+                          orderType: "estufa",
+                          items: selectedEstufaFlavors.length > 0 ? [
+                            {
+                              type: "pizza_multi",
+                              size: "40cm",
+                              flavors: selectedEstufaFlavors.map(name => ({ name })),
+                              selectedBorder: "Sem Borda",
+                              quantity: 1,
+                              observations: estufaObs
+                            }
+                          ] : []
+                        })}
+                      </div>
+
+                      {/* Legacy Details hidden to preserve active handlers */}
+                      <div className="hidden">
+
+                      {/* Selected Flavors List */}
+                      <div className="space-y-2 py-1">
+                        <span className="text-xs font-black uppercase text-slate-900 block tracking-wider font-sans">
+                          🍕 Sabores Selecionados ({selectedEstufaFlavors.length}):
+                        </span>
+                        
+                        {selectedEstufaFlavors.length === 0 ? (
+                          <div className="text-center text-slate-400 py-10 border border-dashed border-slate-200 rounded text-xs italic font-sans animate-pulse">
+                            Sem sabores selecionados.
+                            <br />
+                            <span className="text-[11px] text-amber-600 mt-1 block font-bold leading-normal">Clique nos sabores à esquerda!</span>
+                          </div>
+                        ) : (
+                          <div className="space-y-1 max-h-[160px] overflow-y-auto pr-1">
+                            {selectedEstufaFlavors.map((flavor, index) => (
+                              <div key={flavor} className="flex justify-between items-center bg-slate-50 border border-slate-200 hover:border-slate-305 hover:border-slate-300 p-2 rounded text-xs transition duration-150">
+                                <span className="font-extrabold text-slate-900">
+                                  ⚡ {index + 1}. {flavor}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSound("click");
+                                    setSelectedEstufaFlavors(prev => prev.filter(f => f !== flavor));
+                                  }}
+                                  className="text-red-500 hover:text-red-700 text-[11px] font-black px-1.5 py-0.5 cursor-pointer rounded transition hover:bg-red-50"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Observations banner */}
+                      {estufaObs.trim() ? (
+                        <div className="bg-amber-50 border border-amber-200 p-2.5 rounded text-xs leading-normal">
+                          <span className="font-extrabold text-amber-800 uppercase block tracking-wider text-[10px] font-sans">Observação:</span>
+                          <p className="text-slate-800 italic mt-0.5">"{estufaObs}"</p>
+                        </div>
+                      ) : null}
+
+                      {/* Previous dispatch history indicator */}
+                      {lastEstufaSentTime && (
+                        <div className="bg-emerald-50 border border-emerald-200/60 p-2.5 rounded text-xs text-center text-emerald-800 font-bold font-sans">
+                          ✔️ Último envio feito em:<br />
+                          <span className="font-mono text-[10px] text-emerald-950 font-extrabold">{lastEstufaSentTime}</span>
+                        </div>
+                      )}
+
+                      {/* Ticket Cut line indicator */}
+                      <div className="border-t border-dashed border-slate-300 pt-3 text-center text-[9px] text-slate-400 select-none">
+                        <p className="tracking-widest uppercase font-sans">VIA - PRODUÇÃO COZINHA</p>
+                        <p className="tracking-widest">--------------------------------</p>
+                      </div>
+
+                      </div>
+
+                      {/* Estufa Print Button */}
+                      <button
+                        type="button"
+                        disabled={selectedEstufaFlavors.length === 0}
+                        onClick={() => {
+                          if (selectedEstufaFlavors.length === 0) return;
+                          triggerDirectPrint({
+                            orderNumber: "ESTUFA",
+                            createdAt: new Date(),
+                            clientName: "REPOSIÇÃO DE ESTUFA",
+                            orderType: "estufa",
+                            items: [
+                              {
+                                type: "pizza_multi",
+                                size: "40cm",
+                                flavors: selectedEstufaFlavors.map(name => ({ name })),
+                                selectedBorder: "Sem Borda",
+                                quantity: 1,
+                                observations: estufaObs
+                              }
+                            ]
+                          });
+                        }}
+                        className={`w-full text-center py-3.5 rounded-xl font-extrabold uppercase transition tracking-widest text-xs flex items-center justify-center gap-2 cursor-pointer ${
+                          selectedEstufaFlavors.length === 0
+                            ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                            : "bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/10"
+                        }`}
+                      >
+                        🖨️ IMPRIMIR
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={selectedEstufaFlavors.length === 0}
+                        onClick={() => {
+                          playSound("click");
+                          setSelectedEstufaFlavors([]);
+                          setEstufaObs("");
+                          alert("estufa-clear-ok");
+                        }}
+                        className={`w-full text-center py-2.5 rounded-xl font-semibold uppercase transition tracking-wider text-[11px] flex items-center justify-center gap-1 cursor-pointer mt-2.5 border ${
+                          selectedEstufaFlavors.length === 0
+                            ? "bg-slate-100 text-slate-400 cursor-not-allowed border-slate-200"
+                            : "bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-800 border-slate-300"
+                        }`}
+                      >
+                        🧹 LIMPAR SELEÇÃO DE ESTUFA
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+              </div>
+              
+            </div>
+          )}
+
+        </div>
+
+      </div>
+
+      {/* ========================================================
+         ADMIN SIDES: STABLY PRINT THERMAL RECEIPTS FOR MOTOBOY
+         ======================================================== */}
+      {settlingMotoboy && (() => {
+        const name = settlingMotoboy;
+        const unpaidOrders = orders.filter(
+          o => o.assignedMotoboy === name && o.status === "completed" && !o.motoboySettled
+        );
+        const unpaidEarnings = unpaidOrders.reduce((sum, o) => sum + o.deliveryFee, 0);
+
+        return (
+          <div className="fixed inset-0 bg-black/95 z-50 flex flex-col justify-center items-center p-4 overflow-y-auto animate-fade-in font-sans">
+            {/* Modal Card wrapper - Styled like a genuine thermal receipt but with elegant preview */}
+            <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-sm p-4 text-slate-100 flex flex-col space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto no-print">
+              
+              {/* Modal Title bar */}
+              <div className="flex justify-between items-center border-b border-slate-850 pb-2">
+                <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Fechamento (Administrativo)</span>
+                <button 
+                  onClick={() => { playSound("click"); setSettlingMotoboy(null); }} 
+                  className="text-slate-400 hover:text-white font-mono text-sm p-1 cursor-pointer"
+                >
+                  ✕ Cancelar
+                </button>
+              </div>
+
+              {/* Simulated thermal receipt body page - ON SCREEN ONLY (no-print) */}
+              <div id="receipt-screen-preview" className="bg-white text-slate-900 p-5 rounded-2xl border-4 border-slate-300 shadow-inner space-y-4 font-mono text-xs leading-normal relative select-all selection:bg-slate-300 animate-fade-in no-print">
+                
+                {/* Thermal paper header styling */}
+                <div className="text-center space-y-1">
+                  <p className="font-extrabold text-[#000] text-sm uppercase tracking-widest border-b-2 border-black border-dashed pb-2">PIZZA BAR CURITIBA</p>
+                  <p className="text-[10px] font-bold text-gray-700">Trajano Reis, 289 • Curitiba - PR</p>
+                  <p className="text-[10px] font-bold text-gray-700">CNPJ: 12.345.678/0001-99</p>
+                  <p className="text-[10px] font-mono border-b border-black border-dashed py-1 text-gray-700">
+                    {new Date().toLocaleDateString("pt-BR")} — {new Date().toLocaleTimeString("pt-BR")}
+                  </p>
+                </div>
+
+                {/* Receipt metadata content */}
+                <div className="space-y-1 border-b border-black border-dashed pb-2.5">
+                  <p className="font-black uppercase text-black text-[13px]">ACERTO DE CONTAS (CAIXA)</p>
+                  <p className="text-[11px] font-bold text-gray-800">MOTOBOY: <span className="underline uppercase">{name}</span></p>
+                  <p className="text-[10px] text-gray-600">ID SESSÃO: ADM-{name.substring(0,3).toUpperCase()}-{Date.now().toString().substring(7)}</p>
+                </div>
+
+                {/* Orders listed */}
+                <div className="space-y-2 border-b border-black border-dashed pb-3 text-[11px]">
+                  <div className="flex justify-between font-bold border-b border-black pb-1 mb-1 text-black">
+                    <span>PEDIDO / DATA</span>
+                    <span className="text-right">TAXA REPASSE</span>
+                  </div>
+                  {unpaidOrders.map(order => (
+                    <div key={order.id} className="flex justify-between text-gray-800 font-medium pb-1.5 border-b border-gray-100 last:border-0 last:pb-0">
+                      <div>
+                        <p className="font-bold text-black">Pedido #{order.orderNumber}</p>
+                        <p className="text-[9.5px] font-mono text-gray-600">{order.address.neighborhood}</p>
+                      </div>
+                      <span className="font-bold text-black whitespace-nowrap">R$ {order.deliveryFee.toFixed(2)}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Total payout values section */}
+                <div className="space-y-1.5 pt-1.5">
+                  <div className="flex justify-between text-[11px] font-bold text-gray-700">
+                    <span>QTD ENTREGAS:</span>
+                    <span>{unpaidOrders.length}</span>
+                  </div>
+                  <div className="flex justify-between text-[13px] font-black uppercase text-[#000] border-t border-black pt-1">
+                    <span>VALOR REPASSE:</span>
+                    <span>R$ {unpaidEarnings.toFixed(2)}</span>
+                  </div>
+                </div>
+
+                {/* Legal confirmation terms banner on thermal roll */}
+                <div className="text-[9.5px] text-center text-gray-500 pt-5 space-y-6 border-t border-black border-dashed mt-4">
+                  <p className="">Declaro para os devidos fins que recebi a quantia acima descrita referente aos repasses das corridas deste turno.</p>
+                  
+                  <div className="space-y-2">
+                    <div className="border-b border-black w-36 mx-auto"></div>
+                    <p className="font-black uppercase text-black text-[9px]">Assinatura do Entregador</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Actions for modal */}
+              <div className="space-y-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound("print-beep");
+                    window.print();
+                  }}
+                  className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black text-xs py-2.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-blue-600/10 hover:scale-[1.01]"
+                >
+                  🖨️ Imprimir Recibo Térmico (Físico)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onSettleOrders) {
+                      onSettleOrders(unpaidOrders.map(o => o.id));
+                    }
+                    playSound("new-order"); // play joyous chime!
+                    setSettlingMotoboy(null);
+                    alert("Acerto realizado com sucesso! Os ganhos em aberto de " + name + " foram zerados no sistema.");
+                  }}
+                  className="w-full bg-green-500 hover:bg-green-400 text-slate-950 font-black text-xs py-3 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shadow-lg shadow-green-500/20 hover:scale-[1.01]"
+                >
+                  ✅ Confirmar Pagamento & ZERAR SALDO
+                </button>
+                
+                <div className="text-center text-[10px] text-slate-500 font-mono">
+                  Uma vez verificado, o saldo será limpo. Imprima o cupom do motoboy antes!
+                </div>
+              </div>
+
+            </div>
+          </div>
+        );
+      })()}
+
+       {/* ========================================================
+         UNIFIED HIGH-ACCURACY THERMAL PRINT ENGINE & STYLE
+         ======================================================== */}
+      <style dangerouslySetInnerHTML={{__html: `
+        @page {
+          margin: 0 !important;
+          size: auto;
+        }
+        @media print {
+          .no-print, .no-print * {
+            display: none !important;
+            height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+            border: none !important;
+          }
+          html, body {
+            background: white !important;
+            color: black !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
+          }
+          #root, #root > div, .max-w-6xl, #portal-root-layout {
+            height: auto !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+            max-width: none !important;
+            width: auto !important;
+            box-shadow: none !important;
+            background: transparent !important;
+            overflow: visible !important;
+          }
+          #admin-panel-root {
+            display: block !important;
+            position: relative !important;
+            border: none !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
+            background: white !important;
+          }
+          #admin-panel-root > *:not(#receipt-print-root):not(style) {
+            display: none !important;
+            height: 0 !important;
+            overflow: hidden !important;
+          }
+          body * {
+            visibility: hidden !important;
+          }
+          #receipt-print-root, #receipt-print-root * {
+            visibility: visible !important;
+          }
+          #receipt-print-root {
+            display: block !important;
+            position: relative !important;
+            width: ${printSettings.paperWidth || 76}mm !important;
+            margin: 0 auto !important;
+            padding: 2mm !important;
+            padding-bottom: 30mm !important;
+            font-family: 'Courier New', Courier, monospace !important;
+            font-size: ${printSettings.itemFontSize || 14}px !important;
+            line-height: 1.25 !important;
+            background: white !important;
+            color: black !important;
+            font-weight: bold !important;
+          }
+          /* Override helper classes for perfect print legibility and contrast */
+          #receipt-print-root p, 
+          #receipt-print-root span, 
+          #receipt-print-root div, 
+          #receipt-print-root li,
+          #receipt-print-root strong {
+            font-weight: 850 !important;
+            color: black !important;
+          }
+          #receipt-print-root .print-title {
+            font-size: ${printSettings.titleFontSize || 20}px !important;
+            font-weight: 900 !important;
+            text-align: center !important;
+          }
+          #receipt-print-root .print-header-badge {
+            font-size: ${printSettings.headerFontSize || 17}px !important;
+            font-weight: 950 !important;
+          }
+          #receipt-print-root .print-item-title {
+            font-size: ${printSettings.itemFontSize || 14}px !important;
+            font-weight: 900 !important;
+          }
+          #receipt-print-root .print-total {
+            font-size: ${(printSettings.titleFontSize || 20) - 2}px !important;
+            font-weight: 950 !important;
+          }
+          #receipt-print-root .print-mini {
+            font-size: ${(printSettings.itemFontSize || 14) - 3}px !important;
+            font-weight: normal !important;
+          }
+        }
+      `}} />
+
+      {/* Unified hidden print element rendered ONLY for print outputs */}
+      {(() => {
+        if (directPrintMarkup) {
+          return (
+            <div id="receipt-print-root" className="hidden print:block bg-white text-black p-2 font-mono text-center">
+              {renderUniversalComandaMarkup(directPrintMarkup)}
+            </div>
+          );
+        } else if (settlingMotoboy) {
+          const name = settlingMotoboy;
+          const unpaidOrders = orders.filter(
+            o => o.assignedMotoboy === name && o.status === "completed" && !o.motoboySettled
+          );
+          const unpaidEarnings = unpaidOrders.reduce((sum, o) => sum + o.deliveryFee, 0);
+
+          return (
+            <div id="receipt-print-root" className="hidden print:block bg-white text-black p-2 font-mono text-left">
+              {printSettings.showStoreHeader && (
+                <div className="text-center">
+                  {printSettings.showLogo && <p className="text-center text-[22px] mb-0.5">🍕</p>}
+                  <p className="print-title border-b border-black pb-1 uppercase">{printSettings.storeName || "PIZZA BAR"}</p>
+                  <p className="print-mini">{printSettings.storeAddress || ""}</p>
+                  <p className="print-mini border-b border-black border-dashed pb-1">
+                    {new Date().toLocaleDateString("pt-BR")} - {new Date().toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"})}
+                  </p>
+                </div>
+              )}
+
+              <div className="my-1 py-1 border-b border-black text-center">
+                <p className="print-header-badge uppercase font-black text-center">FECHAMENTO MOTOBOY</p>
+                <p className="text-[14px]">MOTOBOY: <span className="underline uppercase">{name}</span></p>
+              </div>
+
+              <div className="my-1 border-b border-black border-dashed pb-1">
+                <div className="flex justify-between font-bold border-b border-black pb-0.5 text-black">
+                  <span>PEDIDO</span>
+                  <span className="text-right">TAXA</span>
+                </div>
+                {unpaidOrders.map(order => (
+                  <div key={order.id} className="flex justify-between text-black font-bold py-0.5 border-b border-gray-100 last:border-0">
+                    <div>
+                      <p>#{order.orderNumber} - {order.address.neighborhood.toUpperCase()}</p>
+                    </div>
+                    <span className="font-extrabold whitespace-nowrap">R$ {order.deliveryFee.toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="py-1">
+                <div className="flex justify-between text-[13px] font-bold">
+                  <span>ENTREGAS: {unpaidOrders.length}</span>
+                </div>
+                <div className="flex justify-between print-title uppercase border-t border-black pt-1">
+                  <span>TOTAL:</span>
+                  <span>R$ {unpaidEarnings.toFixed(2)}</span>
+                </div>
+              </div>
+
+              {printSettings.showMotoboySignature && (
+                <div className="text-center text-[11px] pt-4 border-t border-black border-dashed mt-2 space-y-4">
+                  <p className="print-mini">{printSettings.footerMessage || "Assinatura de recebimento."}</p>
+                  <div className="border-b border-black w-24 mx-auto pt-2"></div>
+                  <p className="uppercase font-bold text-[11px]">Assinatura de {name}</p>
+                </div>
+              )}
+              {/* Generous blank space for physical tear-off/cutting on thermal printers */}
+              <div className="h-32 print:block hidden" />
+            </div>
+          );
+        } else if (selectedReceiptOrder) {
+          const order = selectedReceiptOrder;
+          return (
+            <div id="receipt-print-root" className="hidden print:block bg-white text-black p-2 font-mono text-center">
+              {receiptPrintType === "both" ? (
+                <>
+                  {/* VIA 1: COZINHA */}
+                  {renderUniversalComandaMarkup({
+                    orderNumber: order.orderNumber,
+                    createdAt: order.createdAt,
+                    clientName: order.address?.clientName || order.clientName,
+                    orderType: order.orderType,
+                    items: order.items,
+                    observations: order.observations,
+                    tableNumber: order.address?.number,
+                    total: order.total,
+                    paymentMethod: order.paymentMethod,
+                    changeValue: order.changeValue,
+                    address: order.address
+                  }, true)}
+
+                  {/* Physical cutting line for thermal printers */}
+                  <div className="my-8 border-t-2 border-dashed border-black print:block hidden" />
+
+                  {/* VIA 2: MOTOBOY / CLIENTE */}
+                  {renderUniversalComandaMarkup({
+                    orderNumber: order.orderNumber,
+                    createdAt: order.createdAt,
+                    clientName: order.address?.clientName || order.clientName,
+                    orderType: order.orderType,
+                    items: order.items,
+                    observations: order.observations,
+                    tableNumber: order.address?.number,
+                    total: order.total,
+                    paymentMethod: order.paymentMethod,
+                    changeValue: order.changeValue,
+                    address: order.address
+                  }, false)}
+                </>
+              ) : (
+                renderUniversalComandaMarkup({
+                  orderNumber: order.orderNumber,
+                  createdAt: order.createdAt,
+                  clientName: order.address?.clientName || order.clientName,
+                  orderType: order.orderType,
+                  items: order.items,
+                  observations: order.observations,
+                  tableNumber: order.address?.number,
+                  total: order.total,
+                  paymentMethod: order.paymentMethod,
+                  changeValue: order.changeValue,
+                  address: order.address
+                }, false)
+              )}
+            </div>
+          );
+        }
+        return null;
+      })()}
+
+    </div>
+  );
+}
