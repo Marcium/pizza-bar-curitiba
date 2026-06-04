@@ -277,6 +277,7 @@ interface ClientAppProps {
   scratchCardLastPrizeDate: string;
   onRecordScratchCardPrizeWon?: (wonTodayCount: number, todayStr: string) => void;
   onUpdateOrderStatus?: (orderId: string, status: Order["status"]) => void;
+  pizzaCategoryPrices?: any;
 }
 
 export default function ClientApp({
@@ -302,7 +303,15 @@ export default function ClientApp({
   scratchCardPrizesWonToday,
   scratchCardLastPrizeDate,
   onRecordScratchCardPrizeWon,
-  onUpdateOrderStatus
+  onUpdateOrderStatus,
+  pizzaCategoryPrices = {
+    promocional30cm: 39.90,
+    promocional40cm: 44.90,
+    tradicional30cm: 44.90,
+    tradicional40cm: 49.90,
+    especial30cm: 56.90,
+    especial40cm: 69.90
+  }
 }: ClientAppProps) {
   
   // Navigation: "browse" | "cart" | "checkout"
@@ -445,7 +454,7 @@ export default function ClientApp({
         id: "pizza_custom_30cm",
         name: "Pizza 30 cm (Até 2 Sabores)",
         description: "Monte sua pizza média de 30 centímetros. Permite escolher até 2 sabores diferenciados de nossa seleção (salgados e doces) com borda opcional.",
-        price: 39.90, // starting base price (PROMOCIONAIS category starting price)
+        price: pizzaCategoryPrices.promocional30cm ?? 39.90, // starting base price (PROMOCIONAIS category starting price)
         categoryId: "cat_salgada",
         image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80",
         isAvailable: true,
@@ -457,7 +466,7 @@ export default function ClientApp({
         id: "pizza_custom_40cm",
         name: "Pizza 40 cm (Até 3 Sabores)",
         description: "Monte sua pizza gigante de 40 centímetros. Permite escolher até 3 sabores diferenciados de nossa seleção (salgados e doces) com borda opcional.",
-        price: 44.90, // starting base price (PROMOCIONAIS category starting price)
+        price: pizzaCategoryPrices.promocional40cm ?? 44.90, // starting base price (PROMOCIONAIS category starting price)
         categoryId: "cat_salgada",
         image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&auto=format&fit=crop&q=80",
         isAvailable: true,
@@ -498,8 +507,7 @@ export default function ClientApp({
   // Compute flavor limits based on size
   const flavorMaxCount = multiSize === "30cm" ? 2 : 3;
 
-  // Compute interactive fractional price of multi pizza
-  // standard practice in Brazil holds that the pizza costs the price of the most expensive chosen flavor!
+  // Compute interactive fractional price of multi pizza based on the average of selected flavors
   const computedMultiPizzaUnitPrice = useMemo(() => {
     if (selectedFlavorIds.length === 0) return 0;
     
@@ -507,30 +515,21 @@ export default function ClientApp({
     const selectedItems = menuItems.filter(item => selectedFlavorIds.includes(item.id));
     
     const priceValues = selectedItems.map(item => {
+      const type = item.flavorType || "tradicional";
       if (multiSize === "30cm") {
-        if (item.deliveryPrice30cm !== undefined && item.deliveryPrice30cm > 0) {
-          return item.deliveryPrice30cm;
-        }
-        // Fallback based on flavorType
-        if (item.flavorType === "promocional") return 39.90;
-        if (item.flavorType === "especial") return 56.90;
-        if (item.flavorType === "tradicional") return 44.90;
-        // Ultimate fallback
-        return (item.deliveryPrice ? item.deliveryPrice * 0.8 : item.price * 0.8);
+        if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
+        if (type === "especial") return pizzaCategoryPrices.especial30cm ?? 56.90;
+        return pizzaCategoryPrices.tradicional30cm ?? 44.90;
       } else { // 40cm
-        if (item.deliveryPrice !== undefined && item.deliveryPrice > 0) {
-          return item.deliveryPrice;
-        }
-        // Fallback based on flavorType
-        if (item.flavorType === "promocional") return 44.90;
-        if (item.flavorType === "especial") return 69.90;
-        if (item.flavorType === "tradicional") return 49.90;
-        // Ultimate fallback
-        return item.price;
+        if (type === "promocional") return pizzaCategoryPrices.promocional40cm ?? 44.90;
+        if (type === "especial") return pizzaCategoryPrices.especial40cm ?? 69.90;
+        return pizzaCategoryPrices.tradicional40cm ?? 49.90;
       }
     });
 
-    const maxBasePrice = Math.max(...priceValues, 0);
+    const averageBasePrice = priceValues.length > 0 
+      ? priceValues.reduce((sum, val) => sum + val, 0) / priceValues.length 
+      : 0;
     
     // Add stuffed border price if selected
     const chosenBorder = borders.find(b => b.id === selectedBorderId);
@@ -543,7 +542,7 @@ export default function ClientApp({
       }
     }
 
-    return Number((maxBasePrice + borderExtra).toFixed(2));
+    return Number((averageBasePrice + borderExtra).toFixed(2));
   }, [selectedFlavorIds, multiSize, selectedBorderId, menuItems, borders]);
 
   // -------------------------------------------------------------
@@ -2549,7 +2548,18 @@ export default function ClientApp({
                             </div>
                           </div>
                           <span className="font-mono text-slate-700 font-extrabold text-[10.5px] shrink-0">
-                            R$ {(multiSize === "30cm" ? (flavor.deliveryPrice30cm || flavor.price * 0.8) : (flavor.deliveryPrice || flavor.price)).toFixed(2)}
+                            R$ {(() => {
+                              const type = flavor.flavorType || "tradicional";
+                              if (multiSize === "30cm") {
+                                if (type === "promocional") return (pizzaCategoryPrices.promocional30cm ?? 39.90).toFixed(2);
+                                if (type === "especial") return (pizzaCategoryPrices.especial30cm ?? 56.90).toFixed(2);
+                                return (pizzaCategoryPrices.tradicional30cm ?? 44.90).toFixed(2);
+                              } else {
+                                if (type === "promocional") return (pizzaCategoryPrices.promocional40cm ?? 44.90).toFixed(2);
+                                if (type === "especial") return (pizzaCategoryPrices.especial40cm ?? 69.90).toFixed(2);
+                                return (pizzaCategoryPrices.tradicional40cm ?? 49.90).toFixed(2);
+                              }
+                            })()}
                           </span>
                         </div>
                       );

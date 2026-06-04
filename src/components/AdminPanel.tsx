@@ -94,6 +94,8 @@ interface AdminPanelProps {
   scratchCardPrizesWonToday?: number;
   scratchCardLastPrizeDate?: string;
   onUpdateScratchCardSettings?: (prob: number, limit: number) => void;
+  pizzaCategoryPrices?: any;
+  onUpdatePizzaCategoryPrices?: (prices: any) => void;
 }
 
 export interface ComandaBlock {
@@ -183,6 +185,15 @@ export default function AdminPanel({
   scratchCardPrizesWonToday = 0,
   scratchCardLastPrizeDate = "",
   onUpdateScratchCardSettings,
+  pizzaCategoryPrices = {
+    promocional30cm: 39.90,
+    promocional40cm: 44.90,
+    tradicional30cm: 44.90,
+    tradicional40cm: 49.90,
+    especial30cm: 56.90,
+    especial40cm: 69.90
+  },
+  onUpdatePizzaCategoryPrices = () => {},
 }: AdminPanelProps) {
   
   // Active Management Tab: "pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao"
@@ -320,7 +331,7 @@ export default function AdminPanel({
   const [newItemDeliveryPrice, setNewItemDeliveryPrice] = useState("");
   const [newItemDeliveryPrice30cm, setNewItemDeliveryPrice30cm] = useState("");
 
-  // Helper to calculate exact presencial/POS category-based pizza prices
+  // Helper to calculate exact presencial/POS category-based pizza prices based on the average of selected flavors
   const calculatePresencialPizzaPrice = (flavorNames: string[], size: "30cm" | "40cm") => {
     if (flavorNames.length === 0) return 0;
     const selectedFlavorItems = menuItems.filter(mi => flavorNames.includes(mi.name));
@@ -328,21 +339,19 @@ export default function AdminPanel({
     const flavorPrices = selectedFlavorItems.map(mi => {
       const type = mi.flavorType || "tradicional";
       if (size === "30cm") {
-        if (mi.price30cm !== undefined && mi.price30cm > 0) return mi.price30cm;
-        if (type === "promocional") return 39.90;
-        if (type === "tradicional") return 44.90;
-        if (type === "especial") return 56.90;
+        if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
+        if (type === "especial") return pizzaCategoryPrices.especial30cm ?? 56.90;
+        return pizzaCategoryPrices.tradicional30cm ?? 44.90;
       } else { // 40cm
-        if (mi.price !== undefined && mi.price > 0) return mi.price;
-        if (type === "promocional") return 44.90;
-        if (type === "tradicional") return 49.90; 
-        if (type === "especial") return 69.90;
+        if (type === "promocional") return pizzaCategoryPrices.promocional40cm ?? 44.90;
+        if (type === "especial") return pizzaCategoryPrices.especial40cm ?? 69.90;
+        return pizzaCategoryPrices.tradicional40cm ?? 49.90;
       }
-      // Out of bounds config fallback
-      return mi.price * (size === "30cm" ? 0.8 : 1.0);
     });
     
-    return flavorPrices.length > 0 ? Math.max(...flavorPrices, 0) : 0;
+    if (flavorPrices.length === 0) return 0;
+    const averagePrice = flavorPrices.reduce((sum, val) => sum + val, 0) / flavorPrices.length;
+    return averagePrice;
   };
 
   // Helper to calculate real-time flavor/product popularity rankings based on non-cancelled orders
@@ -1057,14 +1066,18 @@ export default function AdminPanel({
 
     // Set pizza pricing defaults or custom values
     let calculatedFlavorType: "tradicional" | "promocional" | "especial" = "tradicional";
+    let price30cmNum: number | undefined = undefined;
     if (isPizza) {
       calculatedFlavorType = (newItemFlavorType || "tradicional") as any;
       if (calculatedFlavorType === "promocional") {
-        priceVal = 44.90; // Default Balcão 40cm
+        priceVal = pizzaCategoryPrices.promocional40cm ?? 44.90;
+        price30cmNum = pizzaCategoryPrices.promocional30cm ?? 39.90;
       } else if (calculatedFlavorType === "especial") {
-        priceVal = 69.90; // Default Balcão 40cm
+        priceVal = pizzaCategoryPrices.especial40cm ?? 69.90;
+        price30cmNum = pizzaCategoryPrices.especial30cm ?? 56.90;
       } else {
-        priceVal = 49.90; // Default Balcão 40cm
+        priceVal = pizzaCategoryPrices.tradicional40cm ?? 49.90;
+        price30cmNum = pizzaCategoryPrices.tradicional30cm ?? 44.90;
       }
     }
 
@@ -1077,11 +1090,11 @@ export default function AdminPanel({
     if (isNaN(deliveryPrice30cmNum) || deliveryPrice30cmNum <= 0) {
       if (isPizza) {
         if (calculatedFlavorType === "promocional") {
-          deliveryPrice30cmNum = 39.90;
+          deliveryPrice30cmNum = pizzaCategoryPrices.promocional30cm ?? 39.90;
         } else if (calculatedFlavorType === "especial") {
-          deliveryPrice30cmNum = 56.90;
+          deliveryPrice30cmNum = pizzaCategoryPrices.especial30cm ?? 56.90;
         } else {
-          deliveryPrice30cmNum = 44.90;
+          deliveryPrice30cmNum = pizzaCategoryPrices.tradicional30cm ?? 44.90;
         }
       } else {
         deliveryPrice30cmNum = priceVal;
@@ -1100,6 +1113,7 @@ export default function AdminPanel({
           categoryId: newItemCategoryId,
           image: imageUrl,
           flavorType: isPizza ? calculatedFlavorType : undefined,
+          price30cm: isPizza ? (existing.price30cm || price30cmNum) : undefined,
           deliveryPrice: deliveryPriceNum,
           deliveryPrice30cm: isPizza ? deliveryPrice30cmNum : undefined,
           ingredients: isPizza ? selectedNewItemIngredients : undefined
@@ -1115,6 +1129,7 @@ export default function AdminPanel({
         image: imageUrl,
         isAvailable: true,
         flavorType: isPizza ? calculatedFlavorType : undefined,
+        price30cm: isPizza ? price30cmNum : undefined,
         deliveryPrice: deliveryPriceNum,
         deliveryPrice30cm: isPizza ? deliveryPrice30cmNum : undefined,
         ingredients: isPizza ? selectedNewItemIngredients : undefined
@@ -2974,27 +2989,15 @@ export default function AdminPanel({
                               let balcao40 = item.price;
                               if (isPizza) {
                                 const type = item.flavorType || "tradicional";
-                                if (item.price30cm !== undefined && item.price30cm > 0) {
-                                  balcao30 = item.price30cm;
+                                if (type === "promocional") {
+                                  balcao30 = pizzaCategoryPrices.promocional30cm ?? 39.90;
+                                  balcao40 = pizzaCategoryPrices.promocional40cm ?? 44.90;
+                                } else if (type === "especial") {
+                                  balcao30 = pizzaCategoryPrices.especial30cm ?? 56.90;
+                                  balcao40 = pizzaCategoryPrices.especial40cm ?? 69.90;
                                 } else {
-                                  if (type === "promocional") {
-                                    balcao30 = 39.90;
-                                  } else if (type === "especial") {
-                                    balcao30 = 56.90;
-                                  } else {
-                                    balcao30 = 44.90;
-                                  }
-                                }
-                                if (item.price !== undefined && item.price > 0 && item.price !== 44.90 && item.price !== 49.90 && item.price !== 69.90) {
-                                  balcao40 = item.price;
-                                } else {
-                                  if (type === "promocional") {
-                                    balcao40 = 44.90;
-                                  } else if (type === "especial") {
-                                    balcao40 = 69.90;
-                                  } else {
-                                    balcao40 = 49.90;
-                                  }
+                                  balcao30 = pizzaCategoryPrices.tradicional30cm ?? 44.90;
+                                  balcao40 = pizzaCategoryPrices.tradicional40cm ?? 49.90;
                                 }
                               }
 
@@ -3003,15 +3006,15 @@ export default function AdminPanel({
                               let delivery40 = item.deliveryPrice || item.price;
                               if (isPizza) {
                                 const type = item.flavorType || "tradicional";
-                                if (item.deliveryPrice30cm === undefined || item.deliveryPrice30cm <= 0) {
-                                  if (type === "promocional") delivery30 = 39.90;
-                                  else if (type === "especial") delivery30 = 56.90;
-                                  else delivery30 = 44.90;
-                                }
-                                if (item.deliveryPrice === undefined || item.deliveryPrice <= 0) {
-                                  if (type === "promocional") delivery40 = 44.90;
-                                  else if (type === "especial") delivery40 = 69.90;
-                                  else delivery40 = 49.90;
+                                if (type === "promocional") {
+                                  delivery30 = pizzaCategoryPrices.promocional30cm ?? 39.90;
+                                  delivery40 = pizzaCategoryPrices.promocional40cm ?? 44.90;
+                                } else if (type === "especial") {
+                                  delivery30 = pizzaCategoryPrices.especial30cm ?? 56.90;
+                                  delivery40 = pizzaCategoryPrices.especial40cm ?? 69.90;
+                                } else {
+                                  delivery30 = pizzaCategoryPrices.tradicional30cm ?? 44.90;
+                                  delivery40 = pizzaCategoryPrices.tradicional40cm ?? 49.90;
                                 }
                               }
 
@@ -3076,10 +3079,10 @@ export default function AdminPanel({
                                               onUpdateMenuItem(item.id, {
                                                 ...item,
                                                 flavorType: val,
-                                                price30cm: val === "promocional" ? 39.90 : val === "especial" ? 56.90 : 44.90,
-                                                price: val === "promocional" ? 44.90 : val === "especial" ? 69.90 : 49.90,
-                                                deliveryPrice30cm: val === "promocional" ? 39.90 : val === "especial" ? 56.90 : 44.90,
-                                                deliveryPrice: val === "promocional" ? 44.90 : val === "especial" ? 69.90 : 49.90
+                                                price30cm: val === "promocional" ? (pizzaCategoryPrices.promocional30cm ?? 39.90) : val === "especial" ? (pizzaCategoryPrices.especial30cm ?? 56.90) : (pizzaCategoryPrices.tradicional30cm ?? 44.90),
+                                                price: val === "promocional" ? (pizzaCategoryPrices.promocional40cm ?? 44.90) : val === "especial" ? (pizzaCategoryPrices.especial40cm ?? 69.90) : (pizzaCategoryPrices.tradicional40cm ?? 49.90),
+                                                deliveryPrice30cm: val === "promocional" ? (pizzaCategoryPrices.promocional30cm ?? 39.90) : val === "especial" ? (pizzaCategoryPrices.especial30cm ?? 56.90) : (pizzaCategoryPrices.tradicional30cm ?? 44.90),
+                                                deliveryPrice: val === "promocional" ? (pizzaCategoryPrices.promocional40cm ?? 44.90) : val === "especial" ? (pizzaCategoryPrices.especial40cm ?? 69.90) : (pizzaCategoryPrices.tradicional40cm ?? 49.90)
                                               });
                                               playSound("click");
                                             }}
@@ -3530,56 +3533,175 @@ export default function AdminPanel({
                     </div>
                   </div>
 
-                  {/* Right form category creator */}
-                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 h-fit">
-                    <h4 className="font-black border-b border-slate-200 pb-1.5 mb-3 text-slate-800">
-                      📂 Criar Nova Categoria Customizada
-                    </h4>
+                  {/* Right form category creator & custom classification prices */}
+                  <div className="space-y-4">
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 h-fit">
+                      <h4 className="font-black border-b border-slate-200 pb-1.5 mb-3 text-slate-800">
+                        📂 Criar Nova Categoria Customizada
+                      </h4>
 
-                    <form onSubmit={handleCreateCategory} className="space-y-3">
-                      <div>
-                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Nome da Categoria</label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="Ex: Cervejas Artesanais, Pizza Vegetariana"
-                          value={newCatName}
-                          onChange={(e) => setNewCatName(e.target.value)}
-                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-3 py-1.5 outline-none focus:ring-1 focus:ring-red-500 text-xs"
-                        />
-                      </div>
+                      <form onSubmit={handleCreateCategory} className="space-y-3">
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Nome da Categoria</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Ex: Cervejas Artesanais, Pizza Vegetariana"
+                            value={newCatName}
+                            onChange={(e) => setNewCatName(e.target.value)}
+                            className="w-full bg-white text-slate-800 border border-slate-200 rounded px-3 py-1.5 outline-none focus:ring-1 focus:ring-red-500 text-xs"
+                          />
+                        </div>
 
-                      <div>
-                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Tipo de Customizador</label>
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() => { playSound("click"); setNewCatType("pizza"); }}
-                            className={`p-2 rounded-lg border text-center transition cursor-pointer ${
-                              newCatType === "pizza" ? "bg-red-50 border-red-500 text-red-700 font-bold" : "bg-white border-slate-200 text-slate-600"
-                            }`}
-                          >
-                            🍕 Pizza (Possui tamanhos de 30/40cm com multi-sabores)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => { playSound("click"); setNewCatType("bebida"); }}
-                            className={`p-2 rounded-lg border text-center transition cursor-pointer ${
-                              newCatType === "bebida" ? "bg-red-50 border-red-500 text-red-700 font-bold" : "bg-white border-slate-200 text-slate-600"
-                            }`}
-                          >
-                            🥤 Outros / Bebida em Geral
-                          </button>
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Tipo de Customizador</label>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => { playSound("click"); setNewCatType("pizza"); }}
+                              className={`p-2 rounded-lg border text-center transition cursor-pointer ${
+                                newCatType === "pizza" ? "bg-red-50 border-red-500 text-red-700 font-bold" : "bg-white border-slate-200 text-slate-600"
+                              }`}
+                            >
+                              🍕 Pizza (Possui tamanhos de 30/40cm com multi-sabores)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { playSound("click"); setNewCatType("bebida"); }}
+                              className={`p-2 rounded-lg border text-center transition cursor-pointer ${
+                                newCatType === "bebida" ? "bg-red-50 border-red-500 text-red-700 font-bold" : "bg-white border-slate-200 text-slate-600"
+                              }`}
+                            >
+                              🥤 Outros / Bebida em Geral
+                            </button>
+                          </div>
+                        </div>
+
+                        <button
+                          type="submit"
+                          className="w-full bg-slate-900 hover:bg-black text-white font-bold py-2 rounded transition uppercase cursor-pointer"
+                        >
+                          Cadastrar Categoria 💾
+                        </button>
+                      </form>
+                    </div>
+
+                    {/* Dynamic Classification Pricing card */}
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 h-fit">
+                      <h4 className="font-black border-b border-slate-200 pb-1.5 mb-2 text-slate-800 flex items-center gap-1.5">
+                        💰 Valores Básicos das Pizzas (Média/Grande)
+                      </h4>
+                      <p className="text-[10px] text-slate-400 mb-3 leading-relaxed">
+                        Defina os preços padrão para as pizzas de 30cm (Média) e 40cm (Grande) de cada classificação. Sabores individuais herdarão estes valores caso não possuam preços customizados.
+                      </p>
+                      
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Promocional 30cm</label>
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1.5 text-[10px] font-bold text-slate-400">R$</span>
+                              <input
+                                type="number"
+                                step="0.10"
+                                value={pizzaCategoryPrices.promocional30cm ?? 39.90}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0;
+                                  onUpdatePizzaCategoryPrices({ ...pizzaCategoryPrices, promocional30cm: val });
+                                }}
+                                className="w-full bg-white text-slate-800 border border-slate-200 rounded pl-7 pr-2 py-1 outline-none focus:ring-1 focus:ring-red-500 font-bold text-xs"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Promocional 40cm</label>
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1.5 text-[10px] font-bold text-slate-400">R$</span>
+                              <input
+                                type="number"
+                                step="0.10"
+                                value={pizzaCategoryPrices.promocional40cm ?? 44.90}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0;
+                                  onUpdatePizzaCategoryPrices({ ...pizzaCategoryPrices, promocional40cm: val });
+                                }}
+                                className="w-full bg-white text-slate-800 border border-slate-200 rounded pl-7 pr-2 py-1 outline-none focus:ring-1 focus:ring-red-500 font-bold text-xs"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Tradicional 30cm</label>
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1.5 text-[10px] font-bold text-slate-400">R$</span>
+                              <input
+                                type="number"
+                                step="0.10"
+                                value={pizzaCategoryPrices.tradicional30cm ?? 44.90}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0;
+                                  onUpdatePizzaCategoryPrices({ ...pizzaCategoryPrices, tradicional30cm: val });
+                                }}
+                                className="w-full bg-white text-slate-800 border border-slate-200 rounded pl-7 pr-2 py-1 outline-none focus:ring-1 focus:ring-red-500 font-bold text-xs"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Tradicional 40cm</label>
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1.5 text-[10px] font-bold text-slate-400">R$</span>
+                              <input
+                                type="number"
+                                step="0.10"
+                                value={pizzaCategoryPrices.tradicional40cm ?? 49.90}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0;
+                                  onUpdatePizzaCategoryPrices({ ...pizzaCategoryPrices, tradicional40cm: val });
+                                }}
+                                className="w-full bg-white text-slate-800 border border-slate-200 rounded pl-7 pr-2 py-1 outline-none focus:ring-1 focus:ring-red-500 font-bold text-xs"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Especial 30cm</label>
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1.5 text-[10px] font-bold text-slate-400">R$</span>
+                              <input
+                                type="number"
+                                step="0.10"
+                                value={pizzaCategoryPrices.especial30cm ?? 56.90}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0;
+                                  onUpdatePizzaCategoryPrices({ ...pizzaCategoryPrices, especial30cm: val });
+                                }}
+                                className="w-full bg-white text-slate-800 border border-slate-200 rounded pl-7 pr-2 py-1 outline-none focus:ring-1 focus:ring-red-500 font-bold text-xs"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Especial 40cm</label>
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1.5 text-[10px] font-bold text-slate-400">R$</span>
+                              <input
+                                type="number"
+                                step="0.10"
+                                value={pizzaCategoryPrices.especial40cm ?? 69.90}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0;
+                                  onUpdatePizzaCategoryPrices({ ...pizzaCategoryPrices, especial40cm: val });
+                                }}
+                                className="w-full bg-white text-slate-800 border border-slate-200 rounded pl-7 pr-2 py-1 outline-none focus:ring-1 focus:ring-red-500 font-bold text-xs"
+                              />
+                            </div>
+                          </div>
                         </div>
                       </div>
-
-                      <button
-                        type="submit"
-                        className="w-full bg-slate-900 hover:bg-black text-white font-bold py-2 rounded transition uppercase cursor-pointer"
-                      >
-                        Cadastrar Categoria 💾
-                      </button>
-                    </form>
+                    </div>
                   </div>
 
                 </div>

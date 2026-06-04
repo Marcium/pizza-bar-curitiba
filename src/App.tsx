@@ -174,6 +174,19 @@ export default function App() {
     };
   });
 
+  // State for editable pizza category prices
+  const [pizzaCategoryPrices, setPizzaCategoryPrices] = useState<any>(() => {
+    const saved = localStorage.getItem("pizza_category_prices");
+    return saved ? JSON.parse(saved) : {
+      promocional30cm: 39.90,
+      promocional40cm: 44.90,
+      tradicional30cm: 44.90,
+      tradicional40cm: 49.90,
+      especial30cm: 56.90,
+      especial40cm: 69.90
+    };
+  });
+
   // Scratchcard promotion configurations
   const [scratchCardWinProbability, setScratchCardWinProbability] = useState<number>(50);
   const [scratchCardDailyLimit, setScratchCardDailyLimit] = useState<number>(5);
@@ -510,6 +523,10 @@ export default function App() {
           setPrintSettings(data.printSettings);
           localStorage.setItem("pizza_print_settings", JSON.stringify(data.printSettings));
         }
+        if (data.pizzaCategoryPrices !== undefined) {
+          setPizzaCategoryPrices(data.pizzaCategoryPrices);
+          localStorage.setItem("pizza_category_prices", JSON.stringify(data.pizzaCategoryPrices));
+        }
       } else {
         // Bootstrap settings if not present
         setDoc(doc(db, "systemSettings", "global"), {
@@ -523,6 +540,14 @@ export default function App() {
           scratchCardDailyLimit: 5,
           scratchCardPrizesWonToday: 0,
           scratchCardLastPrizeDate: "",
+          pizzaCategoryPrices: {
+            promocional30cm: 39.90,
+            promocional40cm: 44.90,
+            tradicional30cm: 44.90,
+            tradicional40cm: 49.90,
+            especial30cm: 56.90,
+            especial40cm: 69.90
+          },
           printSettings: {
             paperWidth: 76,
             titleFontSize: 20,
@@ -722,6 +747,15 @@ export default function App() {
         scratchCardPrizesWonToday: wonTodayCount,
         scratchCardLastPrizeDate: todayStr
       }).catch(err => console.error("Error updating scratchcard prize tracking in Firestore:", err));
+    }
+  };
+
+  const handleUpdatePizzaCategoryPrices = (newPrices: any) => {
+    setPizzaCategoryPrices(newPrices);
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        pizzaCategoryPrices: newPrices
+      }).catch(err => console.error("Error updating pizza category prices in Firestore:", err));
     }
   };
   
@@ -1455,6 +1489,8 @@ export default function App() {
                   scratchCardPrizesWonToday={scratchCardPrizesWonToday}
                   scratchCardLastPrizeDate={scratchCardLastPrizeDate}
                   onUpdateScratchCardSettings={handleUpdateScratchCardSettings}
+                  pizzaCategoryPrices={pizzaCategoryPrices}
+                  onUpdatePizzaCategoryPrices={handleUpdatePizzaCategoryPrices}
                 />
               </>
             ) : (
@@ -1507,6 +1543,7 @@ export default function App() {
             scratchCardLastPrizeDate={scratchCardLastPrizeDate}
             onRecordScratchCardPrizeWon={handleRecordScratchCardPrizeWon}
             onUpdateOrderStatus={handleUpdateOrderStatus}
+            pizzaCategoryPrices={pizzaCategoryPrices}
           />
         </div>
       )}
