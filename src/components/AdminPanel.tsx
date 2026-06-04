@@ -91,6 +91,25 @@ interface AdminPanelProps {
   onUpdatePrintSettings?: (settings: any) => void;
 }
 
+export interface ComandaBlock {
+  id: string;
+  label: string;
+  fontSizeScale?: number;
+  highlight?: boolean;
+  visible?: boolean;
+}
+
+export const defaultComandaBlocks: ComandaBlock[] = [
+  { id: 'logo', label: '🍕 CABEÇALHO & LOGO DA LOJA', fontSizeScale: 1.0, highlight: false, visible: true },
+  { id: 'title', label: '🏷️ TÍTULO PRINCIPAL (DELIVERY/MESA/VIA)', fontSizeScale: 1.0, highlight: false, visible: true },
+  { id: 'date', label: '📅 DATA E HORA DE EMISSÃO', fontSizeScale: 1.0, highlight: false, visible: true },
+  { id: 'order_info', label: '👤 NÚMERO DO PEDIDO E CLIENTE', fontSizeScale: 1.0, highlight: false, visible: true },
+  { id: 'items', label: '🍕 LISTA DE PIZZAS & NÃO-PIZZAS', fontSizeScale: 1.0, highlight: false, visible: true },
+  { id: 'observations', label: '⚠️ OBSERVAÇÕES GERAIS', fontSizeScale: 1.0, highlight: false, visible: true },
+  { id: 'address', label: '📍 ENDEREÇO DE ENTREGA COMPLETO', fontSizeScale: 1.0, highlight: false, visible: true },
+  { id: 'totals', label: '💰 TOTAL DA COMANDA E TROCO', fontSizeScale: 1.0, highlight: false, visible: true },
+];
+
 export default function AdminPanel({
   categories,
   menuItems,
@@ -171,7 +190,7 @@ export default function AdminPanel({
 
   // Thermal Printer preview selection state
   const [selectedReceiptOrder, setSelectedReceiptOrder] = useState<Order | null>(null);
-  const [receiptPrintType, setReceiptPrintType] = useState<"standard" | "both">("standard");
+  const [receiptPrintType, setReceiptPrintType] = useState<"cozinha" | "motoboy">("cozinha");
   const [directPrintMarkup, setDirectPrintMarkup] = useState<any | null>(null);
   const [settlingMotoboy, setSettlingMotoboy] = useState<string | null>(null);
 
@@ -541,7 +560,7 @@ export default function AdminPanel({
   };
 
   // Trigger physical standard system printing
-  const handlePhysicalPrint = (order: Order, printType: "standard" | "both" = "standard") => {
+  const handlePhysicalPrint = (order: Order, printType: "cozinha" | "motoboy" = "cozinha") => {
     setReceiptPrintType(printType);
     setSelectedReceiptOrder(order);
     playSound("print-beep");
@@ -630,6 +649,9 @@ export default function AdminPanel({
     const displayClientName = clientName || address?.clientName || "";
     const displayTableNumber = tableNumber || address?.number || "";
 
+    // Load custom reorganizable blocks or fall back to default list
+    const blocks = printSettings?.blocks || defaultComandaBlocks;
+
     return (
       <div className="relative text-black bg-white p-6 font-mono text-center select-text w-full">
         {/* Universal Large Circular Qty Badge for anything NOT pizza */}
@@ -649,252 +671,310 @@ export default function AdminPanel({
           </div>
         )}
 
-        {/* 1. Logo & Store Header (Not in kitchen copy to preserve paper and focus on production) */}
-        {!isKitchenCopy && printSettings.showStoreHeader && (
-          <div className="text-center mb-3 pb-2 border-b border-black border-dashed">
-            {printSettings.showLogo && (
-              <img 
-                src="/src/assets/images/pizzabar_logo.webp" 
-                alt="Logo" 
-                className="w-10 h-10 mx-auto mb-1 rounded-full object-contain shadow-sm" 
-                referrerPolicy="no-referrer"
-              />
-            )}
-            <p className="font-mono font-black uppercase text-center" style={{ fontSize: `${printSettings.titleFontSize || 20}px` }}>
-              {printSettings.storeName || "PIZZA BAR"}
-            </p>
-            {printSettings.storeAddress && (
-              <p className="font-mono text-center text-zinc-600 tracking-tight" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 3}px` }}>
-                {printSettings.storeAddress}
-              </p>
-            )}
-          </div>
-        )}
+        {/* Dynamic block list rendering pipeline */}
+        {blocks
+          .filter((block: ComandaBlock) => block.visible !== false)
+          .map((block: ComandaBlock) => {
+            const scale = block.fontSizeScale || 1.0;
+            const isHighlighted = block.highlight || false;
 
-          {/* Top Type Indicator with SAME high prominence / size (48px) */}
-        {(headerTitle || isKitchenCopy) && (
-          <div className="text-center">
-            <p 
-              className="text-center font-black uppercase tracking-widest my-0 py-1 inline-block mx-auto"
-              style={{
-                fontSize: isActualEstufa ? "54px" : "44px",
-                fontWeight: 999,
-                lineHeight: "1.0",
-                backgroundColor: (isActualEstufa || isKitchenCopy) ? "black" : "transparent",
-                color: (isActualEstufa || isKitchenCopy) ? "white" : "black",
-                padding: (isActualEstufa || isKitchenCopy) ? "6px 12px" : "0px",
-                border: "4px solid black",
-                borderRadius: "4px",
-                marginBottom: "8px"
-              }}
-            >
-              {isKitchenCopy ? "VIA COZINHA" : (isActualEstufa ? "🔥 ESTUFA 🔥" : headerTitle)}
-            </p>
-          </div>
-        )}
-
-        {/* Small Date & Time Directly Beneath */}
-        <p className="text-center font-bold mt-2 mb-2 font-mono" style={{ fontSize: `${printSettings.itemFontSize || 14}px` }}>
-          {formattedDate}
-        </p>
-
-        {/* Order Number & Client/Location Header */}
-        <div className="text-center border-t-2 border-b-2 border-black border-dashed py-2.5 space-y-1.5 my-2 leading-tight">
-          {orderNumber !== "BALCÃO" && (
-            <p className="font-black uppercase tracking-wider" style={{ fontSize: `${(printSettings.titleFontSize || 20) + 2}px` }}>Nº: {orderNumber}</p>
-          )}
-          {displayClientName && displayClientName.toUpperCase() !== "REPOSIÇÃO DE ESTUFA" && !isKitchenCopy && (
-            <p className="font-extrabold uppercase" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
-              CLIENTE: {displayClientName}
-            </p>
-          )}
-          {isKitchenCopy && (
-            <p className="font-extrabold uppercase" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
-              ESTILO: {orderType === "mesa" ? "MESA (LOCAL)" : orderType === "retirada" ? "VIAGEM" : "DELIVERY"}
-            </p>
-          )}
-          {orderType === "mesa" && displayTableNumber && (
-            <p className="font-black uppercase bg-black text-white px-3 py-1.5 inline-block mx-auto mt-1 rounded" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
-              MESA: {displayTableNumber}
-            </p>
-          )}
-        </div>
-
-        {/* Items representation with focused layout */}
-        <div className="space-y-4 my-3 text-center">
-          {items.length === 0 ? (
-            <p className="text-zinc-400 text-sm italic py-4">Nenhum item selecionado</p>
-          ) : (
-            items.map((it, idx) => {
-              const checkPizza = isItemPizza(it);
-
-              if (!checkPizza) {
-                // Non-pizza item representation
-                const name = it.type === "simple" ? (it.menuItem?.name || "Bebida/Extra") : "Item Extra";
-                
-                // If it's cooking copy, build a thick bold border-filled block
-                if (isKitchenCopy) {
-                  return (
-                    <div key={idx} className="border-4 border-black p-3.5 my-3 bg-white text-black rounded-lg text-center flex flex-col items-center justify-center space-y-1">
-                      <div className="w-12 h-12 rounded-full border-4 border-black bg-black text-white flex items-center justify-center font-bold text-lg font-sans">
-                        {it.quantity}X
-                      </div>
-                      <p className="font-extrabold uppercase text-black leading-tight" style={{ fontSize: `${printSettings.titleFontSize || 20}px` }}>
-                        {name}
-                      </p>
-                      {it.observations && (
-                        <p className="italic font-black text-black bg-zinc-100 p-0.5 inline-block border border-black" style={{ fontSize: `${printSettings.itemFontSize || 14}px` }}>
-                          OBS: {it.observations.toUpperCase()}
-                        </p>
-                      )}
-                    </div>
-                  );
-                } else {
-                  return (
-                    <div key={idx} className="text-center py-2 border-b border-zinc-150 last:border-0">
-                      <p className="font-extrabold uppercase text-zinc-900" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
-                        • {it.quantity}x {name}
-                      </p>
-                      {it.observations && (
-                        <p className="italic font-black text-zinc-805 bg-zinc-100 p-0.5 inline-block rounded border border-zinc-300" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 1}px` }}>
-                          OBS: {it.observations.toUpperCase()}
-                        </p>
-                      )}
-                    </div>
-                  );
-                }
-              }
-
-              // Pizza representation (Big prominent circular size badge)
-              const flavorsArr = it.flavors || (it.menuItem ? [it.menuItem] : []);
-              const numFlavors = flavorsArr.length;
-
-              const is30 = it.size?.includes("30") || it.size === "30cm";
-              const is40 = it.size?.includes("40") || it.size === "40cm" || !is30; // default 40 highlighted as requested
-
-              return (
-                <div key={idx} className="space-y-2 py-2 border-b border-dashed border-zinc-350 last:border-0 text-center">
-                   {!isActualEstufa && (
-                    <div className="flex flex-col items-center justify-center my-3 mx-auto">
-                      {isKitchenCopy && is40 ? (
-                        // Solid black circle with white text for 40
-                        <div 
-                          className="rounded-full flex items-center justify-center font-mono font-black text-center select-none"
-                          style={{
-                            width: "82px",
-                            height: "82px",
-                            fontSize: "28px",
-                            backgroundColor: "black",
-                            color: "white",
-                            border: "6px solid black"
-                          }}
-                        >
-                           40
-                        </div>
-                      ) : (
-                        // Regular border circle
-                        <div 
-                          className="rounded-full flex items-center justify-center font-mono select-none"
-                          style={{
-                            width: "82px",
-                            height: "82px",
-                            fontSize: "24px",
-                            fontWeight: 999,
-                            borderStyle: "solid",
-                            borderWidth: "6px",
-                            borderColor: "black",
-                            color: "black",
-                            backgroundColor: "transparent"
-                          }}
-                        >
-                          {it.size === "30cm" ? "30cm" : "40cm"}
-                        </div>
-                      )}
-                      
-                      {it.quantity > 1 && (
-                        <div className="mt-1 font-mono font-black text-black flex flex-col items-center justify-center" style={{ fontSize: `${printSettings.itemFontSize || 14}px` }}>
-                          <span>QTD: {it.quantity}X</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Flavors listed individually, NOT on the same line, with front fractional indicators */}
-                  <div className="space-y-1.5 my-1.5">
-                    {flavorsArr.map((fl: any, fIdx: number) => {
-                      const fraction = isActualEstufa ? "" : (numFlavors <= 1 ? "1/1 " : `1/${numFlavors} `);
-                      return (
-                        <p 
-                          key={fIdx} 
-                          className="font-black uppercase tracking-wide leading-tight text-center text-zinc-950"
-                          style={{ fontSize: `${(printSettings.titleFontSize || 20) + 2}px`, fontWeight: 950 }}
-                        >
-                          {fraction}{fl.name?.toUpperCase() || fl}
-                        </p>
-                      );
-                    })}
-                  </div>
-
-                  {/* Borda highlighted */}
-                  {it.selectedBorder && it.selectedBorder !== "Sem Borda Recheada" && it.selectedBorder !== "Sem Borda" ? (
-                    <p className="font-black uppercase text-center text-zinc-900 border-2 border-black inline-block px-2 py-0.5 mt-1 bg-zinc-50 rounded" style={{ fontSize: `${printSettings.itemFontSize || 14}px` }}>
-                      + BORDA: {it.selectedBorder.toUpperCase()}
+            switch (block.id) {
+              case 'logo':
+                return !isKitchenCopy && printSettings.showStoreHeader && (
+                  <div 
+                    key="logo" 
+                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-2 font-black " : ""}text-center mb-3 pb-2 border-b border-black border-dashed`}
+                  >
+                    {printSettings.showLogo && (
+                      <img 
+                        src="/src/assets/images/pizzabar_logo.webp" 
+                        alt="Logo" 
+                        className="w-10 h-10 mx-auto mb-1 rounded-full object-contain shadow-sm text-center" 
+                        referrerPolicy="no-referrer"
+                      />
+                    )}
+                    <p className="font-mono font-black uppercase text-center" style={{ fontSize: `${(printSettings.titleFontSize || 20) * scale}px` }}>
+                      {printSettings.storeName || "PIZZA BAR"}
                     </p>
-                  ) : (
-                    isKitchenCopy && (
-                      <p className="font-bold text-zinc-500 uppercase text-center" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 2}px` }}>
-                        SEM BORDA
+                    {printSettings.storeAddress && (
+                      <p className="font-mono text-center text-zinc-600 tracking-tight" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 3) * scale}px` }}>
+                        {printSettings.storeAddress}
                       </p>
-                    )
-                  )}
+                    )}
+                  </div>
+                );
 
-                  {/* Observations */}
-                  {it.observations && (
-                    <div className="border-2 border-black p-1.5 uppercase tracking-tight font-black mx-auto max-w-[310px] bg-zinc-50 leading-tight" style={{ fontSize: `${(printSettings.itemFontSize || 14) + 0.5}px` }}>
-                      OBS: {it.observations.toUpperCase()}
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </div>
+              case 'title':
+                return (headerTitle || isKitchenCopy) && (
+                  <div key="title" className="text-center my-2">
+                    <p 
+                      className="text-center font-black uppercase tracking-widest my-0 py-1 inline-block mx-auto"
+                      style={{
+                        fontSize: `${(isActualEstufa ? 54 : (headerTitle === "DELIVERY" ? 22 : 44)) * scale}px`,
+                        fontWeight: 999,
+                        lineHeight: "1.0",
+                        backgroundColor: (isActualEstufa || isKitchenCopy || isHighlighted) ? "black" : "transparent",
+                        color: (isActualEstufa || isKitchenCopy || isHighlighted) ? "white" : "black",
+                        padding: (isActualEstufa || isKitchenCopy || isHighlighted) ? "6px 12px" : "0px",
+                        border: "4px solid black",
+                        borderRadius: "4px",
+                        marginBottom: "8px"
+                      }}
+                    >
+                      {isKitchenCopy ? "VIA COZINHA" : (isActualEstufa ? "🔥 ESTUFA 🔥" : headerTitle)}
+                    </p>
+                  </div>
+                );
 
-        {/* General observations */}
-        {observations && (
-          <div className="border-2 border-black p-2 text-center mt-3 font-black uppercase mx-auto max-w-[310px] bg-zinc-50 leading-tight" style={{ fontSize: `${(printSettings.itemFontSize || 14) + 0.5}px` }}>
-            ⚠️ OBSERVAÇÃO GERAL:<br />
-            {observations.toUpperCase()}
-          </div>
-        )}
+              case 'date':
+                return (
+                  <p 
+                    key="date"
+                    className={`text-center font-bold mt-2 mb-2 font-mono ${isHighlighted ? "bg-black text-white px-2 py-1 inline-block border-2 border-black rounded" : ""}`} 
+                    style={{ fontSize: `${(printSettings.itemFontSize || 14) * scale}px` }}
+                  >
+                    {formattedDate}
+                  </p>
+                );
 
-        {/* DELIVERY ADDRESS (ONLY if not kitchen copy and orderType is delivery) */}
-        {orderType === "delivery" && address && !isKitchenCopy && (
-          <div className="border border-black p-2 bg-zinc-50 text-left my-2 font-mono leading-snug space-y-0.5" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 1.5}px` }}>
-            <p className="font-extrabold uppercase bg-black text-white p-0.5 text-center mb-1">📍 ENTREGA</p>
-            <p className="font-black">CLIENTE: {displayClientName.toUpperCase()}</p>
-            <p className="font-black">FONE: {address.phone}</p>
-            <p className="font-black">END: {address.street?.toUpperCase()}, {address.number}</p>
-            <p className="font-black">BAIRRO: {address.neighborhood?.toUpperCase()}</p>
-            {address.reference && (
-              <p className="italic border-t border-black border-dashed pt-0.5 mt-1">REF: {address.reference.toUpperCase()}</p>
-            )}
-          </div>
-        )}
+              case 'order_info':
+                return (
+                  <div 
+                    key="order_info" 
+                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-3.5 my-3" : "border-t-2 border-b-2 border-black border-dashed"} text-center py-2.5 space-y-1.5 my-2 leading-tight`}
+                  >
+                    {orderNumber !== "BALCÃO" && (
+                      <p className="font-black uppercase tracking-wider" style={{ fontSize: `${((printSettings.titleFontSize || 20) + 2) * scale}px` }}>Nº: {orderNumber}</p>
+                    )}
+                    {displayClientName && displayClientName.toUpperCase() !== "REPOSIÇÃO DE ESTUFA" && !isKitchenCopy && (
+                      <p className="font-extrabold uppercase" style={{ fontSize: `${(printSettings.headerFontSize || 17) * scale}px` }}>
+                        CLIENTE: {displayClientName}
+                      </p>
+                    )}
+                    {isKitchenCopy && (
+                      <p className="font-extrabold uppercase" style={{ fontSize: `${(printSettings.headerFontSize || 17) * scale}px` }}>
+                        ESTILO: {orderType === "mesa" ? "MESA (LOCAL)" : orderType === "retirada" ? "VIAGEM" : (
+                          <span style={{ fontSize: "50%" }}>DELIVERY</span>
+                        )}
+                      </p>
+                    )}
+                    {orderType === "mesa" && displayTableNumber && (
+                      <p className="font-black uppercase bg-black text-white px-3 py-1.5 inline-block mx-auto mt-1 rounded" style={{ fontSize: `${(printSettings.headerFontSize || 17) * scale}px` }}>
+                        MESA: {displayTableNumber}
+                      </p>
+                    )}
+                  </div>
+                );
 
-        {/* Total Price details if matching (ONLY if not kitchen copy or is Balcão/Mesa order) */}
-        {typeof total === "number" && (!isKitchenCopy || orderType === "retirada" || orderType === "mesa") && (
-          <div className="border-t-2 border-b-2 border-black py-2 my-2 leading-tight space-y-0.5 text-center">
-            {changeValue && changeValue > 0 && (
-              <p className="font-black" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 2}px` }}>TROCO PARA R$ {changeValue.toFixed(2)} (REPASSAR: R$ {(changeValue - total).toFixed(2)})</p>
-            )}
-            <p className="font-black" style={{ fontSize: `${printSettings.titleFontSize || 20}px` }}>TOTAL COMANDA: R$ {total.toFixed(2)}</p>
-          </div>
-        )}
+              case 'items':
+                return (
+                  <div 
+                    key="items" 
+                    className={`${isHighlighted ? "border-4 border-black p-2 bg-zinc-50" : ""} space-y-4 my-3 text-center`}
+                  >
+                    {items.length === 0 ? (
+                      <p className="text-zinc-400 text-sm italic py-4">Nenhum item selecionado</p>
+                    ) : (
+                      items.map((it, idx) => {
+                        const checkPizza = isItemPizza(it);
+
+                        if (!checkPizza) {
+                          // Non-pizza item representation - compact size requested!
+                          const name = it.type === "simple" ? (it.menuItem?.name || "Bebida/Extra") : "Item Extra";
+                          
+                          // If it's cooking copy, build a thick bold border-filled block
+                          if (isKitchenCopy) {
+                            return (
+                              <div key={idx} className="border-4 border-black p-3.5 my-3 bg-white text-black rounded-lg text-center flex flex-col items-center justify-center space-y-1">
+                                <div className="w-10 h-10 rounded-full border-4 border-black bg-black text-white flex items-center justify-center font-bold text-base font-sans">
+                                  {it.quantity}X
+                                </div>
+                                <p className="font-extrabold uppercase text-black leading-tight" style={{ fontSize: `${((printSettings.titleFontSize || 20) - 6) * scale}px` }}>
+                                  {name}
+                                </p>
+                                {it.observations && (
+                                  <p className="italic font-black text-black bg-zinc-100 p-0.5 inline-block border border-black" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>
+                                    OBS: {it.observations.toUpperCase()}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          } else {
+                            return (
+                              <div key={idx} className="text-center py-2 border-b border-zinc-150 last:border-0">
+                                <p className="font-extrabold uppercase text-zinc-900" style={{ fontSize: `${((printSettings.headerFontSize || 17) - 4) * scale}px` }}>
+                                  • {it.quantity}x {name}
+                                </p>
+                                {it.observations && (
+                                  <p className="italic font-black text-zinc-805 bg-zinc-100 p-0.5 inline-block rounded border border-zinc-300" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>
+                                    OBS: {it.observations.toUpperCase()}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          }
+                        }
+
+                        // Pizza representation (Big prominent circular size badge)
+                        const flavorsArr = it.flavors || (it.menuItem ? [it.menuItem] : []);
+                        const numFlavors = flavorsArr.length;
+
+                        const is30 = it.size?.includes("30") || it.size === "30cm";
+                        const is40 = it.size?.includes("40") || it.size === "40cm" || !is30; // default 40 highlighted as requested
+
+                        return (
+                          <div key={idx} className="space-y-2 py-2 border-b border-dashed border-zinc-350 last:border-0 text-center">
+                             {!isActualEstufa && (
+                              <div className="relative flex flex-col items-center justify-center my-3 mx-auto w-[120px]">
+                                
+                                {/* Flag non-pizza qty above the circular size badge slightly right with label "NÃO-PIZZA" underneath */}
+                                {nonPizzaQty > 0 && (
+                                  <div 
+                                    className="absolute -top-4 -right-2 bg-yellow-405 bg-yellow-400 text-slate-950 border-2 border-black py-0.5 px-1.5 rounded flex flex-col items-center justify-center leading-none select-none shadow animate-bounce"
+                                    style={{ zIndex: 20 }}
+                                  >
+                                    <span className="text-[13px] font-black">{nonPizzaQty}X</span>
+                                    <span className="text-[6.5px] font-black uppercase tracking-tighter mt-0.5">NÃO-PIZZA</span>
+                                  </div>
+                                )}
+
+                                {isKitchenCopy && is40 ? (
+                                  // Solid black circle with white text for 40
+                                  <div 
+                                    className="rounded-full flex items-center justify-center font-mono font-black text-center select-none"
+                                    style={{
+                                      width: `${82 * scale}px`,
+                                      height: `${82 * scale}px`,
+                                      fontSize: `${28 * scale}px`,
+                                      backgroundColor: "black",
+                                      color: "white",
+                                      border: `${6 * scale}px solid black`
+                                    }}
+                                  >
+                                     40
+                                  </div>
+                                ) : (
+                                  // Regular border circle
+                                  <div 
+                                    className="rounded-full flex items-center justify-center font-mono select-none"
+                                    style={{
+                                      width: `${82 * scale}px`,
+                                      height: `${82 * scale}px`,
+                                      fontSize: `${24 * scale}px`,
+                                      fontWeight: 999,
+                                      borderStyle: "solid",
+                                      borderWidth: `${6 * scale}px`,
+                                      borderColor: "black",
+                                      color: "black",
+                                      backgroundColor: "transparent"
+                                    }}
+                                  >
+                                    {it.size === "30cm" ? "30cm" : "40cm"}
+                                  </div>
+                                )}
+                                
+                                {it.quantity > 1 && (
+                                  <div className="mt-1 font-mono font-black text-black flex flex-col items-center justify-center" style={{ fontSize: `${(printSettings.itemFontSize || 14) * scale}px` }}>
+                                    <span>QTD: {it.quantity}X</span>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Flavors listed individually, NOT on the same line, with front fractional indicators */}
+                            <div className="space-y-1.5 my-1.5">
+                              {flavorsArr.map((fl: any, fIdx: number) => {
+                                const fraction = isActualEstufa ? "" : (numFlavors <= 1 ? "1/1 " : `1/${numFlavors} `);
+                                return (
+                                  <p 
+                                    key={fIdx} 
+                                    className="font-black uppercase tracking-wide leading-tight text-center text-zinc-950"
+                                    style={{ fontSize: `${((printSettings.titleFontSize || 20) + 2) * scale}px`, fontWeight: 950 }}
+                                  >
+                                    {fraction}{fl.name?.toUpperCase() || fl}
+                                  </p>
+                                );
+                              })}
+                            </div>
+
+                            {/* Borda highlighted */}
+                            {it.selectedBorder && it.selectedBorder !== "Sem Borda Recheada" && it.selectedBorder !== "Sem Borda" ? (
+                              <p className="font-black uppercase text-center text-zinc-900 border-2 border-black inline-block px-2 py-0.5 mt-1 bg-zinc-50 rounded" style={{ fontSize: `${(printSettings.itemFontSize || 14) * scale}px` }}>
+                                + BORDA: {it.selectedBorder.toUpperCase()}
+                              </p>
+                            ) : (
+                              isKitchenCopy && (
+                                <p className="font-bold text-zinc-500 uppercase text-center" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>
+                                  SEM BORDA
+                                </p>
+                              )
+                            )}
+
+                            {/* Observations */}
+                            {it.observations && (
+                              <div className="border-2 border-black p-1.5 uppercase tracking-tight font-black mx-auto max-w-[310px] bg-zinc-50 leading-tight" style={{ fontSize: `${((printSettings.itemFontSize || 14) + 0.5) * scale}px` }}>
+                                OBS: {it.observations.toUpperCase()}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                );
+
+              case 'observations':
+                return observations && (
+                  <div 
+                    key="observations" 
+                    className={`border-2 border-black p-2 text-center mt-3 font-black uppercase mx-auto max-w-[310px] bg-zinc-50 leading-tight ${isHighlighted ? "bg-black text-white border-dashed border-4 border-white" : ""}`} 
+                    style={{ fontSize: `${((printSettings.itemFontSize || 14) + 0.5) * scale}px` }}
+                  >
+                    ⚠️ OBSERVAÇÃO GERAL:<br />
+                    {observations.toUpperCase()}
+                  </div>
+                );
+
+              case 'address':
+                return orderType === "delivery" && address && !isKitchenCopy && (
+                  <div 
+                    key="address" 
+                    className={`${isHighlighted ? "bg-zinc-105 bg-zinc-100 text-black border-4 border-black" : "border border-black bg-zinc-50"} p-2 text-left my-2 font-mono leading-snug space-y-0.5`} 
+                    style={{ fontSize: `${((printSettings.itemFontSize || 14) - 1.5) * scale}px` }}
+                  >
+                    <p className="font-extrabold uppercase bg-red-600 text-white p-0.5 text-center mb-1">📍 ENTREGA</p>
+                    <p className="font-black">CLIENTE: {displayClientName.toUpperCase()}</p>
+                    <p className="font-black">FONE: {address.phone}</p>
+                    <p className="font-black">END: {address.street?.toUpperCase()}, {address.number}</p>
+                    <p className="font-black">BAIRRO: {address.neighborhood?.toUpperCase()}</p>
+                    {address.reference && (
+                      <p className="italic border-t border-black border-dashed pt-0.5 mt-1">REF: {address.reference.toUpperCase()}</p>
+                    )}
+                  </div>
+                );
+
+              case 'totals':
+                // Kitchen copy should NEVER display total as explicitly requested ("diminue... na via da cozinha, nao insira o valor")
+                return typeof total === "number" && !isKitchenCopy && (
+                  <div 
+                    key="totals" 
+                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-3 rounded" : "border-t-2 border-b-2 border-black"} py-2 my-2 leading-tight space-y-0.5 text-center`}
+                  >
+                    {changeValue && changeValue > 0 && (
+                      <p className="font-black" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>TROCO PARA R$ {changeValue.toFixed(2)} (REPASSAR: R$ {(changeValue - total).toFixed(2)})</p>
+                    )}
+                    <p className="font-black" style={{ fontSize: `${(printSettings.titleFontSize || 20) * scale}px` }}>TOTAL COMANDA: R$ {total.toFixed(2)}</p>
+                  </div>
+                );
+
+              default:
+                return null;
+            }
+          })}
 
         {/* Decorative Ticket Cut line indicator */}
         <div className="border-t-2 border-dashed border-zinc-350 pt-3 text-center text-zinc-500 font-extrabold select-none tracking-widest mt-4" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 3}px` }}>
-          {isKitchenCopy ? "--- VIA IMPRESSÃO COZINHA ---" : "VIA COZINHA"}
+          {isKitchenCopy ? "--- VIA IMPRESSÃO COZINHA ---" : "--- FINAL DE IMPRESSÃO ---"}
         </div>
 
         {/* Generous blank space for physical tear-off/cutting on thermal printers */}
@@ -1548,10 +1628,10 @@ export default function AdminPanel({
               </div>
 
               {pedidosSubTab === "esteira" && (
-                <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-full min-h-[450px]">
+                <div className="grid grid-cols-1 lg:grid-cols-11 gap-4 h-full min-h-[450px]">
               
               {/* Pipeline Col 1: Novos Pedidos */}
-              <div className="bg-red-50/50 p-3 rounded-xl border border-red-100 flex flex-col h-full">
+              <div className="lg:col-span-2 bg-red-50/50 p-3 rounded-xl border border-red-100 flex flex-col h-full">
                 <div className="flex items-center justify-between border-b border-red-200 pb-2 mb-3">
                   <h3 className="text-xs font-black text-red-700 uppercase tracking-wider flex items-center gap-1">
                     Novos Pedidos ({ordersByStatus.pending.length})
@@ -1614,8 +1694,10 @@ export default function AdminPanel({
                         </div>
 
                         <div className="bg-slate-50 p-2 rounded text-[10px] text-slate-500 leading-tight mb-3">
+                          <p className="font-semibold text-slate-700"><strong>Cliente:</strong> {order.address.clientName}</p>
+                          <p className="font-semibold text-slate-705 text-slate-700"><strong>Endereço:</strong> {order.address.street}, {order.address.number}</p>
                           <p><strong>Bairro:</strong> {order.address.neighborhood}</p>
-                          <p><strong>Cliente:</strong> {order.address.clientName}</p>
+                          {order.address.reference && <p className="italic text-slate-400">Ref: {order.address.reference}</p>}
                           <p className="mt-1 text-slate-900 border-t border-slate-100 pt-1 font-bold">Pgto: {order.paymentMethod.toUpperCase()}</p>
                           {order.changeValue && <p className="text-red-600 font-bold">Troco p/ R$ {order.changeValue.toFixed(2)}</p>}
                         </div>
@@ -1644,12 +1726,6 @@ export default function AdminPanel({
                           >
                             Recusar
                           </button>
-                          <button
-                            onClick={() => handlePrintReceipt(order)}
-                            className="col-span-2 border border-slate-300 hover:bg-slate-100 rounded py-1 flex items-center justify-center gap-1 text-[9px] uppercase transition cursor-pointer text-slate-600"
-                          >
-                            <Printer className="w-3 h-3" /> Ver Cupom Impresso
-                          </button>
                         </div>
                       </div>
                     ))
@@ -1658,7 +1734,7 @@ export default function AdminPanel({
               </div>
 
               {/* Pipeline Col 2: Na Produção */}
-              <div className="bg-orange-50/50 p-3 rounded-xl border border-orange-100 flex flex-col h-full">
+              <div className="lg:col-span-2 bg-orange-50/50 p-3 rounded-xl border border-orange-100 flex flex-col h-full">
                 <div className="border-b border-orange-200 pb-2 mb-3">
                   <h3 className="text-xs font-black text-orange-800 uppercase tracking-wider flex items-center gap-1">
                     Na Produção ({ordersByStatus.preparing.length})
@@ -1776,7 +1852,7 @@ export default function AdminPanel({
               </div>
 
               {/* Pipeline Col 3: Saiu para Entrega */}
-              <div className="bg-green-50/50 p-3 rounded-xl border border-green-100 flex flex-col h-full">
+              <div className="lg:col-span-2 bg-green-50/50 p-3 rounded-xl border border-green-100 flex flex-col h-full">
                 <div className="border-b border-green-200 pb-2 mb-3">
                   <h3 className="text-xs font-black text-green-800 uppercase tracking-wider flex items-center gap-1">
                     Em Rota de Entrega ({ordersByStatus.delivery.length})
@@ -1986,7 +2062,7 @@ export default function AdminPanel({
               </div>
 
               {/* Pipeline Col 4: Print Emulator (BEMATECH THERMAL PRINTER RENDER) */}
-              <div className="bg-slate-200 p-3 rounded-xl border border-slate-300 flex flex-col h-full">
+              <div className="lg:col-span-5 bg-slate-200 p-3 rounded-xl border border-slate-300 flex flex-col h-full">
                 <div className="border-b border-slate-300 pb-2 mb-3">
                   <h3 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1 justify-center">
                     <Printer className="w-4 h-4" /> Impressora Térmica
@@ -2010,27 +2086,27 @@ export default function AdminPanel({
                     </div>
                   ) : (
                     <div className="text-slate-400 text-center py-16 text-xs italic">
-                      Selecione um pedido ao lado e clique em "Ver Cupom Impresso" para simular a impressão térmica da cozinha e motoboy.
+                      Selecione um pedido ao lado para visualizar a simulação e imprimir.
                     </div>
                   )}
 
                   {selectedReceiptOrder && (
-                    <div className="space-y-2 mt-4 text-left">
+                    <div className="grid grid-cols-2 gap-2 mt-4 text-left select-none">
                       <button
                         onClick={() => {
-                          handlePhysicalPrint(selectedReceiptOrder, "standard");
+                          handlePhysicalPrint(selectedReceiptOrder, "cozinha");
                         }}
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-2.5 text-[10px] rounded uppercase transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-blue-900/10 active:scale-[0.99]"
+                        className="bg-red-600 hover:bg-red-700 text-white font-black py-3 text-[10.5px] rounded uppercase transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md active:scale-[0.99] border-2 border-red-700"
                       >
-                        <Printer className="w-3.5 h-3.5" /> Imprimir Cupom Físico Unificado
+                        <Printer className="w-3.5 h-3.5" /> IMPRIMIR COZINHA
                       </button>
                       <button
                         onClick={() => {
-                          handlePhysicalPrint(selectedReceiptOrder, "both");
+                          handlePhysicalPrint(selectedReceiptOrder, "motoboy");
                         }}
-                        className="w-full bg-slate-900 hover:bg-black text-white font-black py-3 text-[10.5px] rounded uppercase transition flex items-center justify-center gap-1.5 cursor-pointer shadow-lg active:scale-[0.99] border-2 border-slate-950"
+                        className="bg-slate-900 hover:bg-black text-white font-black py-3 text-[10.5px] rounded uppercase transition flex items-center justify-center gap-1.5 cursor-pointer shadow-lg active:scale-[0.99] border-2 border-slate-950"
                       >
-                        <Printer className="w-3.5 h-3.5 text-amber-400 font-bold" /> Imprimir Vias (Motoboy + Cozinha)
+                        <Printer className="w-3.5 h-3.5 text-amber-400 font-bold" /> IMPRIMIR MOTOBOY
                       </button>
                     </div>
                   )}
@@ -2095,15 +2171,6 @@ export default function AdminPanel({
                                 <span className="text-red-655 font-black font-sans">R$ {order.total.toFixed(2)}</span>
                               </div>
                             </div>
-                            
-                            <div className="mt-2.5 pt-1.5 border-t border-slate-100 flex justify-end">
-                              <button
-                                onClick={() => handlePrintReceipt(order)}
-                                className="bg-slate-50 hover:bg-slate-150 border border-slate-200 text-slate-700 hover:text-red-655 font-black uppercase text-[8.5px] px-2 py-1 rounded transition cursor-pointer flex items-center gap-1.5 font-sans"
-                              >
-                                <Printer className="w-3 h-3" /> Ver Cupom Impresso
-                              </button>
-                            </div>
                           </div>
                         );
                       })
@@ -2161,15 +2228,6 @@ export default function AdminPanel({
                                 </span>
                                 <span className="text-red-655 font-black font-sans">R$ {order.total.toFixed(2)}</span>
                               </div>
-                            </div>
-                            
-                            <div className="mt-2.5 pt-1.5 border-t border-slate-105 flex justify-end">
-                              <button
-                                onClick={() => handlePrintReceipt(order)}
-                                className="bg-slate-50 hover:bg-slate-150 border border-slate-200 text-slate-700 hover:text-red-655 font-black uppercase text-[8.5px] px-2 py-1 rounded transition cursor-pointer flex items-center gap-1.5 font-sans"
-                              >
-                                <Printer className="w-3 h-3" /> Ver Cupom Impresso
-                              </button>
                             </div>
                           </div>
                         );
@@ -4459,6 +4517,167 @@ export default function AdminPanel({
                     </div>
                   </div>
 
+                  {/* Seção Reorganizar e Personalizar Blocos da Comanda */}
+                  <div className="border-t border-slate-800 pt-6">
+                    <div className="flex items-center justify-between mb-4">
+                      <h3 className="text-sm font-black text-rose-400 uppercase tracking-wider flex items-center gap-2 font-mono">
+                        🎛️ Reorganização e Edição de Blocos da Comanda
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          onUpdatePrintSettings({
+                            ...printSettings,
+                            blocks: defaultComandaBlocks
+                          });
+                        }}
+                        className="text-[10px] bg-slate-850 hover:bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg font-black transition cursor-pointer"
+                        title="Restaurar Ordem e Tamanhos Originais"
+                      >
+                        Restaurar Padrão
+                      </button>
+                    </div>
+
+                    <p className="text-[11px] text-slate-400 mb-4 leading-relaxed font-sans">
+                      Mude a ordem de impressão das seções utilizando as setas (Subir e Abaixar). Você também pode ocultar seções desnecessárias para compactar o papel, destacar seções importantes (fundo preto invertido) e ajustar a escala de tamanho individualmente de 50% a 180%!
+                    </p>
+
+                    <div className="space-y-3">
+                      {(printSettings.blocks || defaultComandaBlocks).map((block: ComandaBlock, blockIdx: number, arr: ComandaBlock[]) => {
+                        const currentBlocks = printSettings.blocks || defaultComandaBlocks;
+
+                        const moveBlock = (direction: 'up' | 'down') => {
+                          playSound("click");
+                          const newBlocks = [...currentBlocks];
+                          const targetIdx = direction === 'up' ? blockIdx - 1 : blockIdx + 1;
+                          if (targetIdx >= 0 && targetIdx < newBlocks.length) {
+                            // Swap
+                            const temp = newBlocks[blockIdx];
+                            newBlocks[blockIdx] = newBlocks[targetIdx];
+                            newBlocks[targetIdx] = temp;
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              blocks: newBlocks
+                            });
+                          }
+                        };
+
+                        const updateBlockProperty = (prop: keyof ComandaBlock, val: any) => {
+                          const newBlocks = currentBlocks.map((b: ComandaBlock, i: number) => {
+                            if (i === blockIdx) {
+                              return { ...b, [prop]: val };
+                            }
+                            return b;
+                          });
+                          onUpdatePrintSettings({
+                            ...printSettings,
+                            blocks: newBlocks
+                          });
+                        };
+
+                        return (
+                          <div 
+                            key={block.id} 
+                            className={`p-3 rounded-xl border transition ${
+                              block.visible === false 
+                                ? "bg-slate-950/20 border-slate-900 opacity-50" 
+                                : block.highlight 
+                                  ? "bg-slate-950 border-rose-500/50 shadow-md ring-1 ring-rose-500/20" 
+                                  : "bg-slate-900 border-slate-850 hover:border-slate-805"
+                            }`}
+                          >
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                              {/* Left: Reordering buttons & Label */}
+                              <div className="flex items-center gap-2">
+                                <div className="flex flex-col gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    disabled={blockIdx === 0}
+                                    onClick={() => moveBlock('up')}
+                                    className="p-1 px-1.5 bg-slate-950 border border-slate-800 hover:bg-slate-800 rounded-md text-slate-400 hover:text-white disabled:opacity-10 disabled:pointer-events-none transition cursor-pointer text-[10px] font-bold"
+                                    title="Subir Posição"
+                                  >
+                                    ▲
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={blockIdx === arr.length - 1}
+                                    onClick={() => moveBlock('down')}
+                                    className="p-1 px-1.5 bg-slate-950 border border-slate-800 hover:bg-slate-800 rounded-md text-slate-400 hover:text-white disabled:opacity-10 disabled:pointer-events-none transition cursor-pointer text-[10px] font-bold"
+                                    title="Abaixar Posição"
+                                  >
+                                    ▼
+                                  </button>
+                                </div>
+                                <div className="text-left font-mono">
+                                  <span className="text-[10px] bg-slate-950 text-slate-500 px-1.5 py-0.5 rounded font-black mr-2">
+                                    #{blockIdx + 1}
+                                  </span>
+                                  <span className="text-xs font-bold text-slate-200">
+                                    {block.label}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Right: Controls (Visibility, Highlight, Font Scale) */}
+                              <div className="flex flex-wrap items-center gap-3">
+                                {/* Font scale range selector */}
+                                <div className="flex items-center gap-2 bg-slate-950 px-2 py-1 rounded-lg border border-slate-800/80">
+                                  <span className="text-[9px] font-black text-slate-500 font-sans uppercase">Escala:</span>
+                                  <input 
+                                    type="range"
+                                    min="0.5"
+                                    max="1.8"
+                                    step="0.1"
+                                    value={block.fontSizeScale ?? 1.0}
+                                    onChange={(e) => updateBlockProperty('fontSizeScale', parseFloat(e.target.value))}
+                                    className="w-16 accent-rose-500 h-1 bg-slate-800 rounded cursor-pointer"
+                                  />
+                                  <span className="text-[10px] font-mono text-rose-450 font-bold bg-slate-900 px-1 rounded">
+                                    {Math.round((block.fontSizeScale ?? 1.0) * 100)}%
+                                  </span>
+                                </div>
+
+                                {/* Highlight toggler */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSound("click");
+                                    updateBlockProperty('highlight', !block.highlight);
+                                  }}
+                                  className={`px-2 py-1 rounded-lg font-black text-[9px] uppercase tracking-wider transition cursor-pointer ${
+                                    block.highlight 
+                                      ? "bg-rose-600 text-white shadow shadow-rose-900/40" 
+                                      : "bg-slate-950 text-slate-400 border border-slate-800 hover:border-slate-700"
+                                  }`}
+                                >
+                                  {block.highlight ? "★ Destacado" : "☆ Destacar"}
+                                </button>
+
+                                {/* Visibility toggler */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSound("click");
+                                    updateBlockProperty('visible', block.visible !== false ? false : true);
+                                  }}
+                                  className={`px-2 py-1 rounded-lg font-black text-[9px] uppercase tracking-wider transition cursor-pointer ${
+                                    block.visible !== false 
+                                      ? "bg-slate-950 text-emerald-400 border border-slate-800 hover:text-emerald-350" 
+                                      : "bg-slate-950 text-red-500/50 border border-red-950/20 hover:text-red-400"
+                                  }`}
+                                >
+                                  {block.visible !== false ? "● Visível" : "○ Oculto"}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   {/* Seção 2: Ajuste de Tamanhos em Pixel */}
                   <div className="border-t border-slate-800 pt-6">
                     <h3 className="text-sm font-black text-amber-500 uppercase tracking-wider mb-4 flex items-center gap-2 font-mono">
@@ -5948,56 +6167,19 @@ export default function AdminPanel({
           const order = selectedReceiptOrder;
           return (
             <div id="receipt-print-root" className="hidden print:block bg-white text-black p-2 font-mono text-center">
-              {receiptPrintType === "both" ? (
-                <>
-                  {/* VIA 1: COZINHA */}
-                  {renderUniversalComandaMarkup({
-                    orderNumber: order.orderNumber,
-                    createdAt: order.createdAt,
-                    clientName: order.address?.clientName || order.clientName,
-                    orderType: order.orderType,
-                    items: order.items,
-                    observations: order.observations,
-                    tableNumber: order.address?.number,
-                    total: order.total,
-                    paymentMethod: order.paymentMethod,
-                    changeValue: order.changeValue,
-                    address: order.address
-                  }, true)}
-
-                  {/* Physical cutting line for thermal printers */}
-                  <div className="my-8 border-t-2 border-dashed border-black print:block hidden" />
-
-                  {/* VIA 2: MOTOBOY / CLIENTE */}
-                  {renderUniversalComandaMarkup({
-                    orderNumber: order.orderNumber,
-                    createdAt: order.createdAt,
-                    clientName: order.address?.clientName || order.clientName,
-                    orderType: order.orderType,
-                    items: order.items,
-                    observations: order.observations,
-                    tableNumber: order.address?.number,
-                    total: order.total,
-                    paymentMethod: order.paymentMethod,
-                    changeValue: order.changeValue,
-                    address: order.address
-                  }, false)}
-                </>
-              ) : (
-                renderUniversalComandaMarkup({
-                  orderNumber: order.orderNumber,
-                  createdAt: order.createdAt,
-                  clientName: order.address?.clientName || order.clientName,
-                  orderType: order.orderType,
-                  items: order.items,
-                  observations: order.observations,
-                  tableNumber: order.address?.number,
-                  total: order.total,
-                  paymentMethod: order.paymentMethod,
-                  changeValue: order.changeValue,
-                  address: order.address
-                }, false)
-              )}
+              {renderUniversalComandaMarkup({
+                orderNumber: order.orderNumber,
+                createdAt: order.createdAt,
+                clientName: order.address?.clientName || order.clientName,
+                orderType: order.orderType,
+                items: order.items,
+                observations: order.observations,
+                tableNumber: order.address?.number,
+                total: order.total,
+                paymentMethod: order.paymentMethod,
+                changeValue: order.changeValue,
+                address: order.address
+              }, receiptPrintType === "cozinha")}
             </div>
           );
         }
