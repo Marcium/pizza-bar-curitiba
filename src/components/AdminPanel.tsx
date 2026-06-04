@@ -712,7 +712,7 @@ export default function AdminPanel({
                     key="logo" 
                     className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-2 font-black " : ""}text-center mb-3 pb-2 border-b border-black border-dashed`}
                   >
-                    {printSettings.showLogo && (
+                    {printSettings.showLogo && !isActualEstufa && (
                       <img 
                         src="/src/assets/images/pizzabar_logo.webp" 
                         alt="Logo" 
@@ -720,19 +720,29 @@ export default function AdminPanel({
                         referrerPolicy="no-referrer"
                       />
                     )}
-                    <p className="font-mono font-black uppercase text-center" style={{ fontSize: `${(printSettings.titleFontSize || 20) * scale}px` }}>
-                      {printSettings.storeName || "PIZZA BAR"}
-                    </p>
-                    {printSettings.storeAddress && (
-                      <p className="font-mono text-center text-zinc-600 tracking-tight" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 3) * scale}px` }}>
-                        {printSettings.storeAddress}
-                      </p>
+                    {isActualEstufa ? (
+                      <div className="text-center py-2">
+                        <p className="font-sans font-black tracking-widest uppercase text-black" style={{ fontSize: `${38 * scale}px`, fontWeight: 999 }}>
+                          ESTUFA
+                        </p>
+                      </div>
+                    ) : (
+                      <>
+                        <p className="font-mono font-black uppercase text-center" style={{ fontSize: `${(printSettings.titleFontSize || 20) * scale}px` }}>
+                          {printSettings.storeName || "PIZZA BAR"}
+                        </p>
+                        {printSettings.storeAddress && (
+                          <p className="font-mono text-center text-zinc-600 tracking-tight" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 3) * scale}px` }}>
+                            {printSettings.storeAddress}
+                          </p>
+                        )}
+                      </>
                     )}
                   </div>
                 );
 
               case 'title':
-                return (headerTitle || isKitchenCopy) && (
+                return !isActualEstufa && (headerTitle || isKitchenCopy) && (
                   <div key="title" className="text-center my-2">
                     <p 
                       className="text-center font-black uppercase tracking-widest my-0 py-1 inline-block mx-auto"
@@ -915,9 +925,11 @@ export default function AdminPanel({
                                 return (
                                   <div 
                                     key={fIdx} 
-                                    className="flex justify-start items-center gap-2.5 text-zinc-950 font-mono py-1 px-4 text-left w-full mx-auto"
+                                    className={`flex justify-start items-center gap-2.5 font-mono py-1 px-4 text-left w-full mx-auto ${isActualEstufa ? "text-black" : "text-zinc-950"}`}
                                     style={{ 
-                                      fontSize: `${((printSettings.titleFontSize || 20) - 1.5) * scale}px`
+                                      fontSize: isActualEstufa 
+                                        ? `${24 * scale}px` 
+                                        : `${((printSettings.titleFontSize || 20) - 1.5) * scale}px`
                                     }}
                                   >
                                     {fraction && (
@@ -931,7 +943,7 @@ export default function AdminPanel({
                                         {fraction}
                                       </span>
                                     )}
-                                    <span className="font-extrabold uppercase tracking-wide leading-tight break-words flex-grow">
+                                    <span className={`${isActualEstufa ? "font-black" : "font-extrabold"} uppercase tracking-wide leading-tight break-words flex-grow`}>
                                       {fl.name?.toUpperCase() || fl}
                                     </span>
                                   </div>
@@ -6153,10 +6165,10 @@ export default function AdminPanel({
                     <div className="space-y-4 pt-2">
                       {/* Brand Header */}
                       <div className="text-center border-b border-dashed border-slate-300 pb-3">
-                        <span className="text-2xl font-black uppercase tracking-wider block text-slate-900 font-sans">
-                          🔥 ESTUFA 🔥
+                        <span className="text-3xl font-black uppercase tracking-widest block text-slate-950 font-sans" style={{ fontWeight: 999 }}>
+                          ESTUFA
                         </span>
-                        <span className="text-[10px] text-slate-500 font-bold block mt-0.5 tracking-wider uppercase font-sans">
+                        <span className="text-[10px] text-slate-500 font-bold block mt-1 tracking-wider uppercase font-sans">
                           REPOSIÇÃO DE SABORES
                         </span>
                       </div>
@@ -6172,7 +6184,7 @@ export default function AdminPanel({
                           <div className="space-y-1.5 max-h-[140px] overflow-y-auto scrollbar-thin">
                             {selectedEstufaFlavors.map((flavor, index) => (
                               <div key={flavor} className="flex justify-between items-center bg-white border border-slate-200 p-2 rounded hover:shadow-xs transition">
-                                <span className="font-bold text-slate-900">
+                                <span className="font-extrabold text-black uppercase text-xs font-sans">
                                   {index + 1}. {flavor}
                                 </span>
                                 <button
