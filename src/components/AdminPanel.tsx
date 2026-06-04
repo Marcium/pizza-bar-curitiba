@@ -613,7 +613,7 @@ export default function AdminPanel({
       ? "ESTUFA" 
       : orderType === "mesa" 
         ? "MESA" 
-        : (orderType === "retirada" ? "VIAGEM" : "DELIVERY");
+        : (orderType === "retirada" ? "BALCÃO" : "DELIVERY");
 
     const displayClientName = clientName || address?.clientName || "";
     const displayTableNumber = tableNumber || address?.number || "";
@@ -676,7 +676,7 @@ export default function AdminPanel({
                 marginBottom: "8px"
               }}
             >
-              {isKitchenCopy ? (orderType?.toUpperCase() === "MESA" ? "MESA" : orderType?.toUpperCase() === "RETIRADA" ? "VIAGEM" : "DELIVERY") : (isActualEstufa ? "🔥 ESTUFA 🔥" : headerTitle)}
+              {isKitchenCopy ? (orderType?.toUpperCase() === "MESA" ? "MESA" : orderType?.toUpperCase() === "RETIRADA" ? "BALCÃO" : "DELIVERY") : (isActualEstufa ? "🔥 ESTUFA 🔥" : headerTitle)}
             </p>
           </div>
         )}
@@ -703,7 +703,7 @@ export default function AdminPanel({
           )}
           {orderType === "retirada" && !isKitchenCopy && (
             <p className="font-black uppercase border-2 border-black px-2 py-0.5 inline-block mx-auto mt-1 rounded bg-zinc-50" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
-              🛍️ RETIRADA
+              🛍️ BALCÃO
             </p>
           )}
         </div>
@@ -743,6 +743,11 @@ export default function AdminPanel({
                       <p className="font-extrabold uppercase text-zinc-900" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
                         • {it.quantity}x {name}
                       </p>
+                      {!isKitchenCopy && typeof it.price === "number" && it.price > 0 && (
+                        <p className="font-mono text-zinc-700 text-xs mt-0.5 font-bold">
+                          VALOR: R$ {(it.price * (it.quantity || 1)).toFixed(2)}
+                        </p>
+                      )}
                       {it.observations && (
                         <p className="italic font-black text-zinc-805 bg-zinc-100 p-0.5 inline-block rounded border border-zinc-300" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 1}px` }}>
                           OBS: {it.observations.toUpperCase()}
@@ -799,10 +804,13 @@ export default function AdminPanel({
                         </div>
                       )}
                       
-                      {it.quantity > 1 && (
-                        <span className="mt-1 font-mono font-black text-black" style={{ fontSize: `${printSettings.itemFontSize || 14}px` }}>
-                          QTD: {it.quantity}X
-                        </span>
+                      {(it.quantity > 1 || (!isKitchenCopy && typeof it.price === "number" && it.price > 0)) && (
+                        <div className="mt-1 font-mono font-black text-black flex flex-col items-center justify-center" style={{ fontSize: `${printSettings.itemFontSize || 14}px` }}>
+                          {it.quantity > 1 && <span>QTD: {it.quantity}X</span>}
+                          {!isKitchenCopy && typeof it.price === "number" && it.price > 0 && (
+                            <span className="text-emerald-800 font-extrabold">R$ {(it.price * (it.quantity || 1)).toFixed(2)}</span>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
@@ -5117,24 +5125,43 @@ export default function AdminPanel({
 
                       {/* Realistic Thermal Comanda Simulation - 100% same style as Delivery */}
                       <div className="border border-dashed border-slate-300 p-2.5 rounded bg-[#fafaf0] text-black">
-                        {renderUniversalComandaMarkup({
-                          orderNumber: "PROVISÓRIO",
-                          createdAt: new Date(),
-                          clientName: presencialClientName.trim() || undefined,
-                          orderType: balcaoOption === "MESA" ? "mesa" : "retirada",
-                          items: [
+                        {(() => {
+                          const finalItemsForSim = [
                             ...presencialCart,
                             ...(pizzaBuilderFlavors.length > 0 ? [{
                               type: "pizza_multi",
                               size: pizzaBuilderSize,
-                              flavors: pizzaBuilderFlavors.map(name => ({ name })),
-                              selectedBorder: pizzaBuilderBorder,
+                              flavors: pizzaBuilderFlavors.map(name => {
+                                const mi = menuItems.find(x => x.name.toLowerCase() === name.toLowerCase()) || {
+                                  id: "builder_" + name,
+                                  name: name,
+                                  price: 0,
+                                  description: "Personalizada no Balcão",
+                                  categoryId: "cat_salgada",
+                                  isActive: true
+                                };
+                                return mi;
+                              }),
+                              selectedBorder: pizzaBuilderBorder || "Sem Borda",
+                              selectedBorderPrice: Number(borders.find(b => b.name === pizzaBuilderBorder)?.price || 0),
                               quantity: 1,
+                              price: calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize) + Number(borders.find(b => b.name === pizzaBuilderBorder)?.price || 0),
                               observations: pizzaBuilderObs
                             }] : [])
-                          ],
-                          tableNumber: balcaoOption === "MESA" ? presencialTableNumber : undefined
-                        })}
+                          ];
+                          const orderSubtotal = finalItemsForSim.reduce((sum, it) => sum + ((it.price || 0) * (it.quantity || 1)), 0);
+
+                          return renderUniversalComandaMarkup({
+                            orderNumber: "BALCÃO",
+                            createdAt: new Date(),
+                            clientName: presencialClientName.trim() || undefined,
+                            orderType: balcaoOption === "MESA" ? "mesa" : "retirada",
+                            items: finalItemsForSim,
+                            tableNumber: balcaoOption === "MESA" ? presencialTableNumber : undefined,
+                            total: orderSubtotal,
+                            paymentMethod: "pix"
+                          });
+                        })()}
                       </div>
 
                     </div>
@@ -5218,7 +5245,9 @@ export default function AdminPanel({
                               clientName: clientStr,
                               orderType: balcaoOption === "MESA" ? "mesa" : "retirada",
                               items: finalItems,
-                              tableNumber: balcaoOption === "MESA" ? presencialTableNumber.trim() : undefined
+                              tableNumber: balcaoOption === "MESA" ? presencialTableNumber.trim() : undefined,
+                              total: orderSubtotal,
+                              paymentMethod: "pix"
                             });
 
                             setTimeout(() => {
