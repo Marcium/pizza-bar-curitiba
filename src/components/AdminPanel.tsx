@@ -1721,6 +1721,9 @@ export default function AdminPanel({
                           <div className="flex flex-col gap-1">
                             <span className="bg-red-100 text-red-800 px-1.5 py-0.5 rounded font-mono w-fit">#{order.orderNumber}</span>
                             {(() => {
+                              if (order.orderType === "estufa") {
+                                return <span className="bg-amber-500 text-slate-950 font-black text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-amber-400 w-fit">🔥 Estufa</span>;
+                              }
                               const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
                               const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
                               if (isMes) {
@@ -1819,6 +1822,9 @@ export default function AdminPanel({
                           <div className="flex flex-col gap-1">
                             <span className="bg-orange-100 text-orange-800 px-1.5 py-0.5 rounded font-mono w-fit">#{order.orderNumber}</span>
                             {(() => {
+                              if (order.orderType === "estufa") {
+                                return <span className="bg-amber-500 text-slate-950 font-black text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-amber-400 w-fit font-sans">🔥 Estufa</span>;
+                              }
                               const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
                               const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
                               if (isMes) {
@@ -1826,7 +1832,7 @@ export default function AdminPanel({
                                 return <span className="bg-teal-100 text-teal-850 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-teal-305 w-fit font-sans">🍽️ {tbl}</span>;
                               }
                               if (isRet) {
-                                return <span className="bg-amber-100 text-amber-800 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-amber-300 w-fit font-sans">🏪 Balcão</span>;
+                                return <span className="bg-amber-100 text-amber-800 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-amber-305 w-fit font-sans">🏪 Balcão</span>;
                               }
                               return <span className="bg-blue-100 text-blue-800 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-blue-300 w-fit font-sans">🏍️ Entrega</span>;
                             })()}
@@ -6285,60 +6291,333 @@ export default function AdminPanel({
 
                       </div>
 
-                      {/* Estufa Print Button */}
-                      <button
-                        type="button"
-                        disabled={selectedEstufaFlavors.length === 0}
-                        onClick={() => {
-                          if (selectedEstufaFlavors.length === 0) return;
-                          triggerDirectPrint({
-                            orderNumber: "ESTUFA",
-                            createdAt: new Date(),
-                            clientName: "REPOSIÇÃO DE ESTUFA",
-                            orderType: "estufa",
-                            items: [
-                              {
-                                type: "pizza_multi",
-                                size: "40cm",
-                                flavors: selectedEstufaFlavors.map(name => ({ name })),
-                                selectedBorder: "Sem Borda",
-                                quantity: 1,
-                                observations: estufaObs
+                      {/* Estufa Actions Grid */}
+                      <div className="grid grid-cols-2 gap-3.5">
+                        <button
+                          type="button"
+                          disabled={selectedEstufaFlavors.length === 0}
+                          onClick={async () => {
+                            if (selectedEstufaFlavors.length === 0) return;
+                            
+                            // 1. Create Estufa Order payload
+                            const orderObject: any = {
+                              items: [
+                                {
+                                  type: "pizza_multi",
+                                  size: "40cm",
+                                  flavors: selectedEstufaFlavors.map(name => ({ name })),
+                                  selectedBorder: "Sem Borda",
+                                  quantity: 1,
+                                  price: 0,
+                                  observations: estufaObs || "REPOSIÇÃO DE ESTUFA"
+                                }
+                              ],
+                              subtotal: 0,
+                              deliveryFee: 0,
+                              discount: 0,
+                              total: 0,
+                              paymentMethod: "pix",
+                              orderType: "estufa",
+                              paymentStatus: "pago",
+                              status: "pending", // Starts as pending ("Enviado para a produção")
+                              address: {
+                                clientName: "REPOSIÇÃO DE ESTUFA",
+                                phone: "-",
+                                street: "Setor de Estufa",
+                                number: "N/A",
+                                neighborhood: "Estufa",
+                                reference: "REPOSIÇÃO"
                               }
-                            ]
-                          });
-                        }}
-                        className={`w-full text-center py-3.5 rounded-xl font-extrabold uppercase transition tracking-widest text-xs flex items-center justify-center gap-2 cursor-pointer ${
-                          selectedEstufaFlavors.length === 0
-                            ? "bg-slate-200 text-slate-400 cursor-not-allowed"
-                            : "bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/10"
-                        }`}
-                      >
-                        🖨️ IMPRIMIR
-                      </button>
+                            };
 
-                      <button
-                        type="button"
-                        disabled={selectedEstufaFlavors.length === 0}
-                        onClick={() => {
-                          playSound("click");
-                          setSelectedEstufaFlavors([]);
-                          setEstufaObs("");
-                          alert("estufa-clear-ok");
-                        }}
-                        className={`w-full text-center py-2.5 rounded-xl font-semibold uppercase transition tracking-wider text-[11px] flex items-center justify-center gap-1 cursor-pointer mt-2.5 border ${
-                          selectedEstufaFlavors.length === 0
-                            ? "bg-slate-100 text-slate-400 cursor-not-allowed border-slate-200"
-                            : "bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-800 border-slate-300"
-                        }`}
-                      >
-                        🧹 LIMPAR SELEÇÃO DE ESTUFA
-                      </button>
+                            try {
+                              // Trigger physical hardware thermal receipt printing bypass
+                              triggerDirectPrint({
+                                orderNumber: "ESTUFA",
+                                createdAt: new Date(),
+                                clientName: "REPOSIÇÃO DE ESTUFA",
+                                orderType: "estufa",
+                                items: [
+                                  {
+                                    type: "pizza_multi",
+                                    size: "40cm",
+                                    flavors: selectedEstufaFlavors.map(name => ({ name })),
+                                    selectedBorder: "Sem Borda",
+                                    quantity: 1,
+                                    observations: estufaObs
+                                  }
+                                ]
+                              });
+
+                              // Add user's order to the central cloud synced Firestore & Local DB
+                              if (onCreateOrder) {
+                                await onCreateOrder(orderObject);
+                              }
+
+                              // Update audit tracker variable
+                              setLastEstufaSentTime(new Date().toLocaleTimeString("pt-BR"));
+                              
+                              // Reset transient state
+                              setSelectedEstufaFlavors([]);
+                              setEstufaObs("");
+                              playSound("new-order");
+                              alert("🚀 Reposição enviada com sucesso para a produção (cozinha)!");
+                            } catch (error: any) {
+                              alert("Erro ao enviar reposição: " + error.message);
+                            }
+                          }}
+                          className={`text-center py-3.5 rounded-xl font-extrabold uppercase transition tracking-wider text-xs flex items-center justify-center gap-1.5 cursor-pointer ${
+                            selectedEstufaFlavors.length === 0
+                              ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                              : "bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/15"
+                          }`}
+                        >
+                          🚀 ENVIAR COZINHA
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={selectedEstufaFlavors.length === 0}
+                          onClick={() => {
+                            playSound("click");
+                            setSelectedEstufaFlavors([]);
+                            setEstufaObs("");
+                            alert("estufa-clear-ok");
+                          }}
+                          className={`text-center py-3 px-2 rounded-xl font-bold uppercase transition tracking-wider text-xs flex items-center justify-center gap-1 cursor-pointer border ${
+                            selectedEstufaFlavors.length === 0
+                              ? "bg-slate-100 text-slate-400 cursor-not-allowed border-slate-200"
+                              : "bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-800 border-slate-300"
+                          }`}
+                        >
+                          🧹 LIMPAR
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
 
               </div>
+
+              {/* HISTÓRICO E MONITOR EM TEMPO REAL DO SETOR DA ESTUFA */}
+              {presencialType === "estufa" && (
+                <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-6 animate-fade-in">
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-850 pb-4 gap-2">
+                    <div>
+                      <h3 className="text-sm font-black text-amber-500 uppercase tracking-widest flex items-center gap-2">
+                        🌡️ MONITOR EM TEMPO REAL - SETOR DE ESTUFA
+                      </h3>
+                      <p className="text-slate-400 text-xs mt-1 font-sans">
+                        Acompanhe reposições: enviadas para a produção, em preparo, ou na estufa
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-850">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                      <span className="text-[10px] text-emerald-400 font-mono font-bold uppercase">Sincronizado</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-left">
+                    
+                    {/* COLUNA 1: ENVIADAS PARA A PRODUÇÃO (COZINHA INDO INTEGRAR) */}
+                    <div className="bg-slate-950 p-4 rounded-xl border border-rose-950/40 relative flex flex-col h-[480px]">
+                      <div className="absolute top-0 left-0 right-0 h-1 bg-rose-500/80 rounded-t-xl"></div>
+                      <div className="flex items-center justify-between border-b border-slate-850 pb-2.5 mb-3 flex-shrink-0">
+                        <span className="text-[11px] font-black uppercase text-rose-400 tracking-wider">
+                          1. Enviadas p/ Produção ({orders.filter(o => o.orderType === "estufa" && o.status === "pending").length})
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-bold">Fila Cozinha</span>
+                      </div>
+
+                      <div className="space-y-3 overflow-y-auto pr-1 flex-grow pb-2 scrollbar-thin">
+                        {orders.filter(o => o.orderType === "estufa" && o.status === "pending").length === 0 ? (
+                          <div className="text-center py-16 text-slate-600 text-xs italic font-sans flex flex-col items-center justify-center h-full">
+                            <span>Nenhuma reposição na fila no momento...</span>
+                          </div>
+                        ) : (
+                          orders
+                            .filter(o => o.orderType === "estufa" && o.status === "pending")
+                            .map(item => (
+                              <div key={item.id} className="bg-slate-905 bg-[#12121e] border border-slate-800 p-3 rounded-xl transition space-y-2.5">
+                                <div className="flex justify-between items-center text-[10px]">
+                                  <span className="bg-rose-500/10 text-rose-400 px-2 py-0.5 rounded-md font-bold uppercase">
+                                    Na Fila
+                                  </span>
+                                  <span className="text-slate-400 text-[10px]">
+                                    {item.createdAt ? new Date(item.createdAt).toLocaleTimeString("pt-BR", {hour: '2-digit', minute:'2-digit'}) : ""}
+                                  </span>
+                                </div>
+
+                                <div className="space-y-1">
+                                  {item.items.map((it, idx) => (
+                                    <div key={idx} className="text-xs text-white">
+                                      <p className="font-sans font-extrabold uppercase text-[12px] tracking-wide text-zinc-100">
+                                        🍕 {it.flavors?.map(f => f.name).join(" + ") || "Sabor Estufa"}
+                                      </p>
+                                      {it.observations && (
+                                        <p className="text-[11px] text-amber-400 italic mt-1 font-sans font-medium">
+                                          " {it.observations} "
+                                        </p>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/40">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      playSound("click");
+                                      onUpdateOrderStatus(item.id, "preparing");
+                                    }}
+                                    className="px-2 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[9.5px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center"
+                                  >
+                                    🔥 PREPRO
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      playSound("click");
+                                      onUpdateOrderStatus(item.id, "completed");
+                                    }}
+                                    className="px-2 py-1.5 bg-emerald-500 hover:bg-emerald-450 text-slate-950 font-black text-[9.5px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center"
+                                  >
+                                    ✅ PRONTO
+                                  </button>
+                                </div>
+                              </div>
+                            ))
+                        )}
+                      </div>
+                    </div>
+
+                    {/* COLUNA 2: SENDO PREPARADAS (COZINHA TRABALHANDO) */}
+                    <div className="bg-slate-950 p-4 rounded-xl border border-amber-950/40 relative flex flex-col h-[480px]">
+                      <div className="absolute top-0 left-0 right-0 h-1 bg-amber-500 rounded-t-xl"></div>
+                      <div className="flex items-center justify-between border-b border-slate-850 pb-2.5 mb-3 flex-shrink-0">
+                        <span className="text-[11px] font-black uppercase text-amber-400 tracking-wider">
+                          2. Sendo Preparadas ({orders.filter(o => o.orderType === "estufa" && o.status === "preparing").length})
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-bold">No Forno</span>
+                      </div>
+
+                      <div className="space-y-3 overflow-y-auto pr-1 flex-grow pb-2 scrollbar-thin">
+                        {orders.filter(o => o.orderType === "estufa" && o.status === "preparing").length === 0 ? (
+                          <div className="text-center py-16 text-slate-600 text-xs italic font-sans flex flex-col items-center justify-center h-full">
+                            <span>Nenhuma reposição em preparo agora...</span>
+                          </div>
+                        ) : (
+                          orders
+                            .filter(o => o.orderType === "estufa" && o.status === "preparing")
+                            .map(item => (
+                              <div key={item.id} className="bg-slate-905 bg-[#1e1a12] border border-slate-800 p-3 rounded-xl transition space-y-2.5">
+                                <div className="flex justify-between items-center text-[10px]">
+                                  <span className="bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded-md font-bold uppercase animate-pulse">
+                                    No Forno...
+                                  </span>
+                                  <span className="text-slate-400 text-[10px]">
+                                    {item.createdAt ? new Date(item.createdAt).toLocaleTimeString("pt-BR", {hour: '2-digit', minute:'2-digit'}) : ""}
+                                  </span>
+                                </div>
+
+                                <div className="space-y-1">
+                                  {item.items.map((it, idx) => (
+                                    <div key={idx} className="text-xs text-white">
+                                      <p className="font-sans font-extrabold uppercase text-[12px] tracking-wide text-zinc-100">
+                                        🍕 {it.flavors?.map(f => f.name).join(" + ") || "Sabor Estufa"}
+                                      </p>
+                                      {it.observations && (
+                                        <p className="text-[11px] text-amber-400 italic mt-1 font-sans font-medium">
+                                          " {it.observations} "
+                                        </p>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+
+                                <div className="pt-2 border-t border-slate-800/40">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      playSound("click");
+                                      onUpdateOrderStatus(item.id, "completed");
+                                    }}
+                                    className="w-full px-2 py-2 bg-emerald-500 hover:bg-emerald-450 text-slate-950 font-black text-[10px] rounded-lg tracking-widest transition uppercase cursor-pointer text-center"
+                                  >
+                                    ✅ DISPONÍVEL NA ESTUFA
+                                  </button>
+                                </div>
+                              </div>
+                            ))
+                        )}
+                      </div>
+                    </div>
+
+                    {/* COLUNA 3: HISTÓRICO RECENTE - PRONTOS NA ESTUFA */}
+                    <div className="bg-slate-950 p-4 rounded-xl border border-emerald-950/40 relative flex flex-col h-[480px]">
+                      <div className="absolute top-0 left-0 right-0 h-1 bg-emerald-50 rounded-t-xl"></div>
+                      <div className="flex items-center justify-between border-b border-slate-850 pb-2.5 mb-3 flex-shrink-0">
+                        <span className="text-[11px] font-black uppercase text-emerald-400 tracking-wider">
+                          3. Prontos na Estufa ({orders.filter(o => o.orderType === "estufa" && o.status === "completed").length})
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-bold">Na Estufa</span>
+                      </div>
+
+                      <div className="space-y-3 overflow-y-auto pr-1 flex-grow pb-2 scrollbar-thin">
+                        {orders.filter(o => o.orderType === "estufa" && o.status === "completed").length === 0 ? (
+                          <div className="text-center py-16 text-slate-600 text-xs italic font-sans flex flex-col items-center justify-center h-full">
+                            <span>Nenhuma reposição na estufa hoje...</span>
+                          </div>
+                        ) : (
+                          orders
+                            .filter(o => o.orderType === "estufa" && o.status === "completed")
+                            .map(item => (
+                              <div key={item.id} className="bg-slate-905 bg-[#121c16] border border-slate-850 p-3 rounded-xl transition space-y-2 relative group">
+                                <div className="flex justify-between items-center text-[10px]">
+                                  <span className="bg-emerald-500/15 text-emerald-400 px-2 py-0.5 rounded-md font-bold uppercase">
+                                    Pronto
+                                  </span>
+                                  <span className="text-slate-400 text-[10px]">
+                                    {item.createdAt ? new Date(item.createdAt).toLocaleTimeString("pt-BR", {hour: '2-digit', minute:'2-digit'}) : ""}
+                                  </span>
+                                </div>
+
+                                <div className="space-y-1">
+                                  {item.items.map((it, idx) => (
+                                    <div key={idx} className="text-xs text-white">
+                                      <p className="font-sans font-extrabold uppercase text-[12px] tracking-wide text-emerald-300">
+                                        🍕 {it.flavors?.map(f => f.name).join(" + ") || "Sabor Estufa"}
+                                      </p>
+                                      {it.observations && (
+                                        <p className="text-[11px] text-slate-400 italic mt-1 font-sans">
+                                          " {it.observations} "
+                                        </p>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+
+                                <div className="pt-2 border-t border-slate-850">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      playSound("click");
+                                      onUpdateOrderStatus(item.id, "cancelled");
+                                    }}
+                                    className="w-full px-2 py-1.5 bg-slate-800 hover:bg-slate-750 text-slate-300 hover:text-white font-bold text-[9.5px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center"
+                                  >
+                                    🧹 RETIRAR / CONSUMIDO
+                                  </button>
+                                </div>
+                              </div>
+                            ))
+                        )}
+                      </div>
+                    </div>
+
+                  </div>
+                </div>
+              )}
               
             </div>
           )}
