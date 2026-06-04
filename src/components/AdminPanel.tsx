@@ -655,7 +655,7 @@ export default function AdminPanel({
       ? "ESTUFA" 
       : orderType === "mesa" 
         ? "MESA" 
-        : (orderType === "retirada" ? "BALCÃO" : "DELIVERY");
+        : (orderType === "retirada" ? "VIAGEM" : "DELIVERY");
 
     const displayClientName = clientName || address?.clientName || "";
     const displayTableNumber = tableNumber || address?.number || "";
@@ -754,7 +754,7 @@ export default function AdminPanel({
                     key="order_info" 
                     className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-3.5 my-3" : "border-t-2 border-b-2 border-black border-dashed"} text-center py-2.5 space-y-1.5 my-2 leading-tight`}
                   >
-                    {orderNumber !== "BALCÃO" && (
+                    {orderNumber !== "BALCÃO" && orderNumber !== "VIAGEM" && (
                       <p className="font-black uppercase tracking-wider" style={{ fontSize: `${((printSettings.titleFontSize || 20) + 2) * scale}px` }}>Nº: {orderNumber}</p>
                     )}
                     {displayClientName && displayClientName.toUpperCase() !== "REPOSIÇÃO DE ESTUFA" && !isKitchenCopy && (
@@ -893,17 +893,32 @@ export default function AdminPanel({
                             )}
 
                             {/* Flavors listed individually, NOT on the same line, with front fractional indicators */}
-                            <div className="space-y-1.5 my-1.5">
+                            <div className="space-y-1.5 my-1.5 w-full">
                               {flavorsArr.map((fl: any, fIdx: number) => {
-                                const fraction = isActualEstufa ? "" : (numFlavors <= 1 ? "1/1 " : `1/${numFlavors} `);
+                                const fraction = isActualEstufa ? "" : (numFlavors <= 1 ? "1/1" : `1/${numFlavors}`);
                                 return (
-                                  <p 
+                                  <div 
                                     key={fIdx} 
-                                    className="font-black uppercase tracking-wide leading-tight text-center text-zinc-950"
-                                    style={{ fontSize: `${((printSettings.titleFontSize || 20) + 2) * scale}px`, fontWeight: 950 }}
+                                    className="flex justify-start items-center gap-2.5 text-zinc-950 font-mono py-1 px-4 text-left w-full mx-auto"
+                                    style={{ 
+                                      fontSize: `${((printSettings.titleFontSize || 20) - 1.5) * scale}px`
+                                    }}
                                   >
-                                    {fraction}{fl.name?.toUpperCase() || fl}
-                                  </p>
+                                    {fraction && (
+                                      <span 
+                                        className="bg-zinc-100 border-2 border-black text-black px-1.5 py-0.5 rounded-md font-black text-center shrink-0 min-w-[36px] flex items-center justify-center shadow-sm"
+                                        style={{ 
+                                          fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px`,
+                                          lineHeight: "1.0"
+                                        }}
+                                      >
+                                        {fraction}
+                                      </span>
+                                    )}
+                                    <span className="font-extrabold uppercase tracking-wide leading-tight break-words flex-grow">
+                                      {fl.name?.toUpperCase() || fl}
+                                    </span>
+                                  </div>
                                 );
                               })}
                             </div>
@@ -2363,7 +2378,7 @@ export default function AdminPanel({
                       ) : selectedReceiptOrder.orderType === "retirada" ? (
                         <div className="bg-white border border-black p-1 text-black">
                           <p className="font-extrabold text-[9px]">LOCALIDADE RETIRADA:</p>
-                          <p className="font-black text-center text-[10px] bg-black text-white py-0.5 uppercase mt-0.5">BALCÃO EXPEDIÇÃO</p>
+                          <p className="font-black text-center text-[10px] bg-black text-white py-0.5 uppercase mt-0.5">VIAGEM EXPEDIÇÃO</p>
                           <p className="font-black text-[11px] uppercase mt-1">CLIENTE: {selectedReceiptOrder.address.clientName.toUpperCase()}</p>
                         </div>
                       ) : (
@@ -5685,7 +5700,7 @@ export default function AdminPanel({
                                   id: "builder_" + name,
                                   name: name,
                                   price: 0,
-                                  description: "Personalizada no Balcão",
+                                  description: balcaoOption === "MESA" ? "Personalizada para Mesa" : "Personalizada para Viagem",
                                   categoryId: "cat_salgada",
                                   isActive: true
                                 };
@@ -5701,9 +5716,9 @@ export default function AdminPanel({
                           const orderSubtotal = finalItemsForSim.reduce((sum, it) => sum + ((it.price || 0) * (it.quantity || 1)), 0);
 
                           return renderUniversalComandaMarkup({
-                            orderNumber: "BALCÃO",
+                            orderNumber: balcaoOption === "MESA" ? "BALCÃO" : "VIAGEM",
                             createdAt: new Date(),
-                            clientName: presencialClientName.trim() || undefined,
+                            clientName: presencialClientName.trim() || (balcaoOption === "MESA" ? "MESA (LOCAL)" : "CLIENTE VIAGEM"),
                             orderType: balcaoOption === "MESA" ? "mesa" : "retirada",
                             items: finalItemsForSim,
                             tableNumber: balcaoOption === "MESA" ? presencialTableNumber : undefined,
@@ -5725,8 +5740,8 @@ export default function AdminPanel({
                           
                           playSound("print-beep");
 
-                          const clientStr = presencialClientName.trim() || (balcaoOption === "MESA" ? "MESA (LOCAL)" : "CLIENTE BALCÃO");
-                          const targetStreet = balcaoOption === "MESA" ? "Consumo na Mesa" : "Atendimento no Balcão";
+                          const clientStr = presencialClientName.trim() || (balcaoOption === "MESA" ? "MESA (LOCAL)" : "CLIENTE VIAGEM");
+                          const targetStreet = balcaoOption === "MESA" ? "Consumo na Mesa" : "Atendimento para Viagem";
                           const targetNumber = "Local";
                           const targetNeigh = balcaoOption === "MESA" ? "Na Mesa" : "Embalagem Viagem";
 
@@ -5741,7 +5756,7 @@ export default function AdminPanel({
                                   id: "builder_" + name,
                                   name: name,
                                   price: 0,
-                                  description: "Personalizada no Balcão",
+                                  description: balcaoOption === "MESA" ? "Personalizada para Mesa" : "Personalizada para Viagem",
                                   categoryId: "cat_salgada",
                                   isActive: true
                                 };
