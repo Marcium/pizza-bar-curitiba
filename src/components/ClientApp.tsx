@@ -534,7 +534,14 @@ export default function ClientApp({
     
     // Add stuffed border price if selected
     const chosenBorder = borders.find(b => b.id === selectedBorderId);
-    const borderExtra = chosenBorder ? chosenBorder.price : 0;
+    let borderExtra = 0;
+    if (chosenBorder) {
+      if (multiSize === "30cm") {
+        borderExtra = chosenBorder.price30cm !== undefined ? chosenBorder.price30cm : chosenBorder.price;
+      } else {
+        borderExtra = chosenBorder.price40cm !== undefined ? chosenBorder.price40cm : chosenBorder.price;
+      }
+    }
 
     return Number((maxBasePrice + borderExtra).toFixed(2));
   }, [selectedFlavorIds, multiSize, selectedBorderId, menuItems, borders]);
@@ -943,7 +950,11 @@ export default function ClientApp({
       flavors: chosenFlavors,
       quantity: multiQty,
       selectedBorder: borderObj ? borderObj.name : "Sem Borda Recheada",
-      selectedBorderPrice: borderObj ? borderObj.price : 0,
+      selectedBorderPrice: borderObj 
+        ? (multiSize === "30cm" 
+            ? (borderObj.price30cm !== undefined ? borderObj.price30cm : borderObj.price) 
+            : (borderObj.price40cm !== undefined ? borderObj.price40cm : borderObj.price))
+        : 0,
       price: computedMultiPizzaUnitPrice,
       observations: multiObservations.trim() !== "" ? multiObservations.trim() : undefined
     };
@@ -2564,7 +2575,10 @@ export default function ClientApp({
                       >
                         <span className="text-[10.5px]">{border.name}</span>
                         <span className="text-[10px] font-bold text-amber-700">
-                          {border.price === 0 ? "Sem custo" : `+ R$ ${border.price.toFixed(2)}`}
+                          {border.price === 0 && !border.price30cm && !border.price40cm ? "Sem custo" : `+ R$ ${(multiSize === "30cm" 
+                              ? (border.price30cm !== undefined ? border.price30cm : border.price) 
+                              : (border.price40cm !== undefined ? border.price40cm : border.price)
+                            ).toFixed(2)}`}
                         </span>
                       </div>
                     );

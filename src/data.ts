@@ -583,11 +583,11 @@ export const DEFAULT_MENU_ITEMS: MenuItem[] = [
 ];
 
 export const DEFAULT_BORDERS: Border[] = [
-  { id: "b0", name: "Sem Borda Recheada", price: 0.00, isAvailable: true },
-  { id: "b_catupiry", name: "borda de catupiry", price: 7.50, isAvailable: true },
-  { id: "b_cheddar", name: "borda cheddar", price: 7.50, isAvailable: true },
-  { id: "b_choc_branco", name: "borda chocolate branco", price: 8.90, isAvailable: true },
-  { id: "b_choc_preto", name: "borda chocolate preto", price: 8.90, isAvailable: true }
+  { id: "b0", name: "Sem Borda Recheada", price: 0.00, isAvailable: true, price30cm: 0.00, price40cm: 0.00 },
+  { id: "b_catupiry", name: "borda de catupiry", price: 12.00, isAvailable: true, price30cm: 12.00, price40cm: 15.00 },
+  { id: "b_cheddar", name: "borda cheddar", price: 12.00, isAvailable: true, price30cm: 12.00, price40cm: 15.00 },
+  { id: "b_choc_branco", name: "borda chocolate branco", price: 13.00, isAvailable: true, price30cm: 13.00, price40cm: 16.00 },
+  { id: "b_choc_preto", name: "borda chocolate preto", price: 13.00, isAvailable: true, price30cm: 13.00, price40cm: 16.00 }
 ];
 
 export const DEFAULT_COUPONS: Coupon[] = [

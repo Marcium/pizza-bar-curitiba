@@ -36,6 +36,8 @@ export interface Border {
   name: string;
   price: number;
   isAvailable: boolean;
+  price30cm?: number;
+  price40cm?: number;
 }
 
 export type OrderStatus = "pending" | "preparing" | "delivery" | "completed" | "cancelled";

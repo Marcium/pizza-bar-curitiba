@@ -503,7 +503,14 @@ export default function AdminPanel({
 
   // Border Form
   const [newBorderName, setNewBorderName] = useState("");
-  const [newBorderPrice, setNewBorderPrice] = useState("");
+  const [newBorderPrice30cm, setNewBorderPrice30cm] = useState("");
+  const [newBorderPrice40cm, setNewBorderPrice40cm] = useState("");
+
+  // Edit Border state
+  const [editingBorderId, setEditingBorderId] = useState<string | null>(null);
+  const [editingBorderName, setEditingBorderName] = useState("");
+  const [editingBorderPrice30cm, setEditingBorderPrice30cm] = useState("");
+  const [editingBorderPrice40cm, setEditingBorderPrice40cm] = useState("");
 
   // Component/Ingredient Form and editing selector
   const [newIngredientName, setNewIngredientName] = useState("");
@@ -1158,18 +1165,22 @@ export default function AdminPanel({
   // Border saving
   const handleSaveBorder = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newBorderName.trim() || !newBorderPrice) return;
-    const priceNum = parseFloat(newBorderPrice.replace(",", "."));
-    if (isNaN(priceNum)) return;
+    if (!newBorderName.trim() || !newBorderPrice30cm || !newBorderPrice40cm) return;
+    const price30 = parseFloat(newBorderPrice30cm.replace(",", "."));
+    const price40 = parseFloat(newBorderPrice40cm.replace(",", "."));
+    if (isNaN(price30) || isNaN(price40)) return;
 
     onAddBorder({
       name: newBorderName.trim(),
-      price: priceNum,
+      price: price30,
+      price30cm: price30,
+      price40cm: price40,
       isAvailable: true
     });
 
     setNewBorderName("");
-    setNewBorderPrice("");
+    setNewBorderPrice30cm("");
+    setNewBorderPrice40cm("");
     playSound("status-change");
   };
 
@@ -3583,45 +3594,156 @@ export default function AdminPanel({
                     <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider block">Bordas de Pizza Cadastradas</span>
                     
                     <div className="space-y-2">
-                      {borders.map(border => (
-                        <div key={border.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
-                          <div>
-                            <span className="font-bold text-slate-900">{border.name}</span>
-                            <span className="ml-2.5 text-red-600 font-black">+ R$ {border.price.toFixed(2)}</span>
-                          </div>
-                          
-                          <div className="flex items-center gap-2">
-                            {/* Toggle border availability */}
-                            <button
-                              onClick={() => {
-                                playSound("status-change");
-                                onUpdateBorder(border.id, {
-                                  ...border,
-                                  isAvailable: !border.isAvailable
-                                });
-                              }}
-                              className={`p-1 px-2 text-[9px] font-extrabold rounded cursor-pointer ${
-                                border.isAvailable ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"
-                              }`}
-                              title="Pausar Borda ativa"
-                            >
-                              {border.isAvailable ? "🟢 DISPONÍVEL" : "⏸️ PAUSADO"}
-                            </button>
+                      {borders.map(border => {
+                        const isEditing = editingBorderId === border.id;
+                        
+                        return (
+                          <div key={border.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            {isEditing ? (
+                              <div className="space-y-2">
+                                <div>
+                                  <label className="text-[9px] font-black uppercase text-slate-400 block mb-0.5">Nome da Borda</label>
+                                  <input
+                                    type="text"
+                                    required
+                                    value={editingBorderName}
+                                    onChange={(e) => setEditingBorderName(e.target.value)}
+                                    className="w-full bg-white text-slate-800 border border-slate-250 rounded px-2.5 py-1 outline-none text-xs font-bold"
+                                  />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                  <div>
+                                    <label className="text-[9px] font-black uppercase text-slate-400 block mb-0.5">Preço 30cm (R$)</label>
+                                    <input
+                                      type="text"
+                                      required
+                                      value={editingBorderPrice30cm}
+                                      onChange={(e) => setEditingBorderPrice30cm(e.target.value)}
+                                      className="w-full bg-white text-slate-800 border border-slate-250 rounded px-2 py-1 outline-none text-xs font-mono"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="text-[9px] font-black uppercase text-slate-400 block mb-0.5">Preço 40cm (R$)</label>
+                                    <input
+                                      type="text"
+                                      required
+                                      value={editingBorderPrice40cm}
+                                      onChange={(e) => setEditingBorderPrice40cm(e.target.value)}
+                                      className="w-full bg-white text-slate-800 border border-slate-250 rounded px-2 py-1 outline-none text-xs font-mono"
+                                    />
+                                  </div>
+                                </div>
+                                <div className="flex gap-1.5 justify-end pt-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingBorderId(null);
+                                      playSound("click");
+                                    }}
+                                    className="px-2 py-1 bg-slate-200 hover:bg-slate-300 rounded font-black text-[9px] uppercase text-slate-700 cursor-pointer"
+                                  >
+                                    Cancelar ✖️
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const p30 = parseFloat(editingBorderPrice30cm.replace(",", "."));
+                                      const p40 = parseFloat(editingBorderPrice40cm.replace(",", "."));
+                                      if (!editingBorderName.trim() || isNaN(p30) || isNaN(p40)) {
+                                        alert("Preencha valores válidos!");
+                                        return;
+                                      }
+                                      onUpdateBorder(border.id, {
+                                        ...border,
+                                        name: editingBorderName.trim(),
+                                        price: p30,
+                                        price30cm: p30,
+                                        price40cm: p40,
+                                      });
+                                      setEditingBorderId(null);
+                                      playSound("status-change");
+                                    }}
+                                    className="px-2.5 py-1 bg-green-600 hover:bg-green-700 text-white rounded font-black text-[9px] uppercase cursor-pointer"
+                                  >
+                                    Salvar 💾
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex items-center justify-between">
+                                <div>
+                                  <span className="font-bold text-slate-900 block text-[13px]">{border.name}</span>
+                                  {border.id === "b0" ? (
+                                    <span className="text-slate-400 font-extrabold text-[10px]">Sem custo</span>
+                                  ) : (
+                                    <div className="flex items-center gap-2 mt-0.5">
+                                      <span className="text-slate-500">
+                                        30cm: <strong className="text-red-600">R$ {(border.price30cm !== undefined ? border.price30cm : border.price).toFixed(2)}</strong>
+                                      </span>
+                                      <span className="text-slate-300">|</span>
+                                      <span className="text-slate-500">
+                                        40cm: <strong className="text-red-600">R$ {(border.price40cm !== undefined ? border.price40cm : border.price).toFixed(2)}</strong>
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+                                
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {/* Toggle border availability */}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      playSound("status-change");
+                                      onUpdateBorder(border.id, {
+                                        ...border,
+                                        isAvailable: !border.isAvailable
+                                      });
+                                    }}
+                                    className={`p-1 px-1.5 text-[9px] font-extrabold rounded cursor-pointer ${
+                                      border.isAvailable ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"
+                                    }`}
+                                    title="Pausar Borda ativa"
+                                  >
+                                    {border.isAvailable ? "🟢 DISPONÍVEL" : "⏸️ PAUSADO"}
+                                  </button>
 
-                            <button
-                              onClick={() => {
-                                if (confirm(`Deseja remover a opção de borda: ${border.name}?`)) {
-                                  onDeleteBorder(border.id);
-                                  playSound("error");
-                                }
-                              }}
-                              className="p-1.5 text-slate-400 hover:text-red-500 rounded transition cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                                  {border.id !== "b0" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingBorderId(border.id);
+                                        setEditingBorderName(border.name);
+                                        setEditingBorderPrice30cm(String(border.price30cm !== undefined ? border.price30cm : border.price));
+                                        setEditingBorderPrice40cm(String(border.price40cm !== undefined ? border.price40cm : border.price));
+                                        playSound("click");
+                                      }}
+                                      className="p-1 px-1.5 text-[9px] font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 rounded cursor-pointer uppercase"
+                                      title="Editar valores da Borda"
+                                    >
+                                      ✏️ Editar
+                                    </button>
+                                  )}
+
+                                  {border.id !== "b0" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (confirm(`Deseja remover a opção de borda: ${border.name}?`)) {
+                                          onDeleteBorder(border.id);
+                                          playSound("error");
+                                        }
+                                      }}
+                                      className="p-1.5 text-slate-400 hover:text-red-500 rounded transition cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -3644,16 +3766,29 @@ export default function AdminPanel({
                         />
                       </div>
 
-                      <div>
-                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Preço Adicional (R$)</label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="Ex: 7.50"
-                          value={newBorderPrice}
-                          onChange={(e) => setNewBorderPrice(e.target.value)}
-                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-3 py-1.5 outline-none focus:ring-1 focus:ring-red-500 font-mono text-xs"
-                        />
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Preço 30cm (R$)</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Ex: 12.00"
+                            value={newBorderPrice30cm}
+                            onChange={(e) => setNewBorderPrice30cm(e.target.value)}
+                            className="w-full bg-white text-slate-800 border border-slate-200 rounded px-3 py-1.5 outline-none focus:ring-1 focus:ring-red-500 font-mono text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Preço 40cm (R$)</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="Ex: 15.00"
+                            value={newBorderPrice40cm}
+                            onChange={(e) => setNewBorderPrice40cm(e.target.value)}
+                            className="w-full bg-white text-slate-800 border border-slate-200 rounded px-3 py-1.5 outline-none focus:ring-1 focus:ring-red-500 font-mono text-xs"
+                          />
+                        </div>
                       </div>
 
                       <button
@@ -5516,7 +5651,11 @@ export default function AdminPanel({
                           const calculatedBasePrice = calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize);
                           
                           const borderItem = borders.find(b => b.name === pizzaBuilderBorder);
-                          const borderPrice = borderItem ? borderItem.price : 0;
+                          const borderPrice = borderItem 
+                            ? (pizzaBuilderSize === "30cm" 
+                                ? (borderItem.price30cm !== undefined ? borderItem.price30cm : borderItem.price) 
+                                : (borderItem.price40cm !== undefined ? borderItem.price40cm : borderItem.price))
+                            : 0;
                           const finalUnitPrice = calculatedBasePrice + borderPrice;
 
                           const newPizzaItem = {
@@ -5707,9 +5846,21 @@ export default function AdminPanel({
                                 return mi;
                               }),
                               selectedBorder: pizzaBuilderBorder || "Sem Borda",
-                              selectedBorderPrice: Number(borders.find(b => b.name === pizzaBuilderBorder)?.price || 0),
+                              selectedBorderPrice: (() => {
+                                const b = borders.find(x => x.name === pizzaBuilderBorder);
+                                if (!b) return 0;
+                                return Number(pizzaBuilderSize === "30cm" 
+                                  ? (b.price30cm !== undefined ? b.price30cm : b.price) 
+                                  : (b.price40cm !== undefined ? b.price40cm : b.price));
+                              })(),
                               quantity: 1,
-                              price: calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize) + Number(borders.find(b => b.name === pizzaBuilderBorder)?.price || 0),
+                              price: calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize) + (() => {
+                                const b = borders.find(x => x.name === pizzaBuilderBorder);
+                                if (!b) return 0;
+                                return Number(pizzaBuilderSize === "30cm" 
+                                  ? (b.price30cm !== undefined ? b.price30cm : b.price) 
+                                  : (b.price40cm !== undefined ? b.price40cm : b.price));
+                              })(),
                               observations: pizzaBuilderObs
                             }] : [])
                           ];
@@ -5763,9 +5914,21 @@ export default function AdminPanel({
                                 return mi;
                               }),
                               selectedBorder: pizzaBuilderBorder || "Sem Borda",
-                              selectedBorderPrice: Number(borders.find(b => b.name === pizzaBuilderBorder)?.price || 0),
+                              selectedBorderPrice: (() => {
+                                const b = borders.find(x => x.name === pizzaBuilderBorder);
+                                if (!b) return 0;
+                                return Number(pizzaBuilderSize === "30cm" 
+                                  ? (b.price30cm !== undefined ? b.price30cm : b.price) 
+                                  : (b.price40cm !== undefined ? b.price40cm : b.price));
+                              })(),
                               quantity: 1,
-                              price: calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize) + Number(borders.find(b => b.name === pizzaBuilderBorder)?.price || 0),
+                              price: calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize) + (() => {
+                                const b = borders.find(x => x.name === pizzaBuilderBorder);
+                                if (!b) return 0;
+                                return Number(pizzaBuilderSize === "30cm" 
+                                  ? (b.price30cm !== undefined ? b.price30cm : b.price) 
+                                  : (b.price40cm !== undefined ? b.price40cm : b.price));
+                              })(),
                               observations: pizzaBuilderObs
                             }] : [])
                           ];
