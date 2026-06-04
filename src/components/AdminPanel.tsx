@@ -659,7 +659,7 @@ export default function AdminPanel({
           </div>
         )}
 
-        {/* Top Type Indicator with SAME high prominence / size (48px) */}
+          {/* Top Type Indicator with SAME high prominence / size (48px) */}
         {(headerTitle || isKitchenCopy) && (
           <div className="text-center">
             <p 
@@ -701,11 +701,6 @@ export default function AdminPanel({
               MESA: {displayTableNumber}
             </p>
           )}
-          {orderType === "retirada" && !isKitchenCopy && (
-            <p className="font-black uppercase border-2 border-black px-2 py-0.5 inline-block mx-auto mt-1 rounded bg-zinc-50" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
-              🛍️ BALCÃO
-            </p>
-          )}
         </div>
 
         {/* Items representation with focused layout */}
@@ -743,11 +738,6 @@ export default function AdminPanel({
                       <p className="font-extrabold uppercase text-zinc-900" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
                         • {it.quantity}x {name}
                       </p>
-                      {!isKitchenCopy && typeof it.price === "number" && it.price > 0 && (
-                        <p className="font-mono text-zinc-700 text-xs mt-0.5 font-bold">
-                          VALOR: R$ {(it.price * (it.quantity || 1)).toFixed(2)}
-                        </p>
-                      )}
                       {it.observations && (
                         <p className="italic font-black text-zinc-805 bg-zinc-100 p-0.5 inline-block rounded border border-zinc-300" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 1}px` }}>
                           OBS: {it.observations.toUpperCase()}
@@ -767,7 +757,7 @@ export default function AdminPanel({
 
               return (
                 <div key={idx} className="space-y-2 py-2 border-b border-dashed border-zinc-350 last:border-0 text-center">
-                  {!isActualEstufa && (
+                   {!isActualEstufa && (
                     <div className="flex flex-col items-center justify-center my-3 mx-auto">
                       {isKitchenCopy && is40 ? (
                         // Solid black circle with white text for 40
@@ -782,7 +772,7 @@ export default function AdminPanel({
                             border: "6px solid black"
                           }}
                         >
-                          40
+                           40
                         </div>
                       ) : (
                         // Regular border circle
@@ -804,12 +794,9 @@ export default function AdminPanel({
                         </div>
                       )}
                       
-                      {(it.quantity > 1 || (!isKitchenCopy && typeof it.price === "number" && it.price > 0)) && (
+                      {it.quantity > 1 && (
                         <div className="mt-1 font-mono font-black text-black flex flex-col items-center justify-center" style={{ fontSize: `${printSettings.itemFontSize || 14}px` }}>
-                          {it.quantity > 1 && <span>QTD: {it.quantity}X</span>}
-                          {!isKitchenCopy && typeof it.price === "number" && it.price > 0 && (
-                            <span className="text-emerald-800 font-extrabold">R$ {(it.price * (it.quantity || 1)).toFixed(2)}</span>
-                          )}
+                          <span>QTD: {it.quantity}X</span>
                         </div>
                       )}
                     </div>
@@ -881,7 +868,6 @@ export default function AdminPanel({
         {/* Total Price details if matching (ONLY if not kitchen copy) */}
         {typeof total === "number" && !isKitchenCopy && (
           <div className="border-t-2 border-b-2 border-black py-2 my-2 leading-tight space-y-0.5 text-center">
-            <p className="font-bold" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 1}px` }}>PAGAMENTO: <span className="underline font-black">{paymentMethod?.replace("_", " ").toUpperCase() || "N/A"}</span></p>
             {changeValue && changeValue > 0 && (
               <p className="font-black" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 2}px` }}>TROCO PARA R$ {changeValue.toFixed(2)} (REPASSAR: R$ {(changeValue - total).toFixed(2)})</p>
             )}
@@ -891,7 +877,7 @@ export default function AdminPanel({
 
         {/* Decorative Ticket Cut line indicator */}
         <div className="border-t-2 border-dashed border-zinc-350 pt-3 text-center text-zinc-500 font-extrabold select-none tracking-widest mt-4" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 3}px` }}>
-          {isKitchenCopy ? "--- VIA IMPRESSÃO COZINHA ---" : "--- VIA CLIENTE / MOTOBOY ---"}
+          {isKitchenCopy ? "--- VIA IMPRESSÃO COZINHA ---" : "VIA COZINHA"}
         </div>
 
         {/* Generous blank space for physical tear-off/cutting on thermal printers */}
