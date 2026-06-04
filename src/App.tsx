@@ -146,25 +146,6 @@ export default function App() {
     };
   });
 
-  const [scratchcardMaxBonusesPerDay, setScratchcardMaxBonusesPerDay] = useState<number>(5);
-  const [scratchcardWinProbability, setScratchcardWinProbability] = useState<number>(0.5);
-  const [scratchcardAllowedBonuses, setScratchcardAllowedBonuses] = useState<string[]>([
-    "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
-  ]);
-  const [scratchcardCustomPrompt, setScratchcardCustomPrompt] = useState<string>("");
-  const [scratchcardPrizes, setScratchcardPrizes] = useState<any[]>([
-    { key: "borda_gratis", title: "Borda Recheada Grátis", desc: "Fornece borda recheada gratuita na comanda.", category: "Produto", isActive: true },
-    { key: "guarana_lata", title: "Guaraná Lata Grátis", desc: "Fornece uma lata de Guaraná Antártica.", category: "Produto", isActive: true },
-    { key: "cerveja_lata", title: "Cerveja Lata Grátis", desc: "Fornece uma lata de cerveja do estoque.", category: "Produto", isActive: true },
-    { key: "cupom_0_50", title: "Desconto de R$ 0,50", desc: "Cria um cupom de desconto real de R$ 0,50.", category: "Cupom", isActive: true },
-    { key: "cupom_1_00", title: "Desconto de R$ 1,00", desc: "Cria um cupom de desconto real de R$ 1,00.", category: "Cupom", isActive: true },
-    { key: "cupom_10_00", title: "Desconto de R$ 10,00", desc: "Cria um cupom de desconto real de R$ 10,00.", category: "Cupom", isActive: true },
-    { key: "cupom_15_00", title: "Desconto de R$ 15,00", desc: "Cria um cupom de desconto real de R$ 15,00.", category: "Cupom", isActive: true },
-    { key: "cupom_20_00", title: "Desconto de R$ 20,00", desc: "Cria um cupom de desconto real de R$ 20,00.", category: "Cupom", isActive: true },
-    { key: "cupom_30_00", title: "Desconto de R$ 30,00", desc: "Cria um cupom de desconto de R$ 30,00.", category: "Cupom", isActive: true }
-  ]);
-  const [promotions, setPromotions] = useState<any[]>([]);
-
   // Check if session is a restricted client (opened via exclusive client link - hides admin panel and motoboy features)
   const [isClientRestricted, setIsClientRestricted] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -470,12 +451,6 @@ export default function App() {
         if (data.fixedMotoboy !== undefined) setFixedMotoboy(data.fixedMotoboy);
         if (data.deliveryTimeEstimate !== undefined) setDeliveryTimeEstimate(data.deliveryTimeEstimate);
         if (data.preparationTimeEstimate !== undefined) setPreparationTimeEstimate(data.preparationTimeEstimate);
-        if (data.scratchcardMaxBonusesPerDay !== undefined) setScratchcardMaxBonusesPerDay(data.scratchcardMaxBonusesPerDay);
-        if (data.scratchcardWinProbability !== undefined) setScratchcardWinProbability(data.scratchcardWinProbability);
-        if (data.scratchcardAllowedBonuses !== undefined) setScratchcardAllowedBonuses(data.scratchcardAllowedBonuses);
-        if (data.scratchcardCustomPrompt !== undefined) setScratchcardCustomPrompt(data.scratchcardCustomPrompt);
-        if (data.scratchcardPrizes !== undefined) setScratchcardPrizes(data.scratchcardPrizes);
-        if (data.promotions !== undefined) setPromotions(data.promotions);
         if (data.printSettings !== undefined) {
           setPrintSettings(data.printSettings);
           localStorage.setItem("pizza_print_settings", JSON.stringify(data.printSettings));
@@ -489,27 +464,6 @@ export default function App() {
           fixedMotoboy: null,
           deliveryTimeEstimate: "35-50 min",
           preparationTimeEstimate: "20 a 30 minutos",
-          scratchcardMaxBonusesPerDay: 5,
-          scratchcardWinProbability: 0.5,
-          scratchcardAllowedBonuses: [
-            "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
-          ],
-          scratchcardPrizes: [
-            { key: "borda_gratis", title: "Borda Recheada Grátis", desc: "Fornece borda recheada gratuita na comanda.", category: "Produto", isActive: true },
-            { key: "guarana_lata", title: "Guaraná Lata Grátis", desc: "Fornece uma lata de Guaraná Antártica.", category: "Produto", isActive: true },
-            { key: "cerveja_lata", title: "Cerveja Lata Grátis", desc: "Fornece uma lata de cerveja do estoque.", category: "Produto", isActive: true },
-            { key: "cupom_0_50", title: "Desconto de R$ 0,50", desc: "Cria um cupom de desconto real de R$ 0,50.", category: "Cupom", isActive: true },
-            { key: "cupom_1_00", title: "Desconto de R$ 1,00", desc: "Cria um cupom de desconto real de R$ 1,00.", category: "Cupom", isActive: true },
-            { key: "cupom_10_00", title: "Desconto de R$ 10,00", desc: "Cria um cupom de desconto real de R$ 10,00.", category: "Cupom", isActive: true },
-            { key: "cupom_15_00", title: "Desconto de R$ 15,00", desc: "Cria um cupom de desconto real de R$ 15,00.", category: "Cupom", isActive: true },
-            { key: "cupom_20_00", title: "Desconto de R$ 20,00", desc: "Cria um cupom de desconto real de R$ 20,00.", category: "Cupom", isActive: true },
-            { key: "cupom_30_00", title: "Desconto de R$ 30,00", desc: "Cria um cupom de desconto de R$ 30,00.", category: "Cupom", isActive: true }
-          ],
-          scratchcardCustomPrompt: "Foque muito no sotaque curitibano (piá, piás, guria, guri, vina, penal, friaca) e faça piadas amigáveis sobre o clima bipolar de Curitiba e capivaras do Parque Barigui, de forma a divertir o cliente.",
-          promotions: [
-            { id: "p1", title: "Terça da Vina Curitibana", description: "Na compra de qualquer pizza média de calabresa, ganhe uma porção extra de muçarela guri!", badge: "PROMO", isActive: true },
-            { id: "p2", title: "Frio de Rachar Canela", description: "Se fizer menos de 10°C, a entrega no endereço em Curitiba é grátis. Aproveita!", badge: "TEMPO", isActive: false }
-          ],
           printSettings: {
             paperWidth: 76,
             titleFontSize: 20,
@@ -664,24 +618,6 @@ export default function App() {
     }
   };
 
-  const handleSetAutoPrint = (val: boolean) => {
-    setAutoPrint(val);
-    if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
-        autoPrint: val
-      }).catch(err => console.error("Error updating autoPrint in Firestore:", err));
-    }
-  };
-
-  const handleSetIsStoreOpen = (val: boolean) => {
-    setIsStoreOpen(val);
-    if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
-        isStoreOpen: val
-      }).catch(err => console.error("Error updating isStoreOpen in Firestore:", err));
-    }
-  };
-
   const handleUpdateEstimates = (delivery: string, preparation: string) => {
     setDeliveryTimeEstimate(delivery);
     setPreparationTimeEstimate(preparation);
@@ -690,42 +626,6 @@ export default function App() {
         deliveryTimeEstimate: delivery,
         preparationTimeEstimate: preparation,
       }).catch(err => console.error("Error updating estimates in Firestore:", err));
-    }
-  };
-
-  const handleUpdateScratchcardSettings = (maxBonuses: number, winProb: number, allowedBonuses: string[], customPrompt?: string, nextPrizes?: any[]) => {
-    setScratchcardMaxBonusesPerDay(maxBonuses);
-    setScratchcardWinProbability(winProb);
-    setScratchcardAllowedBonuses(allowedBonuses);
-    if (customPrompt !== undefined) {
-      setScratchcardCustomPrompt(customPrompt);
-    }
-    if (nextPrizes !== undefined) {
-      setScratchcardPrizes(nextPrizes);
-    }
-    if (isFirebaseReady) {
-      const updateData: any = {
-        scratchcardMaxBonusesPerDay: maxBonuses,
-        scratchcardWinProbability: winProb,
-        scratchcardAllowedBonuses: allowedBonuses,
-      };
-      if (customPrompt !== undefined) {
-        updateData.scratchcardCustomPrompt = customPrompt;
-      }
-      if (nextPrizes !== undefined) {
-        updateData.scratchcardPrizes = nextPrizes;
-      }
-      updateDoc(doc(db, "systemSettings", "global"), updateData)
-        .catch(err => console.error("Error updating scratchcard settings in Firestore:", err));
-    }
-  };
-
-  const handleUpdatePromotions = (nextPromotions: any[]) => {
-    setPromotions(nextPromotions);
-    if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
-        promotions: nextPromotions
-      }).catch(err => console.error("Error updating promotions in Firestore:", err));
     }
   };
 
@@ -908,38 +808,6 @@ export default function App() {
     }
   };
 
-  const handleUpdateOrderPrinted = (orderId: string, printed: boolean) => {
-    if (isFirebaseReady) {
-      const orderRef = doc(db, "orders", orderId);
-      updateDoc(orderRef, {
-        printed,
-        updatedAt: new Date().toISOString()
-      }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
-    } else {
-      setOrders(prev => prev.map(order => {
-        if (order.id === orderId) {
-          return {
-            ...order,
-            printed,
-            updatedAt: new Date().toISOString()
-          };
-        }
-        return order;
-      }));
-    }
-  };
-
-  const handleUpdateOrderScratchcard = (orderId: string, result: any) => {
-    if (isFirebaseReady) {
-      updateDoc(doc(db, "orders", orderId), {
-        scratchcardResult: result,
-        updatedAt: new Date().toISOString()
-      }).catch(err => console.error("Error updating scratchcardResult in Firestore:", err));
-    } else {
-      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, scratchcardResult: result, updatedAt: new Date().toISOString() } : o));
-    }
-  };
-
   const handleAssignMotoboy = (orderId: string, motoboyName: string | undefined) => {
     if (isFirebaseReady) {
       const orderRef = doc(db, "orders", orderId);
@@ -1083,7 +951,7 @@ export default function App() {
       ...orderData,
       id: newId,
       orderNumber: orderNum,
-      status: orderData.status || "preparing",
+      status: orderData.status || "pending",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       printed: false
@@ -1431,11 +1299,10 @@ export default function App() {
                   coupons={coupons}
                   neighborhoods={neighborhoods}
                   autoPrint={autoPrint}
-                  setAutoPrint={handleSetAutoPrint}
+                  setAutoPrint={setAutoPrint}
                   isStoreOpen={isStoreOpen}
-                  setIsStoreOpen={handleSetIsStoreOpen}
+                  setIsStoreOpen={setIsStoreOpen}
                   onUpdateOrderStatus={handleUpdateOrderStatus}
-                  onUpdateOrderPrinted={handleUpdateOrderPrinted}
                   onCancelOrder={handleCancelOrder}
                   onCreateOrder={handleCreateOrder}
                   motoboys={motoboys}
@@ -1466,14 +1333,6 @@ export default function App() {
                   onUpdateEstimates={handleUpdateEstimates}
                   printSettings={printSettings}
                   onUpdatePrintSettings={handleUpdatePrintSettings}
-                  scratchcardMaxBonusesPerDay={scratchcardMaxBonusesPerDay}
-                  scratchcardWinProbability={scratchcardWinProbability}
-                  scratchcardAllowedBonuses={scratchcardAllowedBonuses}
-                  scratchcardCustomPrompt={scratchcardCustomPrompt}
-                  scratchcardPrizes={scratchcardPrizes}
-                  promotions={promotions}
-                  onUpdatePromotions={handleUpdatePromotions}
-                  onUpdateScratchcardSettings={handleUpdateScratchcardSettings}
                 />
               </>
             ) : (
@@ -1519,15 +1378,6 @@ export default function App() {
             isClientRestricted={isClientRestricted}
             deliveryTimeEstimate={deliveryTimeEstimate}
             preparationTimeEstimate={preparationTimeEstimate}
-            scratchcardMaxBonusesPerDay={scratchcardMaxBonusesPerDay}
-            scratchcardWinProbability={scratchcardWinProbability}
-            scratchcardAllowedBonuses={scratchcardAllowedBonuses}
-            scratchcardCustomPrompt={scratchcardCustomPrompt}
-            scratchcardPrizes={scratchcardPrizes}
-            promotions={promotions}
-            onUpdateOrderStatus={handleUpdateOrderStatus}
-            onUpdateOrderScratchcard={handleUpdateOrderScratchcard}
-            onAddCoupon={handleAddCoupon}
           />
         </div>
       )}

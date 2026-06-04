@@ -17,7 +17,6 @@ import {
   Database, 
   Clock, 
   Tag, 
-  Gift, 
   MapPin, 
   Layers, 
   Sliders, 
@@ -50,7 +49,6 @@ interface AdminPanelProps {
   isStoreOpen: boolean;
   setIsStoreOpen: (open: boolean) => void;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
-  onUpdateOrderPrinted?: (orderId: string, printed: boolean) => void;
   onCancelOrder: (orderId: string) => void;
   // Motoboys custom lists and links callbacks
   motoboys: string[];
@@ -87,14 +85,6 @@ interface AdminPanelProps {
   onUpdateEstimates?: (delivery: string, preparation: string) => void;
   printSettings?: any;
   onUpdatePrintSettings?: (settings: any) => void;
-  scratchcardMaxBonusesPerDay?: number;
-  scratchcardWinProbability?: number;
-  scratchcardAllowedBonuses?: string[];
-  scratchcardCustomPrompt?: string;
-  scratchcardPrizes?: any[];
-  promotions?: any[];
-  onUpdatePromotions?: (nextPromotions: any[]) => void;
-  onUpdateScratchcardSettings?: (maxBonuses: number, winProb: number, allowedBonuses: string[], customPrompt?: string, nextPrizes?: any[]) => void;
 }
 
 export default function AdminPanel({
@@ -109,7 +99,6 @@ export default function AdminPanel({
   isStoreOpen,
   setIsStoreOpen,
   onUpdateOrderStatus,
-  onUpdateOrderPrinted,
   onCancelOrder,
   motoboys,
   onAddMotoboy,
@@ -157,20 +146,10 @@ export default function AdminPanel({
     footerMessage: "Recibo de concordância do entregador. Obrigado!"
   },
   onUpdatePrintSettings = () => {},
-  scratchcardMaxBonusesPerDay = 5,
-  scratchcardWinProbability = 0.5,
-  scratchcardAllowedBonuses = [
-    "borda_gratis", "guarana_lata", "cerveja_lata", "cupom_10_00", "cupom_15_00", "cupom_20_00", "cupom_30_00", "cupom_1_00", "cupom_0_50"
-  ],
-  scratchcardCustomPrompt = "",
-  scratchcardPrizes = [],
-  promotions = [],
-  onUpdatePromotions = () => {},
-  onUpdateScratchcardSettings = () => {},
 }: AdminPanelProps) {
   
   // Active Management Tab: "pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao"
-  const [activeTab, setActiveTab] = useState<"pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao" | "raspadinha_config">(() => {
+  const [activeTab, setActiveTab] = useState<"pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao">(() => {
     return pdvOnly ? "vendas_presenciais" : "pedidos";
   });
   
@@ -187,53 +166,6 @@ export default function AdminPanel({
   const [receiptPrintType, setReceiptPrintType] = useState<"standard" | "both">("standard");
   const [directPrintMarkup, setDirectPrintMarkup] = useState<any | null>(null);
   const [settlingMotoboy, setSettlingMotoboy] = useState<string | null>(null);
-
-  // Scratchcard Admin Local Panel States
-  const [localMaxBonuses, setLocalMaxBonuses] = useState(scratchcardMaxBonusesPerDay);
-  const [localWinProb, setLocalWinProb] = useState(scratchcardWinProbability);
-  const [localAllowedPrizes, setLocalAllowedPrizes] = useState<string[]>(scratchcardAllowedBonuses);
-  const [localCustomPrompt, setLocalCustomPrompt] = useState(scratchcardCustomPrompt);
-
-  useEffect(() => {
-    setLocalMaxBonuses(scratchcardMaxBonusesPerDay);
-  }, [scratchcardMaxBonusesPerDay]);
-
-  useEffect(() => {
-    setLocalWinProb(scratchcardWinProbability);
-  }, [scratchcardWinProbability]);
-
-  useEffect(() => {
-    setLocalAllowedPrizes(scratchcardAllowedBonuses);
-  }, [scratchcardAllowedBonuses]);
-
-  useEffect(() => {
-    setLocalCustomPrompt(scratchcardCustomPrompt);
-  }, [scratchcardCustomPrompt]);
-
-  // Local Promotion Creation States
-  const [promoTitle, setPromoTitle] = useState("");
-  const [promoDesc, setPromoDesc] = useState("");
-  const [promoBadge, setPromoBadge] = useState("PROMO");
-
-  // Local Custom Scratchcard Prize Creation & Pooling States
-  const [localPrizes, setLocalPrizes] = useState<any[]>(scratchcardPrizes);
-  const [newPrizeTitle, setNewPrizeTitle] = useState("");
-  const [newPrizeDesc, setNewPrizeDesc] = useState("");
-  const [newPrizeType, setNewPrizeType] = useState<"Cupom" | "Produto" | "Outro">("Cupom");
-  const [newPrizeValue, setNewPrizeValue] = useState("");
-
-  useEffect(() => {
-    setLocalPrizes(scratchcardPrizes);
-  }, [scratchcardPrizes]);
-
-  const scratchcardBonusesDrawnToday = useMemo(() => {
-    const today = new Date().toISOString().split("T")[0];
-    return orders.filter(o => {
-      if (!o.createdAt || !o.scratchcardResult) return false;
-      const orderDate = o.createdAt.split("T")[0];
-      return orderDate === today && o.scratchcardResult.won === true;
-    }).length;
-  }, [orders]);
 
   const triggerDirectPrint = (orderInfo: any) => {
     playSound("print-beep");
@@ -503,31 +435,25 @@ export default function AdminPanel({
     setPrevMsgCount(currentMsgCount);
   }, [orders, prevMsgCount]);
 
-  // Watch for new incoming preparing (auto-accepted) orders and automatically print them if autoPrint is active
+  // Watch for new incoming pending orders and automatically print them if autoPrint is active
   useEffect(() => {
     if (autoPrint) {
-      const targetOrders = orders.filter(o => o.status === "preparing" && o.printed !== true);
-      if (targetOrders.length > 0) {
-        // Find the newest preparing order in the array
-        const sortedTarget = [...targetOrders].sort(
+      const pendingOrders = orders.filter(o => o.status === "pending");
+      if (pendingOrders.length > 0) {
+        // Find the newest pending order in the array
+        const sortedPending = [...pendingOrders].sort(
           (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         );
-        const newestTarget = sortedTarget[0];
+        const newestPending = sortedPending[0];
         
         // Check if the order was created within the last 120 seconds (2 minutes) to prevent historical prints on reload
         const nowTime = Date.now();
-        const createdAtTime = new Date(newestTarget.createdAt).getTime();
+        const createdAtTime = new Date(newestPending.createdAt).getTime();
         
-        if (newestTarget && newestTarget.id !== lastAutoPrintedOrderId && (nowTime - createdAtTime < 120000)) {
-          setLastAutoPrintedOrderId(newestTarget.id);
+        if (newestPending && newestPending.id !== lastAutoPrintedOrderId && (nowTime - createdAtTime < 120000)) {
+          setLastAutoPrintedOrderId(newestPending.id);
           // Set selection so that its receipt markup is populated in '#receipt-print-root'
-          setSelectedReceiptOrder(newestTarget);
-          
-          // Mark order as printed inside database/state so it won't print automatically again
-          if (onUpdateOrderPrinted) {
-            onUpdateOrderPrinted(newestTarget.id, true);
-          }
-          
+          setSelectedReceiptOrder(newestPending);
           playSound("print-beep");
           // Trigger the system print dialogue
           setTimeout(() => {
@@ -536,7 +462,7 @@ export default function AdminPanel({
         }
       }
     }
-  }, [orders, autoPrint, lastAutoPrintedOrderId, onUpdateOrderPrinted]);
+  }, [orders, autoPrint, lastAutoPrintedOrderId]);
 
   // Border Form
   const [newBorderName, setNewBorderName] = useState("");
@@ -694,22 +620,20 @@ export default function AdminPanel({
 
     return (
       <div className="relative text-black bg-white p-6 font-mono text-center select-text w-full">
-        {/* Universal Outstanding Qty Badge for anything NOT pizza */}
-        {nonPizzaQty > 0 && (
+        {/* Universal Large Circular Qty Badge for anything NOT pizza */}
+        {nonPizzaQty > 0 && !isKitchenCopy && (
           <div 
-            className="absolute top-1 right-2 border-2 border-black text-black bg-white flex flex-col items-center justify-center p-1.5 z-10 select-none shadow-sm"
+            className="absolute top-2 right-4 w-14 h-14 rounded-full border-4 border-black text-black bg-white flex flex-col items-center justify-center font-sans z-10 select-none shadow-md"
             style={{
-              minWidth: "85px",
-              borderWidth: "3px"
+              fontWeight: 950,
+              fontSize: "20px",
+              lineHeight: "1.0",
+              borderWidth: "4px"
             }}
             title="Quantidade de não-pizzas"
           >
-            <span className="text-[7px] font-black tracking-tighter text-red-600 uppercase leading-none mb-1 font-sans text-center">
-              ITENS DE NÃO-PIZZA
-            </span>
-            <span className="text-xl font-black leading-none font-sans bg-black text-white px-2.5 py-1 rounded">
-              {nonPizzaQty}
-            </span>
+            <span className="text-[8px] font-black tracking-wider text-zinc-500 uppercase leading-none mb-0.5">ITENS</span>
+            <span className="leading-none">{nonPizzaQty}</span>
           </div>
         )}
 
@@ -1276,15 +1200,6 @@ export default function AdminPanel({
               </button>
 
               <button
-                onClick={() => { playSound("click"); setActiveTab("raspadinha_config"); }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-                  activeTab === "raspadinha_config" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
-                }`}
-              >
-                <Gift className="w-4 h-4 text-yellow-400 animate-pulse" /> Raspadinha com IA 🎰
-              </button>
-
-              <button
                 onClick={() => { playSound("click"); setActiveTab("banco"); }}
                 className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
                   activeTab === "banco" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
@@ -1695,7 +1610,8 @@ export default function AdminPanel({
                             onClick={() => {
                               onUpdateOrderStatus(order.id, "preparing");
                               playSound("status-change");
-                              // Originally: handlePhysicalPrint(order); -- Removed as per request (manually accepted order won't print again)
+                              // Automatically show in printer simulation and trigger physical print instantly!
+                              handlePhysicalPrint(order);
                             }}
                             className="bg-green-600 hover:bg-green-700 text-white rounded py-1.5 uppercase transition shrink-0 cursor-pointer text-center"
                           >
@@ -4246,621 +4162,6 @@ export default function AdminPanel({
                       )}
                     </tbody>
                   </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "raspadinha_config" && (
-            <div className="space-y-6 animate-fade-in text-left">
-              <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col md:flex-row justify-between items-center gap-4 shadow-xl">
-                <div>
-                  <h2 className="text-xl font-black text-white uppercase tracking-tight flex items-center gap-2 font-mono">
-                    <Gift className="text-yellow-400 animate-pulse w-6 h-6" /> Raspadinha da Sorte com IA 🎰
-                  </h2>
-                  <p className="text-xs text-slate-400">Configure as premiações sorteadas e as mensagens bem-humoradas geradas e controladas pela Inteligência Artificial.</p>
-                </div>
-                <div className="bg-slate-950 px-4 py-2.5 rounded-xl border border-slate-850 flex items-center gap-3">
-                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
-                  <span className="text-xs font-mono text-slate-300">
-                    Sorteios Hoje: <strong className="text-emerald-400">{scratchcardBonusesDrawnToday}</strong> / {localMaxBonuses} limitados
-                  </span>
-                </div>
-              </div>
-
-              {/* SECTION A: SYSTEM PARAMETERS & PRIZES */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* 1. Limits & Probability Block */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-5 shadow-sm lg:col-span-1">
-                  <h3 className="text-sm font-bold text-slate-200 border-b border-slate-850 pb-2.5 uppercase tracking-wide flex items-center gap-1.5 font-mono">
-                    ⚙️ Parâmetros Básicos
-                  </h3>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs text-slate-300 font-extrabold flex justify-between">
-                      <span>Limite Diário de Bônus</span>
-                      <span className="text-yellow-400">{localMaxBonuses} p/ Dia</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={localMaxBonuses}
-                      onChange={(e) => setLocalMaxBonuses(Math.max(0, parseInt(e.target.value) || 0))}
-                      className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-red-500 font-mono"
-                    />
-                    <p className="text-[10px] text-slate-500 leading-tight">
-                      Número máximo de prêmios que a IA pode sortear por dia. Ao atingir o limite, os sorteios dão "Quase lá" automaticamente.
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-xs text-slate-300 font-extrabold flex justify-between">
-                      <span>Chance de Ganhar</span>
-                      <strong className="text-green-400">{Math.round(localWinProb * 100)}%</strong>
-                    </label>
-                    <input
-                      type="range"
-                      min="0"
-                      max="100"
-                      value={Math.round(localWinProb * 100)}
-                      onChange={(e) => setLocalWinProb(parseFloat(e.target.value) / 100)}
-                      className="w-full accent-red-650 cursor-ew-resize bg-slate-950 h-1.5 rounded-lg"
-                    />
-                    <div className="flex justify-between text-[9px] text-slate-500 font-mono">
-                      <span>Sempre Perde (0%)</span>
-                      <span>Equilibrado (50%)</span>
-                      <span>Sempre Ganha (100%)</span>
-                    </div>
-                    <p className="text-[10px] text-slate-500 leading-tight">
-                      Define a probabilidade matemática do algoritmo (fiscalizado pela IA) premiar um cliente elegível.
-                    </p>
-                  </div>
-
-                  <div className="bg-slate-950 p-3 rounded-lg border border-slate-850 space-y-1 text-slate-300 text-[10.5px]">
-                    <span className="text-[11px] font-extrabold text-red-400 block uppercase">★ Regras do Sistema</span>
-                    <ul className="list-disc pl-3.5 space-y-1">
-                      <li>Clientes que usam cupom de desconto <strong>NÃO</strong> ganham raspadinha.</li>
-                      <li>Apenas um sorteio permitido por pedido elegível.</li>
-                      <li>A raspadinha só será exibida e liberada para o cliente <strong>APÓS ele confirmar a entrega do pedido</strong>.</li>
-                    </ul>
-                  </div>
-                </div>
-
-                {/* 2. Allowed Prizes Selection Block */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-sm lg:col-span-2 flex flex-col">
-                  <h3 className="text-sm font-bold text-slate-200 border-b border-slate-850 pb-2.5 uppercase tracking-wide flex items-center gap-1.5 font-mono">
-                    🎟️ Pool de Prêmios Ativos (Selecionados para a IA escolher)
-                  </h3>
-
-                  <p className="text-xs text-slate-400">
-                    Marque os prêmios que você deseja disponibilizar na roleta da IA. Prêmios desmarcados nunca serão sorteados. Crie novos prêmios customizados (descontos, produtos, piadas) abaixo!
-                  </p>
-
-                  {/* List of custom award items */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-grow overflow-y-auto max-h-[280px] pr-1">
-                    {(() => {
-                      const prizesListToRender = (localPrizes && localPrizes.length > 0)
-                        ? localPrizes
-                        : [
-                            { key: "borda_gratis", title: "Borda Recheada Grátis", desc: "Fornece borda recheada gratuita na comanda.", category: "Produto", isActive: true },
-                            { key: "guarana_lata", title: "Guaraná Lata Grátis", desc: "Fornece uma lata de Guaraná Antártica.", category: "Produto", isActive: true },
-                            { key: "cerveja_lata", title: "Cerveja Lata Grátis", desc: "Fornece uma lata de cerveja do estoque.", category: "Produto", isActive: true },
-                            { key: "cupom_0_50", title: "Desconto de R$ 0,50", desc: "Cria um cupom de desconto real de R$ 0,50.", category: "Cupom", isActive: true },
-                            { key: "cupom_1_00", title: "Desconto de R$ 1,00", desc: "Cria um cupom de desconto real de R$ 1,00.", category: "Cupom", isActive: true },
-                            { key: "cupom_10_00", title: "Desconto de R$ 10,00", desc: "Cria um cupom de desconto real de R$ 10,00.", category: "Cupom", isActive: true },
-                            { key: "cupom_15_00", title: "Desconto de R$ 15,00", desc: "Cria um cupom de desconto real de R$ 15,00.", category: "Cupom", isActive: true },
-                            { key: "cupom_20_00", title: "Desconto de R$ 20,00", desc: "Cria um cupom de desconto real de R$ 20,00.", category: "Cupom", isActive: true },
-                            { key: "cupom_30_00", title: "Desconto de R$ 30,00", desc: "Cria um cupom de desconto de R$ 30,00.", category: "Cupom", isActive: true }
-                          ];
-
-                      return prizesListToRender.map((award) => {
-                        const isChecked = localAllowedPrizes.includes(award.key) || award.isActive;
-                        return (
-                          <div
-                            key={award.key}
-                            onClick={() => {
-                              playSound("click");
-                              const next = prizesListToRender.map((p) => {
-                                if (p.key === award.key) {
-                                  return { ...p, isActive: !isChecked };
-                                }
-                                return p;
-                              });
-                              setLocalPrizes(next);
-                              
-                              const allowedKeys = next.filter(p => p.isActive).map(p => p.key);
-                              setLocalAllowedPrizes(allowedKeys);
-                            }}
-                            className={`p-3.5 rounded-xl border relative transition-all cursor-pointer flex items-start gap-3 select-none ${
-                              isChecked
-                                ? "bg-red-950/20 border-red-500 text-slate-100"
-                                : "bg-slate-950/40 border-slate-800 text-slate-400 hover:border-slate-700"
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={() => {}} // handled by div click
-                              className="mt-1 accent-red-650 rounded cursor-pointer"
-                            />
-                            <div className="pr-4">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="text-xs font-black text-slate-200">{award.title}</span>
-                                <span className={`text-[8px] px-1.5 py-0.3 rounded-full font-bold uppercase ${
-                                  award.category === "Product" || award.category === "Produto"
-                                    ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                                    : award.category === "Cupom"
-                                      ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
-                                      : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                                }`}>
-                                  {award.category}
-                                </span>
-                              </div>
-                              <p className="text-[10px] text-slate-400 mt-0.5 leading-snug">{award.desc}</p>
-                            </div>
-
-                            {/* Delete custom button */}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                playSound("error");
-                                if (confirm(`Remover permanentemente o prêmio "${award.title}" do pool da Raspadinha?`)) {
-                                  const next = prizesListToRender.filter(p => p.key !== award.key);
-                                  setLocalPrizes(next);
-                                  const allowedKeys = next.filter(p => p.isActive).map(p => p.key);
-                                  setLocalAllowedPrizes(allowedKeys);
-                                }
-                              }}
-                              className="text-slate-500 hover:text-red-500 transition p-1 cursor-pointer absolute right-2.5 top-2.5 text-xs select-none"
-                              title="Remover Prêmio"
-                            >
-                              🗑️
-                            </button>
-                          </div>
-                        );
-                      });
-                    })()}
-                  </div>
-
-                  {/* Create New Custom Prize Block */}
-                  <div className="bg-slate-950 p-4 rounded-xl border border-slate-850 space-y-3 mt-4 text-left">
-                    <span className="text-xs font-black text-yellow-400 block uppercase tracking-wider">🆕 Criar Prêmio Customizado para a Raspadinha</span>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div className="space-y-1">
-                        <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Título / Nome (O que ganha)</label>
-                        <input
-                          type="text"
-                          value={newPrizeTitle}
-                          onChange={(e) => setNewPrizeTitle(e.target.value)}
-                          placeholder="Ex: Coca-Cola 2L Grátis ou Borda de Catupiry"
-                          className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2.5 py-1.5 text-xs focus:ring-1 focus:ring-red-500 outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Tipo de Premiação</label>
-                        <select
-                          value={newPrizeType}
-                          onChange={(e) => {
-                            setNewPrizeType(e.target.value as any);
-                            if (e.target.value === "Cupom") {
-                              setNewPrizeDesc("Cria um cupom de desconto real.");
-                            } else if (e.target.value === "Produto") {
-                              setNewPrizeDesc("Fornece o produto grátis na comanda.");
-                            } else {
-                              setNewPrizeDesc("Prêmio engraçado / Brinde surpresa.");
-                            }
-                          }}
-                          className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2 text-xs h-8 focus:ring-1 focus:ring-red-500 outline-none cursor-pointer"
-                        >
-                          <option value="Cupom">Cupom de Desconto 🎫</option>
-                          <option value="Produto">Borda de Pizza, Bebida ou Outro Grátis 🥤</option>
-                          <option value="Outro">Piada / Prêmio de Humor Customizado 🎉</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      {newPrizeType === "Cupom" && (
-                        <div className="space-y-1 md:col-span-1">
-                          <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Desconto (R$ ou %)</label>
-                          <input
-                            type="text"
-                            value={newPrizeValue}
-                            onChange={(e) => setNewPrizeValue(e.target.value)}
-                            placeholder="Ex: 12.50 ou 15%"
-                            className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2.5 py-1.5 text-xs focus:ring-1 focus:ring-red-500 outline-none"
-                          />
-                        </div>
-                      )}
-
-                      <div className={`space-y-1 ${newPrizeType === "Cupom" ? "md:col-span-2" : "md:col-span-3"}`}>
-                        <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Descrição da Premiação</label>
-                        <input
-                          type="text"
-                          value={newPrizeDesc}
-                          onChange={(e) => setNewPrizeDesc(e.target.value)}
-                          placeholder="Ex: Fornece uma deliciosa borda recheada de chocolate grátis!"
-                          className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2.5 py-1.5 text-xs focus:ring-1 focus:ring-red-500 outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!newPrizeTitle.trim()) {
-                          alert("Preencha o título do prêmio!");
-                          return;
-                        }
-                        
-                        let computedKey = "";
-                        if (newPrizeType === "Cupom") {
-                          const valStr = newPrizeValue.trim();
-                          if (!valStr) {
-                            alert("Preencha o valor do cupom de desconto (ex: 10.00 ou 15%)!");
-                            return;
-                          }
-                          if (valStr.endsWith("%")) {
-                            const valDigits = parseFloat(valStr.replace("%", "").replace(",", "."));
-                            if (isNaN(valDigits)) {
-                              alert("Valor do percentual inválido!");
-                              return;
-                            }
-                            computedKey = `cupom_pct_${valDigits}`;
-                          } else {
-                            const valDigits = parseFloat(valStr.replace(",", "."));
-                            if (isNaN(valDigits)) {
-                              alert("Valor do desconto inválido!");
-                              return;
-                            }
-                            const keyString = valDigits.toFixed(2).replace(".", "_");
-                            computedKey = `cupom_${keyString}`;
-                          }
-                        } else {
-                          const cleanSlug = newPrizeTitle
-                            .toLowerCase()
-                            .normalize("NFD")
-                            .replace(/[\u0300-\u036f]/g, "")
-                            .replace(/[^a-z0-9]/g, "_")
-                            .replace(/_+/g, "_")
-                            .substring(0, 15);
-                          computedKey = `brinde_${cleanSlug}_${Math.random().toString(36).substring(2, 5)}`;
-                        }
-
-                        const currentList = (localPrizes && localPrizes.length > 0)
-                          ? localPrizes
-                          : [
-                              { key: "borda_gratis", title: "Borda Recheada Grátis", desc: "Fornece borda recheada gratuita na comanda.", category: "Produto", isActive: true },
-                              { key: "guarana_lata", title: "Guaraná Lata Grátis", desc: "Fornece uma lata de Guaraná Antártica.", category: "Produto", isActive: true },
-                              { key: "cerveja_lata", title: "Cerveja Lata Grátis", desc: "Fornece uma lata de cerveja do estoque.", category: "Produto", isActive: true },
-                              { key: "cupom_0_50", title: "Desconto de R$ 0,50", desc: "Cria um cupom de desconto real de R$ 0,50.", category: "Cupom", isActive: true },
-                              { key: "cupom_1_00", title: "Desconto de R$ 1,00", desc: "Cria um cupom de desconto real de R$ 1,00.", category: "Cupom", isActive: true },
-                              { key: "cupom_10_00", title: "Desconto de R$ 10,00", desc: "Cria um cupom de desconto real de R$ 10,00.", category: "Cupom", isActive: true },
-                              { key: "cupom_15_00", title: "Desconto de R$ 15,00", desc: "Cria um cupom de desconto real de R$ 15,00.", category: "Cupom", isActive: true },
-                              { key: "cupom_20_00", title: "Desconto de R$ 20,00", desc: "Cria um cupom de desconto real de R$ 20,00.", category: "Cupom", isActive: true },
-                              { key: "cupom_30_00", title: "Desconto de R$ 30,00", desc: "Cria um cupom de desconto de R$ 30,00.", category: "Cupom", isActive: true }
-                            ];
-
-                        const newPrizeObj = {
-                          key: computedKey,
-                          title: newPrizeTitle.trim(),
-                          desc: newPrizeDesc.trim() || newPrizeTitle.trim(),
-                          category: newPrizeType,
-                          isActive: true
-                        };
-
-                        const nextPrizes = [...currentList, newPrizeObj];
-                        setLocalPrizes(nextPrizes);
-
-                        const allowedKeys = nextPrizes.filter(p => p.isActive).map(p => p.key);
-                        setLocalAllowedPrizes(allowedKeys);
-
-                        setNewPrizeTitle("");
-                        setNewPrizeDesc("");
-                        setNewPrizeValue("");
-                        playSound("click");
-                        alert(`Prêmio "${newPrizeObj.title}" adicionado com sucesso! Clique em "Salvar Parâmetros & Persona" de sua raspadinha no rodapé para consolidar.`);
-                      }}
-                      className="w-full bg-red-650 hover:bg-red-500 text-white font-extrabold text-xs py-2 rounded-lg cursor-pointer transition uppercase tracking-wider"
-                    >
-                      Criar & Incluir Prêmio no Pool 🎁
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* SECTION B: HUMOROUS PERSONA PROMPT ENGINE */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                <div className="flex items-center gap-2 border-b border-slate-850 pb-2.5">
-                  <span className="text-lg">🎭</span>
-                  <h3 className="text-sm font-bold text-slate-200 uppercase tracking-wide font-mono">
-                    Textos Bem-Humorados & Personalidade da IA
-                  </h3>
-                </div>
-
-                <p className="text-xs text-slate-400">
-                  Escreva abaixo as diretrizes para a IA calibrar o humor das mensagens enviadas após a raspadinha. Escolha um dos nossos presets divertidos para colar de forma instantânea!
-                </p>
-
-                {/* Prompts Preset buttons */}
-                <div className="flex flex-wrap gap-2 pt-1.5">
-                  {[
-                    {
-                      label: "Mano Curitibano 🌲",
-                      prompt: "Humor local de Curitiba, recheado de gírias típicas paranaenses como 'piá', 'tesão', 'vina', 'penal', 'gasosa', brincando com o clima frio e chuvoso curitibano e o jeito fechado mas divertido de quem ama pizza na cidade do pinhão."
-                    },
-                    {
-                      label: "Chef Sarcástico 👨‍🍳",
-                      prompt: "Adote a persona de um Chef de Pizzaria italiano extremamente debochado e sarcástico. He julga amigavelmente a fome dos clientes, faz piadas irônicas sobre dietas e comemora a sorte deles com muito drama e teatralidade italiana!"
-                    },
-                    {
-                      label: "Amigo Fanfarrão 🍕",
-                      prompt: "Persona super descontraída de um amigão parça que foca em piadas engraçadas de final de semana, pós-cerveja, preguiça profunda de domingo, desculpas para quebrar a dieta e o desespero por uma fatia de pizza grátis."
-                    },
-                    {
-                      label: "Mestre Cupom Romântico 💖",
-                      prompt: "Fale como um pizzaiolo galanteador e poético que faz declarações exageradas de amor e poesia brega para o cliente ao revelar o prêmio da raspadinha de forma hilária."
-                    }
-                  ].map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => {
-                        playSound("click");
-                        setLocalCustomPrompt(preset.prompt);
-                      }}
-                      className="bg-slate-950 hover:bg-slate-850 border border-slate-800 text-[10.5px] px-3 py-1.5 rounded-lg text-slate-300 font-bold transition hover:text-white cursor-pointer"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="space-y-1 pt-1.5">
-                  <textarea
-                    rows={4}
-                    value={localCustomPrompt}
-                    onChange={(e) => setLocalCustomPrompt(e.target.value)}
-                    placeholder="Instrua a Inteligência Artificial a agir. Ex: Use piadas sobre noites frias de Curitiba e chame o cliente de piá..."
-                    className="w-full bg-slate-950 border border-slate-855 text-slate-200 rounded-lg p-3 text-xs focus:ring-1 focus:ring-red-500 outline-none leading-relaxed"
-                  />
-                  <p className="text-[10px] text-slate-500 font-mono">
-                    A IA utilizará essas regras para confeccionar os resultados do sorteio de forma personalizada.
-                  </p>
-                </div>
-              </div>
-
-              {/* SAVE SCRATCHCARD SETTINGS ACTION LINE */}
-              <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex justify-between items-center">
-                <span className="text-[11px] text-slate-400 font-sans">
-                  Lembre-se de salvar para aplicar as novas regras e a nova persona da IA!
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound("status-change");
-                    const prizesToSave = (localPrizes && localPrizes.length > 0)
-                      ? localPrizes
-                      : [
-                          { key: "borda_gratis", title: "Borda Recheada Grátis", desc: "Fornece borda recheada gratuita na comanda.", category: "Produto", isActive: true },
-                          { key: "guarana_lata", title: "Guaraná Lata Grátis", desc: "Fornece uma lata de Guaraná Antártica.", category: "Produto", isActive: true },
-                          { key: "cerveja_lata", title: "Cerveja Lata Grátis", desc: "Fornece uma lata de cerveja do estoque.", category: "Produto", isActive: true },
-                          { key: "cupom_0_50", title: "Desconto de R$ 0,50", desc: "Cria um cupom de desconto real de R$ 0,50.", category: "Cupom", isActive: true },
-                          { key: "cupom_1_00", title: "Desconto de R$ 1,00", desc: "Cria um cupom de desconto real de R$ 1,00.", category: "Cupom", isActive: true },
-                          { key: "cupom_10_00", title: "Desconto de R$ 10,00", desc: "Cria um cupom de desconto real de R$ 10,00.", category: "Cupom", isActive: true },
-                          { key: "cupom_15_00", title: "Desconto de R$ 15,00", desc: "Cria um cupom de desconto real de R$ 15,00.", category: "Cupom", isActive: true },
-                          { key: "cupom_20_00", title: "Desconto de R$ 20,00", desc: "Cria um cupom de desconto real de R$ 20,00.", category: "Cupom", isActive: true },
-                          { key: "cupom_30_00", title: "Desconto de R$ 30,00", desc: "Cria um cupom de desconto de R$ 30,00.", category: "Cupom", isActive: true }
-                        ];
-                    // Save both keys list and the prize object pool
-                    onUpdateScratchcardSettings(localMaxBonuses, localWinProb, localAllowedPrizes, localCustomPrompt, prizesToSave);
-                    alert("Configurações, Prêmios Customizados e Persona da Raspadinha salvos com sucesso!");
-                  }}
-                  disabled={localAllowedPrizes.length === 0}
-                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-6 py-2.5 rounded-xl text-xs uppercase flex items-center shadow-lg transition-all duration-300 disabled:bg-slate-705 disabled:text-slate-500 cursor-pointer"
-                >
-                  Salvar Parâmetros & Persona da IA ⚡
-                </button>
-              </div>
-
-              {/* SECTION C: COMPREHENSIVE STORE CAMPAIGNS & PROMOTIONS MANAGER */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-6">
-                <div className="flex justify-between items-center border-b border-slate-850 pb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg">📢</span>
-                    <div>
-                      <h3 className="text-sm font-bold text-white uppercase tracking-wide font-mono">
-                        Campanhas & Promoções Exibidas no App
-                      </h3>
-                      <p className="text-[10.5px] text-slate-400">Crie banners e informativos de promoções ativos que aparecem no cardápio dos clientes.</p>
-                    </div>
-                  </div>
-                  <span className="text-xs bg-slate-950 px-2.5 py-1 border border-slate-850 rounded-lg text-slate-300 font-mono">
-                    Total Ativas: {promotions.filter((p: any) => p.isActive).length}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-                  {/* Create promotion form */}
-                  <div className="bg-slate-950 p-4 rounded-xl border border-slate-850 space-y-3.5 lg:col-span-1 text-left">
-                    <span className="text-xs font-black text-yellow-400 block uppercase tracking-wider">🆕 Criar Nova Campanha</span>
-                    
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Título Principal</label>
-                      <input
-                        type="text"
-                        value={promoTitle}
-                        onChange={(e) => setPromoTitle(e.target.value)}
-                        placeholder="Ex: QUARTA DA BORDA GRÁTIS!"
-                        className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2.5 py-2 text-xs focus:ring-1 focus:ring-red-500 outline-none"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Informativo / Descrição</label>
-                      <textarea
-                        rows={3}
-                        value={promoDesc}
-                        onChange={(e) => setPromoDesc(e.target.value)}
-                        placeholder="Ex: Peça qualquer pizza grande nesta quarta e ganhe a borda de catupiry original na faixa!"
-                        className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2.5 py-2 text-xs focus:ring-1 focus:ring-red-500 outline-none leading-relaxed"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-slate-300 uppercase tracking-wide font-bold">Etiqueta de Destaque</label>
-                      <select
-                        value={promoBadge}
-                        onChange={(e) => setPromoBadge(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-800 text-slate-100 rounded-lg px-2 text-xs h-9 focus:ring-1 focus:ring-red-500 outline-none cursor-pointer"
-                      >
-                        <option value="PROMO">PROMOÇÃO 🔥</option>
-                        <option value="COMBO">COMBO IMPERDÍVEL 🍕</option>
-                        <option value="GRÁTIS">GRÁTIS 🌟</option>
-                        <option value="EXCLUSIVO">EXCLUSIVO ONLINE 📱</option>
-                        <option value="SÓ HOJE">SÓ HOJE ⏰</option>
-                      </select>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!promoTitle.trim() || !promoDesc.trim()) {
-                          alert("Preencha o título e a descrição da promoção!");
-                          return;
-                        }
-                        playSound("click");
-                        const newPromo = {
-                          id: "promo-" + Math.random().toString(36).substring(2, 9),
-                          title: promoTitle.trim(),
-                          description: promoDesc.trim(),
-                          badge: promoBadge,
-                          isActive: true
-                        };
-                        const updated = [...promotions, newPromo];
-                        onUpdatePromotions(updated);
-                        setPromoTitle("");
-                        setPromoDesc("");
-                        setPromoBadge("PROMO");
-                        alert("Campanha promocional criada e publicada!");
-                      }}
-                      className="w-full bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs py-2 rounded-lg cursor-pointer transition uppercase tracking-wider"
-                    >
-                      Criar & Publicar Campanha 🚀
-                    </button>
-                  </div>
-
-                  {/* Promotion campaigns listing */}
-                  <div className="lg:col-span-2 space-y-2">
-                    <span className="text-xs font-black text-slate-300 block uppercase tracking-wider mb-2 text-left">Lista de Campanhas Publicadas</span>
-                    
-                    {promotions && promotions.length > 0 ? (
-                      <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
-                        {promotions.map((promo: any) => (
-                          <div
-                            key={promo.id}
-                            className={`p-3.5 rounded-xl border flex flex-col justify-between md:flex-row md:items-center gap-3 text-left ${
-                              promo.isActive 
-                                ? "bg-slate-900 border-slate-800" 
-                                : "bg-slate-950/50 border-slate-900 opacity-60"
-                            }`}
-                          >
-                            <div className="space-y-1 flex-grow">
-                              <div className="flex items-center gap-2">
-                                <span className="bg-red-950 text-red-400 border border-red-900 font-extrabold text-[8px] uppercase px-1.5 py-0.5 rounded">
-                                  {promo.badge || "PROMOÇÃO"}
-                                </span>
-                                <h4 className="text-xs font-black text-slate-100">{promo.title}</h4>
-                              </div>
-                              <p className="text-[10px] text-slate-400 font-medium leading-normal">{promo.description}</p>
-                            </div>
-
-                            <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
-                              {/* Toggle active status */}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  playSound("click");
-                                  const updated = promotions.map((p: any) => 
-                                    p.id === promo.id ? { ...p, isActive: !p.isActive } : p
-                                  );
-                                  onUpdatePromotions(updated);
-                                }}
-                                className={`text-[10px] font-extrabold px-3 py-1.5 rounded-lg border cursor-pointer transition ${
-                                  promo.isActive
-                                    ? "bg-emerald-950/20 border-emerald-500 text-emerald-400 hover:bg-emerald-950/50"
-                                    : "bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-300"
-                                }`}
-                              >
-                                {promo.isActive ? "🟢 Ativa" : "⚪ Pausada"}
-                              </button>
-
-                              {/* Delete button */}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (confirm(`Excluir permanentemente a promoção "${promo.title}"?`)) {
-                                    playSound("click");
-                                    const updated = promotions.filter((p: any) => p.id !== promo.id);
-                                    onUpdatePromotions(updated);
-                                  }
-                                }}
-                                className="bg-red-950/40 hover:bg-red-900/40 border border-red-900/30 text-red-400 hover:text-red-300 p-1.5 rounded-lg cursor-pointer transition"
-                                title="Remover Promoção"
-                              >
-                                🗑️
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="p-10 border border-dashed border-slate-800 rounded-xl text-center space-y-1.5 text-slate-500">
-                        <p className="text-xs font-mono">Nenhuma campanha cadastrada no momento.</p>
-                        <p className="text-[10px] max-w-xs mx-auto">Utilize o formulário ao lado para cadastrar e exibir avisos promocionais para seus clientes piazzolos!</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* QUICK RE-LINK BUTTONS PANEL TO ADDRESS OTHER CRITICAL TABS */}
-              <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
-                <h4 className="text-xs font-black uppercase text-slate-200 tracking-wider mb-3.5 text-left font-mono">
-                  🔗 Atalhos rápidos de gerenciamento
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
-                  <button
-                    onClick={() => {
-                      playSound("click");
-                      setActiveTab("cardapio");
-                    }}
-                    className="p-3.5 bg-slate-950 hover:bg-slate-850 border border-slate-850/70 hover:border-red-900/40 rounded-xl transition cursor-pointer flex items-center justify-between group"
-                  >
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-200 group-hover:text-red-400 transition font-mono">🍕 Adicionar / Editar Cardápio & Bebidas</h4>
-                      <p className="text-[9.5px] text-slate-500 mt-0.5">Cadastre calabresas, refris, cervejas lata etc.</p>
-                    </div>
-                    <span className="text-sm group-hover:translate-x-1 transition-transform">➡️</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      playSound("click");
-                      setActiveTab("bairros_cupons");
-                    }}
-                    className="p-3.5 bg-slate-950 hover:bg-slate-850 border border-slate-850/70 hover:border-red-900/40 rounded-xl transition cursor-pointer flex items-center justify-between group"
-                  >
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-200 group-hover:text-red-400 transition font-mono">🎫 Configurar Cupons de Desconto</h4>
-                      <p className="text-[9.5px] text-slate-500 mt-0.5">Defina cupons manuais, regras e taxas de bairros.</p>
-                    </div>
-                    <span className="text-sm group-hover:translate-x-1 transition-transform">➡️</span>
-                  </button>
                 </div>
               </div>
             </div>
