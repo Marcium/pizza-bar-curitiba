@@ -23,7 +23,8 @@
         "price": { "type": "number" },
         "categoryId": { "type": "string" },
         "image": { "type": "string" },
-        "isAvailable": { "type": "boolean" }
+        "isAvailable": { "type": "boolean" },
+        "ingredients": { "type": "array" }
       },
       "required": ["id", "name", "price", "categoryId", "isAvailable"]
     },
@@ -99,6 +100,17 @@
         "motoboys": { "type": "array" }
       },
       "required": ["isStoreOpen", "autoPrint", "motoboys"]
+    },
+    "Ingredient": {
+      "title": "Ingredient",
+      "description": "Pizza component/ingredient",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "isAvailable": { "type": "boolean" }
+      },
+      "required": ["id", "name", "isAvailable"]
     }
   },
   "firestore": {
@@ -129,6 +141,10 @@
     "/systemSettings/{settingId}": {
       "schema": "SystemSettings",
       "description": "Global app parameters"
+    },
+    "/ingredients/{ingredientId}": {
+      "schema": "Ingredient",
+      "description": "Pizza components/ingredients collection"
     }
   }
 }

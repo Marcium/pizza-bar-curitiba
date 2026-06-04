@@ -10,6 +10,12 @@ export interface Category {
   isAvailable: boolean;
 }
 
+export interface Ingredient {
+  id: string;
+  name: string;
+  isAvailable: boolean;
+}
+
 export interface MenuItem {
   id: string;
   name: string;
@@ -22,6 +28,7 @@ export interface MenuItem {
   price30cm?: number;
   deliveryPrice?: number;
   deliveryPrice30cm?: number;
+  ingredients?: string[]; // References Ingredient.id
 }
 
 export interface Border {

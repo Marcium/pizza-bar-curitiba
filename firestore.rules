@@ -46,5 +46,10 @@ service cloud.firestore {
     match /systemSettings/{settingId} {
       allow read, write: if true;
     }
+
+    // Ingredients collection rules
+    match /ingredients/{ingredientId} {
+      allow read, write: if true;
+    }
   }
 }

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee } from "./types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Ingredient } from "./types";
 
 export const DEFAULT_CATEGORIES: Category[] = [
   { id: "cat_salgada", name: "Pizzas Salgadas", type: "pizza", isAvailable: true },
@@ -612,6 +612,27 @@ export const DEFAULT_COUPONS: Coupon[] = [
     value: 0,
     isActive: true,
     description: "Entrega grátis em qualquer parte da cidade"
+  },
+  {
+    code: "VALE050",
+    discountType: "fixed",
+    value: 0.50,
+    isActive: true,
+    description: "Cupom Acumulável de R$ 0,50"
+  },
+  {
+    code: "VALE100",
+    discountType: "fixed",
+    value: 1.00,
+    isActive: true,
+    description: "Cupom Acumulável de R$ 1,00"
+  },
+  {
+    code: "VALE200",
+    discountType: "fixed",
+    value: 2.00,
+    isActive: true,
+    description: "Cupom Acumulável de R$ 2,00"
   }
 ];
 
@@ -621,4 +642,19 @@ export const DEFAULT_NEIGHBORHOODS: NeighborhoodFee[] = [
   { name: "Vila Nova", fee: 8.00 },
   { name: "Jardim América", fee: 10.00 },
   { name: "Retirada no Balcão", fee: 0.00 }
+];
+
+export const DEFAULT_INGREDIENTS: Ingredient[] = [
+  { id: "tomate", name: "Tomate", isAvailable: true },
+  { id: "queijo_mussarela", name: "Queijo Mussarela", isAvailable: true },
+  { id: "oregano", name: "Orégano", isAvailable: true },
+  { id: "manjericao", name: "Manjericão", isAvailable: true },
+  { id: "calabresa", name: "Calabresa", isAvailable: true },
+  { id: "frango", name: "Frango", isAvailable: true },
+  { id: "bacon", name: "Bacon", isAvailable: true },
+  { id: "catupiry", name: "Catupiry", isAvailable: true },
+  { id: "presunto", name: "Presunto", isAvailable: true },
+  { id: "palmito", name: "Palmito", isAvailable: true },
+  { id: "cebola", name: "Cebola", isAvailable: true },
+  { id: "milho", name: "Milho", isAvailable: true }
 ];

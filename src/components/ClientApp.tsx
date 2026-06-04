@@ -28,9 +28,10 @@ import {
   HeartOff,
   AlertCircle,
   MessageSquare,
+  HelpCircle,
   X
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 
@@ -269,6 +270,7 @@ interface ClientAppProps {
   isClientRestricted?: boolean;
   deliveryTimeEstimate?: string;
   preparationTimeEstimate?: string;
+  ingredients: Ingredient[];
 }
 
 export default function ClientApp({
@@ -287,7 +289,8 @@ export default function ClientApp({
   onBackToPortal,
   isClientRestricted = false,
   deliveryTimeEstimate = "35-50 min",
-  preparationTimeEstimate = "20 a 30 minutos"
+  preparationTimeEstimate = "20 a 30 minutos",
+  ingredients
 }: ClientAppProps) {
   
   // Navigation: "browse" | "cart" | "checkout"
@@ -604,6 +607,68 @@ export default function ClientApp({
   const [clientErrorBanner, setClientErrorBanner] = useState<string | null>(null);
   const [clientSuccessBanner, setClientSuccessBanner] = useState<string | null>(null);
 
+  // Loyalty Program States & Calculations
+  const [selectedAccumulatedCoupons, setSelectedAccumulatedCoupons] = useState<string[]>([]);
+
+  // Calculate client past completed orders based on matching phone number
+  const clientCompletedOrders = useMemo(() => {
+    const cleanPhone = phone.trim();
+    if (!cleanPhone) return [];
+    return orders.filter(o => {
+      const match = (o.address?.phone || "") === cleanPhone;
+      return match && o.status === "completed";
+    });
+  }, [orders, phone]);
+
+  // Sunday-to-Sunday Range computation
+  const currentWeekRange = useMemo(() => {
+    const now = new Date();
+    const day = now.getDay(); // 0 is Sunday, 1 is Monday ... 6 is Saturday
+    
+    const start = new Date(now);
+    start.setDate(now.getDate() - day);
+    start.setHours(0, 0, 0, 0);
+
+    const end = new Date(start);
+    end.setDate(start.getDate() + 7);
+    end.setHours(0, 0, 0, 0);
+
+    return { start, end };
+  }, [orders]); // update when orders load or tick
+
+  // Filter actual weekly orders
+  const weeklyOrdersCount = useMemo(() => {
+    const { start, end } = currentWeekRange;
+    return clientCompletedOrders.filter(o => {
+      const orderDate = o.createdAt ? new Date(o.createdAt) : new Date();
+      return orderDate >= start && orderDate < end;
+    }).length;
+  }, [clientCompletedOrders, currentWeekRange]);
+
+  // Points based on orders this week
+  const weeklyRewardPoints = useMemo(() => {
+    // 5 points per order. If >= 2 orders, they get 10 points (or bonus).
+    // Let's do: 1 order = 5 pts, 2 orders = 10 pts, 3 orders = 15 pts, etc.
+    return weeklyOrdersCount * 5;
+  }, [weeklyOrdersCount]);
+
+  // Chance baseline increment
+  const weeklyExtraChancePercent = useMemo(() => {
+    if (weeklyOrdersCount === 0) return 0;
+    if (weeklyOrdersCount === 1) return 5;
+    return 10; // "se pedir 2x totaliza 10%"
+  }, [weeklyOrdersCount]);
+
+  // Accumulated cash vouchers values
+  const selectedCashCouponsTotal = useMemo(() => {
+    return selectedAccumulatedCoupons.reduce((sum, code) => {
+      if (code === "VALE050") return sum + 0.5;
+      if (code === "VALE100") return sum + 1.0;
+      if (code === "VALE200") return sum + 2.0;
+      return sum;
+    }, 0);
+  }, [selectedAccumulatedCoupons]);
+
   // Subtotal cart
   const cartSubtotal = useMemo(() => {
     return Number(cart.reduce((sum, item) => {
@@ -627,20 +692,22 @@ export default function ClientApp({
   }, [coupons, couponSuccess, appliedCouponCode]);
 
   const couponDiscount = useMemo(() => {
-    if (!activeCoupon) return 0;
-    if (activeCoupon.minOrderValue && cartSubtotal < activeCoupon.minOrderValue) {
-      return 0;
+    let baseDiscount = 0;
+    if (activeCoupon) {
+      if (!activeCoupon.minOrderValue || cartSubtotal >= activeCoupon.minOrderValue) {
+        if (activeCoupon.discountType === "free_delivery") {
+          baseDiscount += deliveryFee;
+        } else if (activeCoupon.discountType === "percentage") {
+          baseDiscount += Number(((cartSubtotal * activeCoupon.value) / 100).toFixed(2));
+        } else if (activeCoupon.discountType === "fixed") {
+          baseDiscount += activeCoupon.value;
+        }
+      }
     }
-    
-    if (activeCoupon.discountType === "free_delivery") {
-      return deliveryFee;
-    } else if (activeCoupon.discountType === "percentage") {
-      return Number(((cartSubtotal * activeCoupon.value) / 100).toFixed(2));
-    } else if (activeCoupon.discountType === "fixed") {
-      return activeCoupon.value;
-    }
-    return 0;
-  }, [activeCoupon, cartSubtotal, deliveryFee]);
+    // Add cumulative cash vouchers
+    baseDiscount += selectedCashCouponsTotal;
+    return Number(Math.min(cartSubtotal, baseDiscount).toFixed(2));
+  }, [activeCoupon, cartSubtotal, deliveryFee, selectedCashCouponsTotal]);
 
   const cartTotal = useMemo(() => {
     const total = (cartSubtotal + deliveryFee) - couponDiscount;
@@ -900,13 +967,18 @@ export default function ClientApp({
     // Process creation Order
     setIsSubmitting(true);
     try {
+      const combinedCoupons = [
+        couponSuccess ? appliedCouponCode.toUpperCase() : null,
+        ...selectedAccumulatedCoupons
+      ].filter(Boolean).join(" + ");
+
       await onCreateOrder({
         items: cart,
         subtotal: cartSubtotal,
         deliveryFee: deliveryFee,
         discount: couponDiscount,
         total: cartTotal,
-        couponCode: couponSuccess ? appliedCouponCode.toUpperCase() : undefined,
+        couponCode: combinedCoupons || undefined,
         paymentMethod: orderType === "entrega" ? paymentMethod : "dinheiro",
         changeValue: orderType === "entrega" ? changeNum : undefined,
         orderType: orderType,
@@ -936,6 +1008,7 @@ export default function ClientApp({
       setCart([]);
       setAppliedCouponCode("");
       setCouponSuccess("");
+      setSelectedAccumulatedCoupons([]);
       
       // Auto-save user registration data in localStorage for upcoming orders if preference is true
       if (saveUserDataOnOrder) {
@@ -1667,6 +1740,96 @@ export default function ClientApp({
                       </div>
                     </div>
                   ))}
+                </div>
+
+                {/* FIDELIDADE E RECOMPENSAS - MEUS CUPONS */}
+                <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3 font-sans">
+                  <div className="flex justify-between items-center border-b border-slate-200 pb-2">
+                    <span className="flex items-center gap-1.5 font-extrabold text-[12px] text-slate-800">
+                      🎁 MEUS CUPONS & RECOMPENSAS
+                    </span>
+                    <button 
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        alert(
+                          "📍 REGRAS DO PROGRAMA DE FIDELIDADE:\n\n" +
+                          "• A cada pedido concluído, você ganha 5 pontos!\n" +
+                          "• Durante a semana, 1 pedido confere +5% de chances de ganhar cupons.\n" +
+                          "• Se você pedir 2x ou mais na mesma semana, atinge +10% de chances de ganhar cupons!\n" +
+                          "• O contador de pontos e chances reinicia de Domingo a Domingo.\n" +
+                          "• Cupons de desconto em dinheiro (VALE050, VALE100, VALE200) podem ser acumulados e usados em qualquer dia! Basta selecionar os cupons desejados abaixo para adicioná-los ao carrinho."
+                        );
+                      }}
+                      className="text-slate-400 hover:text-red-500 rounded-full transition p-1 cursor-pointer"
+                      title="Clique para ver detalhes das regras"
+                    >
+                      <HelpCircle className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Points dashboard */}
+                  <div className="grid grid-cols-2 gap-2 text-center">
+                    <div className="bg-white border border-slate-100 p-2 rounded-lg shadow-xs">
+                      <p className="text-[9px] text-slate-400 font-bold uppercase tracking-tight">Meus Pontos</p>
+                      <p className="text-xl font-black text-red-600 mt-0.5">{phone.trim() ? weeklyRewardPoints : 0} <span className="text-[10px] font-bold">PTS</span></p>
+                    </div>
+                    <div className="bg-white border border-slate-100 p-2 rounded-lg shadow-xs">
+                      <p className="text-[9px] text-slate-400 font-bold uppercase tracking-tight">Chances Extras</p>
+                      <p className="text-xl font-black text-green-600 mt-0.5">+{phone.trim() ? weeklyExtraChancePercent : 0}% <span className="text-[10px] font-bold">Chances</span></p>
+                    </div>
+                  </div>
+
+                  {!phone.trim() && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-2 text-[9.5px] text-amber-800 leading-tight font-medium text-center">
+                      ℹ️ Informe seu número de celular no checkout para carregar seus pontos e chances na semana atual! (Domingo a Domingo).
+                    </div>
+                  )}
+
+                  {/* Cash vouchers list */}
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] text-slate-500 font-extrabold uppercase text-left">Cupons Acumuláveis em Dinheiro:</p>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {[
+                        { code: "VALE050", label: "R$ 0,50", desc: "Vale R$0,50" },
+                        { code: "VALE100", label: "R$ 1,00", desc: "Vale R$1,00" },
+                        { code: "VALE200", label: "R$ 2,00", desc: "Vale R$2,00" }
+                      ].map((item) => {
+                        const isSelected = selectedAccumulatedCoupons.includes(item.code);
+                        return (
+                          <button
+                            key={item.code}
+                            type="button"
+                            onClick={() => {
+                              playSound("click");
+                              if (isSelected) {
+                                setSelectedAccumulatedCoupons(prev => prev.filter(c => c !== item.code));
+                              } else {
+                                setSelectedAccumulatedCoupons(prev => [...prev, item.code]);
+                              }
+                            }}
+                            className={`p-2 rounded-lg border text-center transition flex flex-col items-center justify-center font-sans cursor-pointer ${
+                              isSelected 
+                                ? "bg-red-500 border-red-500 text-white shadow-sm font-black" 
+                                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50 font-bold"
+                            }`}
+                          >
+                            <span className="text-[9px] uppercase tracking-tight">{item.code}</span>
+                            <span className="text-xs mt-0.5">{item.label}</span>
+                            <span className={`text-[8px] font-medium mt-0.5 ${isSelected ? "text-red-100" : "text-slate-400"}`}>
+                              {isSelected ? "Ativado" : "Escolher"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {selectedAccumulatedCoupons.length > 0 && (
+                      <div className="flex justify-between items-center text-[10.5px] font-bold text-green-700 bg-green-50 px-2 py-1.5 rounded-lg border border-green-100 font-mono">
+                        <span>Total Acumulado:</span>
+                        <span>R$ {selectedCashCouponsTotal.toFixed(2)}</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Coupon Code Applying Box */}

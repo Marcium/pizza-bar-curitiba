@@ -19,7 +19,7 @@ import {
   LogOut,
   Key
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus } from "./types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient } from "./types";
 import { 
   collection, 
   doc, 
@@ -42,7 +42,8 @@ import {
   DEFAULT_MENU_ITEMS, 
   DEFAULT_BORDERS, 
   DEFAULT_COUPONS, 
-  DEFAULT_NEIGHBORHOODS 
+  DEFAULT_NEIGHBORHOODS,
+  DEFAULT_INGREDIENTS
 } from "./data";
 import AdminPanel from "./components/AdminPanel";
 import ClientApp from "./components/ClientApp";
@@ -91,6 +92,11 @@ export default function App() {
     return saved ? JSON.parse(saved) : DEFAULT_NEIGHBORHOODS;
   });
 
+  const [ingredients, setIngredients] = useState<Ingredient[]>(() => {
+    const saved = localStorage.getItem("pizza_ingredients");
+    return saved ? JSON.parse(saved) : DEFAULT_INGREDIENTS;
+  });
+
   // Global settings
   const [autoPrint, setAutoPrint] = useState<boolean>(() => {
     const saved = localStorage.getItem("pizza_autoprint");
@@ -115,6 +121,28 @@ export default function App() {
   const [fixedMotoboy, setFixedMotoboy] = useState<string | null>(() => {
     return localStorage.getItem("pizza_fixed_motoboy") || null;
   });
+
+  const resolvedMenuItems = React.useMemo(() => {
+    return menuItems.map(item => {
+      if (!item.isAvailable) {
+        return { ...item, isAvailable: false };
+      }
+      if (item.ingredients && item.ingredients.length > 0) {
+        const inactiveIngs = ingredients.filter(ing => !ing.isAvailable).map(ing => ing.id);
+        const hasInactive = item.ingredients.some(id => inactiveIngs.includes(id));
+        if (hasInactive) {
+          const pausedIngNames = ingredients.filter(ing => !ing.isAvailable && item.ingredients?.includes(ing.id)).map(ing => ing.name);
+          return { 
+            ...item, 
+            isAvailable: false, 
+            pausedByIngredient: true,
+            pausedIngredientsList: pausedIngNames 
+          };
+        }
+      }
+      return item;
+    });
+  }, [menuItems, ingredients]);
 
   const [deliveryTimeEstimate, setDeliveryTimeEstimate] = useState<string>(() => {
     return localStorage.getItem("pizza_delivery_time_estimate") || "35-50 min";
@@ -441,6 +469,23 @@ export default function App() {
       handleFirestoreError(error, OperationType.LIST, "neighborhoods");
     });
 
+    // Listen to ingredients
+    const unsubIngredients = onSnapshot(collection(db, "ingredients"), (snapshot) => {
+      const data: Ingredient[] = [];
+      snapshot.forEach((doc) => {
+        data.push(doc.data() as Ingredient);
+      });
+      if (data.length > 0) {
+        setIngredients(snapshot.docs.map(d => d.data() as Ingredient));
+      } else {
+        DEFAULT_INGREDIENTS.forEach((ing) => {
+          setDoc(doc(db, "ingredients", ing.id), ing).catch(err => console.error("Error bootstrapping default ingredients:", err));
+        });
+      }
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "ingredients");
+    });
+
     // Listen to system settings (store open, beep, motoboys status)
     const unsubSettings = onSnapshot(doc(db, "systemSettings", "global"), (snapshot) => {
       if (snapshot.exists()) {
@@ -507,6 +552,7 @@ export default function App() {
       unsubBorders();
       unsubCoupons();
       unsubNeighborhoods();
+      unsubIngredients();
       unsubSettings();
       unsubOrders();
     };
@@ -539,6 +585,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("pizza_borders_v2", JSON.stringify(borders));
   }, [borders]);
+
+  useEffect(() => {
+    localStorage.setItem("pizza_ingredients", JSON.stringify(ingredients));
+  }, [ingredients]);
 
   useEffect(() => {
     localStorage.setItem("pizza_orders", JSON.stringify(orders));
@@ -697,6 +747,33 @@ export default function App() {
       deleteDoc(doc(db, "menuItems", id)).catch(err => handleFirestoreError(err, OperationType.DELETE, `menuItems/${id}`));
     } else {
       setMenuItems(prev => prev.filter(item => item.id !== id));
+    }
+  };
+
+  // Ingredients management
+  const handleAddIngredient = (newIngredient: Omit<Ingredient, "id">) => {
+    const id = newIngredient.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_]/g, "_");
+    const ingDoc = { ...newIngredient, id };
+    if (isFirebaseReady) {
+      setDoc(doc(db, "ingredients", id), ingDoc).catch(err => handleFirestoreError(err, OperationType.WRITE, `ingredients/${id}`));
+    } else {
+      setIngredients(prev => [...prev, ingDoc]);
+    }
+  };
+
+  const handleUpdateIngredient = (id: string, updatedIngredient: Ingredient) => {
+    if (isFirebaseReady) {
+      setDoc(doc(db, "ingredients", id), updatedIngredient).catch(err => handleFirestoreError(err, OperationType.WRITE, `ingredients/${id}`));
+    } else {
+      setIngredients(prev => prev.map(item => item.id === id ? updatedIngredient : item));
+    }
+  };
+
+  const handleDeleteIngredient = (id: string) => {
+    if (isFirebaseReady) {
+      deleteDoc(doc(db, "ingredients", id)).catch(err => handleFirestoreError(err, OperationType.DELETE, `ingredients/${id}`));
+    } else {
+      setIngredients(prev => prev.filter(item => item.id !== id));
     }
   };
 
@@ -1298,6 +1375,10 @@ export default function App() {
                   orders={orders}
                   coupons={coupons}
                   neighborhoods={neighborhoods}
+                  ingredients={ingredients}
+                  onAddIngredient={handleAddIngredient}
+                  onUpdateIngredient={handleUpdateIngredient}
+                  onDeleteIngredient={handleDeleteIngredient}
                   autoPrint={autoPrint}
                   setAutoPrint={setAutoPrint}
                   isStoreOpen={isStoreOpen}
@@ -1360,10 +1441,11 @@ export default function App() {
         <div className="animate-fade-in flex-grow w-full">
           <ClientApp
             categories={categories}
-            menuItems={menuItems}
+            menuItems={resolvedMenuItems}
             borders={borders}
             coupons={coupons}
             neighborhoods={neighborhoods}
+            ingredients={ingredients}
             activeOrderId={activeOrderId}
             orders={orders}
             isStoreOpen={isStoreOpen}

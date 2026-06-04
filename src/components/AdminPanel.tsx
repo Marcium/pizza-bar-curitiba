@@ -33,7 +33,7 @@ import {
   Store,
   Camera
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 
@@ -44,6 +44,10 @@ interface AdminPanelProps {
   orders: Order[];
   coupons: Coupon[];
   neighborhoods: NeighborhoodFee[];
+  ingredients: Ingredient[];
+  onAddIngredient: (ing: Omit<Ingredient, "id">) => void;
+  onUpdateIngredient: (id: string, ing: Ingredient) => void;
+  onDeleteIngredient: (id: string) => void;
   autoPrint: boolean;
   setAutoPrint: (val: boolean) => void;
   isStoreOpen: boolean;
@@ -94,6 +98,10 @@ export default function AdminPanel({
   orders,
   coupons,
   neighborhoods,
+  ingredients,
+  onAddIngredient,
+  onUpdateIngredient,
+  onDeleteIngredient,
   autoPrint,
   setAutoPrint,
   isStoreOpen,
@@ -158,8 +166,8 @@ export default function AdminPanel({
   const [selectedFluxoMotoboy, setSelectedFluxoMotoboy] = useState<string>("all");
   const [fluxoMotoboyQuickName, setFluxoMotoboyQuickName] = useState<string>("");
   
-  // Active Cardapio Subtab: "categorias" | "sabores" | "bordas"
-  const [cardapioSubtab, setCardapioSubtab] = useState<"categorias" | "sabores" | "bordas">("sabores");
+  // Active Cardapio Subtab: "categorias" | "sabores" | "bordas" | "componentes"
+  const [cardapioSubtab, setCardapioSubtab] = useState<"categorias" | "sabores" | "bordas" | "componentes">("sabores");
 
   // Thermal Printer preview selection state
   const [selectedReceiptOrder, setSelectedReceiptOrder] = useState<Order | null>(null);
@@ -468,6 +476,10 @@ export default function AdminPanel({
   const [newBorderName, setNewBorderName] = useState("");
   const [newBorderPrice, setNewBorderPrice] = useState("");
 
+  // Component/Ingredient Form and editing selector
+  const [newIngredientName, setNewIngredientName] = useState("");
+  const [selectedNewItemIngredients, setSelectedNewItemIngredients] = useState<string[]>([]);
+
   // Coupon Form
   const [newCouponCode, setNewCouponCode] = useState("");
   const [newCouponType, setNewCouponType] = useState<"percentage" | "fixed" | "free_delivery">("percentage");
@@ -676,7 +688,7 @@ export default function AdminPanel({
                 marginBottom: "8px"
               }}
             >
-              {isKitchenCopy ? (orderType?.toUpperCase() === "MESA" ? "MESA" : orderType?.toUpperCase() === "RETIRADA" ? "BALCÃO" : "DELIVERY") : (isActualEstufa ? "🔥 ESTUFA 🔥" : headerTitle)}
+              {isKitchenCopy ? "VIA COZINHA" : (isActualEstufa ? "🔥 ESTUFA 🔥" : headerTitle)}
             </p>
           </div>
         )}
@@ -694,6 +706,11 @@ export default function AdminPanel({
           {displayClientName && displayClientName.toUpperCase() !== "REPOSIÇÃO DE ESTUFA" && !isKitchenCopy && (
             <p className="font-extrabold uppercase" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
               CLIENTE: {displayClientName}
+            </p>
+          )}
+          {isKitchenCopy && (
+            <p className="font-extrabold uppercase" style={{ fontSize: `${printSettings.headerFontSize || 17}px` }}>
+              ESTILO: {orderType === "mesa" ? "MESA (LOCAL)" : orderType === "retirada" ? "VIAGEM" : "DELIVERY"}
             </p>
           )}
           {orderType === "mesa" && displayTableNumber && (
@@ -865,8 +882,8 @@ export default function AdminPanel({
           </div>
         )}
 
-        {/* Total Price details if matching (ONLY if not kitchen copy) */}
-        {typeof total === "number" && !isKitchenCopy && (
+        {/* Total Price details if matching (ONLY if not kitchen copy or is Balcão/Mesa order) */}
+        {typeof total === "number" && (!isKitchenCopy || orderType === "retirada" || orderType === "mesa") && (
           <div className="border-t-2 border-b-2 border-black py-2 my-2 leading-tight space-y-0.5 text-center">
             {changeValue && changeValue > 0 && (
               <p className="font-black" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 2}px` }}>TROCO PARA R$ {changeValue.toFixed(2)} (REPASSAR: R$ {(changeValue - total).toFixed(2)})</p>
@@ -971,7 +988,8 @@ export default function AdminPanel({
           image: imageUrl,
           flavorType: isPizza ? calculatedFlavorType : undefined,
           deliveryPrice: deliveryPriceNum,
-          deliveryPrice30cm: isPizza ? deliveryPrice30cmNum : undefined
+          deliveryPrice30cm: isPizza ? deliveryPrice30cmNum : undefined,
+          ingredients: isPizza ? selectedNewItemIngredients : undefined
         });
       }
       setEditingMenuItemId(null);
@@ -985,7 +1003,8 @@ export default function AdminPanel({
         isAvailable: true,
         flavorType: isPizza ? calculatedFlavorType : undefined,
         deliveryPrice: deliveryPriceNum,
-        deliveryPrice30cm: isPizza ? deliveryPrice30cmNum : undefined
+        deliveryPrice30cm: isPizza ? deliveryPrice30cmNum : undefined,
+        ingredients: isPizza ? selectedNewItemIngredients : undefined
       });
     }
 
@@ -998,6 +1017,7 @@ export default function AdminPanel({
     setNewItemFlavorType("");
     setNewItemDeliveryPrice("");
     setNewItemDeliveryPrice30cm("");
+    setSelectedNewItemIngredients([]);
     playSound("status-change");
   };
 
@@ -1011,6 +1031,7 @@ export default function AdminPanel({
     setNewItemFlavorType(item.flavorType || "");
     setNewItemDeliveryPrice(item.deliveryPrice ? item.deliveryPrice.toString() : "");
     setNewItemDeliveryPrice30cm(item.deliveryPrice30cm ? item.deliveryPrice30cm.toString() : "");
+    setSelectedNewItemIngredients(item.ingredients || []);
     playSound("click");
   };
 
@@ -1024,6 +1045,7 @@ export default function AdminPanel({
     setNewItemFlavorType("");
     setNewItemDeliveryPrice("");
     setNewItemDeliveryPrice30cm("");
+    setSelectedNewItemIngredients([]);
     playSound("click");
   };
 
@@ -2740,6 +2762,12 @@ export default function AdminPanel({
                 >
                   ✨ Bordas Opcionais
                 </button>
+                <button
+                  onClick={() => { playSound("click"); setCardapioSubtab("componentes"); }}
+                  className={`px-4 py-2 rounded-lg transition shrink-0 cursor-pointer ${cardapioSubtab === "componentes" ? "bg-red-50 text-red-600 border border-red-200" : "text-slate-500 hover:bg-slate-100"}`}
+                >
+                  🥦 Componentes (Ingredientes)
+                </button>
               </div>
 
               {/* Cardapio Subtab: SABORES / PRODUTOS */}
@@ -3303,6 +3331,45 @@ export default function AdminPanel({
                           ></textarea>
                         </div>
 
+                        {/* Checkbox list of components / ingredients for pizza items */}
+                        {(() => {
+                          const catObj = categories.find(c => c.id === newItemCategoryId);
+                          const isPizza = catObj?.type === "pizza" || (catObj?.name || "").toLowerCase().includes("pizza");
+                          if (isPizza) {
+                            return (
+                              <div className="border border-slate-200 bg-white p-2.5 rounded-lg space-y-1.5">
+                                <label className="text-[10px] font-black text-slate-500 uppercase block tracking-wider">🥦 Componentes de Sabores (Ingredientes)</label>
+                                <div className="grid grid-cols-2 gap-1.5 max-h-[140px] overflow-y-auto pr-1">
+                                  {ingredients.map(ing => {
+                                    const isChecked = selectedNewItemIngredients.includes(ing.id);
+                                    return (
+                                      <label key={ing.id} className="flex items-center gap-1.5 text-[10.5px] font-bold text-slate-700 cursor-pointer select-none">
+                                        <input
+                                          type="checkbox"
+                                          checked={isChecked}
+                                          onChange={(e) => {
+                                            playSound("click");
+                                            if (e.target.checked) {
+                                              setSelectedNewItemIngredients([...selectedNewItemIngredients, ing.id]);
+                                            } else {
+                                              setSelectedNewItemIngredients(selectedNewItemIngredients.filter(id => id !== ing.id));
+                                            }
+                                          }}
+                                          className="rounded text-red-600 focus:ring-red-550 border-slate-300 w-3.5 h-3.5"
+                                        />
+                                        <span className={!ing.isAvailable ? "line-through text-slate-400 font-medium" : ""}>{ing.name}</span>
+                                        {!ing.isAvailable && <span className="text-[7.5px] font-black uppercase text-red-500 bg-red-100 px-1 rounded">Pausado</span>}
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                                <p className="text-[9px] text-slate-400 leading-snug">Marque os componentes deste sabor. Se qualquer item for pausado, o sabor pausará automaticamente!</p>
+                              </div>
+                            );
+                          }
+                          return null;
+                        })()}
+
                         <button
                           type="submit"
                           className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded uppercase transition cursor-pointer"
@@ -3512,6 +3579,125 @@ export default function AdminPanel({
                         Cadastrar Opção de Borda 💾
                       </button>
                     </form>
+                  </div>
+
+                </div>
+              )}
+
+              {/* Cardapio Subtab: COMPONENTES & PAUSAMENTOS */}
+              {cardapioSubtab === "componentes" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+                  
+                  {/* Left ingredients panel */}
+                  <div className="space-y-3">
+                    <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider block">Componentes (Ingredientes) de Sabores</span>
+                    
+                    <div className="space-y-2 border border-slate-100 bg-slate-50/50 p-3 rounded-xl max-h-[450px] overflow-y-auto">
+                      {ingredients.map(ing => {
+                        // Let's find how many pizza items use this ingredient
+                        const affectedPizzas = menuItems.filter(item => {
+                          const catObj = categories.find(c => c.id === item.categoryId);
+                          const isPizza = catObj?.type === "pizza" || (catObj?.name || "").toLowerCase().includes("pizza");
+                          return isPizza && item.ingredients?.includes(ing.id);
+                        });
+
+                        return (
+                          <div key={ing.id} className="p-3 bg-white rounded-xl border border-slate-200 flex items-center justify-between shadow-sm">
+                            <div>
+                              <span className="font-extrabold text-slate-900 text-sm flex items-center gap-1">
+                                🥦 {ing.name}
+                                {!ing.isAvailable && (
+                                  <span className="text-[9px] font-black uppercase text-red-650 bg-red-105 px-1.5 py-0.5 rounded">
+                                    PAUSADO (INDISPONÍVEL)
+                                  </span>
+                                )}
+                              </span>
+                              <p className="text-[10px] text-slate-500 font-medium mt-1">
+                                Vinculado a {affectedPizzas.length === 1 ? "1 sabor" : `${affectedPizzas.length} sabores de pizza`}.
+                                {affectedPizzas.length > 0 && !ing.isAvailable && (
+                                  <span className="text-red-500 block font-bold">⚠️ Todas estas pizzas estão pausadas!</span>
+                                )}
+                              </p>
+                            </div>
+                            
+                            <div className="flex items-center gap-2">
+                              {/* Toggle ingredient availability */}
+                              <button
+                                onClick={() => {
+                                  playSound("status-change");
+                                  onUpdateIngredient(ing.id, {
+                                    ...ing,
+                                    isAvailable: !ing.isAvailable
+                                  });
+                                }}
+                                className={`p-1 px-3 py-1.5 text-[10px] font-extrabold rounded cursor-pointer transition flex items-center gap-1 ${
+                                  ing.isAvailable 
+                                    ? "bg-green-100 hover:bg-green-200 text-green-700 border border-green-200" 
+                                    : "bg-red-105 text-red-650 border border-red-200 hover:opacity-90"
+                                }`}
+                                title={ing.isAvailable ? "Pausar este item e todos os sabores vinculados" : "Disponibilizar este item e reativar os sabores vinculados"}
+                              >
+                                {ing.isAvailable ? "🟢 DISPONÍVEL" : "⏸️ PAUSADO"}
+                              </button>
+
+                              <button
+                                onClick={() => {
+                                  if (confirm(`Deseja remover o componente "${ing.name}" do sistema? Todos os sabores continuarão existindo sem este componente.`)) {
+                                    onDeleteIngredient(ing.id);
+                                    playSound("error");
+                                  }
+                                }}
+                                className="p-1.5 text-slate-400 hover:text-red-500 rounded transition cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Right ingredient creator */}
+                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 h-fit">
+                    <h4 className="font-black border-b border-slate-200 pb-1.5 mb-3 text-slate-800 flex items-center gap-1">
+                      🥦 Adicionar Novo Componente (Ingrediente)
+                    </h4>
+
+                    <form onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!newIngredientName.trim()) return;
+                      onAddIngredient({
+                        name: newIngredientName.trim(),
+                        isAvailable: true
+                      });
+                      setNewIngredientName("");
+                      playSound("status-change");
+                    }} className="space-y-3">
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Nome do Componente/Ingrediente</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ex: Tomate Seco, Cream Cheese"
+                          value={newIngredientName}
+                          onChange={(e) => setNewIngredientName(e.target.value)}
+                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-3 py-1.5 outline-none focus:ring-1 focus:ring-red-500 text-xs font-bold"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="w-full bg-slate-900 hover:bg-black text-white font-bold py-2 rounded transition uppercase cursor-pointer"
+                      >
+                        Cadastrar Componente 💾
+                      </button>
+                    </form>
+                    
+                    <div className="mt-4 bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-950 text-[11px] font-medium leading-relaxed">
+                      <p className="font-extrabold text-[12px] text-amber-950 mb-1 leading-normal">💡 Como funciona o Pausamento Automático?</p>
+                      Se você desativar/pausar qualquer um dos componentes acima (por exemplo, "Tomate"), o sistema **pausará imediatamente** todos os sabores do cardápio que dependem deste ingrediente! Assim, o sabor ficará indisponível automaticamente no site do cliente e no salão até que você reative o ingrediente.
+                    </div>
                   </div>
 
                 </div>
@@ -4723,21 +4909,6 @@ export default function AdminPanel({
                             🍽️ CONSUMO NA MESA
                           </button>
                         </div>
-                        {balcaoOption === "MESA" && (
-                          <div className="mt-2.5 space-y-1 text-left animate-fade-in font-mono">
-                            <label className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block">
-                              Número da Mesa:
-                            </label>
-                            <input
-                              type="text"
-                              maxLength={5}
-                              placeholder="Mesa nº"
-                              value={presencialTableNumber}
-                              onChange={(e) => setPresencialTableNumber(e.target.value)}
-                              className="w-full sm:w-1/3 bg-slate-950 border border-slate-800 text-white p-2 text-xs rounded-lg outline-none focus:border-purple-500 text-center font-bold"
-                            />
-                          </div>
-                        )}
                       </div>
                     </div>
                   ) : (
@@ -5160,17 +5331,12 @@ export default function AdminPanel({
                         onClick={async () => {
                           if (presencialCart.length === 0 && pizzaBuilderFlavors.length === 0) return;
                           
-                          if (balcaoOption === "MESA" && !presencialTableNumber.trim()) {
-                            alert("Atenção: informe o número da mesa!");
-                            return;
-                          }
-
                           playSound("print-beep");
 
-                          const clientStr = presencialClientName.trim() || (balcaoOption === "MESA" ? `MESA ${presencialTableNumber.trim()}` : "CLIENTE BALCÃO");
-                          const targetStreet = balcaoOption === "MESA" ? "Mesa Consumação Presencial" : "Atendimento no Balcão";
-                          const targetNumber = balcaoOption === "MESA" ? presencialTableNumber.trim() : "S/N";
-                          const targetNeigh = balcaoOption === "MESA" ? "Consumo na Mesa" : "Embalagem Viagem";
+                          const clientStr = presencialClientName.trim() || (balcaoOption === "MESA" ? "MESA (LOCAL)" : "CLIENTE BALCÃO");
+                          const targetStreet = balcaoOption === "MESA" ? "Consumo na Mesa" : "Atendimento no Balcão";
+                          const targetNumber = "Local";
+                          const targetNeigh = balcaoOption === "MESA" ? "Na Mesa" : "Embalagem Viagem";
 
                           // Compile full list combining pre-added cart items and active builder states
                           const finalItems = [
@@ -5215,7 +5381,7 @@ export default function AdminPanel({
                               street: targetStreet,
                               number: targetNumber,
                               neighborhood: targetNeigh,
-                              reference: balcaoOption === "MESA" ? `Mesa: ${presencialTableNumber.trim()}` : "Balcão"
+                              reference: balcaoOption === "MESA" ? "Mesa / Consumo Local" : "Balcão"
                             }
                           };
 
@@ -5231,7 +5397,7 @@ export default function AdminPanel({
                               clientName: clientStr,
                               orderType: balcaoOption === "MESA" ? "mesa" : "retirada",
                               items: finalItems,
-                              tableNumber: balcaoOption === "MESA" ? presencialTableNumber.trim() : undefined,
+                              tableNumber: balcaoOption === "MESA" ? "MESA" : undefined,
                               total: orderSubtotal,
                               paymentMethod: "pix"
                             });
