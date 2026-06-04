@@ -89,6 +89,11 @@ interface AdminPanelProps {
   onUpdateEstimates?: (delivery: string, preparation: string) => void;
   printSettings?: any;
   onUpdatePrintSettings?: (settings: any) => void;
+  scratchCardWinProbability?: number;
+  scratchCardDailyLimit?: number;
+  scratchCardPrizesWonToday?: number;
+  scratchCardLastPrizeDate?: string;
+  onUpdateScratchCardSettings?: (prob: number, limit: number) => void;
 }
 
 export interface ComandaBlock {
@@ -173,6 +178,11 @@ export default function AdminPanel({
     footerMessage: "Recibo de concordância do entregador. Obrigado!"
   },
   onUpdatePrintSettings = () => {},
+  scratchCardWinProbability = 50,
+  scratchCardDailyLimit = 5,
+  scratchCardPrizesWonToday = 0,
+  scratchCardLastPrizeDate = "",
+  onUpdateScratchCardSettings,
 }: AdminPanelProps) {
   
   // Active Management Tab: "pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao"
@@ -501,10 +511,11 @@ export default function AdminPanel({
 
   // Coupon Form
   const [newCouponCode, setNewCouponCode] = useState("");
-  const [newCouponType, setNewCouponType] = useState<"percentage" | "fixed" | "free_delivery">("percentage");
+  const [newCouponType, setNewCouponType] = useState<"percentage" | "fixed" | "free_delivery" | "free_border" | "free_item" | "custom">("percentage");
   const [newCouponValue, setNewCouponValue] = useState("");
   const [newCouponMinVal, setNewCouponMinVal] = useState("");
   const [newCouponDesc, setNewCouponDesc] = useState("");
+  const [newCouponIsScratchReward, setNewCouponIsScratchReward] = useState<boolean>(false);
 
   // Neighborhood Form
   const [newNeighName, setNewNeighName] = useState("");
@@ -1163,13 +1174,15 @@ export default function AdminPanel({
       value: val,
       minOrderValue: isNaN(minV as number) ? undefined : minV,
       isActive: true,
-      description: newCouponDesc.trim() || `${val}% de desconto`
+      description: newCouponDesc.trim() || `${val}% de desconto`,
+      isScratchReward: newCouponIsScratchReward
     });
 
     setNewCouponCode("");
     setNewCouponValue("");
     setNewCouponMinVal("");
     setNewCouponDesc("");
+    setNewCouponIsScratchReward(false);
     playSound("status-change");
   };
 
@@ -1708,8 +1721,6 @@ export default function AdminPanel({
                             onClick={() => {
                               onUpdateOrderStatus(order.id, "preparing");
                               playSound("status-change");
-                              // Automatically show in printer simulation and trigger physical print instantly!
-                              handlePhysicalPrint(order);
                             }}
                             className="bg-green-600 hover:bg-green-700 text-white rounded py-1.5 uppercase transition shrink-0 cursor-pointer text-center"
                           >
@@ -3769,10 +3780,127 @@ export default function AdminPanel({
               ======================================================== */}
           {activeTab === "bairros_cupons" && (
             <div className="space-y-6">
+              {/* Box 0: CONTROLE DA RASPADINHA DA SORTE (Global Promotion Card) */}
+              <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-red-650 text-white p-5 rounded-2xl shadow-md space-y-4 text-left animate-fade-in">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/20 pb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-2xl">🎰</span>
+                    <div>
+                      <h3 className="font-extrabold text-sm uppercase text-white">Configuração da Raspadinha da Sorte & Loteria</h3>
+                      <p className="text-[10px] text-amber-100 font-semibold">Defina as chances de sorteio e controle o limite diário de brindes!</p>
+                    </div>
+                  </div>
+                  <span className="bg-black/35 font-mono text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider text-yellow-300">
+                    Sorteador Inteligente Ativo
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-sans">
+                  {/* Column 1: Config Probability */}
+                  <div className="bg-black/20 p-4 rounded-xl border border-white/5 space-y-2">
+                    <label className="text-[10px] uppercase font-black text-amber-200 block">
+                      Probabilidade de Ganhar: <span className="text-yellow-300 font-extrabold text-xs">{scratchCardWinProbability}%</span>
+                    </label>
+                    <input 
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="5"
+                      value={scratchCardWinProbability}
+                      onChange={(e) => {
+                        if (onUpdateScratchCardSettings) {
+                          onUpdateScratchCardSettings(parseInt(e.target.value), scratchCardDailyLimit);
+                        }
+                      }}
+                      className="w-full accent-yellow-400 cursor-pointer"
+                    />
+                    <p className="text-[9.5px] text-amber-100/80 leading-normal">
+                      A chance base do cliente tirar uma figurinha premiada. Clientes mais fiéis (com mais pedidos concluídos) recebem um bônus adicional de fidelidade automaticamente.
+                    </p>
+                  </div>
+
+                  {/* Column 2: Daily Limit */}
+                  <div className="bg-black/20 p-4 rounded-xl border border-white/5 space-y-2 font-sans text-left">
+                    <label className="text-[10px] uppercase font-black text-amber-200 block">
+                      Limite de Prêmios p/ Dia:
+                    </label>
+                    <div className="flex items-center gap-2 mt-1">
+                      <input 
+                        type="number"
+                        min="1"
+                        max="1000"
+                        value={scratchCardDailyLimit}
+                        onChange={(e) => {
+                          const n = parseInt(e.target.value) || 5;
+                          if (onUpdateScratchCardSettings) {
+                            onUpdateScratchCardSettings(scratchCardWinProbability, n);
+                          }
+                        }}
+                        className="w-20 bg-white text-slate-950 font-bold px-2 py-1 rounded text-center text-xs border border-slate-300 outline-none"
+                      />
+                      <span className="text-[10px] text-amber-150 font-semibold">prêmios diários</span>
+                    </div>
+                    <p className="text-[9.5px] text-amber-100/80 leading-normal mt-1.5">
+                      O número máximo de cupons promocionais que o sistema poderá sortear hoje no total. Após atingido, os clientes recebem raspadinhas com mensagens animadas para tentar novamente.
+                    </p>
+                  </div>
+
+                  {/* Column 3: Stats of the day */}
+                  <div className="bg-black/20 p-4 rounded-xl border border-white/5 flex flex-col justify-between gap-2 text-left">
+                    <div>
+                      <span className="text-[10px] uppercase font-black text-amber-200 block">Controle de Sorteios Hoje</span>
+                      <div className="flex items-baseline gap-1 mt-1">
+                        <span className="text-xl font-extrabold text-yellow-300">
+                          {scratchCardPrizesWonToday}
+                        </span>
+                        <span className="text-[10px] text-amber-100 font-sans">de {scratchCardDailyLimit} distribuídos</span>
+                      </div>
+                      <p className="text-[9px] text-amber-100/70 italic mt-1 leading-snug">
+                        Último prêmio hoje registrado em: {scratchCardLastPrizeDate || "Sem registros hoje"}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        if (confirm("Deseja zerar manualmente as estatísticas de sorteio de hoje?")) {
+                          if (onUpdateScratchCardSettings) {
+                            onUpdateScratchCardSettings(scratchCardWinProbability, scratchCardDailyLimit);
+                            alert("Contador de prêmios de hoje redefinido para zero!");
+                          }
+                        }
+                      }}
+                      className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black uppercase text-[8.5px] py-1.5 px-3 rounded-lg transition self-start cursor-pointer shadow-sm"
+                    >
+                      🔄 Resetar Contador Diário
+                    </button>
+                  </div>
+                </div>
+
+                {/* Pool of Available prizes list */}
+                <div className="bg-black/35 p-3 rounded-xl space-y-1.5 text-xs text-left font-mono">
+                  <p className="font-extrabold uppercase text-[9px] text-yellow-300 tracking-wide">🎯 Cupons Atualmente Marcados como Prêmios Potenciais:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {coupons.filter(c => c.isScratchReward).length === 0 ? (
+                      <p className="text-[9px] text-red-200 font-bold italic">
+                        ⚠️ Nenhum cupom marcado como prêmio da raspadinha de hoje! Cadastre um cupom abaixo e marque a opção "🏆 Usar como prêmio na raspadinha"!
+                      </p>
+                    ) : (
+                      coupons.filter(c => c.isScratchReward).map(c => (
+                        <span key={c.code} className="bg-yellow-400 text-red-950 px-2 py-0.5 rounded font-mono text-[9px] font-black uppercase tracking-tight shadow-xs">
+                          🎁 {c.code} ({c.description})
+                        </span>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               
               {/* Box 1: Cupons de Desconto */}
-              <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-4">
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-4 animate-fade-in text-left">
                 <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5">
                   <Tag className="w-4 h-4 text-red-500" /> Cupons de Desconto Configurados
                 </h3>
@@ -3780,10 +3908,29 @@ export default function AdminPanel({
                 <div className="space-y-2 max-h-[220px] overflow-y-auto">
                   {coupons.map(coupon => (
                     <div key={coupon.code} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
-                      <div className="text-xs">
-                        <p className="font-bold text-amber-700 font-mono text-sm uppercase">{coupon.code}</p>
+                      <div className="text-xs space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="font-bold text-amber-700 font-mono text-sm uppercase leading-none">{coupon.code}</p>
+                          <span className="bg-slate-200 text-slate-700 font-bold px-1.5 py-0.5 rounded uppercase font-mono text-[8.5px]">
+                            {coupon.discountType === "percentage" && "Porcentagem (%)"}
+                            {coupon.discountType === "fixed" && "Fixo (R$)"}
+                            {coupon.discountType === "free_delivery" && "Entrega Grátis"}
+                            {coupon.discountType === "free_border" && "Borda Grátis 🍕"}
+                            {coupon.discountType === "free_item" && "Item Grátis 🥤"}
+                            {coupon.discountType === "custom" && "Personalizado ⚙️"}
+                          </span>
+                          {coupon.isScratchReward && (
+                            <span className="bg-amber-100 text-amber-800 font-black px-1.5 py-0.5 rounded uppercase text-[8px] border border-amber-200 flex items-center gap-0.5">
+                              🏆 Raspadinha
+                            </span>
+                          )}
+                        </div>
                         <p className="text-slate-500 font-sans italic">{coupon.description}</p>
-                        <span className="text-[10px] text-slate-400">Min. Compra: R$ {coupon.minOrderValue?.toFixed(2) || "0.00"}</span>
+                        <div className="flex flex-wrap gap-2 text-[10px] text-slate-400 font-semibold font-mono">
+                          <span>Valor: {coupon.value ? `${coupon.discountType === "percentage" ? `${coupon.value}%` : `R$ ${coupon.value}`}` : "Brinde"}</span>
+                          <span>•</span>
+                          <span>Mín. Pedido: R$ {coupon.minOrderValue?.toFixed(2) || "0.00"}</span>
+                        </div>
                       </div>
                       <button
                         onClick={() => {
@@ -3799,7 +3946,9 @@ export default function AdminPanel({
                 </div>
 
                 <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 mt-2 text-xs">
-                  <h4 className="font-bold mb-2">➕ Criar Novo Cupom de Desconto</h4>
+                  <h4 className="font-bold mb-2 uppercase text-red-600 flex items-center gap-1">
+                    <span>➕</span> Criar Novo Cupom Personalizado
+                  </h4>
                   <form onSubmit={handleSaveCoupon} className="space-y-3">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
@@ -3825,13 +3974,17 @@ export default function AdminPanel({
                         >
                           <option value="percentage">Porcentagem (%)</option>
                           <option value="fixed">Valor Fixo (R$)</option>
-                          <option value="free_delivery">Entrega Grátis</option>
+                          <option value="free_delivery">Entrega Grátis 🛵</option>
+                          <option value="free_border">Borda Especial Grátis 🍕</option>
+                          <option value="free_item">Item Grátis (Não-Pizza) 🥤</option>
+                          <option value="custom">Texto Totalmente Personalizado ⚙️</option>
                         </select>
                       </div>
                     </div>
+
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="text-[9px] uppercase font-bold text-slate-400">Valor do Desc.</label>
+                        <label className="text-[9px] uppercase font-bold text-slate-400">Dedução / Valor</label>
                         <input
                           type="text"
                           required
@@ -3852,16 +4005,36 @@ export default function AdminPanel({
                         />
                       </div>
                     </div>
+
                     <div>
-                      <label className="text-[9px] uppercase font-bold text-slate-400">Descrição do cupom</label>
+                      <label className="text-[9px] uppercase font-bold text-slate-400">Descrição do Brinde/Cupom</label>
                       <input
                         type="text"
+                        required
                         placeholder="Ex: Ganhe 10% de desconto em tudo"
                         value={newCouponDesc}
                         onChange={(e) => setNewCouponDesc(e.target.value)}
                         className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1 text-xs"
                       />
                     </div>
+
+                    {/* Checkbox for Scratch reward integration */}
+                    <div className="flex items-center gap-2 bg-white/50 p-2.5 rounded border border-slate-150">
+                      <input 
+                        type="checkbox"
+                        id="chk-scratch-reward"
+                        checked={newCouponIsScratchReward}
+                        onChange={(e) => {
+                          playSound("click");
+                          setNewCouponIsScratchReward(e.target.checked);
+                        }}
+                        className="w-4 h-4 accent-amber-500 cursor-pointer"
+                      />
+                      <label htmlFor="chk-scratch-reward" className="text-[10px] font-bold text-slate-600 select-none cursor-pointer text-left">
+                        🏆 Usar este cupom como prêmio sorteável na raspadinha
+                      </label>
+                    </div>
+
                     <button
                       type="submit"
                       className="w-full bg-slate-900 hover:bg-black text-white font-bold py-1.5 rounded transition font-sans text-[11px] uppercase cursor-pointer"

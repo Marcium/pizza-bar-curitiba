@@ -66,11 +66,12 @@ export interface OrderItem {
 
 export interface Coupon {
   code: string;
-  discountType: "percentage" | "fixed" | "free_delivery";
+  discountType: "percentage" | "fixed" | "free_delivery" | "free_border" | "free_item" | "custom";
   value: number; // e.g. 10 for 10%, 15 for R$15
   minOrderValue?: number;
   isActive: boolean;
   description: string;
+  isScratchReward?: boolean;
 }
 
 export interface ChatMessage {

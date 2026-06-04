@@ -271,6 +271,12 @@ interface ClientAppProps {
   deliveryTimeEstimate?: string;
   preparationTimeEstimate?: string;
   ingredients: Ingredient[];
+  scratchCardWinProbability: number;
+  scratchCardDailyLimit: number;
+  scratchCardPrizesWonToday: number;
+  scratchCardLastPrizeDate: string;
+  onRecordScratchCardPrizeWon?: (wonTodayCount: number, todayStr: string) => void;
+  onUpdateOrderStatus?: (orderId: string, status: Order["status"]) => void;
 }
 
 export default function ClientApp({
@@ -290,7 +296,13 @@ export default function ClientApp({
   isClientRestricted = false,
   deliveryTimeEstimate = "35-50 min",
   preparationTimeEstimate = "20 a 30 minutos",
-  ingredients
+  ingredients,
+  scratchCardWinProbability,
+  scratchCardDailyLimit,
+  scratchCardPrizesWonToday,
+  scratchCardLastPrizeDate,
+  onRecordScratchCardPrizeWon,
+  onUpdateOrderStatus
 }: ClientAppProps) {
   
   // Navigation: "browse" | "cart" | "checkout"
@@ -310,6 +322,69 @@ export default function ClientApp({
   // Scratchcard promotional coupon state
   const [isScratchModalOpen, setIsScratchModalOpen] = useState(false);
   const [scratchRewardClaimed, setScratchRewardClaimed] = useState(false);
+  const [activeScratchCoupon, setActiveScratchCoupon] = useState<{code: string, description: string} | null>(null);
+  const [isCouponsModalOpen, setIsCouponsModalOpen] = useState(false);
+  const [myClaimedCodes, setMyClaimedCodes] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("minhas_raspadinhas_v2");
+      return saved ? JSON.parse(saved) : ["PIZZALOVER"];
+    } catch {
+      return ["PIZZALOVER"];
+    }
+  });
+
+  const triggerScratchcardLottery = () => {
+    // 1. Filter coupons currently marked as potential scratch prizes
+    const prizePool = coupons.filter(c => c.isScratchReward);
+    
+    // 2. Check daily limits
+    const limitReached = scratchCardPrizesWonToday >= scratchCardDailyLimit;
+    
+    // 3. Draw random outcome
+    const roll = Math.random() * 100;
+    const hasWon = roll <= scratchCardWinProbability && !limitReached && prizePool.length > 0;
+    
+    if (hasWon) {
+      const randomIndex = Math.floor(Math.random() * prizePool.length);
+      const wonCoupon = prizePool[randomIndex];
+      
+      setActiveScratchCoupon({
+        code: wonCoupon.code,
+        description: wonCoupon.description
+      });
+      setScratchRewardClaimed(false); // Player starts from unscratched
+      
+      if (onRecordScratchCardPrizeWon) {
+        onRecordScratchCardPrizeWon(scratchCardPrizesWonToday + 1, new Date().toLocaleString("pt-BR"));
+      }
+      
+      const updatedCodes = Array.from(new Set([...myClaimedCodes, wonCoupon.code]));
+      setMyClaimedCodes(updatedCodes);
+      localStorage.setItem("minhas_raspadinhas_v2", JSON.stringify(updatedCodes));
+      
+      setIsScratchModalOpen(true);
+    } else {
+      // Comfort thank-you award
+      setActiveScratchCoupon({
+        code: "PIZZALOVER",
+        description: "Obrigado pela preferência! Desconto especial aplicado: PIZZALOVER!"
+      });
+      setScratchRewardClaimed(false);
+      
+      const updatedCodes = Array.from(new Set([...myClaimedCodes, "PIZZALOVER"]));
+      setMyClaimedCodes(updatedCodes);
+      localStorage.setItem("minhas_raspadinhas_v2", JSON.stringify(updatedCodes));
+      
+      setIsScratchModalOpen(true);
+    }
+  };
+
+  const handleClientConfirmDelivery = (order: any) => {
+    if (onUpdateOrderStatus) {
+      onUpdateOrderStatus(order.id, "completed");
+    }
+    triggerScratchcardLottery();
+  };
 
   const featuredCoupon = useMemo(() => {
     if (coupons && coupons.length > 0) {
@@ -1072,6 +1147,15 @@ export default function ClientApp({
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                playSound("click");
+                setIsCouponsModalOpen(true);
+              }}
+              className="bg-yellow-400 hover:bg-yellow-500 hover:scale-105 transform text-slate-900 font-extrabold text-[10px] md:text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1 shadow-sm cursor-pointer"
+            >
+              🏷️ Meus Cupons
+            </button>
             <button 
               onClick={() => {
                 playSound("click");
@@ -1209,6 +1293,28 @@ export default function ClientApp({
                   Este pedido foi cancelado no sistema. Caso tenha dúvidas, entre em contato via WhatsApp ou chat.
                 </div>
               )}
+
+            {activeOrder && (activeOrder.status === "preparing" || activeOrder.status === "delivery") && (
+              <div className="bg-gradient-to-r from-emerald-600 via-green-600 to-emerald-700 p-3.5 rounded-2xl border border-green-500/30 mt-3 text-left space-y-2.5 shadow-sm animate-pulse-subtle">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] text-yellow-300 font-extrabold uppercase tracking-wide">📦 Recebeu seu pedido ou Pizza Quente?</span>
+                  <span className="bg-black/30 text-white font-mono text-[8.5px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider text-[8px]">Ganhar Raspadinha!</span>
+                </div>
+                <p className="text-[10.5px] text-white/90 leading-relaxed font-sans">
+                  Confirme a entrega para que possamos validar seu motoboy no sistema. Além disso, você receberá **agora mesmo** uma **Figurinha da Sorte da Pizzaria** para raspar e ganhar prêmios incríveis!
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound("click");
+                    handleClientConfirmDelivery(activeOrder);
+                  }}
+                  className="w-full bg-yellow-400 hover:bg-yellow-500 text-slate-950 font-black uppercase py-2 px-3 rounded-xl text-[11px] tracking-wider shadow-md hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span>✅ CONFIRMAR ENTREGA E RASPAR EXCLUSIVO</span>
+                </button>
+              </div>
+            )}
 
               <div className="flex justify-between items-center text-[9px] border-t border-white/20 pt-1.5 mt-2 font-sans">
                 <span>Origem/Bairro: {activeOrder.address.neighborhood}</span>
@@ -2555,14 +2661,16 @@ export default function ClientApp({
               </p>
 
               <ScratchCard 
-                couponCode={featuredCoupon.code}
-                couponDescription={featuredCoupon.description}
+                couponCode={activeScratchCoupon ? activeScratchCoupon.code : featuredCoupon.code}
+                couponDescription={activeScratchCoupon ? activeScratchCoupon.description : featuredCoupon.description}
                 onComplete={() => {
+                  const savedCode = activeScratchCoupon ? activeScratchCoupon.code : featuredCoupon.code;
+                  const savedDesc = activeScratchCoupon ? activeScratchCoupon.description : featuredCoupon.description;
                   playSound("new-order");
                   setScratchRewardClaimed(true);
-                  setAppliedCouponCode(featuredCoupon.code);
-                  setCouponSuccess(`Cupom ${featuredCoupon.code} ativado!`);
-                  setClientSuccessBanner(`🎉 PARABÉNS! Você revelou a figurinha e ganhou o cupom [${featuredCoupon.code}] - ${featuredCoupon.description}. Ele foi inserido e pré-aplicado no seu carrinho automaticamente!`);
+                  setAppliedCouponCode(savedCode);
+                  setCouponSuccess(`Cupom ${savedCode} ativado!`);
+                  setClientSuccessBanner(`🎉 PARABÉNS! Você revelou a figurinha e ganhou o cupom [${savedCode}] - ${savedDesc}. Ele foi inserido e pré-aplicado no seu carrinho automaticamente!`);
                   setTimeout(() => setClientSuccessBanner(null), 8500);
                 }}
               />
@@ -2571,7 +2679,7 @@ export default function ClientApp({
                 <div className="bg-green-50 border border-green-200 p-3 rounded-2xl animate-scale-in max-w-[280px]">
                   <p className="text-[10px] text-green-800 font-extrabold">🏆 CUPOM REVELADO E APLICADO!</p>
                   <p className="text-[9px] text-slate-500 mt-0.5 leading-normal">
-                    O cupom <span className="font-bold text-slate-800">{featuredCoupon.code}</span> dará um desconto especial. Siga para a finalização do seu carrinho.
+                    O cupom <span className="font-bold text-slate-800">{activeScratchCoupon ? activeScratchCoupon.code : featuredCoupon.code}</span> dará um desconto especial. Siga para a finalização do seu carrinho ou confira seus cupons na barra superior.
                   </p>
                 </div>
               )}
@@ -2759,6 +2867,139 @@ export default function ClientApp({
                   💾 Salvar Dados
                 </button>
               </div>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          MODAL 6: MEUS CUPONS (MY SPECIAL COUPONS PANEL)
+          ======================================================== */}
+      {isCouponsModalOpen && (
+        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-[100] animate-fade-in backdrop-blur-xs text-slate-800">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[85vh] overflow-hidden border border-slate-100 flex flex-col">
+            
+            {/* Modal Header */}
+            <div className="p-4 bg-gradient-to-r from-amber-550 to-yellow-500 text-slate-900 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2 text-left">
+                <div className="w-8 h-8 rounded-full bg-slate-905/10 flex items-center justify-center">
+                  <Tag className="w-4 h-4 text-slate-900" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-xs uppercase text-slate-900 tracking-wider leading-none">Meus Cupons & Brindes</h3>
+                  <p className="text-[9px] text-slate-800 font-bold tracking-tight">CONSULTE SEUS PRÊMIOS DA RASPADINHA!</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => {
+                  playSound("click");
+                  setIsCouponsModalOpen(false);
+                }}
+                className="p-1.5 hover:bg-black/10 rounded-full transition cursor-pointer"
+              >
+                <X className="w-5 h-5 text-slate-900" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-5 overflow-y-auto space-y-4 flex-grow text-left">
+              
+              {/* Scratch reward coupons */}
+              <div className="space-y-2">
+                <h4 className="font-extrabold text-[10.5px] text-amber-700 uppercase flex items-center gap-1 border-b border-amber-100 pb-1">
+                  <span>🏆</span> Cupons Conquistados na Raspadinha
+                </h4>
+
+                {myClaimedCodes.length === 0 ? (
+                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-150 text-center space-y-1">
+                    <p className="font-bold text-slate-500 text-[11px]">Nenhum prêmio conquistado ainda!</p>
+                    <p className="text-[10px] text-slate-400">Complete seus pedidos para ganhar figurinhas premiadas interativas!</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {myClaimedCodes.map(code => {
+                      // Look up coupon details if available in global list
+                      const details = coupons.find(c => c.code.toUpperCase() === code.toUpperCase());
+                      const desc = details ? details.description : (code === "PIZZALOVER" ? "Desconto Especial / Frete Grátis na Pizza!" : "Desconto Conquistado na Loteria");
+                      return (
+                        <div key={code} className="bg-amber-50/50 border border-amber-200/60 rounded-2xl p-3 flex items-center justify-between text-left relative overflow-hidden animate-scale-in">
+                          <div className="absolute right-0 top-0 bottom-0 w-2.5 bg-gradient-to-b from-amber-300 to-yellow-400 opacity-70"></div>
+                          <div className="space-y-1 flex-grow pr-3">
+                            <span className="bg-amber-100 text-amber-900 text-[8.5px] font-black px-2 py-0.5 rounded-full uppercase font-sans">
+                              Conquistado 🎉
+                            </span>
+                            <p className="font-black font-mono text-sm uppercase text-amber-900 tracking-wider mt-1">{code}</p>
+                            <p className="text-slate-600 text-[10.5px] leading-relaxed font-semibold">{desc}</p>
+                          </div>
+                          
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playSound("click");
+                              setAppliedCouponCode(code);
+                              setCouponSuccess(`Cupom ${code} aplicado!`);
+                              setIsCouponsModalOpen(false);
+                            }}
+                            className="bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-black uppercase text-[10px] px-3.5 py-2 rounded-xl shadow-xs transition-all cursor-pointer shrink-0"
+                          >
+                            Ativar ⚡
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* General Active Store Coupons */}
+              <div className="space-y-2 pt-2">
+                <h4 className="font-extrabold text-[10.5px] text-red-605 uppercase flex items-center gap-1 border-b border-red-100 pb-1">
+                  <span>🏷️</span> Cupons Gerais Disponíveis na Loja
+                </h4>
+
+                <div className="space-y-2">
+                  {coupons.filter(c => c.isActive && !c.isScratchReward).length === 0 ? (
+                    <p className="text-[10px] text-slate-400 italic">Nenhum cupom público ativo no momento.</p>
+                  ) : (
+                    coupons.filter(c => c.isActive && !c.isScratchReward).map(c => (
+                      <div key={c.code} className="bg-slate-50 border border-slate-150 rounded-2xl p-3 flex items-center justify-between text-left">
+                        <div className="space-y-0.5">
+                          <p className="font-bold text-slate-700 font-mono text-xs uppercase">{c.code}</p>
+                          <p className="text-slate-500 text-[10px] font-medium leading-none">{c.description}</p>
+                          {c.minOrderValue && c.minOrderValue > 0 && (
+                            <p className="text-[9px] text-slate-400 font-mono">Min. Pedido: R$ {c.minOrderValue.toFixed(2)}</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound("click");
+                            setAppliedCouponCode(c.code);
+                            setCouponSuccess(`Cupom ${c.code} aplicado!`);
+                            setIsCouponsModalOpen(false);
+                          }}
+                          className="bg-slate-200 hover:bg-slate-900 hover:text-white text-slate-700 font-bold uppercase text-[9.5px] px-3 py-1.5 rounded-lg transition-all cursor-pointer shrink-0"
+                        >
+                          Usar
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-3.5 bg-slate-50 border-t border-slate-100 flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsCouponsModalOpen(false)}
+                className="bg-slate-900 text-white font-bold uppercase text-[10.5px] py-2 px-5 rounded-xl cursor-pointer hover:bg-black transition"
+              >
+                Voltar ao Cardápio
+              </button>
             </div>
 
           </div>

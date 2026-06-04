@@ -174,6 +174,12 @@ export default function App() {
     };
   });
 
+  // Scratchcard promotion configurations
+  const [scratchCardWinProbability, setScratchCardWinProbability] = useState<number>(50);
+  const [scratchCardDailyLimit, setScratchCardDailyLimit] = useState<number>(5);
+  const [scratchCardPrizesWonToday, setScratchCardPrizesWonToday] = useState<number>(0);
+  const [scratchCardLastPrizeDate, setScratchCardLastPrizeDate] = useState<string>("");
+
   // Check if session is a restricted client (opened via exclusive client link - hides admin panel and motoboy features)
   const [isClientRestricted, setIsClientRestricted] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -496,6 +502,10 @@ export default function App() {
         if (data.fixedMotoboy !== undefined) setFixedMotoboy(data.fixedMotoboy);
         if (data.deliveryTimeEstimate !== undefined) setDeliveryTimeEstimate(data.deliveryTimeEstimate);
         if (data.preparationTimeEstimate !== undefined) setPreparationTimeEstimate(data.preparationTimeEstimate);
+        if (data.scratchCardWinProbability !== undefined) setScratchCardWinProbability(data.scratchCardWinProbability);
+        if (data.scratchCardDailyLimit !== undefined) setScratchCardDailyLimit(data.scratchCardDailyLimit);
+        if (data.scratchCardPrizesWonToday !== undefined) setScratchCardPrizesWonToday(data.scratchCardPrizesWonToday);
+        if (data.scratchCardLastPrizeDate !== undefined) setScratchCardLastPrizeDate(data.scratchCardLastPrizeDate);
         if (data.printSettings !== undefined) {
           setPrintSettings(data.printSettings);
           localStorage.setItem("pizza_print_settings", JSON.stringify(data.printSettings));
@@ -509,6 +519,10 @@ export default function App() {
           fixedMotoboy: null,
           deliveryTimeEstimate: "35-50 min",
           preparationTimeEstimate: "20 a 30 minutos",
+          scratchCardWinProbability: 50,
+          scratchCardDailyLimit: 5,
+          scratchCardPrizesWonToday: 0,
+          scratchCardLastPrizeDate: "",
           printSettings: {
             paperWidth: 76,
             titleFontSize: 20,
@@ -686,6 +700,28 @@ export default function App() {
       updateDoc(doc(db, "systemSettings", "global"), {
         printSettings: newSettings
       }).catch(err => console.error("Error updating printSettings in Firestore:", err));
+    }
+  };
+
+  const handleUpdateScratchCardSettings = (prob: number, limit: number) => {
+    setScratchCardWinProbability(prob);
+    setScratchCardDailyLimit(limit);
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        scratchCardWinProbability: prob,
+        scratchCardDailyLimit: limit
+      }).catch(err => console.error("Error updating scratchcard settings in Firestore:", err));
+    }
+  };
+
+  const handleRecordScratchCardPrizeWon = (wonTodayCount: number, todayStr: string) => {
+    setScratchCardPrizesWonToday(wonTodayCount);
+    setScratchCardLastPrizeDate(todayStr);
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        scratchCardPrizesWonToday: wonTodayCount,
+        scratchCardLastPrizeDate: todayStr
+      }).catch(err => console.error("Error updating scratchcard prize tracking in Firestore:", err));
     }
   };
   
@@ -1414,6 +1450,11 @@ export default function App() {
                   onUpdateEstimates={handleUpdateEstimates}
                   printSettings={printSettings}
                   onUpdatePrintSettings={handleUpdatePrintSettings}
+                  scratchCardWinProbability={scratchCardWinProbability}
+                  scratchCardDailyLimit={scratchCardDailyLimit}
+                  scratchCardPrizesWonToday={scratchCardPrizesWonToday}
+                  scratchCardLastPrizeDate={scratchCardLastPrizeDate}
+                  onUpdateScratchCardSettings={handleUpdateScratchCardSettings}
                 />
               </>
             ) : (
@@ -1460,6 +1501,12 @@ export default function App() {
             isClientRestricted={isClientRestricted}
             deliveryTimeEstimate={deliveryTimeEstimate}
             preparationTimeEstimate={preparationTimeEstimate}
+            scratchCardWinProbability={scratchCardWinProbability}
+            scratchCardDailyLimit={scratchCardDailyLimit}
+            scratchCardPrizesWonToday={scratchCardPrizesWonToday}
+            scratchCardLastPrizeDate={scratchCardLastPrizeDate}
+            onRecordScratchCardPrizeWon={handleRecordScratchCardPrizeWon}
+            onUpdateOrderStatus={handleUpdateOrderStatus}
           />
         </div>
       )}
