@@ -56,7 +56,7 @@ export function checkStoreStatus(manualOpen: boolean | string, schedule: WeeklyS
   if (manualOpen === "closed" || manualOpen === false) {
     return false;
   }
-  if (manualOpen === "open") {
+  if (manualOpen === "open" || manualOpen === true) {
     return true;
   }
   
@@ -615,7 +615,6 @@ export default function App() {
     const unsubSettings = onSnapshot(doc(db, "systemSettings", "global"), (snapshot) => {
       if (snapshot.exists()) {
         const data = snapshot.data();
-        if (data.isStoreOpen !== undefined) setIsStoreOpen(data.isStoreOpen);
         if (data.deliveryManualOpen !== undefined) {
           setDeliveryManualOpen(data.deliveryManualOpen);
           localStorage.setItem("pizza_delivery_manual_open", String(data.deliveryManualOpen));
@@ -795,9 +794,7 @@ export default function App() {
   const handleAddMotoboy = (name: string) => {
     const nextMotoboys = motoboys.includes(name) ? motoboys : [...motoboys, name];
     if (isFirebaseReady) {
-      setDoc(doc(db, "systemSettings", "global"), {
-        isStoreOpen,
-        autoPrint,
+      updateDoc(doc(db, "systemSettings", "global"), {
         motoboys: nextMotoboys
       }).catch(err => handleFirestoreError(err, OperationType.WRITE, "systemSettings/global"));
     } else {
@@ -813,9 +810,7 @@ export default function App() {
       setFixedMotoboy(nextFixed);
     }
     if (isFirebaseReady) {
-      setDoc(doc(db, "systemSettings", "global"), {
-        isStoreOpen,
-        autoPrint,
+      updateDoc(doc(db, "systemSettings", "global"), {
         motoboys: nextMotoboys,
         fixedMotoboy: nextFixed
       }).catch(err => handleFirestoreError(err, OperationType.WRITE, "systemSettings/global"));

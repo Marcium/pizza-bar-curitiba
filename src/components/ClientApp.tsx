@@ -1301,19 +1301,19 @@ export default function ClientApp({
               <span className="text-[9.5px] px-2.5 py-1 rounded-full font-black uppercase shrink-0 text-center text-white bg-slate-900 border border-slate-800 flex items-center gap-1.5 shadow-md">
                 Delivery {isDeliveryOpen ? "Aberto" : "Fechado"}{" "}
                 {isDeliveryOpen ? (
-                  <span className="relative flex h-2 w-2">
+                  <span className="relative flex h-2.5 w-2.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500 shadow-[0_0_8px_#22c55e,0_0_16px_#22c55e]"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500 border border-green-300 shadow-[0_0_10px_#22c55e,0_0_20px_#22c55e]"></span>
                   </span>
                 ) : (deliveryManualOpen === "closed" || deliveryManualOpen === false) ? (
-                  <span className="relative flex h-2 w-2">
+                  <span className="relative flex h-2.5 w-2.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500 shadow-[0_0_8px_#ef4444,0_0_16px_#ef4444]"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border border-red-300 shadow-[0_0_10px_#ef4444,0_0_20px_#ef4444]"></span>
                   </span>
                 ) : (
-                  <span className="relative flex h-2 w-2">
+                  <span className="relative flex h-2.5 w-2.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-yellow-405 shadow-[0_0_8px_#facc15,0_0_16px_#facc15]"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-yellow-500 border border-yellow-300 shadow-[0_0_10px_#facc15,0_0_20px_#facc15]"></span>
                   </span>
                 )}
               </span>
@@ -1322,19 +1322,19 @@ export default function ClientApp({
               <span className="text-[9.5px] px-2.5 py-1 rounded-full font-black uppercase shrink-0 text-center text-white bg-slate-900 border border-slate-800 flex items-center gap-1.5 shadow-md">
                 Balcão {isBalcaoOpen ? "Aberto" : "Fechado"}{" "}
                 {isBalcaoOpen ? (
-                  <span className="relative flex h-2 w-2">
+                  <span className="relative flex h-2.5 w-2.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500 shadow-[0_0_8px_#22c55e,0_0_16px_#22c55e]"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500 border border-green-300 shadow-[0_0_10px_#22c55e,0_0_20px_#22c55e]"></span>
                   </span>
                 ) : (balcaoManualOpen === "closed" || balcaoManualOpen === false) ? (
-                  <span className="relative flex h-2 w-2">
+                  <span className="relative flex h-2.5 w-2.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500 shadow-[0_0_8px_#ef4444,0_0_16px_#ef4444]"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border border-red-300 shadow-[0_0_10px_#ef4444,0_0_20px_#ef4444]"></span>
                   </span>
                 ) : (
-                  <span className="relative flex h-2 w-2">
+                  <span className="relative flex h-2.5 w-2.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-yellow-405 shadow-[0_0_8px_#facc15,0_0_16px_#facc15]"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-yellow-500 border border-yellow-300 shadow-[0_0_10px_#facc15,0_0_20px_#facc15]"></span>
                   </span>
                 )}
               </span>

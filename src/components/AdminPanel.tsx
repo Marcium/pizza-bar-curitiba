@@ -1798,7 +1798,7 @@ export default function AdminPanel({
                     onClick={() => { playSound("click"); setPedidosSubTab("motoboys_fluxo"); }}
                     className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all cursor-pointer ${
                       pedidosSubTab === "motoboys_fluxo" 
-                        ? "bg-red-650 text-white bg-red-600 shadow" 
+                        ? "bg-red-600 text-white shadow" 
                         : "text-slate-600 hover:text-slate-800 hover:bg-slate-200"
                     }`}
                   >
@@ -5077,7 +5077,7 @@ export default function AdminPanel({
                         }}
                         className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
                           deliveryManualOpen === "closed" || deliveryManualOpen === false
-                            ? "bg-red-650 text-white"
+                            ? "bg-red-600 text-white"
                             : "text-slate-400 hover:text-white"
                         }`}
                       >
@@ -5130,7 +5130,7 @@ export default function AdminPanel({
                         }}
                         className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
                           balcaoManualOpen === "closed" || balcaoManualOpen === false
-                            ? "bg-red-650 text-white"
+                            ? "bg-red-600 text-white"
                             : "text-slate-400 hover:text-white"
                         }`}
                       >
