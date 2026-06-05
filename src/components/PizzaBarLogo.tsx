@@ -1,4 +1,5 @@
 import React from "react";
+import logoUrl from "../assets/images/pizzabar_logo.webp";
 
 interface PizzaBarLogoProps {
   className?: string;
@@ -19,7 +20,7 @@ export default function PizzaBarLogo({ className = "", size = "md" }: PizzaBarLo
   return (
     <img 
       id="pizzabar-brand-logo"
-      src="/src/assets/images/pizzabar_logo.webp" 
+      src={logoUrl} 
       alt="Pizza Bar Curitiba Logo" 
       className={`object-contain select-none shrink-0 ${selectedSizeClass}`}
       referrerPolicy="no-referrer"

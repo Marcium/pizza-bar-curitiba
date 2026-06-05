@@ -36,6 +36,7 @@ import {
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
+import logoUrl from "../assets/images/pizzabar_logo.webp";
 
 interface AdminPanelProps {
   categories: Category[];
@@ -736,7 +737,7 @@ export default function AdminPanel({
                   >
                     {printSettings.showLogo && !isActualEstufa && (
                       <img 
-                        src="/src/assets/images/pizzabar_logo.webp" 
+                        src={logoUrl} 
                         alt="Logo" 
                         className="w-10 h-10 mx-auto mb-1 rounded-full object-contain shadow-sm text-center" 
                         referrerPolicy="no-referrer"
