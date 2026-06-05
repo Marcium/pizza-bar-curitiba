@@ -6,7 +6,7 @@
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Ingredient } from "./types";
 
 export const DEFAULT_CATEGORIES: Category[] = [
-  { id: "cat_salgada", name: "Pizzas Salgadas", type: "pizza", isAvailable: true },
+  { id: "cat_salgada", name: "Pizzas Salgadas e Doces", type: "pizza", isAvailable: true },
   { id: "cat_cerveja", name: "Cervejas", type: "bebida", isAvailable: true },
   { id: "cat_refri", name: "Refrigerantes", type: "bebida", isAvailable: true },
   { id: "cat_suco", name: "Sucos em Lata", type: "bebida", isAvailable: true }

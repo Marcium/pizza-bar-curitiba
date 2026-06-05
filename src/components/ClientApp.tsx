@@ -266,8 +266,8 @@ interface ClientAppProps {
   isBalcaoOpen?: boolean;
   deliverySchedule?: WeeklySchedule;
   balcaoSchedule?: WeeklySchedule;
-  deliveryManualOpen?: boolean;
-  balcaoManualOpen?: boolean;
+  deliveryManualOpen?: any;
+  balcaoManualOpen?: any;
   onCreateOrder: (order: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">) => void | Promise<void>;
   onCancelActiveOrder: (orderId: string) => void;
   onClearActiveOrder?: () => void;
@@ -300,8 +300,8 @@ export default function ClientApp({
   isBalcaoOpen = true,
   deliverySchedule = {},
   balcaoSchedule = {},
-  deliveryManualOpen = true,
-  balcaoManualOpen = true,
+  deliveryManualOpen = "auto",
+  balcaoManualOpen = "auto",
   onCreateOrder,
   onCancelActiveOrder,
   onClearActiveOrder,
@@ -1254,16 +1254,25 @@ export default function ClientApp({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
-                playSound("click");
-                setIsCouponsModalOpen(true);
-              }}
-              className="bg-yellow-400 hover:bg-yellow-500 hover:scale-105 transform text-slate-900 font-extrabold text-[10px] md:text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1 shadow-sm cursor-pointer"
-            >
-              🏷️ Meus Cupons
-            </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 relative">
+              <button
+                onClick={() => {
+                  playSound("click");
+                  setIsCouponsModalOpen(true);
+                }}
+                className="bg-yellow-400 hover:bg-yellow-500 hover:scale-105 transform text-slate-900 font-extrabold text-[10px] md:text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1 shadow-sm cursor-pointer shrink-0"
+              >
+                🏷️ Meus Cupons
+              </button>
+              <div className="text-[9px] font-black uppercase text-pink-400 bg-pink-950/50 border border-pink-500/30 px-2 py-1.5 rounded-lg shadow-sm animate-pulse flex items-center gap-1.5 leading-none shrink-0">
+                <span className="relative flex h-1.5 w-1.5 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-pink-500 shadow-[0_0_4px_#ec4899]"></span>
+                </span>
+                <span>PIZZA PLAYGROUND <span className="text-[8px] font-normal text-pink-300">(em breve)</span></span>
+              </div>
+            </div>
             <button 
               onClick={() => {
                 playSound("click");
@@ -1281,18 +1290,53 @@ export default function ClientApp({
           <div className="flex flex-wrap items-center gap-2 font-medium text-yellow-100">
             <span>⭐ 4.9 • 📍 Av. Trajano Reis 289</span>
             <span className="hidden sm:inline text-white/35">•</span>
-            <span className="text-white">🛵 Entrega: <strong className="text-yellow-300 font-extrabold">{deliveryTimeEstimate}</strong></span>
+            <span className="text-white">Entrega: <strong className="text-yellow-300 font-extrabold">{deliveryTimeEstimate}</strong></span>
             <span className="hidden sm:inline text-white/35">•</span>
-            <span className="text-white">🏪 Retirada: <strong className="text-yellow-300 font-extrabold">{preparationTimeEstimate}</strong></span>
+            <span className="text-white">Retirada: <strong className="text-yellow-300 font-extrabold">{preparationTimeEstimate}</strong></span>
           </div>
           
           <div className="flex flex-col sm:items-end gap-1.5 self-start sm:self-auto">
             <div className="flex flex-wrap gap-1.5 items-center justify-start sm:justify-end">
-              <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase shrink-0 text-center text-white ${isDeliveryOpen ? "bg-green-600 animate-pulse" : "bg-red-600"}`}>
-                {isDeliveryOpen ? "🛵 Delivery Aberto" : "🛵 Delivery Fechado"}
+              {/* Delivery Indicator */}
+              <span className="text-[9.5px] px-2.5 py-1 rounded-full font-black uppercase shrink-0 text-center text-white bg-slate-900 border border-slate-800 flex items-center gap-1.5 shadow-md">
+                Delivery {isDeliveryOpen ? "Aberto" : "Fechado"}{" "}
+                {isDeliveryOpen ? (
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500 shadow-[0_0_8px_#22c55e,0_0_16px_#22c55e]"></span>
+                  </span>
+                ) : (deliveryManualOpen === "closed" || deliveryManualOpen === false) ? (
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500 shadow-[0_0_8px_#ef4444,0_0_16px_#ef4444]"></span>
+                  </span>
+                ) : (
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-yellow-405 shadow-[0_0_8px_#facc15,0_0_16px_#facc15]"></span>
+                  </span>
+                )}
               </span>
-              <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase shrink-0 text-center text-white ${isBalcaoOpen ? "bg-green-600 animate-pulse" : "bg-red-600"}`}>
-                {isBalcaoOpen ? "🏪 Balcão Aberto" : "🏪 Balcão Fechado"}
+
+              {/* Balcao Indicator */}
+              <span className="text-[9.5px] px-2.5 py-1 rounded-full font-black uppercase shrink-0 text-center text-white bg-slate-900 border border-slate-800 flex items-center gap-1.5 shadow-md">
+                Balcão {isBalcaoOpen ? "Aberto" : "Fechado"}{" "}
+                {isBalcaoOpen ? (
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500 shadow-[0_0_8px_#22c55e,0_0_16px_#22c55e]"></span>
+                  </span>
+                ) : (balcaoManualOpen === "closed" || balcaoManualOpen === false) ? (
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500 shadow-[0_0_8px_#ef4444,0_0_16px_#ef4444]"></span>
+                  </span>
+                ) : (
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-yellow-405 shadow-[0_0_8px_#facc15,0_0_16px_#facc15]"></span>
+                  </span>
+                )}
               </span>
             </div>
             
@@ -1985,6 +2029,13 @@ export default function ClientApp({
                   {cat.name}
                 </button>
               ))}
+
+              <button
+                disabled
+                className="py-1.5 px-3 rounded-full font-bold whitespace-nowrap bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-75 flex items-center gap-1.5"
+              >
+                🍽️ CARDÁPIO BALCÃO <span className="text-[8px] font-medium text-slate-500">(em breve)</span>
+              </button>
             </div>
 
             {/* Menu item lists */}

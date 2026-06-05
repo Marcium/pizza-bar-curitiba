@@ -52,8 +52,13 @@ import { playSound } from "./sound";
 import PizzaBarLogo from "./components/PizzaBarLogo";
 import { moderateChatMessage } from "./utils/moderation";
 
-export function checkStoreStatus(manualOpen: boolean, schedule: WeeklySchedule, date: Date = new Date()): boolean {
-  if (!manualOpen) return false;
+export function checkStoreStatus(manualOpen: boolean | string, schedule: WeeklySchedule, date: Date = new Date()): boolean {
+  if (manualOpen === "closed" || manualOpen === false) {
+    return false;
+  }
+  if (manualOpen === "open") {
+    return true;
+  }
   
   const day = date.getDay(); // 0-6
   const daySchedule = schedule[day];
@@ -98,7 +103,12 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>(() => {
     const saved = localStorage.getItem("pizza_categories");
     const parsed = saved ? JSON.parse(saved) : DEFAULT_CATEGORIES;
-    return parsed.filter((c: any) => c.id !== "cat_doce");
+    return parsed.map((c: any) => {
+      if (c.id === "cat_salgada" || c.name === "Pizzas Salgadas") {
+        return { ...c, name: "Pizzas Salgadas e Doces" };
+      }
+      return c;
+    }).filter((c: any) => c.id !== "cat_doce");
   });
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => {
@@ -147,14 +157,20 @@ export default function App() {
     return localStorage.getItem("pizza_active_order_id");
   });
 
-  const [deliveryManualOpen, setDeliveryManualOpen] = useState<boolean>(() => {
+  const [deliveryManualOpen, setDeliveryManualOpen] = useState<any>(() => {
     const saved = localStorage.getItem("pizza_delivery_manual_open");
-    return saved ? saved === "true" : true;
+    if (!saved) return "auto";
+    if (saved === "true") return "auto";
+    if (saved === "false") return "closed";
+    return saved; // "open" | "closed" | "auto"
   });
 
-  const [balcaoManualOpen, setBalcaoManualOpen] = useState<boolean>(() => {
+  const [balcaoManualOpen, setBalcaoManualOpen] = useState<any>(() => {
     const saved = localStorage.getItem("pizza_balcao_manual_open");
-    return saved ? saved === "true" : true;
+    if (!saved) return "auto";
+    if (saved === "true") return "auto";
+    if (saved === "false") return "closed";
+    return saved; // "open" | "closed" | "auto"
   });
 
   const [deliverySchedule, setDeliverySchedule] = useState<WeeklySchedule>(() => {
@@ -189,14 +205,15 @@ export default function App() {
   }, [isDeliveryOpen, isBalcaoOpen]);
 
   const setIsStoreOpen = (val: boolean) => {
-    setDeliveryManualOpen(val);
-    setBalcaoManualOpen(val);
-    localStorage.setItem("pizza_delivery_manual_open", String(val));
-    localStorage.setItem("pizza_balcao_manual_open", String(val));
+    const mapped = val ? "open" : "closed";
+    setDeliveryManualOpen(mapped);
+    setBalcaoManualOpen(mapped);
+    localStorage.setItem("pizza_delivery_manual_open", mapped);
+    localStorage.setItem("pizza_balcao_manual_open", mapped);
     if (isFirebaseReady) {
       updateDoc(doc(db, "systemSettings", "global"), {
-        deliveryManualOpen: val,
-        balcaoManualOpen: val
+        deliveryManualOpen: mapped,
+        balcaoManualOpen: mapped
       }).catch(err => console.error("Error setting overall open status:", err));
     }
   };
@@ -807,7 +824,7 @@ export default function App() {
     }
   };
 
-  const handleUpdateDeliveryManualOpen = (val: boolean) => {
+  const handleUpdateDeliveryManualOpen = (val: any) => {
     setDeliveryManualOpen(val);
     localStorage.setItem("pizza_delivery_manual_open", String(val));
     if (isFirebaseReady) {
@@ -817,7 +834,7 @@ export default function App() {
     }
   };
 
-  const handleUpdateBalcaoManualOpen = (val: boolean) => {
+  const handleUpdateBalcaoManualOpen = (val: any) => {
     setBalcaoManualOpen(val);
     localStorage.setItem("pizza_balcao_manual_open", String(val));
     if (isFirebaseReady) {
