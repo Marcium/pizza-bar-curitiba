@@ -33,7 +33,7 @@ import {
   Store,
   Camera
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 
@@ -52,6 +52,16 @@ interface AdminPanelProps {
   setAutoPrint: (val: boolean) => void;
   isStoreOpen: boolean;
   setIsStoreOpen: (open: boolean) => void;
+  deliveryManualOpen?: boolean;
+  onUpdateDeliveryManualOpen?: (open: boolean) => void;
+  balcaoManualOpen?: boolean;
+  onUpdateBalcaoManualOpen?: (open: boolean) => void;
+  deliverySchedule?: WeeklySchedule;
+  onUpdateDeliverySchedule?: (schedule: WeeklySchedule) => void;
+  balcaoSchedule?: WeeklySchedule;
+  onUpdateBalcaoSchedule?: (schedule: WeeklySchedule) => void;
+  isDeliveryOpen?: boolean;
+  isBalcaoOpen?: boolean;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
   onCancelOrder: (orderId: string) => void;
   // Motoboys custom lists and links callbacks
@@ -196,6 +206,16 @@ export default function AdminPanel({
     especial40cm: 69.90
   },
   onUpdatePizzaCategoryPrices = () => {},
+  deliveryManualOpen = true,
+  onUpdateDeliveryManualOpen = () => {},
+  balcaoManualOpen = true,
+  onUpdateBalcaoManualOpen = () => {},
+  deliverySchedule = {},
+  onUpdateDeliverySchedule = () => {},
+  balcaoSchedule = {},
+  onUpdateBalcaoSchedule = () => {},
+  isDeliveryOpen = true,
+  isBalcaoOpen = true,
 }: AdminPanelProps) {
   
   // Active Management Tab: "pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao"
@@ -1377,7 +1397,7 @@ export default function AdminPanel({
                   activeTab === "banco" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
                 }`}
               >
-                <Database className="w-4 h-4" /> Banco de Dados (Futuro)
+                <Clock className="w-4 h-4 text-emerald-400" /> Horários & Funcionamento
               </button>
             </div>
 
@@ -4912,31 +4932,243 @@ export default function AdminPanel({
           )}
 
           {/* ========================================================
-              TAB 4: BANCO DE DADOS (EXPANSION INTERFACE)
+              TAB 4: CONFIGURAÇÕES DE HORÁRIOS E FUNCIONAMENTO
               ======================================================== */}
           {activeTab === "banco" && (
-            <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl text-slate-100 text-center font-mono space-y-4 max-w-lg mx-auto">
-              <div className="h-14 w-14 bg-red-600 rounded-full flex items-center justify-center mx-auto text-white shadow-lg animate-bounce">
-                <Database className="w-7 h-7" />
-              </div>
-              
-              <h3 className="text-sm font-black uppercase text-slate-300">Estrutura Pronta para Firebase / PostgreSQL / MongoDB</h3>
-              
-              <p className="text-xs text-slate-400 leading-relaxed max-w-sm mx-auto font-sans">
-                Para manter simplicidade imediata, criamos um mecanismo robusto que persiste tudo no 
-                <strong> LocalStorage</strong>. Todas as adições, edições de novos sabores, pausa rápida e ordens são salvas de forma instantânea.
-              </p>
-
-              <div className="bg-black/40 text-[10px] p-3 text-left leading-normal rounded-xl space-y-1.5 inline-block w-full">
-                <p className="text-blue-400">// NODE SERVER JS CONFIG (FUTURE DB WORK)</p>
-                <p className="text-slate-400">const express = require('express');</p>
-                <p className="text-slate-400">const app = express();</p>
-                <p className="text-slate-500">// Prontos para expor rotas: GET /api/categories, POST /api/orders</p>
-                <p className="text-green-500">status: "Standby & Persistência Local Ativada"</p>
+            <div className="space-y-6 animate-fade-in text-left">
+              <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col md:flex-row justify-between items-center gap-4 shadow-xl">
+                <div>
+                  <h2 className="text-xl font-black text-white uppercase tracking-tight flex items-center gap-2 font-mono">
+                    <Clock className="text-emerald-400 w-6 h-6" /> Controle de Horários & Funcionamento
+                  </h2>
+                  <p className="text-xs text-slate-400 font-sans">Gerencie os horários de fechamento automático e ligue ou desligue as lojas individualmente.</p>
+                </div>
               </div>
 
-              <div className="pt-2 text-xs text-slate-500 font-sans">
-                As tabelas para <strong>Categorias</strong>, <strong>Sabores</strong>, <strong>Bordas</strong> e <strong>Pedidos</strong> já possuem chaves estrangeiras totalmente mapeadas.
+              {/* Overrides / Quick Switches Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-slate-900 border border-slate-800 p-5 rounded-xl shadow-lg text-slate-100 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-xs font-bold text-slate-400 uppercase tracking-widest font-mono block">🛵 LOJA ONLINE DELIVERY</span>
+                    <span className="text-sm font-extrabold font-sans block">
+                      {isDeliveryOpen ? "🟢 Aberto e Recebendo" : "🔴 Fechado no momento"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => {
+                        playSound("click");
+                        onUpdateDeliveryManualOpen(!deliveryManualOpen);
+                      }}
+                      className={`w-12 h-6 rounded-full transition-all relative cursor-pointer ${deliveryManualOpen ? "bg-green-500" : "bg-slate-700"}`}
+                    >
+                      <span className={`w-5 h-5 bg-white rounded-full absolute top-0.5 transition-all ${deliveryManualOpen ? "right-0.5" : "left-0.5"}`}></span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-slate-900 border border-slate-800 p-5 rounded-xl shadow-lg text-slate-100 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-xs font-bold text-slate-400 uppercase tracking-widest font-mono block">🏪 LOJA BALCÃO E CONSUMO</span>
+                    <span className="text-sm font-extrabold font-sans block">
+                      {isBalcaoOpen ? "🟢 Aberto e Recebendo" : "🔴 Fechado no momento"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => {
+                        playSound("click");
+                        onUpdateBalcaoManualOpen(!balcaoManualOpen);
+                      }}
+                      className={`w-12 h-6 rounded-full transition-all relative cursor-pointer ${balcaoManualOpen ? "bg-green-500" : "bg-slate-700"}`}
+                    >
+                      <span className={`w-5 h-5 bg-white rounded-full absolute top-0.5 transition-all ${balcaoManualOpen ? "right-0.5" : "left-0.5"}`}></span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Main Scheduler Grid */}
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 pb-6">
+                
+                {/* COLUMN 1: DELIVERY WEEKLY SCHEDULE */}
+                <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-4 shadow-xl text-slate-100">
+                  <h3 className="text-sm font-black text-emerald-400 uppercase tracking-wider mb-2 flex items-center gap-2 font-mono border-b border-slate-800 pb-2">
+                    🛵 Horários Semanais do Delivery
+                  </h3>
+                  
+                  <div className="space-y-3">
+                    {[
+                      { index: 1, label: "Segunda-feira" },
+                      { index: 2, label: "Terça-feira" },
+                      { index: 3, label: "Quarta-feira" },
+                      { index: 4, label: "Quinta-feira" },
+                      { index: 5, label: "Sexta-feira" },
+                      { index: 6, label: "Sábado" },
+                      { index: 0, label: "Domingo" },
+                    ].map((d) => {
+                      const sched = deliverySchedule[d.index] || { status: "open" as const, openTime: "18:00", closeTime: "23:59" };
+                      return (
+                        <div key={`del-day-${d.index}`} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-slate-950/60 rounded-xl border border-slate-850">
+                          <div className="sm:w-1/3">
+                            <span className="text-xs font-black uppercase text-slate-300 font-mono tracking-wide">{d.label}</span>
+                          </div>
+                          
+                          <div className="flex flex-wrap items-center gap-2 sm:w-2/3 justify-end">
+                            <select
+                              value={sched.status}
+                              onChange={(e) => {
+                                playSound("click");
+                                const current = deliverySchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
+                                onUpdateDeliverySchedule({
+                                  ...deliverySchedule,
+                                  [d.index]: { ...current, status: e.target.value as "open" | "closed" | "never" }
+                                });
+                              }}
+                              className="text-xs bg-slate-900 border border-slate-850 rounded px-2 py-1.5 font-bold outline-none text-slate-200 cursor-pointer"
+                            >
+                              <option value="open">Aberto</option>
+                              <option value="closed">Fechado</option>
+                              <option value="never">Nunca Abre</option>
+                            </select>
+
+                            {sched.status === "open" && (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="time"
+                                  value={sched.openTime || "18:00"}
+                                  onChange={(e) => {
+                                    const current = deliverySchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
+                                    onUpdateDeliverySchedule({
+                                      ...deliverySchedule,
+                                      [d.index]: { ...current, openTime: e.target.value }
+                                    });
+                                  }}
+                                  className="text-xs bg-slate-900 border border-slate-850 rounded px-1.5 py-1 text-slate-100 outline-none w-20"
+                                />
+                                <span className="text-slate-500 font-bold text-[10px]">as</span>
+                                <input
+                                  type="time"
+                                  value={sched.closeTime || "23:59"}
+                                  onChange={(e) => {
+                                    const current = deliverySchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
+                                    onUpdateDeliverySchedule({
+                                      ...deliverySchedule,
+                                      [d.index]: { ...current, closeTime: e.target.value }
+                                    });
+                                  }}
+                                  className="text-xs bg-slate-900 border border-slate-850 rounded px-1.5 py-1 text-slate-100 outline-none w-20"
+                                />
+                              </div>
+                            )}
+
+                            {sched.status === "closed" && (
+                              <span className="text-[10px] uppercase font-mono px-2 py-1 border border-red-950 bg-red-950/20 text-red-500 rounded font-black leading-none">
+                                Temporariamente Fechado
+                              </span>
+                            )}
+
+                            {sched.status === "never" && (
+                              <span className="text-[10px] uppercase font-mono px-2 py-1 border border-slate-850 bg-slate-800/40 text-slate-500 rounded font-black leading-none">
+                                Folga (Nunca Abre)
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* COLUMN 2: BALCAO WEEKLY SCHEDULE */}
+                <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-4 shadow-xl text-slate-100 font-sans">
+                  <h3 className="text-sm font-black text-emerald-400 uppercase tracking-wider mb-2 flex items-center gap-2 font-mono border-b border-slate-800 pb-2">
+                    🏪 Horários Semanais do Balcão
+                  </h3>
+                  
+                  <div className="space-y-3">
+                    {[
+                      { index: 1, label: "Segunda-feira" },
+                      { index: 2, label: "Terça-feira" },
+                      { index: 3, label: "Quarta-feira" },
+                      { index: 4, label: "Quinta-feira" },
+                      { index: 5, label: "Sexta-feira" },
+                      { index: 6, label: "Sábado" },
+                      { index: 0, label: "Domingo" },
+                    ].map((d) => {
+                      const sched = balcaoSchedule[d.index] || { status: "open" as const, openTime: "18:00", closeTime: "23:59" };
+                      return (
+                        <div key={`bal-day-${d.index}`} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-slate-950/60 rounded-xl border border-slate-850">
+                          <div className="sm:w-1/3">
+                            <span className="text-xs font-black uppercase text-slate-300 font-mono tracking-wide">{d.label}</span>
+                          </div>
+                          
+                          <div className="flex flex-wrap items-center gap-2 sm:w-2/3 justify-end">
+                            <select
+                              value={sched.status}
+                              onChange={(e) => {
+                                playSound("click");
+                                const current = balcaoSchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
+                                onUpdateBalcaoSchedule({
+                                  ...balcaoSchedule,
+                                  [d.index]: { ...current, status: e.target.value as "open" | "closed" | "never" }
+                                });
+                              }}
+                              className="text-xs bg-slate-900 border border-slate-850 rounded px-2 py-1.5 font-bold outline-none text-slate-200 cursor-pointer"
+                            >
+                              <option value="open">Aberto</option>
+                              <option value="closed">Fechado</option>
+                              <option value="never">Nunca Abre</option>
+                            </select>
+
+                            {sched.status === "open" && (
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="time"
+                                  value={sched.openTime || "18:00"}
+                                  onChange={(e) => {
+                                    const current = balcaoSchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
+                                    onUpdateBalcaoSchedule({
+                                      ...balcaoSchedule,
+                                      [d.index]: { ...current, openTime: e.target.value }
+                                    });
+                                  }}
+                                  className="text-xs bg-slate-900 border border-slate-850 rounded px-1.5 py-1 text-slate-100 outline-none w-20"
+                                />
+                                <span className="text-slate-500 font-bold text-[10px]">as</span>
+                                <input
+                                  type="time"
+                                  value={sched.closeTime || "23:59"}
+                                  onChange={(e) => {
+                                    const current = balcaoSchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
+                                    onUpdateBalcaoSchedule({
+                                      ...balcaoSchedule,
+                                      [d.index]: { ...current, closeTime: e.target.value }
+                                    });
+                                  }}
+                                  className="text-xs bg-slate-900 border border-slate-850 rounded px-1.5 py-1 text-slate-100 outline-none w-20"
+                                />
+                              </div>
+                            )}
+
+                            {sched.status === "closed" && (
+                              <span className="text-[10px] uppercase font-mono px-2 py-1 border border-red-950 bg-red-950/20 text-red-500 rounded font-black leading-none">
+                                Temporariamente Fechado
+                              </span>
+                            )}
+
+                            {sched.status === "never" && (
+                              <span className="text-[10px] uppercase font-mono px-2 py-1 border border-slate-850 bg-slate-800/40 text-slate-500 rounded font-black leading-none">
+                                Folga (Nunca Abre)
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
               </div>
             </div>
           )}

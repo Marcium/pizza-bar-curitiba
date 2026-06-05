@@ -31,7 +31,7 @@ import {
   HelpCircle,
   X
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 
@@ -262,6 +262,12 @@ interface ClientAppProps {
   activeOrderId: string | null;
   orders: Order[];
   isStoreOpen?: boolean;
+  isDeliveryOpen?: boolean;
+  isBalcaoOpen?: boolean;
+  deliverySchedule?: WeeklySchedule;
+  balcaoSchedule?: WeeklySchedule;
+  deliveryManualOpen?: boolean;
+  balcaoManualOpen?: boolean;
   onCreateOrder: (order: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">) => void | Promise<void>;
   onCancelActiveOrder: (orderId: string) => void;
   onClearActiveOrder?: () => void;
@@ -290,6 +296,12 @@ export default function ClientApp({
   activeOrderId,
   orders,
   isStoreOpen = true,
+  isDeliveryOpen = true,
+  isBalcaoOpen = true,
+  deliverySchedule = {},
+  balcaoSchedule = {},
+  deliveryManualOpen = true,
+  balcaoManualOpen = true,
   onCreateOrder,
   onCancelActiveOrder,
   onClearActiveOrder,
@@ -318,6 +330,7 @@ export default function ClientApp({
   
   // Navigation: "browse" | "cart" | "checkout"
   const [view, setView] = useState<"browse" | "cart" | "checkout">("browse");
+  const [showHoursHover, setShowHoursHover] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   
   // Filter by dynamic categories
@@ -1272,9 +1285,73 @@ export default function ClientApp({
             <span className="hidden sm:inline text-white/35">•</span>
             <span className="text-white">🏪 Retirada: <strong className="text-yellow-300 font-extrabold">{preparationTimeEstimate}</strong></span>
           </div>
-          <span className="bg-green-500 text-white text-[9.5px] px-2.5 py-0.5 rounded-full font-bold uppercase animate-pulse self-start sm:self-auto shrink-0 text-center">
-            Aberto • Recebendo Pedidos
-          </span>
+          
+          <div className="flex flex-col sm:items-end gap-1.5 self-start sm:self-auto">
+            <div className="flex flex-wrap gap-1.5 items-center justify-start sm:justify-end">
+              <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase shrink-0 text-center text-white ${isDeliveryOpen ? "bg-green-600 animate-pulse" : "bg-red-600"}`}>
+                {isDeliveryOpen ? "🛵 Delivery Aberto" : "🛵 Delivery Fechado"}
+              </span>
+              <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase shrink-0 text-center text-white ${isBalcaoOpen ? "bg-green-600 animate-pulse" : "bg-red-600"}`}>
+                {isBalcaoOpen ? "🏪 Balcão Aberto" : "🏪 Balcão Fechado"}
+              </span>
+            </div>
+            
+            {/* Hover Tooltip/Dropdown for Business Hours */}
+            <div 
+              className="relative self-start sm:self-auto"
+              onMouseEnter={() => setShowHoursHover(true)}
+              onMouseLeave={() => setShowHoursHover(false)}
+            >
+              <button 
+                type="button"
+                className="text-[10px] text-yellow-300 font-black underline flex items-center gap-1 cursor-pointer hover:text-white transition-colors uppercase tracking-wider bg-transparent border-none p-0 outline-none"
+              >
+                <Info className="w-3 h-3" /> Mais Informações
+              </button>
+              
+              {showHoursHover && (
+                <div className="absolute right-0 sm:right-0 mt-2 w-72 bg-slate-950/95 border border-slate-800 p-3 rounded-xl shadow-2xl z-50 text-[10px] text-white font-sans space-y-2 animate-fade-in backdrop-blur-sm">
+                  <div className="flex items-center gap-2 border-b border-slate-800 pb-1">
+                    <span className="text-xs">🍕</span>
+                    <h5 className="font-extrabold uppercase text-[10px] text-yellow-300 tracking-wide font-mono">Horários de Funcionamento</h5>
+                  </div>
+                  
+                  <div className="space-y-1 font-mono text-[9px]">
+                    {[
+                      { index: 1, label: "Seg" },
+                      { index: 2, label: "Ter" },
+                      { index: 3, label: "Qua" },
+                      { index: 4, label: "Qui" },
+                      { index: 5, label: "Sex" },
+                      { index: 6, label: "Sáb" },
+                      { index: 0, label: "Dom" },
+                    ].map(d => {
+                      const dS = deliverySchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
+                      const bS = balcaoSchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
+                      
+                      return (
+                        <div key={`info-day-${d.index}`} className="flex justify-between items-center gap-2 border-b border-slate-900/40 pb-0.5 last:border-none">
+                          <span className="text-slate-400 font-bold w-8">{d.label}</span>
+                          
+                          <div className="flex items-center gap-1.5 shrink-0 text-[8.5px]">
+                            <span className="text-sky-400 w-24 text-right">
+                              {dS.status === "open" ? `🛵 ${dS.openTime}-${dS.closeTime}` : dS.status === "never" ? "🛵 Nunca" : "🛵 Fechada"}
+                            </span>
+                            <span className="text-slate-600 font-light">|</span>
+                            <span className="text-orange-400 w-24 text-left">
+                              {bS.status === "open" ? `🏪 ${bS.openTime}-${bS.closeTime}` : bS.status === "never" ? "🏪 Nunca" : "🏪 Fechada"}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  
+                  <p className="text-[8px] text-slate-400 italic text-center font-sans">Pediu, assou, chegou! 🍕✨</p>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1708,12 +1785,36 @@ export default function ClientApp({
           <div className="space-y-3.5">
             
             {!isStoreOpen && (
-              <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded-xl flex items-start gap-2.5 text-xs leading-relaxed text-left">
+              <div className="bg-red-50 border border-red-200 text-red-850 p-3 rounded-xl flex items-start gap-2.5 text-xs leading-relaxed text-left">
                 <span className="text-lg shrink-0">⚠️</span>
                 <div>
-                  <p className="font-extrabold text-red-900">LOJA TEMPORARIAMENTE FECHADA!</p>
+                  <p className="font-extrabold text-red-900 uppercase">LOJA INTEGRALMENTE FECHADA!</p>
                   <p className="text-[10px] text-slate-600 font-normal leading-normal">
-                    Nossa cozinha suspendeu o recebimento de pedidos online temporariamente. Sinta-se livre para examinar nosso cardápio, mas novas compras estão desativadas.
+                    Ambos os canais de Delivery e Balcão estão desativados no momento. Sinta-se livre para olhar nosso cardápio, mas novas compras estão bloqueadas.
+                  </p>
+                </div>
+              </div>
+            )}
+            
+            {isStoreOpen && !isDeliveryOpen && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 p-3 rounded-xl flex items-start gap-2.5 text-xs leading-relaxed text-left animate-fade-in overflow-hidden">
+                <span className="text-lg shrink-0">⚠️</span>
+                <div>
+                  <p className="font-extrabold text-amber-950 uppercase">DELIVERY FECHADO TEMPORARIAMENTE!</p>
+                  <p className="text-[10px] text-slate-700 font-normal leading-normal">
+                    Não estamos realizando envios com motoboy nesta faixa de horário. <strong className="text-amber-950">Apenas Pedidos de Retirada no Balcão ou Consumo na Mesa estão liberados!</strong>
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {isStoreOpen && !isBalcaoOpen && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 p-3 rounded-xl flex items-start gap-2.5 text-xs leading-relaxed text-left animate-fade-in overflow-hidden">
+                <span className="text-lg shrink-0">⚠️</span>
+                <div>
+                  <p className="font-extrabold text-amber-950 uppercase">BALCÃO FECHADO TEMPORARIAMENTE!</p>
+                  <p className="text-[10px] text-slate-700 font-normal leading-normal">
+                    Nossa área física de retirada e consumo de pizzas está fora de expediente nesta faixa de horário. <strong className="text-amber-950">Apenas pedidos para Entrega (Delivery) estão liberados!</strong>
                   </p>
                 </div>
               </div>
@@ -2517,7 +2618,7 @@ export default function ClientApp({
                       : "Pague no balcão ao finalizar sua refeição maravilhosa na casa!"}
                 </p>
 
-                {isStoreOpen ? (
+                {((orderType === "entrega" && isDeliveryOpen) || ((orderType === "retirada" || orderType === "mesa") && isBalcaoOpen)) ? (
                   <button
                     type="submit"
                     disabled={isSubmitting}
@@ -2531,8 +2632,8 @@ export default function ClientApp({
                   </button>
                 ) : (
                   <div className="bg-red-950/80 border border-red-500/40 text-red-100 p-3 rounded-xl text-center text-xs mt-3 leading-normal font-sans">
-                    <strong>⚠️ ENVIO IMPOSSIBILITADO (LOJA FECHADA)</strong><br/>
-                    <span className="text-[10px] text-slate-300">Você não pode enviar pedidos pois o painel comercial está offline no momento.</span>
+                    <strong>⚠️ ENVIO IMPOSSIBILITADO ({orderType === "entrega" ? "DELIVERY FECHADO" : "BALCÃO FECHADO"})</strong><br/>
+                    <span className="text-[10px] text-slate-300">Você escolheu a opção {orderType === "entrega" ? "Entrega (Delivery)" : "Retirada/Consumo (Balcão)"}, mas essa modalidade de pedidos está offline no momento.</span>
                   </div>
                 )}
               </div>

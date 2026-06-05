@@ -120,3 +120,12 @@ export interface NeighborhoodFee {
   name: string;
   fee: number;
 }
+
+export interface DaySchedule {
+  status: "open" | "closed" | "never";
+  openTime: string; // "18:00"
+  closeTime: string; // "23:59"
+}
+
+export type WeeklySchedule = Record<number, DaySchedule>;
+

@@ -19,7 +19,7 @@ import {
   LogOut,
   Key
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient } from "./types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule } from "./types";
 import { 
   collection, 
   doc, 
@@ -52,7 +52,47 @@ import { playSound } from "./sound";
 import PizzaBarLogo from "./components/PizzaBarLogo";
 import { moderateChatMessage } from "./utils/moderation";
 
+export function checkStoreStatus(manualOpen: boolean, schedule: WeeklySchedule, date: Date = new Date()): boolean {
+  if (!manualOpen) return false;
+  
+  const day = date.getDay(); // 0-6
+  const daySchedule = schedule[day];
+  if (!daySchedule) return false;
+  
+  if (daySchedule.status === "never" || daySchedule.status === "closed") {
+    return false;
+  }
+  
+  // daySchedule.status === "open"
+  const currentHours = date.getHours();
+  const currentMs = currentHours * 60 + date.getMinutes();
+  
+  const [openH, openM] = daySchedule.openTime.split(":").map(Number);
+  const [closeH, closeM] = daySchedule.closeTime.split(":").map(Number);
+  
+  const openMs = (openH || 0) * 60 + (openM || 0);
+  const closeMs = (closeH || 0) * 60 + (closeM || 0);
+  
+  if (closeMs < openMs) {
+    // Overnight e.g. 18:00 to 02:00
+    return currentMs >= openMs || currentMs <= closeMs;
+  }
+  
+  return currentMs >= openMs && currentMs <= closeMs;
+}
+
 export default function App() {
+  
+  const defaultSchedule: WeeklySchedule = {
+    0: { status: "open", openTime: "18:00", closeTime: "23:59" }, // Dom
+    1: { status: "open", openTime: "18:00", closeTime: "23:59" }, // Seg
+    2: { status: "open", openTime: "18:00", closeTime: "23:59" }, // Ter
+    3: { status: "open", openTime: "18:00", closeTime: "23:59" }, // Qua
+    4: { status: "open", openTime: "18:00", closeTime: "23:59" }, // Qui
+    5: { status: "open", openTime: "18:00", closeTime: "23:59" }, // Sex
+    6: { status: "open", openTime: "18:00", closeTime: "23:59" }, // Sab
+  };
+
   
   // Persistent items using standard browser localStorage
   const [categories, setCategories] = useState<Category[]>(() => {
@@ -107,10 +147,59 @@ export default function App() {
     return localStorage.getItem("pizza_active_order_id");
   });
 
-  const [isStoreOpen, setIsStoreOpen] = useState<boolean>(() => {
-    const saved = localStorage.getItem("pizza_store_open");
+  const [deliveryManualOpen, setDeliveryManualOpen] = useState<boolean>(() => {
+    const saved = localStorage.getItem("pizza_delivery_manual_open");
     return saved ? saved === "true" : true;
   });
+
+  const [balcaoManualOpen, setBalcaoManualOpen] = useState<boolean>(() => {
+    const saved = localStorage.getItem("pizza_balcao_manual_open");
+    return saved ? saved === "true" : true;
+  });
+
+  const [deliverySchedule, setDeliverySchedule] = useState<WeeklySchedule>(() => {
+    const saved = localStorage.getItem("pizza_delivery_schedule");
+    return saved ? JSON.parse(saved) : defaultSchedule;
+  });
+
+  const [balcaoSchedule, setBalcaoSchedule] = useState<WeeklySchedule>(() => {
+    const saved = localStorage.getItem("pizza_balcao_schedule");
+    return saved ? JSON.parse(saved) : defaultSchedule;
+  });
+
+  const [nowDate, setNowDate] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowDate(new Date());
+    }, 10000); // Check every 10 seconds
+    return () => clearInterval(timer);
+  }, []);
+
+  const isDeliveryOpen = React.useMemo(() => {
+    return checkStoreStatus(deliveryManualOpen, deliverySchedule, nowDate);
+  }, [deliveryManualOpen, deliverySchedule, nowDate]);
+
+  const isBalcaoOpen = React.useMemo(() => {
+    return checkStoreStatus(balcaoManualOpen, balcaoSchedule, nowDate);
+  }, [balcaoManualOpen, balcaoSchedule, nowDate]);
+
+  const isStoreOpen = React.useMemo(() => {
+    return isDeliveryOpen || isBalcaoOpen;
+  }, [isDeliveryOpen, isBalcaoOpen]);
+
+  const setIsStoreOpen = (val: boolean) => {
+    setDeliveryManualOpen(val);
+    setBalcaoManualOpen(val);
+    localStorage.setItem("pizza_delivery_manual_open", String(val));
+    localStorage.setItem("pizza_balcao_manual_open", String(val));
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        deliveryManualOpen: val,
+        balcaoManualOpen: val
+      }).catch(err => console.error("Error setting overall open status:", err));
+    }
+  };
 
   const [motoboys, setMotoboys] = useState<string[]>(() => {
     const saved = localStorage.getItem("pizza_motoboys");
@@ -510,6 +599,22 @@ export default function App() {
       if (snapshot.exists()) {
         const data = snapshot.data();
         if (data.isStoreOpen !== undefined) setIsStoreOpen(data.isStoreOpen);
+        if (data.deliveryManualOpen !== undefined) {
+          setDeliveryManualOpen(data.deliveryManualOpen);
+          localStorage.setItem("pizza_delivery_manual_open", String(data.deliveryManualOpen));
+        }
+        if (data.balcaoManualOpen !== undefined) {
+          setBalcaoManualOpen(data.balcaoManualOpen);
+          localStorage.setItem("pizza_balcao_manual_open", String(data.balcaoManualOpen));
+        }
+        if (data.deliverySchedule !== undefined) {
+          setDeliverySchedule(data.deliverySchedule);
+          localStorage.setItem("pizza_delivery_schedule", JSON.stringify(data.deliverySchedule));
+        }
+        if (data.balcaoSchedule !== undefined) {
+          setBalcaoSchedule(data.balcaoSchedule);
+          localStorage.setItem("pizza_balcao_schedule", JSON.stringify(data.balcaoSchedule));
+        }
         if (data.autoPrint !== undefined) setAutoPrint(data.autoPrint);
         if (data.motoboys !== undefined) setMotoboys(data.motoboys);
         if (data.fixedMotoboy !== undefined) setFixedMotoboy(data.fixedMotoboy);
@@ -531,6 +636,10 @@ export default function App() {
         // Bootstrap settings if not present
         setDoc(doc(db, "systemSettings", "global"), {
           isStoreOpen: true,
+          deliveryManualOpen: true,
+          balcaoManualOpen: true,
+          deliverySchedule: defaultSchedule,
+          balcaoSchedule: defaultSchedule,
           autoPrint: true,
           motoboys: ["Augusto Raposo", "Bruno Motoboy"],
           fixedMotoboy: null,
@@ -695,6 +804,46 @@ export default function App() {
       }).catch(err => handleFirestoreError(err, OperationType.WRITE, "systemSettings/global"));
     } else {
       setMotoboys(nextMotoboys);
+    }
+  };
+
+  const handleUpdateDeliveryManualOpen = (val: boolean) => {
+    setDeliveryManualOpen(val);
+    localStorage.setItem("pizza_delivery_manual_open", String(val));
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        deliveryManualOpen: val
+      }).catch(err => console.error("Error updating system settings:", err));
+    }
+  };
+
+  const handleUpdateBalcaoManualOpen = (val: boolean) => {
+    setBalcaoManualOpen(val);
+    localStorage.setItem("pizza_balcao_manual_open", String(val));
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        balcaoManualOpen: val
+      }).catch(err => console.error("Error updating system settings:", err));
+    }
+  };
+
+  const handleUpdateDeliverySchedule = (newSched: WeeklySchedule) => {
+    setDeliverySchedule(newSched);
+    localStorage.setItem("pizza_delivery_schedule", JSON.stringify(newSched));
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        deliverySchedule: sanitizeForFirestore(newSched)
+      }).catch(err => console.error("Error updating system settings:", err));
+    }
+  };
+
+  const handleUpdateBalcaoSchedule = (newSched: WeeklySchedule) => {
+    setBalcaoSchedule(newSched);
+    localStorage.setItem("pizza_balcao_schedule", JSON.stringify(newSched));
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        balcaoSchedule: sanitizeForFirestore(newSched)
+      }).catch(err => console.error("Error updating system settings:", err));
     }
   };
 
@@ -1475,6 +1624,16 @@ export default function App() {
                   setAutoPrint={setAutoPrint}
                   isStoreOpen={isStoreOpen}
                   setIsStoreOpen={setIsStoreOpen}
+                  deliveryManualOpen={deliveryManualOpen}
+                  onUpdateDeliveryManualOpen={handleUpdateDeliveryManualOpen}
+                  balcaoManualOpen={balcaoManualOpen}
+                  onUpdateBalcaoManualOpen={handleUpdateBalcaoManualOpen}
+                  deliverySchedule={deliverySchedule}
+                  onUpdateDeliverySchedule={handleUpdateDeliverySchedule}
+                  balcaoSchedule={balcaoSchedule}
+                  onUpdateBalcaoSchedule={handleUpdateBalcaoSchedule}
+                  isDeliveryOpen={isDeliveryOpen}
+                  isBalcaoOpen={isBalcaoOpen}
                   onUpdateOrderStatus={handleUpdateOrderStatus}
                   onCancelOrder={handleCancelOrder}
                   onCreateOrder={handleCreateOrder}
@@ -1549,6 +1708,12 @@ export default function App() {
             activeOrderId={activeOrderId}
             orders={orders}
             isStoreOpen={isStoreOpen}
+            isDeliveryOpen={isDeliveryOpen}
+            isBalcaoOpen={isBalcaoOpen}
+            deliverySchedule={deliverySchedule}
+            balcaoSchedule={balcaoSchedule}
+            deliveryManualOpen={deliveryManualOpen}
+            balcaoManualOpen={balcaoManualOpen}
             onCreateOrder={handleCreateOrder}
             onCancelActiveOrder={handleCancelActiveOrder}
             onClearActiveOrder={() => setActiveOrderId(null)}
