@@ -83,6 +83,7 @@ const getOrderTheme = (index: number) => {
 interface MotoboyPortalProps {
   orders: Order[];
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  onUpdateOrderFields?: (orderId: string, fields: Partial<Order>) => void;
   onAssignMotoboy: (orderId: string, motoboyName: string | undefined) => void;
   onUpdateMotoboyLocation: (orderId: string, latitude: number, longitude: number) => void;
   onSendOrderChatMessage?: (orderId: string, sender: "admin" | "motoboy" | "client", text: string, to?: "admin" | "motoboy" | "client") => void;
@@ -96,6 +97,7 @@ interface MotoboyPortalProps {
 export default function MotoboyPortal({
   orders,
   onUpdateOrderStatus,
+  onUpdateOrderFields,
   onAssignMotoboy,
   onUpdateMotoboyLocation,
   onSendOrderChatMessage,
@@ -436,7 +438,11 @@ export default function MotoboyPortal({
 
   const handleCompleteDelivery = (orderId: string) => {
     playSound("new-order"); // Play a joyous chime!
-    onUpdateOrderStatus(orderId, "completed");
+    if (onUpdateOrderFields) {
+      onUpdateOrderFields(orderId, { motoboyConfirmedDelivery: true });
+    } else {
+      onUpdateOrderStatus(orderId, "completed");
+    }
   };
 
   const handleReturnToKitchen = (orderId: string) => {
@@ -1266,12 +1272,18 @@ export default function MotoboyPortal({
                         Devolver à Cozinha ↩
                       </button>
 
-                      <button
-                        onClick={() => handleCompleteDelivery(order.id)}
-                        className="flex-grow bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs py-2.5 rounded-xl transition flex items-center justify-center gap-1 cursor-pointer shadow-lg shadow-emerald-500/20"
-                      >
-                        <CheckCircle className="w-4 h-4" /> ENTREGUE (Finalizar)
-                      </button>
+                      {order.motoboyConfirmedDelivery ? (
+                        <div className="flex-grow bg-emerald-950 border border-emerald-500/30 p-2.5 rounded-xl text-center text-[10.5px] font-extrabold text-emerald-400 uppercase tracking-wider animate-pulse flex items-center justify-center">
+                          ✓ Registraram! Aguardando o Painel/Cliente
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => handleCompleteDelivery(order.id)}
+                          className="flex-grow bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs py-2.5 rounded-xl transition flex items-center justify-center gap-1 cursor-pointer shadow-lg shadow-emerald-500/20"
+                        >
+                          <CheckCircle className="w-4 h-4" /> ENTREGUE (Finalizar)
+                        </button>
+                      )}
                     </div>
 
                   </div>

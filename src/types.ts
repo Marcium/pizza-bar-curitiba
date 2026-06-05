@@ -111,6 +111,9 @@ export interface Order {
   chatMessages?: ChatMessage[];
   motoboySettled?: boolean;
   motoboySettledAt?: string;
+  motoboyConfirmedDelivery?: boolean;
+  adminReleasedScratchcard?: boolean;
+  clientConfirmedDelivery?: boolean;
 }
 
 export interface NeighborhoodFee {

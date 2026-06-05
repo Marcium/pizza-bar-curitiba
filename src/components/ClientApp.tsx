@@ -277,6 +277,7 @@ interface ClientAppProps {
   scratchCardLastPrizeDate: string;
   onRecordScratchCardPrizeWon?: (wonTodayCount: number, todayStr: string) => void;
   onUpdateOrderStatus?: (orderId: string, status: Order["status"]) => void;
+  onUpdateOrderFields?: (orderId: string, fields: Partial<Order>) => void;
   pizzaCategoryPrices?: any;
 }
 
@@ -304,6 +305,7 @@ export default function ClientApp({
   scratchCardLastPrizeDate,
   onRecordScratchCardPrizeWon,
   onUpdateOrderStatus,
+  onUpdateOrderFields,
   pizzaCategoryPrices = {
     promocional30cm: 39.90,
     promocional40cm: 44.90,
@@ -389,10 +391,14 @@ export default function ClientApp({
   };
 
   const handleClientConfirmDelivery = (order: any) => {
-    if (onUpdateOrderStatus) {
-      onUpdateOrderStatus(order.id, "completed");
+    if (onUpdateOrderFields) {
+      onUpdateOrderFields(order.id, { clientConfirmedDelivery: true });
+    } else {
+      if (onUpdateOrderStatus) {
+        onUpdateOrderStatus(order.id, "completed");
+      }
+      triggerScratchcardLottery();
     }
-    triggerScratchcardLottery();
   };
 
   const featuredCoupon = useMemo(() => {
@@ -419,6 +425,23 @@ export default function ClientApp({
   const availableCategories = useMemo(() => {
     return categories.filter(c => c.isAvailable);
   }, [categories]);
+
+  // Real-time Estufa/Counter Slice monitor for the beautiful customer banner
+  const estufaActiveOrders = useMemo(() => {
+    return orders.filter(o => o.orderType === "estufa" && o.status !== "cancelled");
+  }, [orders]);
+
+  const proximasPizzasEstufa = useMemo(() => {
+    const flavors = new Set<string>();
+    estufaActiveOrders.forEach(o => {
+      o.items?.forEach(it => {
+        it.flavors?.forEach(f => {
+          if (f.name) flavors.add(f.name);
+        });
+      });
+    });
+    return Array.from(flavors);
+  }, [estufaActiveOrders]);
 
   // Active items list based on categories
   const filteredMenuItems = useMemo(() => {
@@ -551,6 +574,27 @@ export default function ClientApp({
   const activeOrder = useMemo(() => {
     return orders.find(o => o.id === activeOrderId) || null;
   }, [orders, activeOrderId]);
+
+  const [lastTriggeredOrderId, setLastTriggeredOrderId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeOrder) {
+      const isReadyForScratch = 
+        activeOrder.clientConfirmedDelivery && 
+        activeOrder.motoboyConfirmedDelivery && 
+        activeOrder.adminReleasedScratchcard;
+      
+      if (isReadyForScratch && lastTriggeredOrderId !== activeOrder.id) {
+        setLastTriggeredOrderId(activeOrder.id);
+        triggerScratchcardLottery();
+        if (onUpdateOrderFields) {
+          onUpdateOrderFields(activeOrder.id, { status: "completed" });
+        } else if (onUpdateOrderStatus) {
+          onUpdateOrderStatus(activeOrder.id, "completed");
+        }
+      }
+    }
+  }, [activeOrder, lastTriggeredOrderId, onUpdateOrderFields, onUpdateOrderStatus]);
 
   // Real-time tracking layout anchor (immediately hides once order is completed or cancelled as requested)
   const isTracking = !!activeOrder && activeOrder.status !== "completed" && activeOrder.status !== "cancelled";
@@ -1310,19 +1354,47 @@ export default function ClientApp({
                   <span className="text-[10.5px] text-yellow-300 font-extrabold uppercase tracking-wide">📦 Recebeu seu pedido ou Pizza Quente?</span>
                   <span className="bg-black/30 text-white font-mono text-[8.5px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider text-[8px]">Ganhar Raspadinha!</span>
                 </div>
-                <p className="text-[10.5px] text-white/90 leading-relaxed font-sans">
-                  Confirme a entrega para que possamos validar seu motoboy no sistema. Além disso, você receberá **agora mesmo** uma **Figurinha da Sorte da Pizzaria** para raspar e ganhar prêmios incríveis!
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound("click");
-                    handleClientConfirmDelivery(activeOrder);
-                  }}
-                  className="w-full bg-yellow-400 hover:bg-yellow-500 text-slate-950 font-black uppercase py-2 px-3 rounded-xl text-[11px] tracking-wider shadow-md hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <span>✅ CONFIRMAR ENTREGA E RASPAR EXCLUSIVO</span>
-                </button>
+                
+                {activeOrder.clientConfirmedDelivery ? (
+                  <div className="bg-black/35 rounded-xl p-3 border border-white/10 space-y-2 text-white">
+                    <p className="text-[11px] font-extrabold text-yellow-300 animate-pulse flex items-center gap-1.5 uppercase font-sans">
+                      <span className="w-2 h-2 rounded-full bg-yellow-400 animate-ping shrink-0" />
+                      ⏳ Confirmado por você!
+                    </p>
+                    <p className="text-[10px] text-white/90 font-medium font-sans leading-relaxed">
+                      Sua entrega foi gravada! Aguardando o motoboy registrar e a administração liberar. Assim que esses passos concluírem, a Raspadinha surgirá automaticamente aqui!
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-[10.5px] text-white/90 leading-relaxed font-sans">
+                      Confirme a entrega para que possamos validar seu motoboy no sistema. Além disso, você receberá uma **Figurinha da Sorte da Pizzaria** para raspar e ganhar prêmios incríveis!
+                    </p>
+                    {activeOrder.motoboyConfirmedDelivery && activeOrder.adminReleasedScratchcard ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          handleClientConfirmDelivery(activeOrder);
+                        }}
+                        className="w-full bg-yellow-400 hover:bg-yellow-500 text-slate-950 font-black uppercase py-2 px-3 rounded-xl text-[11px] tracking-wider shadow-md hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer animate-bounce"
+                      >
+                        <span>🎁 REVELAR MINHA RASPADINHA AGORA!</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          handleClientConfirmDelivery(activeOrder);
+                        }}
+                        className="w-full bg-yellow-400 hover:bg-yellow-500 text-slate-950 font-black uppercase py-2 px-3 rounded-xl text-[11px] tracking-wider shadow-md hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <span>✅ CONFIRMAR ENTREGA E RASPAR EXCLUSIVO</span>
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
             )}
 
@@ -1607,6 +1679,71 @@ export default function ClientApp({
             )}
             
             {/* Card de Pizza Meio a Meio removido conforme solicitado */}
+
+            {/* BANNER DE PIZZAS EM FATIA - CHARMOSO, CHIC E CHAMATIVO */}
+            {estufaActiveOrders.length > 0 && (
+              <div className="max-w-md mx-auto w-full bg-gradient-to-br from-amber-500 via-orange-600 to-rose-600 rounded-2xl p-4 text-white shadow-xl relative overflow-hidden animate-fade-in border border-orange-400 flex flex-col gap-3 text-left">
+                {/* Decorative background glow circles for high premium style */}
+                <div className="absolute top-0 right-0 -mt-6 -mr-6 w-20 h-20 bg-white/10 rounded-full blur-xl pointer-events-none" />
+                <div className="absolute -bottom-10 -left-10 w-24 h-24 bg-yellow-400/20 rounded-full blur-2xl pointer-events-none" />
+                
+                <div className="flex items-start gap-3 relative z-10">
+                  <div className="p-2.5 bg-white/15 backdrop-blur-md rounded-xl text-xl shrink-0 shadow-inner flex items-center justify-center animate-bounce">
+                    🍕
+                  </div>
+                  <div className="space-y-0.5">
+                    <span className="bg-yellow-400 text-slate-950 font-black text-[8px] px-2.5 py-0.5 rounded-full uppercase tracking-widest inline-block animate-pulse">
+                      🔥 FATIAS NO BALCÃO
+                    </span>
+                    <h3 className="text-sm font-black tracking-tight uppercase font-sans mt-0.5">
+                      Pizzas Saindo no Balcão!
+                    </h3>
+                    <p className="text-[10px] text-white/90 leading-relaxed font-sans">
+                      Temos pizzas frescas em fatias individuais saindo agora. Aproveite para consumir no balcão de forma ágil e saborosa!
+                    </p>
+                  </div>
+                </div>
+
+                {/* Real-time Dynamic Status section */}
+                <div className="bg-black/20 backdrop-blur-sm rounded-xl p-3 border border-white/10 relative z-10 text-xs">
+                  <div className="flex items-center gap-1.5 text-[9px] text-orange-200 uppercase font-black tracking-wider border-b border-white/10 pb-1.5 mb-2">
+                    <Sparkles className="w-3 h-3 text-yellow-300 animate-spin shrink-0" /> Próximas pizzas chegando na estufa:
+                  </div>
+
+                  {proximasPizzasEstufa.length === 0 ? (
+                    <p className="text-[10px] text-slate-200 italic">
+                      Sabores tradicionais saindo quentinhas a todo momento!
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1">
+                      {proximasPizzasEstufa.map(flav => (
+                        <span key={flav} className="bg-white/20 border border-white/25 text-white font-extrabold text-[9.5px] px-2 py-0.5 rounded-md uppercase tracking-wide">
+                          🍕 {flav}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* PROMOS DIVERTIDAS DO BALCÃO */}
+                <div className="bg-amber-950/40 border border-yellow-400/20 rounded-xl p-3 space-y-2 relative z-10 text-xs">
+                  <div className="text-[10px] text-yellow-300 font-extrabold tracking-wider uppercase flex items-center gap-1">
+                    ✨ COMBOS DO BALCÃO:
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="bg-black/25 rounded-lg p-2 border border-white/5 flex flex-col items-center justify-center">
+                      <span className="text-[10.5px] font-black tracking-wide text-orange-250 text-center">PIZZA + CHOOP 🍺</span>
+                      <span className="text-xs font-black text-yellow-400 mt-0.5">R$ 16,00</span>
+                    </div>
+                    <div className="bg-black/25 rounded-lg p-2 border border-white/5 flex flex-col items-center justify-center">
+                      <span className="text-[10.5px] font-black tracking-wide text-orange-250 text-center">PIZZA + REFRI 🥤</span>
+                      <span className="text-xs font-black text-yellow-400 mt-0.5">R$ 12,00</span>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            )}
 
             {/* STICKY QUICK CART SUMMARY WIDGET */}
             {cart.length > 0 && (

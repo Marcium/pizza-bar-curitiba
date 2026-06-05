@@ -96,6 +96,7 @@ interface AdminPanelProps {
   onUpdateScratchCardSettings?: (prob: number, limit: number) => void;
   pizzaCategoryPrices?: any;
   onUpdatePizzaCategoryPrices?: (prices: any) => void;
+  onUpdateOrderFields?: (orderId: string, fields: Partial<Order>) => void;
 }
 
 export interface ComandaBlock {
@@ -152,6 +153,7 @@ export default function AdminPanel({
   onDeleteNeighborhood,
   onSendOrderChatMessage,
   onAssignMotoboy,
+  onUpdateOrderFields,
   onSettleOrders,
   onUpdateMotoboyLocation,
   fixedMotoboy,
@@ -2741,7 +2743,40 @@ export default function AdminPanel({
                                     </button>
                                   </div>
 
-                                  <div className="flex gap-1.5">
+                                  {/* MOTOBOY CONFIRMED SCRATCHCARD SECTION */}
+                                  {order.motoboyConfirmedDelivery && (
+                                    <div className="bg-emerald-950/80 border border-emerald-500/40 p-2.5 rounded-lg text-[10px] space-y-2">
+                                      <div className="flex items-center justify-between">
+                                        <p className="text-emerald-400 font-extrabold uppercase flex items-center gap-1 animate-pulse">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-ping shrink-0" />
+                                          🏍️ MOTOBOY CONFIRMOU ENTREGA!
+                                        </p>
+                                        {order.clientConfirmedDelivery && (
+                                          <span className="bg-blue-600/30 text-blue-300 border border-blue-500/20 text-[8px] font-black uppercase px-1.5 py-0.5 rounded">
+                                            Cliente já confirmou
+                                          </span>
+                                        )}
+                                      </div>
+                                      
+                                      {!order.adminReleasedScratchcard ? (
+                                        <button
+                                          onClick={() => {
+                                            playSound("click");
+                                            onUpdateOrderFields?.(order.id, { adminReleasedScratchcard: true });
+                                          }}
+                                          className="w-full bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-[10px] py-1.5 rounded-md uppercase tracking-wide transition cursor-pointer shadow-md"
+                                        >
+                                          🔓 LIBERAR RASPADINHA
+                                        </button>
+                                      ) : (
+                                        <p className="text-amber-400 font-black uppercase text-[9px] flex items-center gap-1.5 bg-amber-950/20 p-1.5 rounded border border-amber-900/30">
+                                          ✨ Raspadinha Liberada pela Administração!
+                                        </p>
+                                      )}
+                                    </div>
+                                  )}
+
+                                  <div className="flex gap-1.5 text-[10px]">
                                     <button
                                       onClick={() => {
                                         playSound("click");
@@ -6382,7 +6417,6 @@ export default function AdminPanel({
                             playSound("click");
                             setSelectedEstufaFlavors([]);
                             setEstufaObs("");
-                            alert("estufa-clear-ok");
                           }}
                           className={`text-center py-3 px-2 rounded-xl font-bold uppercase transition tracking-wider text-xs flex items-center justify-center gap-1 cursor-pointer border ${
                             selectedEstufaFlavors.length === 0
@@ -6401,14 +6435,14 @@ export default function AdminPanel({
 
               {/* HISTÓRICO E MONITOR EM TEMPO REAL DO SETOR DA ESTUFA */}
               {presencialType === "estufa" && (
-                <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-6 animate-fade-in">
+                <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-6 animate-fade-in font-sans">
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-850 pb-4 gap-2">
                     <div>
                       <h3 className="text-sm font-black text-amber-500 uppercase tracking-widest flex items-center gap-2">
-                        🌡️ MONITOR EM TEMPO REAL - SETOR DE ESTUFA
+                        🌡️ MONITOR DE REPOSIÇÕES DA ESTUFA
                       </h3>
                       <p className="text-slate-400 text-xs mt-1 font-sans">
-                        Acompanhe reposições: enviadas para a produção, em preparo, ou na estufa
+                        Acompanhe reposições enviadas para a produção/cozinha
                       </p>
                     </div>
                     <div className="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-850">
@@ -6417,105 +6451,56 @@ export default function AdminPanel({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-left">
-                    
-                    {/* COLUNA 1: ENVIADAS PARA A PRODUÇÃO (COZINHA INDO INTEGRAR) */}
-                    <div className="bg-slate-950 p-4 rounded-xl border border-rose-950/40 relative flex flex-col h-[480px]">
-                      <div className="absolute top-0 left-0 right-0 h-1 bg-rose-500/80 rounded-t-xl"></div>
-                      <div className="flex items-center justify-between border-b border-slate-850 pb-2.5 mb-3 flex-shrink-0">
-                        <span className="text-[11px] font-black uppercase text-rose-400 tracking-wider">
-                          1. Enviadas p/ Produção ({orders.filter(o => o.orderType === "estufa" && o.status === "pending").length})
-                        </span>
-                        <span className="text-[10px] text-slate-500 font-bold">Fila Cozinha</span>
-                      </div>
-
-                      <div className="space-y-3 overflow-y-auto pr-1 flex-grow pb-2 scrollbar-thin">
-                        {orders.filter(o => o.orderType === "estufa" && o.status === "pending").length === 0 ? (
-                          <div className="text-center py-16 text-slate-600 text-xs italic font-sans flex flex-col items-center justify-center h-full">
-                            <span>Nenhuma reposição na fila no momento...</span>
-                          </div>
-                        ) : (
-                          orders
-                            .filter(o => o.orderType === "estufa" && o.status === "pending")
-                            .map(item => (
-                              <div key={item.id} className="bg-slate-905 bg-[#12121e] border border-slate-800 p-3 rounded-xl transition space-y-2.5">
-                                <div className="flex justify-between items-center text-[10px]">
-                                  <span className="bg-rose-500/10 text-rose-400 px-2 py-0.5 rounded-md font-bold uppercase">
-                                    Na Fila
-                                  </span>
-                                  <span className="text-slate-400 text-[10px]">
-                                    {item.createdAt ? new Date(item.createdAt).toLocaleTimeString("pt-BR", {hour: '2-digit', minute:'2-digit'}) : ""}
-                                  </span>
-                                </div>
-
-                                <div className="space-y-1">
-                                  {item.items.map((it, idx) => (
-                                    <div key={idx} className="text-xs text-white">
-                                      <p className="font-sans font-extrabold uppercase text-[12px] tracking-wide text-zinc-100">
-                                        🍕 {it.flavors?.map(f => f.name).join(" + ") || "Sabor Estufa"}
-                                      </p>
-                                      {it.observations && (
-                                        <p className="text-[11px] text-amber-400 italic mt-1 font-sans font-medium">
-                                          " {it.observations} "
-                                        </p>
-                                      )}
-                                    </div>
-                                  ))}
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/40">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      playSound("click");
-                                      onUpdateOrderStatus(item.id, "preparing");
-                                    }}
-                                    className="px-2 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[9.5px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center"
-                                  >
-                                    🔥 PREPRO
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      playSound("click");
-                                      onUpdateOrderStatus(item.id, "completed");
-                                    }}
-                                    className="px-2 py-1.5 bg-emerald-500 hover:bg-emerald-450 text-slate-950 font-black text-[9.5px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center"
-                                  >
-                                    ✅ PRONTO
-                                  </button>
-                                </div>
-                              </div>
-                            ))
-                        )}
-                      </div>
+                  <div className="font-mono text-left bg-slate-950 p-6 rounded-xl border border-slate-800 relative flex flex-col">
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-amber-500 rounded-t-xl"></div>
+                    <div className="flex items-center justify-between border-b border-slate-850 pb-3 mb-4">
+                      <span className="text-xs font-black uppercase text-amber-400 tracking-wider flex items-center gap-1.5">
+                        🍕 ÚLTIMAS PIZZAS ENVIADAS - COZINHA ({orders.filter(o => o.orderType === "estufa" && o.status !== "cancelled").length})
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-bold uppercase">Fila ativa</span>
                     </div>
 
-                    {/* COLUNA 2: SENDO PREPARADAS (COZINHA TRABALHANDO) */}
-                    <div className="bg-slate-950 p-4 rounded-xl border border-amber-950/40 relative flex flex-col h-[480px]">
-                      <div className="absolute top-0 left-0 right-0 h-1 bg-amber-500 rounded-t-xl"></div>
-                      <div className="flex items-center justify-between border-b border-slate-850 pb-2.5 mb-3 flex-shrink-0">
-                        <span className="text-[11px] font-black uppercase text-amber-400 tracking-wider">
-                          2. Sendo Preparadas ({orders.filter(o => o.orderType === "estufa" && o.status === "preparing").length})
-                        </span>
-                        <span className="text-[10px] text-slate-500 font-bold">No Forno</span>
-                      </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 max-h-[600px] overflow-y-auto pr-1 scrollbar-thin">
+                      {orders.filter(o => o.orderType === "estufa" && o.status !== "cancelled").length === 0 ? (
+                        <div className="col-span-full text-center py-24 text-slate-600 text-xs italic font-sans flex flex-col items-center justify-center">
+                          <span>Nenhuma reposição ativa ou enviada no momento...</span>
+                        </div>
+                      ) : (
+                        orders
+                          .filter(o => o.orderType === "estufa" && o.status !== "cancelled")
+                          .map(item => {
+                            const isPending = item.status === "pending";
+                            const isPreparing = item.status === "preparing";
+                            const isCompleted = item.status === "completed";
 
-                      <div className="space-y-3 overflow-y-auto pr-1 flex-grow pb-2 scrollbar-thin">
-                        {orders.filter(o => o.orderType === "estufa" && o.status === "preparing").length === 0 ? (
-                          <div className="text-center py-16 text-slate-600 text-xs italic font-sans flex flex-col items-center justify-center h-full">
-                            <span>Nenhuma reposição em preparo agora...</span>
-                          </div>
-                        ) : (
-                          orders
-                            .filter(o => o.orderType === "estufa" && o.status === "preparing")
-                            .map(item => (
-                              <div key={item.id} className="bg-slate-905 bg-[#1e1a12] border border-slate-800 p-3 rounded-xl transition space-y-2.5">
+                            return (
+                              <div 
+                                key={item.id} 
+                                className={`p-4 rounded-xl border transition space-y-3 relative ${
+                                  isPending 
+                                    ? "bg-rose-950/20 border-rose-900/40 hover:border-rose-800/60" 
+                                    : isPreparing 
+                                    ? "bg-amber-950/20 border-amber-900/40 hover:border-amber-800/60"
+                                    : "bg-emerald-950/20 border-emerald-900/40 hover:border-emerald-800/60"
+                                }`}
+                              >
                                 <div className="flex justify-between items-center text-[10px]">
-                                  <span className="bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded-md font-bold uppercase animate-pulse">
-                                    No Forno...
-                                  </span>
-                                  <span className="text-slate-400 text-[10px]">
+                                  {isPending && (
+                                    <span className="bg-rose-500/10 text-rose-400 px-2.5 py-0.5 rounded font-extrabold uppercase tracking-wider text-[9px]">
+                                      Fila Cozinha
+                                    </span>
+                                  )}
+                                  {isPreparing && (
+                                    <span className="bg-amber-500/10 text-amber-400 px-2.5 py-0.5 rounded font-extrabold uppercase tracking-wider text-[9px] animate-pulse">
+                                      No Forno...
+                                    </span>
+                                  )}
+                                  {isCompleted && (
+                                    <span className="bg-emerald-500/15 text-emerald-400 px-2.5 py-0.5 rounded font-extrabold uppercase tracking-wider text-[9px]">
+                                      Na Estufa!
+                                    </span>
+                                  )}
+                                  <span className="text-slate-400 text-[10px] font-bold">
                                     {item.createdAt ? new Date(item.createdAt).toLocaleTimeString("pt-BR", {hour: '2-digit', minute:'2-digit'}) : ""}
                                   </span>
                                 </div>
@@ -6523,11 +6508,11 @@ export default function AdminPanel({
                                 <div className="space-y-1">
                                   {item.items.map((it, idx) => (
                                     <div key={idx} className="text-xs text-white">
-                                      <p className="font-sans font-extrabold uppercase text-[12px] tracking-wide text-zinc-100">
+                                      <p className={`font-sans font-black uppercase text-[13px] tracking-wide ${isCompleted ? 'text-emerald-300' : 'text-zinc-100'}`}>
                                         🍕 {it.flavors?.map(f => f.name).join(" + ") || "Sabor Estufa"}
                                       </p>
                                       {it.observations && (
-                                        <p className="text-[11px] text-amber-400 italic mt-1 font-sans font-medium">
+                                        <p className="text-[11px] text-amber-400/95 italic mt-1 font-sans">
                                           " {it.observations} "
                                         </p>
                                       )}
@@ -6535,86 +6520,59 @@ export default function AdminPanel({
                                   ))}
                                 </div>
 
-                                <div className="pt-2 border-t border-slate-800/40">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      playSound("click");
-                                      onUpdateOrderStatus(item.id, "completed");
-                                    }}
-                                    className="w-full px-2 py-2 bg-emerald-500 hover:bg-emerald-450 text-slate-950 font-black text-[10px] rounded-lg tracking-widest transition uppercase cursor-pointer text-center"
-                                  >
-                                    ✅ DISPONÍVEL NA ESTUFA
-                                  </button>
-                                </div>
-                              </div>
-                            ))
-                        )}
-                      </div>
-                    </div>
-
-                    {/* COLUNA 3: HISTÓRICO RECENTE - PRONTOS NA ESTUFA */}
-                    <div className="bg-slate-950 p-4 rounded-xl border border-emerald-950/40 relative flex flex-col h-[480px]">
-                      <div className="absolute top-0 left-0 right-0 h-1 bg-emerald-50 rounded-t-xl"></div>
-                      <div className="flex items-center justify-between border-b border-slate-850 pb-2.5 mb-3 flex-shrink-0">
-                        <span className="text-[11px] font-black uppercase text-emerald-400 tracking-wider">
-                          3. Prontos na Estufa ({orders.filter(o => o.orderType === "estufa" && o.status === "completed").length})
-                        </span>
-                        <span className="text-[10px] text-slate-500 font-bold">Na Estufa</span>
-                      </div>
-
-                      <div className="space-y-3 overflow-y-auto pr-1 flex-grow pb-2 scrollbar-thin">
-                        {orders.filter(o => o.orderType === "estufa" && o.status === "completed").length === 0 ? (
-                          <div className="text-center py-16 text-slate-600 text-xs italic font-sans flex flex-col items-center justify-center h-full">
-                            <span>Nenhuma reposição na estufa hoje...</span>
-                          </div>
-                        ) : (
-                          orders
-                            .filter(o => o.orderType === "estufa" && o.status === "completed")
-                            .map(item => (
-                              <div key={item.id} className="bg-slate-905 bg-[#121c16] border border-slate-850 p-3 rounded-xl transition space-y-2 relative group">
-                                <div className="flex justify-between items-center text-[10px]">
-                                  <span className="bg-emerald-500/15 text-emerald-400 px-2 py-0.5 rounded-md font-bold uppercase">
-                                    Pronto
-                                  </span>
-                                  <span className="text-slate-400 text-[10px]">
-                                    {item.createdAt ? new Date(item.createdAt).toLocaleTimeString("pt-BR", {hour: '2-digit', minute:'2-digit'}) : ""}
-                                  </span>
-                                </div>
-
-                                <div className="space-y-1">
-                                  {item.items.map((it, idx) => (
-                                    <div key={idx} className="text-xs text-white">
-                                      <p className="font-sans font-extrabold uppercase text-[12px] tracking-wide text-emerald-300">
-                                        🍕 {it.flavors?.map(f => f.name).join(" + ") || "Sabor Estufa"}
-                                      </p>
-                                      {it.observations && (
-                                        <p className="text-[11px] text-slate-400 italic mt-1 font-sans">
-                                          " {it.observations} "
-                                        </p>
-                                      )}
+                                <div className="pt-2 border-t border-slate-800/65 flex flex-col gap-2">
+                                  {isPending && (
+                                    <div className="grid grid-cols-2 gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          playSound("click");
+                                          onUpdateOrderStatus(item.id, "preparing");
+                                        }}
+                                        className="px-2 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[9px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center"
+                                      >
+                                        🔥 Preparar
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          playSound("click");
+                                          onUpdateOrderStatus(item.id, "completed");
+                                        }}
+                                        className="px-2 py-1.5 bg-emerald-500 hover:bg-emerald-450 text-slate-950 font-black text-[9px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center"
+                                      >
+                                        ✅ Pronto
+                                      </button>
                                     </div>
-                                  ))}
-                                </div>
-
-                                <div className="pt-2 border-t border-slate-850">
+                                  )}
+                                  {isPreparing && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        playSound("click");
+                                        onUpdateOrderStatus(item.id, "completed");
+                                      }}
+                                      className="w-full px-2 py-1.5 bg-emerald-500 hover:bg-emerald-450 text-slate-950 font-black text-[10px] rounded-lg tracking-widest transition uppercase cursor-pointer text-center"
+                                    >
+                                      ✅ Colocar na Estufa
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => {
                                       playSound("click");
                                       onUpdateOrderStatus(item.id, "cancelled");
                                     }}
-                                    className="w-full px-2 py-1.5 bg-slate-800 hover:bg-slate-750 text-slate-300 hover:text-white font-bold text-[9.5px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center"
+                                    className="w-full px-2 py-1.5 bg-slate-900 hover:bg-slate-850 text-slate-400 hover:text-rose-400 font-bold text-[9px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center border border-slate-800"
                                   >
-                                    🧹 RETIRAR / CONSUMIDO
+                                    {isCompleted ? "🧹 Retirar" : "❌ Cancelar"}
                                   </button>
                                 </div>
                               </div>
-                            ))
-                        )}
-                      </div>
+                            );
+                          })
+                      )}
                     </div>
-
                   </div>
                 </div>
               )}

@@ -955,6 +955,27 @@ export default function App() {
     }
   };
 
+  const handleUpdateOrderFields = (orderId: string, fields: Partial<Order>) => {
+    if (isFirebaseReady) {
+      const orderRef = doc(db, "orders", orderId);
+      updateDoc(orderRef, {
+        ...fields,
+        updatedAt: new Date().toISOString()
+      }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+    } else {
+      setOrders(prev => prev.map(order => {
+        if (order.id === orderId) {
+          return {
+            ...order,
+            ...fields,
+            updatedAt: new Date().toISOString()
+          };
+        }
+        return order;
+      }));
+    }
+  };
+
   const handleAssignMotoboy = (orderId: string, motoboyName: string | undefined) => {
     if (isFirebaseReady) {
       const orderRef = doc(db, "orders", orderId);
@@ -1220,6 +1241,7 @@ export default function App() {
             <MotoboyPortal
               orders={orders}
               onUpdateOrderStatus={handleUpdateOrderStatus}
+              onUpdateOrderFields={handleUpdateOrderFields}
               onAssignMotoboy={handleAssignMotoboy}
               onUpdateMotoboyLocation={handleUpdateMotoboyLocation}
               onSendOrderChatMessage={handleSendOrderChatMessage}
@@ -1474,6 +1496,7 @@ export default function App() {
                   onDeleteNeighborhood={handleDeleteNeighborhood}
                   onSendOrderChatMessage={handleSendOrderChatMessage}
                   onAssignMotoboy={handleAssignMotoboy}
+                  onUpdateOrderFields={handleUpdateOrderFields}
                   onSettleOrders={handleSettleOrders}
                   onUpdateMotoboyLocation={handleUpdateMotoboyLocation}
                   fixedMotoboy={fixedMotoboy}
@@ -1543,6 +1566,7 @@ export default function App() {
             scratchCardLastPrizeDate={scratchCardLastPrizeDate}
             onRecordScratchCardPrizeWon={handleRecordScratchCardPrizeWon}
             onUpdateOrderStatus={handleUpdateOrderStatus}
+            onUpdateOrderFields={handleUpdateOrderFields}
             pizzaCategoryPrices={pizzaCategoryPrices}
           />
         </div>
