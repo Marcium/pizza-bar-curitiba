@@ -783,11 +783,19 @@ export default function AdminPanel({
                     className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-3.5 my-3" : "border-t-2 border-b-2 border-black border-dashed"} text-center py-2.5 space-y-1.5 my-2 leading-tight`}
                   >
                     {orderNumber !== "BALCÃO" && orderNumber !== "VIAGEM" && (
-                      <p className="font-black uppercase tracking-wider" style={{ fontSize: `${((printSettings.titleFontSize || 20) + 2) * scale}px` }}>Nº: {orderNumber}</p>
+                      isActualEstufa ? (
+                        <p className="font-black uppercase tracking-wider text-center" style={{ fontSize: `${((printSettings.titleFontSize || 20) + 2) * scale}px` }}>
+                          ESTUFA
+                        </p>
+                      ) : (
+                        <p className="font-black uppercase tracking-wider" style={{ fontSize: `${((printSettings.titleFontSize || 20) + 2) * scale}px` }}>
+                          Nº: {orderNumber}
+                        </p>
+                      )
                     )}
-                    {displayClientName && displayClientName.toUpperCase() !== "REPOSIÇÃO DE ESTUFA" && !isKitchenCopy && (
+                    {!isKitchenCopy && displayClientName.toUpperCase() !== "REPOSIÇÃO DE ESTUFA" && (
                       <p className="font-extrabold uppercase" style={{ fontSize: `${(printSettings.headerFontSize || 17) * scale}px` }}>
-                        CLIENTE: {displayClientName}
+                        CLIENTE: {displayClientName.trim() === "" ? "Não informado" : displayClientName}
                       </p>
                     )}
                     {isKitchenCopy && (
@@ -2333,7 +2341,7 @@ export default function AdminPanel({
                         </div>
                       ) : selectedReceiptOrder.orderType === "retirada" ? (
                         <div className="bg-white p-1 border border-black text-center mb-1">
-                          <p className="text-[10px] font-black tracking-widest text-black">VIAGEM (RETIRADA)</p>
+                          <p className="text-[10px] font-black tracking-widest text-black">VIAGEM</p>
                           <p className="text-[8px] font-black text-black mt-0.5">CLIENTE: {selectedReceiptOrder.address.clientName.toUpperCase()}</p>
                         </div>
                       ) : null}
@@ -2344,7 +2352,7 @@ export default function AdminPanel({
                         <p className="text-black font-bold">----------------------------</p>
                         <p className="text-xs font-sans font-black text-black">PEDIDO #{selectedReceiptOrder.orderNumber}</p>
                         {selectedReceiptOrder.orderType && (
-                          <p className="text-[8.5px] font-black uppercase text-black">MODALIDADE: {selectedReceiptOrder.orderType === "retirada" ? "RETIRADA (VIAGEM)" : selectedReceiptOrder.orderType.toUpperCase()}</p>
+                          <p className="text-[8.5px] font-black uppercase text-black">MODALIDADE: {selectedReceiptOrder.orderType === "retirada" ? "RETIRADA" : selectedReceiptOrder.orderType.toUpperCase()}</p>
                         )}
                         <p className="text-[8px] text-black font-bold">{new Date(selectedReceiptOrder.createdAt).toLocaleString("pt-BR")}</p>
                         {selectedReceiptOrder.paymentStatus ? (
@@ -2424,7 +2432,7 @@ export default function AdminPanel({
                       ) : selectedReceiptOrder.orderType === "retirada" ? (
                         <div className="bg-white border border-black p-1 text-black">
                           <p className="font-extrabold text-[9px]">LOCALIDADE RETIRADA:</p>
-                          <p className="font-black text-center text-[10px] bg-black text-white py-0.5 uppercase mt-0.5">VIAGEM EXPEDIÇÃO</p>
+                          <p className="font-black text-center text-[10px] bg-black text-white py-0.5 uppercase mt-0.5">EXPEDIÇÃO</p>
                           <p className="font-black text-[11px] uppercase mt-1">CLIENTE: {selectedReceiptOrder.address.clientName.toUpperCase()}</p>
                         </div>
                       ) : (
@@ -5529,16 +5537,10 @@ export default function AdminPanel({
           {activeTab === "vendas_presenciais" && (
             <div className="space-y-6">
               
-              {/* Header Title with quick type buttons */}
-              <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col md:flex-row justify-between items-center gap-4 shadow-xl">
-                <div>
-                  <h2 className="text-xl font-black text-white uppercase tracking-tight flex items-center gap-2 font-mono">
-                    <Store className="text-emerald-400 w-6 h-6 animate-pulse" /> {presencialType === "retirada" ? "BALCÃO" : "ESTUFA"}
-                  </h2>
-                </div>
-                
-                {/* Sector Toggles */}
-                <div className="flex bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+              {/* Header Title with quick type buttons - Centered */}
+              <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex justify-center items-center shadow-xl">
+                {/* Sector Toggles Centered */}
+                <div className="flex bg-slate-950 p-1.5 rounded-xl border border-slate-800 mx-auto">
                   <button
                     type="button"
                     onClick={() => { playSound("click"); setPresencialType("retirada"); }}
@@ -5619,7 +5621,7 @@ export default function AdminPanel({
                             onClick={() => { playSound("click"); setBalcaoOption("MESA"); }}
                             className={`p-3 rounded-xl border font-black text-xs transition-all uppercase tracking-wider cursor-pointer flex items-center justify-center gap-1.5 ${
                               balcaoOption === "MESA"
-                                ? "bg-purple-950/80 border-purple-500 text-purple-400 scale-[1.01] shadow"
+                                ? "bg-emerald-950 border-emerald-500 text-emerald-400 scale-[1.01] shadow"
                                 : "bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-400"
                             }`}
                           >
@@ -5657,8 +5659,8 @@ export default function AdminPanel({
                               }}
                               className={`p-3 rounded-xl border text-center text-[10px] font-black font-mono transition-all uppercase cursor-pointer ${
                                 isSelected
-                                  ? "bg-amber-500 text-slate-950 border-amber-400 shadow-md scale-102"
-                                  : "bg-slate-950 border-slate-850 text-slate-400 hover:text-slate-300 hover:border-slate-700"
+                                  ? "bg-green-600 text-white border-green-500 shadow-md scale-102"
+                                  : "bg-yellow-400 text-slate-950 border-yellow-300 hover:bg-yellow-300"
                               }`}
                             >
                               🍕 {flavor} {isSelected && "✓"}
@@ -5755,12 +5757,12 @@ export default function AdminPanel({
                                   }}
                                   className={`p-2 rounded-lg text-left text-xs transition-all flex items-center justify-between border cursor-pointer ${
                                     isChecked
-                                      ? "bg-red-500/15 border-red-500/60 text-red-400 font-bold"
-                                      : "bg-slate-900 border-slate-850 text-slate-400 hover:text-slate-300"
+                                      ? "bg-green-600 text-white border-green-500 font-bold"
+                                      : "bg-yellow-400 text-slate-950 border-yellow-300 hover:bg-yellow-300 font-black"
                                   }`}
                                 >
                                   <span className="truncate text-[10px] sm:text-[11px]">{item.name}</span>
-                                  {isChecked && <span className="text-red-400 font-mono text-[9.5px]">✓</span>}
+                                  {isChecked && <span className="text-white font-mono text-[9.5px]">✓</span>}
                                 </button>
                               );
                             })}

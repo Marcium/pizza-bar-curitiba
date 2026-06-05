@@ -433,7 +433,17 @@ export default function ClientApp({
 
   const proximasPizzasEstufa = useMemo(() => {
     const flavors = new Set<string>();
-    estufaActiveOrders.forEach(o => {
+    // Sort all active estufa orders by createdAt descending to get the newest first
+    const sortedOrders = [...estufaActiveOrders].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    // Take only the 4 most recent orders
+    const latest4Orders = sortedOrders.slice(0, 4);
+    
+    // Reverse them to display from oldest to newest of those 4 (maintaining logical order)
+    const displayOrders = [...latest4Orders].reverse();
+    
+    displayOrders.forEach(o => {
       o.items?.forEach(it => {
         it.flavors?.forEach(f => {
           if (f.name) flavors.add(f.name);
@@ -1724,10 +1734,10 @@ export default function ClientApp({
                   </div>
                   <div className="space-y-0.5 flex-grow">
                     <span className="bg-yellow-400 text-slate-950 font-black text-[8px] px-2.5 py-0.5 rounded-full uppercase tracking-widest inline-block animate-pulse">
-                      🔥 FATIAS NO BALCÃO ATIVAS
+                      🔥 FATIAS QUENTES DISPONÍVEIS
                     </span>
                     <p className="text-[10px] text-white/95 leading-relaxed font-sans mt-1">
-                      Temos pizzas frescas em fatias individuais saindo agora. Aproveite para consumir no balcão de forma ágil e saborosa!
+                      Temos fatias frescas saindo do forno diretamente para nossa estufa de vidro. Aproveite!
                     </p>
                   </div>
                 </div>
@@ -1736,10 +1746,10 @@ export default function ClientApp({
                 <div className="bg-black/20 backdrop-blur-sm rounded-xl p-3 border border-white/10 relative z-10 text-xs">
                   <div className="flex items-center gap-1.5 text-[10px] text-white uppercase font-black tracking-wider border-b border-white/10 pb-1.5 mb-2">
                     <Sparkles className="w-3.5 h-3.5 text-yellow-300 animate-spin shrink-0" />
+                    <span className="text-[9.5px] text-orange-200">PROXIMAS PIZZAS CHEGANDO NA ESTUFA:</span>
                     <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[10.5px] px-2 py-0.2 rounded-md animate-pulse shrink-0">
                       {estufaTimeState.countdownStr}
                     </span>
-                    <span className="text-[9.5px] text-orange-200">PROXIMAS PIZZAS CHEGANDO NA ESTUFA:</span>
                   </div>
 
                   {proximasPizzasEstufa.length === 0 ? (
