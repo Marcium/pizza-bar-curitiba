@@ -443,6 +443,38 @@ export default function ClientApp({
     return Array.from(flavors);
   }, [estufaActiveOrders]);
 
+  const [estufaNowDate, setEstufaNowDate] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setEstufaNowDate(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const latestEstufaOrder = useMemo(() => {
+    const estufaList = orders.filter(o => o.orderType === "estufa" && o.status !== "cancelled");
+    if (estufaList.length === 0) return null;
+    return [...estufaList].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+  }, [orders]);
+
+  const estufaTimeState = useMemo(() => {
+    if (!latestEstufaOrder) return { showMain: false, showSmall: false, countdownStr: "15:00" };
+    const orderTime = new Date(latestEstufaOrder.createdAt).getTime();
+    const elapsedMs = Math.max(0, estufaNowDate.getTime() - orderTime);
+    
+    const showMain = elapsedMs <= 15 * 60 * 1000;
+    const showSmall = elapsedMs > 15 * 60 * 1000 && elapsedMs <= 30 * 60 * 1000;
+    
+    const remainingMs = Math.max(0, (15 * 60 * 1000) - elapsedMs);
+    const totalSecs = Math.floor(remainingMs / 1000);
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    const countdownStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    
+    return { showMain, showSmall, countdownStr };
+  }, [latestEstufaOrder, estufaNowDate]);
+
   // Active items list based on categories
   const filteredMenuItems = useMemo(() => {
     // 1. Get all active drinks (since pizzas are handled as custom builders now)
@@ -666,11 +698,10 @@ export default function ClientApp({
       const prevStatus = lastStatusRef.current;
       if (prevStatus && prevStatus !== activeOrder.status) {
         if (activeOrder.status === "preparing") {
-          playSound("status-change");
-          alert("Sua pizza foi aceita e está indo para a produção! 🔥👩‍🍳");
+          // No notification for the client on 'preparing' (Aceitar/Enviar Motoboy)
         } else if (activeOrder.status === "delivery") {
           playSound("new-order");
-          alert("Sua pizza saiu para entrega! Acompanhe o trajeto. 🏍️💨");
+          alert("MOTOBOY SE PREPARANDO PARA A ROTA DE ENTREGA, SAIRÁ EM INSTANTES...");
         }
       }
       lastStatusRef.current = activeOrder.status;
@@ -1310,7 +1341,7 @@ export default function ClientApp({
                 <span className="capitalize underline decoration-yellow-300 font-sans">
                   {activeOrder.status === "pending" && "Enviado à Pizzaria..."}
                   {activeOrder.status === "preparing" && "SEU PEDIDO ESTÁ NA PRODUÇÃO..."}
-                  {activeOrder.status === "delivery" && "A caminho da sua residência! 🏍️💨"}
+                  {activeOrder.status === "delivery" && "MOTOBOY SE PREPARANDO PARA A ROTA DE ENTREGA, SAIRÁ EM INSTANTES..."}
                   {activeOrder.status === "completed" && "Entregue com Sucesso! Aproveite a sua Pizza! 🎉"}
                   {activeOrder.status === "cancelled" && "Seu pedido foi CANCELADO pela loja ou cliente! ❌"}
                 </span>
@@ -1681,7 +1712,7 @@ export default function ClientApp({
             {/* Card de Pizza Meio a Meio removido conforme solicitado */}
 
             {/* BANNER DE PIZZAS EM FATIA - CHARMOSO, CHIC E CHAMATIVO */}
-            {estufaActiveOrders.length > 0 && (
+            {estufaTimeState.showMain && (
               <div className="max-w-md mx-auto w-full bg-gradient-to-br from-amber-500 via-orange-600 to-rose-600 rounded-2xl p-4 text-white shadow-xl relative overflow-hidden animate-fade-in border border-orange-400 flex flex-col gap-3 text-left">
                 {/* Decorative background glow circles for high premium style */}
                 <div className="absolute top-0 right-0 -mt-6 -mr-6 w-20 h-20 bg-white/10 rounded-full blur-xl pointer-events-none" />
@@ -1691,14 +1722,11 @@ export default function ClientApp({
                   <div className="p-2.5 bg-white/15 backdrop-blur-md rounded-xl text-xl shrink-0 shadow-inner flex items-center justify-center animate-bounce">
                     🍕
                   </div>
-                  <div className="space-y-0.5">
+                  <div className="space-y-0.5 flex-grow">
                     <span className="bg-yellow-400 text-slate-950 font-black text-[8px] px-2.5 py-0.5 rounded-full uppercase tracking-widest inline-block animate-pulse">
-                      🔥 FATIAS NO BALCÃO
+                      🔥 FATIAS NO BALCÃO ATIVAS
                     </span>
-                    <h3 className="text-sm font-black tracking-tight uppercase font-sans mt-0.5">
-                      Pizzas Saindo no Balcão!
-                    </h3>
-                    <p className="text-[10px] text-white/90 leading-relaxed font-sans">
+                    <p className="text-[10px] text-white/95 leading-relaxed font-sans mt-1">
                       Temos pizzas frescas em fatias individuais saindo agora. Aproveite para consumir no balcão de forma ágil e saborosa!
                     </p>
                   </div>
@@ -1706,8 +1734,12 @@ export default function ClientApp({
 
                 {/* Real-time Dynamic Status section */}
                 <div className="bg-black/20 backdrop-blur-sm rounded-xl p-3 border border-white/10 relative z-10 text-xs">
-                  <div className="flex items-center gap-1.5 text-[9px] text-orange-200 uppercase font-black tracking-wider border-b border-white/10 pb-1.5 mb-2">
-                    <Sparkles className="w-3 h-3 text-yellow-300 animate-spin shrink-0" /> Próximas pizzas chegando na estufa:
+                  <div className="flex items-center gap-1.5 text-[10px] text-white uppercase font-black tracking-wider border-b border-white/10 pb-1.5 mb-2">
+                    <Sparkles className="w-3.5 h-3.5 text-yellow-300 animate-spin shrink-0" />
+                    <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[10.5px] px-2 py-0.2 rounded-md animate-pulse shrink-0">
+                      {estufaTimeState.countdownStr}
+                    </span>
+                    <span className="text-[9.5px] text-orange-200">PROXIMAS PIZZAS CHEGANDO NA ESTUFA:</span>
                   </div>
 
                   {proximasPizzasEstufa.length === 0 ? (
@@ -1742,6 +1774,22 @@ export default function ClientApp({
                   </div>
                 </div>
 
+              </div>
+            )}
+
+            {/* BULLETIM DE LEMBRETE DA ESTUFA - SEGUNDO ESTÁGIO (15 A 30 MINUTOS) */}
+            {estufaTimeState.showSmall && (
+              <div className="max-w-md mx-auto w-full bg-gradient-to-r from-amber-600/95 to-orange-600/95 rounded-2xl p-4 text-white shadow-xl relative overflow-hidden animate-fade-in border border-amber-500/30 flex items-center gap-2.5 text-left">
+                <div className="absolute top-0 right-0 -mt-6 -mr-6 w-16 h-16 bg-white/10 rounded-full blur-lg pointer-events-none" />
+                <span className="text-xl shrink-0 animate-bounce">🔥</span>
+                <div className="flex-grow">
+                  <p className="text-[10px] font-black uppercase text-yellow-300 tracking-widest">
+                    Pizza Quentinha na Estufa!
+                  </p>
+                  <p className="text-[10.5px] text-white/95 font-medium leading-relaxed font-sans mt-0.5">
+                    Ainda temos fatias frescas e quentinhas disponíveis na estufa do balcão! Venha aproveitar!
+                  </p>
+                </div>
               </div>
             )}
 

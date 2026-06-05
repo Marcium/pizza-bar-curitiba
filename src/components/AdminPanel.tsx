@@ -486,7 +486,7 @@ export default function AdminPanel({
   // Watch for new incoming pending orders and automatically print them if autoPrint is active
   useEffect(() => {
     if (autoPrint) {
-      const pendingOrders = orders.filter(o => o.status === "pending");
+      const pendingOrders = orders.filter(o => o.status === "pending" && o.orderType !== "estufa");
       if (pendingOrders.length > 0) {
         // Find the newest pending order in the array
         const sortedPending = [...pendingOrders].sort(
@@ -559,10 +559,10 @@ export default function AdminPanel({
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
     return {
-      pending: orders.filter(o => o.status === "pending"),
-      preparing: orders.filter(o => o.status === "preparing"),
-      delivery: orders.filter(o => o.status === "delivery"),
-      finished: orders.filter(o => o.status === "completed" || o.status === "cancelled")
+      pending: orders.filter(o => o.status === "pending" && o.orderType !== "estufa"),
+      preparing: orders.filter(o => o.status === "preparing" && o.orderType !== "estufa"),
+      delivery: orders.filter(o => o.status === "delivery" && o.orderType !== "estufa"),
+      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && o.orderType !== "estufa")
     };
   }, [orders]);
 
@@ -1780,9 +1780,9 @@ export default function AdminPanel({
                               onUpdateOrderStatus(order.id, "preparing");
                               playSound("status-change");
                             }}
-                            className="bg-green-600 hover:bg-green-700 text-white rounded py-1.5 uppercase transition shrink-0 cursor-pointer text-center"
+                            className="bg-green-600 hover:bg-green-700 text-white rounded py-1.5 uppercase transition shrink-0 cursor-pointer text-center font-black"
                           >
-                            Aceitar
+                            ENVIAR MOTOBOY
                           </button>
                           <button
                             onClick={() => {
