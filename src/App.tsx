@@ -1376,6 +1376,8 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     playSound("click");
+                    localStorage.removeItem("pizza_motoboy_restricted");
+                    localStorage.removeItem("pizza_motoboy_active_name");
                     const url = new URL(window.location.href);
                     url.searchParams.delete("motoboy");
                     window.history.replaceState({}, "", url.toString());
