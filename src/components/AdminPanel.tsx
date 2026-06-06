@@ -6078,7 +6078,7 @@ export default function AdminPanel({
                                   setSelectedEstufaFlavors(prev => [...prev, flavor]);
                                 }
                               }}
-                              className={`p-3 rounded-xl border text-center text-[10px] font-black font-mono transition-all uppercase cursor-pointer ${
+                              className={`p-4 rounded-xl border text-center text-[12px] sm:text-[13px] font-black font-mono transition-all uppercase cursor-pointer ${
                                 isSelected
                                   ? "bg-green-600 text-white border-green-500 shadow-md scale-102"
                                   : "bg-yellow-400 text-slate-950 border-yellow-300 hover:bg-yellow-300"
@@ -6106,52 +6106,47 @@ export default function AdminPanel({
 
                   {/* MODIFIED CONTROLS FOR BALCÃO STREAMLINED FLOW */}
                   {presencialType === "retirada" ? (
-                    <div className="space-y-5 pt-4">
+                    <div className="space-y-5 pt-2">
                       
-                      <div className="border-b border-slate-800 pb-2 flex justify-between items-center font-mono">
-                        <span className="text-[11px] font-extrabold uppercase tracking-widest text-emerald-400">
-                          🍕 Pizza Builder (Balcão)
-                        </span>
-                        <span className="text-[9.5px] text-slate-500">Balcão POS</span>
-                      </div>
-
                       {/* Pizza Size Selection */}
                       <div className="space-y-2">
-                        <label className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block">Escolha o Tamanho:</label>
-                        <div className="grid grid-cols-2 gap-2.5">
+                        <label className="text-[10.5px] font-black uppercase text-slate-400 tracking-wider block font-mono">Escolha o Tamanho da Pizza:</label>
+                        <div className="grid grid-cols-2 gap-3">
                           <button
                             type="button"
                             onClick={() => { playSound("click"); setPizzaBuilderSize("30cm"); setPizzaBuilderFlavors([]); }}
-                            className={`p-2.5 rounded-xl border text-xs font-black transition-all cursor-pointer ${
+                            className={`p-4 rounded-xl border text-xs sm:text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex flex-col items-center justify-center gap-1 min-h-[58px] ${
                               pizzaBuilderSize === "30cm"
-                                ? "bg-slate-800 border-emerald-500 text-emerald-400 font-bold"
-                                : "bg-slate-900 border-slate-850 text-slate-400 hover:text-slate-300"
+                                ? "bg-emerald-950 border-emerald-500 text-emerald-400 font-bold scale-[1.01] shadow"
+                                : "bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-400"
                             }`}
                           >
-                            🍕 MÉDIA 30cm (Até 2 sabores)
+                            <span className="text-[12.5px]">🍕 MÉDIA 30cm</span>
+                            <span className="text-[9.5px] text-slate-400 font-normal">Até 2 sabores</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => { playSound("click"); setPizzaBuilderSize("40cm"); setPizzaBuilderFlavors([]); }}
-                            className={`p-2.5 rounded-xl border text-xs font-black transition-all cursor-pointer ${
+                            className={`p-4 rounded-xl border text-xs sm:text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex flex-col items-center justify-center gap-1 min-h-[58px] ${
                               pizzaBuilderSize === "40cm"
-                                ? "bg-slate-800 border-emerald-500 text-emerald-400 font-bold"
-                                : "bg-slate-900 border-slate-850 text-slate-400 hover:text-slate-300"
+                                ? "bg-emerald-950 border-emerald-500 text-emerald-400 font-bold scale-[1.01] shadow"
+                                : "bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-400"
                             }`}
                           >
-                            🍕 GRANDE 40cm (Até 3 sabores)
+                            <span className="text-[12.5px]">🍕 GRANDE 40cm</span>
+                            <span className="text-[9.5px] text-slate-400 font-normal">Até 3 sabores</span>
                           </button>
                         </div>
                       </div>
 
                       {/* Pizza Flavors Selection */}
                       <div className="space-y-2">
-                        <div className="flex justify-between items-center text-[10px] font-bold uppercase text-slate-400">
-                          <span>Escolha os Sabores ({pizzaBuilderFlavors.length} selecionados):</span>
-                          <span className="text-amber-500 font-mono">Limite: {pizzaBuilderSize === "30cm" ? "Max 2" : "Max 3"}</span>
+                        <div className="flex justify-between items-center text-[10.5px] font-black uppercase text-slate-400 font-mono tracking-wider">
+                          <span>SABORES ({pizzaBuilderFlavors.length} selecionados):</span>
+                          <span className="text-amber-500">Limite: {pizzaBuilderSize === "30cm" ? "Max 2" : "Max 3"}</span>
                         </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[160px] overflow-y-auto pr-1 scrollbar-thin">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[380px] overflow-y-auto pr-1 scrollbar-thin">
                           {menuItems
                             .filter(i => {
                               const cat = categories.find(c => c.id === i.categoryId);
@@ -6176,14 +6171,14 @@ export default function AdminPanel({
                                       setPizzaBuilderFlavors(prev => [...prev, item.name]);
                                     }
                                   }}
-                                  className={`p-2 rounded-lg text-left text-xs transition-all flex items-center justify-between border cursor-pointer ${
+                                  className={`p-3.5 rounded-xl text-left text-xs transition-all flex items-center justify-between border cursor-pointer ${
                                     isChecked
-                                      ? "bg-green-600 text-white border-green-500 font-bold"
+                                      ? "bg-green-600 text-white border-green-500 font-bold shadow-md scale-102"
                                       : "bg-yellow-400 text-slate-950 border-yellow-300 hover:bg-yellow-300 font-black"
                                   }`}
                                 >
-                                  <span className="truncate text-[10px] sm:text-[11px]">{item.name}</span>
-                                  {isChecked && <span className="text-white font-mono text-[9.5px]">✓</span>}
+                                  <span className="truncate text-[12px] sm:text-[13px] font-black">{item.name}</span>
+                                  {isChecked && <span className="text-white font-mono text-[11px] font-bold">✓</span>}
                                 </button>
                               );
                             })}
