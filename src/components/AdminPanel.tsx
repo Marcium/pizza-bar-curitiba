@@ -457,6 +457,21 @@ export default function AdminPanel({
     }, 1000);
     return () => clearInterval(timer);
   }, []);
+
+  // Clear printed/selected simulation ticket after 2 minutes (120000ms).
+  // If the selected receipt order is an estufa order, immediately clear/hide it from the print mockup.
+  useEffect(() => {
+    if (selectedReceiptOrder) {
+      if (selectedReceiptOrder.orderType === "estufa") {
+        setSelectedReceiptOrder(null);
+        return;
+      }
+      const timer = setTimeout(() => {
+        setSelectedReceiptOrder(null);
+      }, 120000);
+      return () => clearTimeout(timer);
+    }
+  }, [selectedReceiptOrder]);
   
   // Custom pizza states
   const [pizzaBuilderSize, setPizzaBuilderSize] = useState<"30cm" | "40cm">("40cm");
@@ -1885,6 +1900,7 @@ export default function AdminPanel({
                           <p className="font-semibold text-slate-705 text-slate-700"><strong>Endereço:</strong> {order.address.street}, {order.address.number}</p>
                           <p><strong>Bairro:</strong> {order.address.neighborhood}</p>
                           {order.address.reference && <p className="italic text-slate-400">Ref: {order.address.reference}</p>}
+                          <p className="mt-0.5 font-bold text-slate-600"><strong>Data/Hora:</strong> {order.createdAt ? new Date(order.createdAt).toLocaleString("pt-BR") : ""}</p>
                           <p className="mt-1 text-slate-900 border-t border-slate-100 pt-1 font-bold">Pgto: {order.paymentMethod.toUpperCase()}</p>
                           {order.changeValue && <p className="text-red-600 font-bold">Troco p/ R$ {order.changeValue.toFixed(2)}</p>}
                         </div>
@@ -1898,7 +1914,7 @@ export default function AdminPanel({
                             }}
                             className="bg-green-600 hover:bg-green-700 text-white rounded py-1.5 uppercase transition shrink-0 cursor-pointer text-center font-black"
                           >
-                            ENVIAR MOTOBOY
+                            {(order.orderType === "mesa" || order.orderType === "retirada") ? "ACEITAR PEDIDO" : "ENVIAR MOTOBOY"}
                           </button>
                           <button
                             onClick={() => {
@@ -1958,13 +1974,32 @@ export default function AdminPanel({
                           <span>R$ {order.total.toFixed(2)}</span>
                         </div>
 
-                        <p className="text-[11px] text-slate-600 line-clamp-2 mb-2 font-mono">
-                          {order.items.map(item => item.type === "simple" ? item.menuItem?.name : `${item.flavors?.map(f => f.name).join("/")}`).join(", ")}
-                        </p>
+                        {/* Order details items */}
+                        <div className="space-y-1 mb-2">
+                          {order.items.map((item, idx) => (
+                            <div key={item.id || idx} className="text-[11px] text-slate-705 font-mono">
+                              {item.type === "simple" ? (
+                                <span>{item.quantity}x {item.menuItem?.name} {item.menuItem?.category === "pizza" ? "- M" : ""}</span>
+                              ) : (
+                                <div>
+                                  <span className="font-bold">{item.quantity}x Pizza {item.size === "30cm" ? "30 cm(Méd.)" : "40 cm(Fam.)"}:</span>
+                                  <ul className="pl-2 border-l border-slate-200 text-[10px] text-slate-500 font-sans italic">
+                                    {item.flavors?.map((fl, fIdx) => (
+                                      <li key={fIdx}>• {fl.name}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                              {item.selectedBorder && item.selectedBorder !== "Sem Borda Recheada" && item.selectedBorder !== "Sem Borda" && (
+                                <p className="text-[10px] text-amber-700">+ Borda {item.selectedBorder}</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
 
-                        <div className="bg-slate-50 p-1.5 rounded text-[10px] text-slate-500 mb-2 font-mono">
-                          <p><strong>Bairro:</strong> {order.address.neighborhood}</p>
+                        <div className="bg-slate-50 p-1.5 rounded text-[10px] text-slate-500 mb-2 font-mono space-y-0.5">
                           <p><strong>Cliente:</strong> {order.address.clientName}</p>
+                          <p><strong>Data/Hora:</strong> {order.createdAt ? new Date(order.createdAt).toLocaleString("pt-BR") : ""}</p>
                         </div>
 
                         {/* Motoboy Assignment Area (Hidden if Pickup or Mesa) */}
@@ -2015,9 +2050,9 @@ export default function AdminPanel({
                                   onUpdateOrderStatus(order.id, "completed");
                                   playSound("status-change");
                                 }}
-                                className="w-full bg-emerald-650 hover:bg-emerald-700 text-white text-[10px] font-bold py-1.5 uppercase rounded transition cursor-pointer"
+                                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-black py-2 uppercase rounded-lg transition cursor-pointer text-center"
                               >
-                                Concluir e Entregar
+                                ✓ CONCLUÍDO
                               </button>
                             );
                           }
@@ -6507,7 +6542,7 @@ export default function AdminPanel({
                             paymentMethod: "pix",
                             orderType: balcaoOption === "MESA" ? "mesa" : "retirada",
                             paymentStatus: "pago",
-                            status: "completed",
+                            status: "preparing",
                             address: {
                               clientName: clientStr,
                               phone: "(41) 99999-9999",
@@ -6546,10 +6581,6 @@ export default function AdminPanel({
                                 }
                               }
                             }, 600);
-                            
-                            setTimeout(() => {
-                              alert("🎉 Pedido presencial finalizado, registrado e impresso!");
-                            }, 2000);
                           } catch (e: any) {
                             alert("Houve um erro para cadastrar: " + e.message);
                           }
@@ -6765,8 +6796,7 @@ export default function AdminPanel({
                               // Reset transient state
                               setSelectedEstufaFlavors([]);
                               setEstufaObs("");
-                              playSound("new-order");
-                              alert("🚀 Reposição enviada com sucesso para a produção (cozinha)!");
+                              playSound("click");
                             } catch (error: any) {
                               alert("Erro ao enviar reposição: " + error.message);
                             }

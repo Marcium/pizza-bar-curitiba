@@ -1289,8 +1289,10 @@ export default function App() {
     if (isFirebaseReady) {
       return setDoc(doc(db, "orders", newId), sanitizeForFirestore(newOrder))
         .then(() => {
-          setActiveOrderId(newId);
-          if (autoPrint) {
+          if (newOrder.orderType !== "estufa") {
+            setActiveOrderId(newId);
+          }
+          if (autoPrint && newOrder.orderType !== "estufa") {
             setTimeout(() => {
               playSound("print-beep");
             }, 800);
@@ -1301,8 +1303,10 @@ export default function App() {
         });
     } else {
       setOrders(prev => [newOrder, ...prev]);
-      setActiveOrderId(newId);
-      if (autoPrint) {
+      if (newOrder.orderType !== "estufa") {
+        setActiveOrderId(newId);
+      }
+      if (autoPrint && newOrder.orderType !== "estufa") {
         setTimeout(() => {
           playSound("print-beep");
         }, 800);

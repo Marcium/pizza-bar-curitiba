@@ -717,6 +717,9 @@ export default function ClientApp({
 
   useEffect(() => {
     if (activeOrder) {
+      if (activeOrder.orderType === "estufa") {
+        return;
+      }
       // 1. Alert status changes
       const prevStatus = lastStatusRef.current;
       if (prevStatus && prevStatus !== activeOrder.status) {
