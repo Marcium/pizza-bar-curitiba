@@ -720,19 +720,18 @@ export default function AdminPanel({
     return (
       <div className="relative text-black bg-white p-6 font-mono text-center select-text w-full">
         {/* Universal Large Circular Qty Badge for anything NOT pizza */}
-        {nonPizzaQty > 0 && !isKitchenCopy && (
+        {nonPizzaQty > 0 && (
           <div 
-            className="absolute top-2 right-4 w-14 h-14 rounded-full border-4 border-black text-black bg-white flex flex-col items-center justify-center font-sans z-10 select-none shadow-md"
+            className="absolute top-2 right-4 w-16 h-16 rounded-full border-[5px] border-black text-black bg-white flex flex-col items-center justify-center font-sans z-10 select-none shadow-md"
             style={{
-              fontWeight: 950,
-              fontSize: "20px",
-              lineHeight: "1.0",
-              borderWidth: "4px"
+              fontWeight: 999,
+              fontSize: "24px",
+              lineHeight: "1.0"
             }}
             title="Quantidade de não-pizzas"
           >
-            <span className="text-[8px] font-black tracking-wider text-zinc-500 uppercase leading-none mb-0.5">ITENS</span>
-            <span className="leading-none">{nonPizzaQty}</span>
+            <span className="text-[9px] font-black tracking-widest text-zinc-800 uppercase leading-none mb-0.5">ITENS</span>
+            <span className="leading-none font-black">{nonPizzaQty}</span>
           </div>
         )}
 
@@ -910,17 +909,6 @@ export default function AdminPanel({
                              {!isActualEstufa && (
                               <div className="relative flex flex-col items-center justify-center my-3 mx-auto w-[120px]">
                                 
-                                {/* Flag non-pizza qty above the circular size badge slightly right with label "NÃO-PIZZA" underneath */}
-                                {nonPizzaQty > 0 && (
-                                  <div 
-                                    className="absolute -top-4 -right-2 bg-yellow-405 bg-yellow-400 text-slate-950 border-2 border-black py-0.5 px-1.5 rounded flex flex-col items-center justify-center leading-none select-none shadow animate-bounce"
-                                    style={{ zIndex: 20 }}
-                                  >
-                                    <span className="text-[13px] font-black">{nonPizzaQty}X</span>
-                                    <span className="text-[6.5px] font-black uppercase tracking-tighter mt-0.5">NÃO-PIZZA</span>
-                                  </div>
-                                )}
-
                                 {isKitchenCopy && is40 ? (
                                   // Solid black circle with white text for 40
                                   <div 
