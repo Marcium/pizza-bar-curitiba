@@ -6754,24 +6754,6 @@ export default function AdminPanel({
                             };
 
                             try {
-                              // Trigger physical hardware thermal receipt printing bypass
-                              triggerDirectPrint({
-                                orderNumber: "ESTUFA",
-                                createdAt: new Date(),
-                                clientName: "REPOSIÇÃO DE ESTUFA",
-                                orderType: "estufa",
-                                items: [
-                                  {
-                                    type: "pizza_multi",
-                                    size: "40cm",
-                                    flavors: selectedEstufaFlavors.map(name => ({ name })),
-                                    selectedBorder: "Sem Borda",
-                                    quantity: 1,
-                                    observations: estufaObs
-                                  }
-                                ]
-                              });
-
                               // Add user's order to the central cloud synced Firestore & Local DB
                               if (onCreateOrder) {
                                 await onCreateOrder(orderObject);
@@ -6857,46 +6839,24 @@ export default function AdminPanel({
                         orders
                           .filter(o => o.orderType === "estufa" && o.status !== "cancelled")
                           .map(item => {
-                            const isPending = item.status === "pending";
-                            const isPreparing = item.status === "preparing";
-                            const isCompleted = item.status === "completed";
-
                             return (
                               <div 
                                 key={item.id} 
-                                className={`p-4 rounded-xl border transition space-y-3 relative ${
-                                  isPending 
-                                    ? "bg-rose-950/20 border-rose-900/40 hover:border-rose-800/60" 
-                                    : isPreparing 
-                                    ? "bg-amber-950/20 border-amber-900/40 hover:border-amber-800/60"
-                                    : "bg-emerald-950/20 border-emerald-900/40 hover:border-emerald-800/60"
-                                }`}
+                                className="p-4 rounded-xl border border-amber-900/40 bg-amber-950/20 hover:border-amber-800/60 transition space-y-3 relative"
                               >
                                 <div className="flex justify-between items-center text-[10px]">
-                                  {isPending && (
-                                    <span className="bg-rose-500/10 text-rose-400 px-2.5 py-0.5 rounded font-extrabold uppercase tracking-wider text-[9px]">
-                                      Fila Cozinha
-                                    </span>
-                                  )}
-                                  {isPreparing && (
-                                    <span className="bg-amber-500/10 text-amber-400 px-2.5 py-0.5 rounded font-extrabold uppercase tracking-wider text-[9px] animate-pulse">
-                                      No Forno...
-                                    </span>
-                                  )}
-                                  {isCompleted && (
-                                    <span className="bg-emerald-500/15 text-emerald-400 px-2.5 py-0.5 rounded font-extrabold uppercase tracking-wider text-[9px]">
-                                      Na Estufa!
-                                    </span>
-                                  )}
+                                  <span className="bg-amber-500/10 text-amber-400 px-2.5 py-0.5 rounded font-extrabold uppercase tracking-wider text-[9px]">
+                                    Ativa na Estufa
+                                  </span>
                                   <span className="text-slate-400 text-[10px] font-bold">
                                     {item.createdAt ? new Date(item.createdAt).toLocaleTimeString("pt-BR", {hour: '2-digit', minute:'2-digit'}) : ""}
                                   </span>
                                 </div>
-
+ 
                                 <div className="space-y-1">
                                   {item.items.map((it, idx) => (
                                     <div key={idx} className="text-xs text-white">
-                                      <p className={`font-sans font-black uppercase text-[13px] tracking-wide ${isCompleted ? 'text-emerald-300' : 'text-zinc-100'}`}>
+                                      <p className="font-sans font-black uppercase text-[13px] tracking-wide text-zinc-100">
                                         🍕 {it.flavors?.map(f => f.name).join(" + ") || "Sabor Estufa"}
                                       </p>
                                       {it.observations && (
@@ -6907,53 +6867,33 @@ export default function AdminPanel({
                                     </div>
                                   ))}
                                 </div>
-
+ 
                                 <div className="pt-2 border-t border-slate-800/65 flex flex-col gap-2">
-                                  {isPending && (
-                                    <div className="grid grid-cols-2 gap-2">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          playSound("click");
-                                          onUpdateOrderStatus(item.id, "preparing");
-                                        }}
-                                        className="px-2 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[9px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center"
-                                      >
-                                        🔥 Preparar
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          playSound("click");
-                                          onUpdateOrderStatus(item.id, "completed");
-                                        }}
-                                        className="px-2 py-1.5 bg-emerald-500 hover:bg-emerald-450 text-slate-950 font-black text-[9px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center"
-                                      >
-                                        ✅ Pronto
-                                      </button>
-                                    </div>
-                                  )}
-                                  {isPreparing && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        playSound("click");
-                                        onUpdateOrderStatus(item.id, "completed");
-                                      }}
-                                      className="w-full px-2 py-1.5 bg-emerald-500 hover:bg-emerald-450 text-slate-950 font-black text-[10px] rounded-lg tracking-widest transition uppercase cursor-pointer text-center"
-                                    >
-                                      ✅ Colocar na Estufa
-                                    </button>
-                                  )}
                                   <button
                                     type="button"
                                     onClick={() => {
                                       playSound("click");
                                       onUpdateOrderStatus(item.id, "cancelled");
                                     }}
-                                    className="w-full px-2 py-1.5 bg-slate-900 hover:bg-slate-850 text-slate-400 hover:text-rose-400 font-bold text-[9px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center border border-slate-800"
+                                    className="w-full px-2 py-2 bg-red-600 hover:bg-red-500 text-white font-black text-[11px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center flex items-center justify-center gap-1 shadow-md shadow-red-600/10"
                                   >
-                                    {isCompleted ? "🧹 Retirar" : "❌ Cancelar"}
+                                    🧹 Retirar Sabores
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      playSound("click");
+                                      triggerDirectPrint({
+                                        orderNumber: "ESTUFA",
+                                        createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
+                                        clientName: "REPOSIÇÃO DE ESTUFA",
+                                        orderType: "estufa",
+                                        items: item.items
+                                      });
+                                    }}
+                                    className="w-full px-2 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white font-bold text-[9px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center border border-slate-800 flex items-center justify-center gap-1.5"
+                                  >
+                                    🖨️ Imprimir Reposição
                                   </button>
                                 </div>
                               </div>

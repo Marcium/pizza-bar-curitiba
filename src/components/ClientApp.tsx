@@ -487,7 +487,7 @@ export default function ClientApp({
     const elapsedMs = Math.max(0, estufaNowDate.getTime() - orderTime);
     
     const showMain = elapsedMs <= 15 * 60 * 1000;
-    const showSmall = elapsedMs > 15 * 60 * 1000 && elapsedMs <= 30 * 60 * 1000;
+    const showSmall = false; // Disable showSmall completely as requested by the user
     
     const remainingMs = Math.max(0, (15 * 60 * 1000) - elapsedMs);
     const totalSecs = Math.floor(remainingMs / 1000);
@@ -1882,7 +1882,7 @@ export default function ClientApp({
                       🔥 FATIAS QUENTES DISPONÍVEIS
                     </span>
                     <p className="text-[10px] text-white/95 leading-relaxed font-sans mt-1">
-                      Temos fatias frescas saindo do forno diretamente para nossa estufa de vidro. Aproveite!
+                      Temos pizzas em fatias no balcão, vários sabores !!!
                     </p>
                   </div>
                 </div>
@@ -1929,22 +1929,6 @@ export default function ClientApp({
                   </div>
                 </div>
 
-              </div>
-            )}
-
-            {/* BULLETIM DE LEMBRETE DA ESTUFA - SEGUNDO ESTÁGIO (15 A 30 MINUTOS) */}
-            {estufaTimeState.showSmall && (
-              <div className="max-w-md mx-auto w-full bg-gradient-to-r from-amber-600/95 to-orange-600/95 rounded-2xl p-4 text-white shadow-xl relative overflow-hidden animate-fade-in border border-amber-500/30 flex items-center gap-2.5 text-left">
-                <div className="absolute top-0 right-0 -mt-6 -mr-6 w-16 h-16 bg-white/10 rounded-full blur-lg pointer-events-none" />
-                <span className="text-xl shrink-0 animate-bounce">🔥</span>
-                <div className="flex-grow">
-                  <p className="text-[10px] font-black uppercase text-yellow-300 tracking-widest">
-                    Pizza Quentinha na Estufa!
-                  </p>
-                  <p className="text-[10.5px] text-white/95 font-medium leading-relaxed font-sans mt-0.5">
-                    Ainda temos fatias frescas e quentinhas disponíveis na estufa do balcão! Venha aproveitar!
-                  </p>
-                </div>
               </div>
             )}
 
