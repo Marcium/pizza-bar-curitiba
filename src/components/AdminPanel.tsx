@@ -515,6 +515,14 @@ export default function AdminPanel({
   const [pizzaBuilderObs, setPizzaBuilderObs] = useState("");
   const [activeComplementBase, setActiveComplementBase] = useState<string | null>(null);
   const [pizzaBuilderQuantity, setPizzaBuilderQuantity] = useState<number>(1);
+  const [hoveredFlavorGroup, setHoveredFlavorGroup] = useState<{
+    base: string;
+    variations: string[];
+    top: number;
+    left: number;
+    itemId: string;
+  } | null>(null);
+  const hoverTimeoutRef = React.useRef<any>(null);
   
   // Other single menu item states
   const [nonPizzaSelectedId, setNonPizzaSelectedId] = useState("");
@@ -6042,12 +6050,9 @@ export default function AdminPanel({
                         </div>
                       </div>
 
-                      {/* Travel Selector: Viagem vs Mesa */}
-                      <div className="space-y-2">
-                        <label className="text-[10.5px] font-black uppercase text-slate-400 tracking-wider block font-mono">
-                          📍 Consumo Local (Mesa) ou Viagem:
-                        </label>
-                        <div className="grid grid-cols-2 gap-3 font-mono">
+                      {/* Compact Travel & Size Toggles - stacked closely */}
+                      <div className="space-y-2 font-mono">
+                        <div className="grid grid-cols-2 gap-2.5">
                           <button
                             type="button"
                             onClick={() => { playSound("click"); setBalcaoOption("VIAGEM"); }}
@@ -6069,6 +6074,46 @@ export default function AdminPanel({
                             }`}
                           >
                             🍽️ CONSUMO NA MESA
+                          </button>
+                        </div>
+
+                        {balcaoOption === "MESA" && (
+                          <div className="flex items-center gap-2.5 bg-slate-950 p-2 rounded-xl border border-slate-800 justify-center">
+                            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">NÚMERO DA MESA:</span>
+                            <input
+                              type="text"
+                              placeholder="Ex: 5"
+                              value={presencialTableNumber}
+                              onChange={(e) => setPresencialTableNumber(e.target.value)}
+                              className="bg-slate-900 border border-slate-800 text-white p-1 rounded-lg w-20 text-center text-xs font-black focus:border-emerald-500 outline-none"
+                            />
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => { playSound("click"); setPizzaBuilderSize("30cm"); setPizzaBuilderFlavors([]); }}
+                            className={`p-3 rounded-xl border font-black text-xs transition-all uppercase tracking-wider cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                              pizzaBuilderSize === "30cm"
+                                ? "bg-emerald-950 border-emerald-500 text-emerald-400 scale-[1.01] shadow"
+                                : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-300"
+                            }`}
+                          >
+                            <span>🍕 MÉDIA 30cm</span>
+                            <span className="text-[9px] text-slate-500 font-normal capitalize">Até 2 sabores</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { playSound("click"); setPizzaBuilderSize("40cm"); setPizzaBuilderFlavors([]); }}
+                            className={`p-3 rounded-xl border font-black text-xs transition-all uppercase tracking-wider cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                              pizzaBuilderSize === "40cm"
+                                ? "bg-emerald-950 border-emerald-500 text-emerald-400 scale-[1.01] shadow"
+                                : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-300"
+                            }`}
+                          >
+                            <span>🍕 GRANDE 40cm</span>
+                            <span className="text-[9px] text-slate-500 font-normal capitalize">Até 3 sabores</span>
                           </button>
                         </div>
                       </div>
@@ -6128,85 +6173,14 @@ export default function AdminPanel({
 
                   {/* MODIFIED CONTROLS FOR BALCÃO STREAMLINED FLOW */}
                   {presencialType === "retirada" ? (
-                    <div className="space-y-5 pt-2">
+                    <div className="space-y-4 pt-1">
                       
-                      {/* Pizza Size Selection */}
-                      <div className="space-y-2">
-                        <label className="text-[10.5px] font-black uppercase text-slate-400 tracking-wider block font-mono">Escolha o Tamanho da Pizza:</label>
-                        <div className="grid grid-cols-2 gap-3">
-                          <button
-                            type="button"
-                            onClick={() => { playSound("click"); setPizzaBuilderSize("30cm"); setPizzaBuilderFlavors([]); }}
-                            className={`p-4 rounded-xl border text-xs sm:text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex flex-col items-center justify-center gap-1 min-h-[58px] ${
-                              pizzaBuilderSize === "30cm"
-                                ? "bg-emerald-950 border-emerald-500 text-emerald-400 font-bold scale-[1.01] shadow"
-                                : "bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-400"
-                            }`}
-                          >
-                            <span className="text-[12.5px]">🍕 MÉDIA 30cm</span>
-                            <span className="text-[9.5px] text-slate-400 font-normal">Até 2 sabores</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => { playSound("click"); setPizzaBuilderSize("40cm"); setPizzaBuilderFlavors([]); }}
-                            className={`p-4 rounded-xl border text-xs sm:text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex flex-col items-center justify-center gap-1 min-h-[58px] ${
-                              pizzaBuilderSize === "40cm"
-                                ? "bg-emerald-950 border-emerald-500 text-emerald-400 font-bold scale-[1.01] shadow"
-                                : "bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-400"
-                            }`}
-                          >
-                            <span className="text-[12.5px]">🍕 GRANDE 40cm</span>
-                            <span className="text-[9.5px] text-slate-400 font-normal">Até 3 sabores</span>
-                          </button>
-                        </div>
-                      </div>
-
                       {/* Pizza Flavors Selection */}
                       <div className="space-y-2">
                         <div className="flex justify-between items-center text-[10.5px] font-black uppercase text-slate-400 font-mono tracking-wider">
                           <span>SABORES ({pizzaBuilderFlavors.length} selecionados):</span>
                           <span className="text-amber-500">Limite: {pizzaBuilderSize === "30cm" ? "Max 2" : "Max 3"}</span>
                         </div>
-
-                        {/* Interactive list of current selected flavors with easy adjustment */}
-                        {pizzaBuilderFlavors.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 mt-2 mb-2 bg-slate-950/60 p-2 rounded-xl border border-slate-850">
-                            {pizzaBuilderFlavors.map(flavor => {
-                              const grp = Object.values(FLAVOR_GROUPS).find(g => g.variations.includes(flavor));
-                              return (
-                                <span 
-                                  key={flavor}
-                                  onClick={() => {
-                                    if (grp) {
-                                      setActiveComplementBase(grp.base);
-                                    }
-                                  }}
-                                  className={`px-2.5 py-1 rounded-lg text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer hover:bg-slate-850 transition ${
-                                    grp ? "bg-emerald-950 text-emerald-400 border border-emerald-800/85" : "bg-slate-800 text-slate-300 border border-slate-700"
-                                  }`}
-                                  title={grp ? "Clique para gerenciar complementos" : ""}
-                                >
-                                  <span>{flavor}</span>
-                                  {grp && <span className="text-[8px] bg-emerald-850 text-white px-1 py-0.2 rounded uppercase">Variações ⚙️</span>}
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      playSound("click");
-                                      setPizzaBuilderFlavors(prev => prev.filter(f => f !== flavor));
-                                      if (grp && activeComplementBase === grp.base) {
-                                        setActiveComplementBase(null);
-                                      }
-                                    }}
-                                    className="text-red-400 hover:text-red-200 font-extrabold ml-1"
-                                  >
-                                    ✕
-                                  </button>
-                                </span>
-                              );
-                            })}
-                          </div>
-                        )}
 
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[380px] overflow-y-auto pr-1 scrollbar-thin">
                           {(() => {
@@ -6230,6 +6204,26 @@ export default function AdminPanel({
                                   <button
                                     key={item.id}
                                     type="button"
+                                    onMouseEnter={(e) => {
+                                      if (group) {
+                                        if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+                                        const rect = e.currentTarget.getBoundingClientRect();
+                                        setHoveredFlavorGroup({
+                                          base: group.base,
+                                          variations: group.variations,
+                                          top: rect.top,
+                                          left: rect.right + 12,
+                                          itemId: item.id
+                                        });
+                                      }
+                                    }}
+                                    onMouseLeave={() => {
+                                      if (group) {
+                                        hoverTimeoutRef.current = setTimeout(() => {
+                                          setHoveredFlavorGroup(null);
+                                        }, 250);
+                                      }
+                                    }}
                                     onClick={() => {
                                       playSound("click");
                                       if (group) {
@@ -6269,7 +6263,7 @@ export default function AdminPanel({
                                   >
                                     <span className="truncate text-[12px] sm:text-[13px] font-black flex items-center gap-1">
                                       🍕 {selectedVar ? selectedVar : item.name}
-                                      {group && <span className="text-[10px] text-slate-400 font-normal">⚙️</span>}
+                                      {group && <span className="text-[10px] text-slate-500 font-normal">⚙️</span>}
                                     </span>
                                     {isChecked && <span className="text-white font-mono text-[11px] font-bold">✓</span>}
                                   </button>
@@ -6277,68 +6271,10 @@ export default function AdminPanel({
                               });
                           })()}
                         </div>
-
-                        {/* Companion / Secondary Options Selection Box */}
-                        {activeComplementBase && (() => {
-                          const activeGrp = Object.values(FLAVOR_GROUPS).find(g => g.base === activeComplementBase);
-                          if (!activeGrp) return null;
-                          return (
-                            <div className="bg-slate-950 border-2 border-emerald-500 rounded-xl p-4 space-y-3 shadow-lg animate-fade-in my-3">
-                              <div className="flex justify-between items-center border-b border-slate-800 pb-2">
-                                <span className="text-[11px] font-black uppercase text-emerald-400 tracking-wider flex items-center gap-1.5">
-                                  ⚙️ SELECIONE COMPLEMENTO / VARIAÇÃO:
-                                </span>
-                                <button 
-                                  type="button" 
-                                  onClick={() => setActiveComplementBase(null)}
-                                  className="text-slate-400 hover:text-white font-extrabold text-[10px] bg-slate-900 border border-slate-800 px-2 py-0.5 rounded"
-                                >
-                                  ✕ Ocultar
-                                </button>
-                              </div>
-                              <div className="grid grid-cols-2 gap-2">
-                                {activeGrp.variations.map(varName => {
-                                  const isVarSelected = pizzaBuilderFlavors.includes(varName);
-                                  return (
-                                    <button
-                                      key={varName}
-                                      type="button"
-                                      onClick={() => {
-                                        playSound("click");
-                                        const curList = [...pizzaBuilderFlavors];
-                                        const currentVarInList = curList.find(f => activeGrp.variations.includes(f));
-                                        if (currentVarInList) {
-                                          const idx = curList.indexOf(currentVarInList);
-                                          curList[idx] = varName;
-                                          setPizzaBuilderFlavors(curList);
-                                        } else {
-                                          setPizzaBuilderFlavors([...curList, varName]);
-                                        }
-                                      }}
-                                      className={`p-3 rounded-lg text-xs font-black transition-all text-center border cursor-pointer uppercase ${
-                                        isVarSelected
-                                          ? "bg-emerald-600 text-white border-emerald-500 font-bold scale-[1.01] shadow-md"
-                                          : "bg-slate-900 text-slate-300 border-slate-850 hover:bg-slate-850 hover:text-white"
-                                      }`}
-                                    >
-                                      {varName}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                              <p className="text-[10px] text-slate-500 italic font-mono">
-                                * Toque diretamente no sabor base acima se preferir a opção simples tradicional.
-                              </p>
-                            </div>
-                          );
-                        })()}
                       </div>
 
                       {/* Border selector */}
-                      <div className="space-y-1.5 font-sans">
-                        <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
-                          Borda Recheada Opcional:
-                        </span>
+                      <div className="space-y-1 font-sans">
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                           {borders.map(b => {
                             const isSelected = pizzaBuilderBorder === b.name;
@@ -7506,6 +7442,70 @@ export default function AdminPanel({
         }
         return null;
       })()}
+
+      {/* FLOATING HOVER VARIATION MENU */}
+      {hoveredFlavorGroup && (
+        <div 
+          className="fixed z-[9999] bg-slate-950 border-2 border-emerald-500 rounded-xl p-3 shadow-[0_10px_35px_rgba(0,0,0,0.9)] space-y-2 w-56 animate-fade-in font-sans"
+          style={{
+            top: `${hoveredFlavorGroup.top}px`,
+            left: `${hoveredFlavorGroup.left}px`,
+          }}
+          onMouseEnter={() => {
+            if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+          }}
+          onMouseLeave={() => {
+            hoverTimeoutRef.current = setTimeout(() => {
+              setHoveredFlavorGroup(null);
+            }, 200);
+          }}
+        >
+          <div className="text-[11px] font-black uppercase text-emerald-400 border-b border-slate-800 pb-1.5 mb-1.5 tracking-wider flex items-center justify-between">
+            <span>⚙️ VARIAÇÕES:</span>
+            <span className="text-[9px] bg-emerald-950 text-emerald-400 px-1 py-0.2 rounded font-mono font-normal">HOVER</span>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {hoveredFlavorGroup.variations.map(varName => {
+              const isVarSelected = pizzaBuilderFlavors.includes(varName);
+              return (
+                <button
+                  key={varName}
+                  type="button"
+                  onClick={() => {
+                    playSound("click");
+                    const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                    const curList = [...pizzaBuilderFlavors];
+                    const currentVarInList = curList.find(f => hoveredFlavorGroup.variations.includes(f));
+                    
+                    if (isVarSelected) {
+                      setPizzaBuilderFlavors(prev => prev.filter(f => f !== varName));
+                    } else if (currentVarInList) {
+                      const idx = curList.indexOf(currentVarInList);
+                      curList[idx] = varName;
+                      setPizzaBuilderFlavors(curList);
+                    } else {
+                      if (pizzaBuilderFlavors.length >= limit) {
+                        alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
+                        return;
+                      }
+                      setPizzaBuilderFlavors([...pizzaBuilderFlavors, varName]);
+                    }
+                    setHoveredFlavorGroup(null);
+                  }}
+                  className={`w-full text-left p-2 rounded-lg text-xs font-black uppercase tracking-wide transition-all border flex items-center justify-between cursor-pointer ${
+                    isVarSelected
+                      ? "bg-green-600 border-green-500 text-white shadow-md font-bold"
+                      : "bg-slate-900 border-slate-850 text-slate-300 hover:bg-slate-800 hover:text-white font-bold"
+                  }`}
+                >
+                  <span className="truncate text-[11px] font-bold">🍕 {varName}</span>
+                  {isVarSelected && <span className="text-white text-[10px]">✓</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
     </div>
   );
