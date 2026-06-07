@@ -392,7 +392,9 @@ export default function AdminPanel({
   // Helper to calculate exact presencial/POS category-based pizza prices based on the average of selected flavors
   const calculatePresencialPizzaPrice = (flavorNames: string[], size: "30cm" | "40cm") => {
     if (flavorNames.length === 0) return 0;
-    const selectedFlavorItems = menuItems.filter(mi => flavorNames.includes(mi.name));
+    const selectedFlavorItems = flavorNames.map(name => {
+      return menuItems.find(mi => mi.name === name);
+    }).filter(Boolean) as any[];
     
     const flavorPrices = selectedFlavorItems.map(mi => {
       const type = mi.flavorType || "tradicional";
@@ -6203,7 +6205,82 @@ export default function AdminPanel({
                               .map(item => {
                                 const group = Object.values(FLAVOR_GROUPS).find(g => g.base === item.name);
                                 const selectedVar = group ? pizzaBuilderFlavors.find(f => group.variations.includes(f)) : null;
-                                const isChecked = group ? !!selectedVar : pizzaBuilderFlavors.includes(item.name);
+                                const countInList = group
+                                  ? pizzaBuilderFlavors.filter(f => group.variations.includes(f)).length
+                                  : pizzaBuilderFlavors.filter(f => f === item.name).length;
+                                const isChecked = countInList > 0;
+
+                                if (isChecked) {
+                                  return (
+                                    <div
+                                      key={item.id}
+                                      className="flex items-stretch gap-0.5 rounded-xl border border-green-500 bg-green-600 shadow-md text-white overflow-hidden min-w-0"
+                                      onMouseEnter={(e) => {
+                                        if (group) {
+                                          if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+                                          const rect = e.currentTarget.getBoundingClientRect();
+                                          setHoveredFlavorGroup({
+                                            base: group.base,
+                                            variations: group.variations,
+                                            top: rect.top,
+                                            left: rect.right + 12,
+                                            itemId: item.id
+                                          });
+                                        }
+                                      }}
+                                      onMouseLeave={() => {
+                                        if (group) {
+                                          hoverTimeoutRef.current = setTimeout(() => {
+                                            setHoveredFlavorGroup(null);
+                                          }, 250);
+                                        }
+                                      }}
+                                    >
+                                      {/* Main Selection Area - Clicking it Clears All Portions */}
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          playSound("click");
+                                          if (group) {
+                                            setPizzaBuilderFlavors(prev => prev.filter(f => !group.variations.includes(f)));
+                                          } else {
+                                            setPizzaBuilderFlavors(prev => prev.filter(f => f !== item.name));
+                                          }
+                                          setActiveComplementBase(null);
+                                        }}
+                                        className="flex-grow text-left p-2.5 pl-3 text-xs transition-all flex items-center justify-between min-w-0 font-bold hover:bg-green-700 cursor-pointer outline-none"
+                                      >
+                                        <span className="truncate text-[12px] sm:text-[13px] font-black flex items-center gap-1 leading-tight">
+                                          🍕 {selectedVar ? selectedVar : item.name}
+                                          {group && <span className="text-[10px] text-green-300 font-normal">⚙️</span>}
+                                        </span>
+                                        <span className="text-white font-mono text-[11px] font-black shrink-0 ml-1.5 bg-green-850 px-1.5 py-0.2 rounded">
+                                          {countInList > 1 ? `${countInList}x` : "✓"}
+                                        </span>
+                                      </button>
+
+                                      {/* Split Increment Area (+1/3 or +1/2) */}
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          playSound("click");
+                                          const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                                          if (pizzaBuilderFlavors.length >= limit) {
+                                            alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
+                                            return;
+                                          }
+                                          const itemFlavorToDuplicate = selectedVar ? selectedVar : item.name;
+                                          setPizzaBuilderFlavors(prev => [...prev, itemFlavorToDuplicate]);
+                                        }}
+                                        className="px-2.5 font-mono font-black text-[10.5px] border-l border-green-500 hover:bg-green-700 bg-green-650 transition-colors flex items-center justify-center cursor-pointer shrink-0 outline-none"
+                                        title={`Adicionar mais uma porção deste sabor (${pizzaBuilderSize === "30cm" ? "1/2" : "1/3"})`}
+                                      >
+                                        +{pizzaBuilderSize === "30cm" ? "1/2" : "1/3"}
+                                      </button>
+                                    </div>
+                                  );
+                                }
 
                                 return (
                                   <button
@@ -6231,46 +6308,22 @@ export default function AdminPanel({
                                     }}
                                     onClick={() => {
                                       playSound("click");
+                                      const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                                      if (pizzaBuilderFlavors.length >= limit) {
+                                        alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
+                                        return;
+                                      }
+                                      setPizzaBuilderFlavors(prev => [...prev, item.name]);
                                       if (group) {
-                                        if (selectedVar) {
-                                          setPizzaBuilderFlavors(prev => prev.filter(f => f !== selectedVar));
-                                          setActiveComplementBase(null);
-                                        } else {
-                                          const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
-                                          if (pizzaBuilderFlavors.length >= limit) {
-                                            alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
-                                            return;
-                                          }
-                                          setPizzaBuilderFlavors(prev => [...prev, group.base]);
-                                          setActiveComplementBase(group.base);
-                                        }
-                                      } else {
-                                        const isStandaloneChecked = pizzaBuilderFlavors.includes(item.name);
-                                        if (isStandaloneChecked) {
-                                          setPizzaBuilderFlavors(prev => prev.filter(f => f !== item.name));
-                                          setActiveComplementBase(null);
-                                        } else {
-                                          const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
-                                          if (pizzaBuilderFlavors.length >= limit) {
-                                            alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
-                                            return;
-                                          }
-                                          setPizzaBuilderFlavors(prev => [...prev, item.name]);
-                                          setActiveComplementBase(null);
-                                        }
+                                        setActiveComplementBase(group.base);
                                       }
                                     }}
-                                    className={`p-3.5 rounded-xl text-left text-xs transition-all flex items-center justify-between border cursor-pointer ${
-                                      isChecked
-                                        ? "bg-green-600 text-white border-green-500 font-bold shadow-md scale-102"
-                                        : "bg-yellow-400 text-slate-950 border-yellow-300 hover:bg-yellow-300 font-black"
-                                    }`}
+                                    className="p-3.5 rounded-xl text-left text-xs transition-all flex items-center justify-between border cursor-pointer bg-yellow-400 text-slate-950 border-yellow-300 hover:bg-yellow-300 font-black h-full outline-none"
                                   >
                                     <span className="truncate text-[12px] sm:text-[13px] font-black flex items-center gap-1">
-                                      🍕 {selectedVar ? selectedVar : item.name}
+                                      🍕 {item.name}
                                       {group && <span className="text-[10px] text-slate-500 font-normal">⚙️</span>}
                                     </span>
-                                    {isChecked && <span className="text-white font-mono text-[11px] font-bold">✓</span>}
                                   </button>
                                 );
                               });
@@ -6351,7 +6404,11 @@ export default function AdminPanel({
                               }
                               playSound("click");
                               
-                              const selectedFlavorItems = menuItems.filter(mi => pizzaBuilderFlavors.includes(mi.name));
+                              const selectedFlavorItems = pizzaBuilderFlavors.map(name => {
+                                const found = menuItems.find(mi => mi.name === name);
+                                if (found) return found;
+                                return { id: name, name: name, category: "Pizzas", price: 0 };
+                              });
                               const calculatedBasePrice = calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize);
                               
                               const borderItem = borders.find(b => b.name === pizzaBuilderBorder);
