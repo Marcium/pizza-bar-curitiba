@@ -624,7 +624,7 @@ export default function AdminPanel({
   const dashboardStats = useMemo(() => {
     const completedOrders = orders.filter(o => o.status === "completed");
     const totalEarnings = completedOrders.reduce((sum, o) => sum + o.total, 0);
-    const pendingCount = orders.filter(o => o.status === "pending").length;
+    const pendingCount = orders.filter(o => o.status === "pending" && o.orderType === "entrega").length;
     const itemsCount = menuItems.length;
     const activeCuponCount = coupons.filter(c => c.isActive).length;
     
@@ -952,8 +952,19 @@ export default function AdminPanel({
                         return (
                           <div key={idx} className="space-y-2 py-2 border-b border-dashed border-zinc-350 last:border-0 text-center">
                              {!isActualEstufa && (
-                              <div className="relative flex flex-col items-center justify-center my-3 mx-auto w-[120px]">
-                                
+                              <div className="relative flex flex-row items-center justify-center gap-3.5 my-3.5 mx-auto w-fit">
+                                {/* Prominent bold pizza quantity beside size circle */}
+                                <div 
+                                  className="font-mono font-black text-black select-none shrink-0"
+                                  style={{
+                                    fontSize: `${32 * scale}px`,
+                                    fontWeight: 990,
+                                    marginRight: `${2 * scale}px`
+                                  }}
+                                >
+                                  {it.quantity}x
+                                </div>
+
                                 {isKitchenCopy && is40 ? (
                                   // Solid black circle with white text for 40
                                   <div 
@@ -986,12 +997,6 @@ export default function AdminPanel({
                                     }}
                                   >
                                     {it.size === "30cm" ? "30cm" : "40cm"}
-                                  </div>
-                                )}
-                                
-                                {it.quantity > 1 && (
-                                  <div className="mt-1 font-mono font-black text-black flex flex-col items-center justify-center" style={{ fontSize: `${(printSettings.itemFontSize || 14) * scale}px` }}>
-                                    <span>QTD: {it.quantity}X</span>
                                   </div>
                                 )}
                               </div>
