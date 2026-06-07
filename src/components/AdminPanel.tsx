@@ -1006,35 +1006,48 @@ export default function AdminPanel({
 
                             {/* Flavors listed individually, NOT on the same line, with front fractional indicators */}
                             <div className="space-y-1.5 my-1.5 w-full">
-                              {flavorsArr.map((fl: any, fIdx: number) => {
-                                const fraction = isActualEstufa ? "" : (numFlavors <= 1 ? "1/1" : `1/${numFlavors}`);
-                                return (
-                                  <div 
-                                    key={fIdx} 
-                                    className={`flex justify-start items-center gap-2.5 font-mono py-1 px-4 text-left w-full mx-auto ${isActualEstufa ? "text-black" : "text-zinc-950"}`}
-                                    style={{ 
-                                      fontSize: isActualEstufa 
-                                        ? `${24 * scale}px` 
-                                        : `${((printSettings.titleFontSize || 20) - 1.5) * scale}px`
-                                    }}
-                                  >
-                                    {fraction && (
-                                      <span 
-                                        className="bg-zinc-100 border-2 border-black text-black px-1.5 py-0.5 rounded-md font-black text-center shrink-0 min-w-[36px] flex items-center justify-center shadow-sm"
-                                        style={{ 
-                                          fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px`,
-                                          lineHeight: "1.0"
-                                        }}
-                                      >
-                                        {fraction}
+                              {(() => {
+                                const grouped: { name: string; count: number }[] = [];
+                                flavorsArr.forEach((fl: any) => {
+                                  const name = (fl.name || fl).toUpperCase();
+                                  const existing = grouped.find(g => g.name === name);
+                                  if (existing) {
+                                    existing.count += 1;
+                                  } else {
+                                    grouped.push({ name, count: 1 });
+                                  }
+                                });
+                                const totalParts = flavorsArr.length || 1;
+                                return grouped.map((g, fIdx) => {
+                                  const fraction = isActualEstufa ? "" : (g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`);
+                                  return (
+                                    <div 
+                                      key={fIdx} 
+                                      className={`flex justify-start items-center gap-2.5 font-mono py-1 px-4 text-left w-full mx-auto ${isActualEstufa ? "text-black" : "text-zinc-950"}`}
+                                      style={{ 
+                                        fontSize: isActualEstufa 
+                                          ? `${24 * scale}px` 
+                                          : `${((printSettings.titleFontSize || 20) - 1.5) * scale}px`
+                                      }}
+                                    >
+                                      {fraction && (
+                                        <span 
+                                          className="bg-zinc-100 border-2 border-black text-black px-1.5 py-0.5 rounded-md font-black text-center shrink-0 min-w-[36px] flex items-center justify-center shadow-sm"
+                                          style={{ 
+                                            fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px`,
+                                            lineHeight: "1.0"
+                                          }}
+                                        >
+                                          {fraction}
+                                        </span>
+                                      )}
+                                      <span className={`${isActualEstufa ? "font-black" : "font-extrabold"} uppercase tracking-wide leading-tight break-words flex-grow`}>
+                                        {g.name}
                                       </span>
-                                    )}
-                                    <span className={`${isActualEstufa ? "font-black" : "font-extrabold"} uppercase tracking-wide leading-tight break-words flex-grow`}>
-                                      {fl.name?.toUpperCase() || fl}
-                                    </span>
-                                  </div>
-                                );
-                              })}
+                                    </div>
+                                  );
+                                });
+                              })()}
                             </div>
 
                             {/* Borda highlighted */}
@@ -1922,9 +1935,25 @@ export default function AdminPanel({
                                 <div>
                                   <span className="font-bold">{item.quantity}x Pizza {item.size === "30cm" ? "30 cm(Méd.)" : "40 cm(Fam.)"}:</span>
                                   <ul className="pl-2 border-l border-slate-200 text-[10px] text-slate-500 font-sans italic">
-                                    {item.flavors?.map((fl, fIdx) => (
-                                      <li key={fIdx}>• Frac. {fl.name}</li>
-                                    ))}
+                                    {(() => {
+                                      const grouped: { name: string; count: number }[] = [];
+                                      item.flavors?.forEach((fl: any) => {
+                                        const name = fl.name || fl;
+                                        const existing = grouped.find(g => g.name === name);
+                                        if (existing) {
+                                          existing.count += 1;
+                                        } else {
+                                          grouped.push({ name, count: 1 });
+                                        }
+                                      });
+                                      const totalParts = item.flavors?.length || 1;
+                                      return grouped.map((g, fIdx) => {
+                                        const fraction = g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`;
+                                        return (
+                                          <li key={fIdx}>• ({fraction}) {g.name}</li>
+                                        );
+                                      });
+                                    })()}
                                   </ul>
                                 </div>
                               )}
@@ -2024,9 +2053,25 @@ export default function AdminPanel({
                                 <div>
                                   <span className="font-bold">{item.quantity}x Pizza {item.size === "30cm" ? "30 cm(Méd.)" : "40 cm(Fam.)"}:</span>
                                   <ul className="pl-2 border-l border-slate-200 text-[10px] text-slate-500 font-sans italic">
-                                    {item.flavors?.map((fl, fIdx) => (
-                                      <li key={fIdx}>• {fl.name}</li>
-                                    ))}
+                                    {(() => {
+                                      const grouped: { name: string; count: number }[] = [];
+                                      item.flavors?.forEach((fl: any) => {
+                                        const name = fl.name || fl;
+                                        const existing = grouped.find(g => g.name === name);
+                                        if (existing) {
+                                          existing.count += 1;
+                                        } else {
+                                          grouped.push({ name, count: 1 });
+                                        }
+                                      });
+                                      const totalParts = item.flavors?.length || 1;
+                                      return grouped.map((g, fIdx) => {
+                                        const fraction = g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`;
+                                        return (
+                                          <li key={fIdx}>• ({fraction}) {g.name}</li>
+                                        );
+                                      });
+                                    })()}
                                   </ul>
                                 </div>
                               )}
@@ -6214,7 +6259,7 @@ export default function AdminPanel({
                                   return (
                                     <div
                                       key={item.id}
-                                      className="flex items-stretch gap-0.5 rounded-xl border border-green-500 bg-green-600 shadow-md text-white overflow-hidden min-w-0"
+                                      className="flex items-center justify-between rounded-xl border border-green-500 bg-green-600 shadow-md text-white overflow-hidden p-1 min-h-[48px] font-bold"
                                       onMouseEnter={(e) => {
                                         if (group) {
                                           if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
@@ -6236,47 +6281,53 @@ export default function AdminPanel({
                                         }
                                       }}
                                     >
-                                      {/* Main Selection Area - Clicking it Clears All Portions */}
+                                      {/* Decrement Button */}
                                       <button
                                         type="button"
                                         onClick={() => {
                                           playSound("click");
-                                          if (group) {
-                                            setPizzaBuilderFlavors(prev => prev.filter(f => !group.variations.includes(f)));
-                                          } else {
-                                            setPizzaBuilderFlavors(prev => prev.filter(f => f !== item.name));
+                                          const targetFlavor = selectedVar ? selectedVar : item.name;
+                                          const idx = pizzaBuilderFlavors.indexOf(targetFlavor);
+                                          if (idx > -1) {
+                                            const copy = [...pizzaBuilderFlavors];
+                                            copy.splice(idx, 1);
+                                            setPizzaBuilderFlavors(copy);
                                           }
-                                          setActiveComplementBase(null);
                                         }}
-                                        className="flex-grow text-left p-2.5 pl-3 text-xs transition-all flex items-center justify-between min-w-0 font-bold hover:bg-green-700 cursor-pointer outline-none"
+                                        className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-green-700 hover:bg-green-800 text-white font-extrabold flex items-center justify-center cursor-pointer shrink-0 transition text-sm outline-none border border-green-500"
+                                        title="Remover 1 porção"
                                       >
-                                        <span className="truncate text-[12px] sm:text-[13px] font-black flex items-center gap-1 leading-tight">
-                                          🍕 {selectedVar ? selectedVar : item.name}
-                                          {group && <span className="text-[10px] text-green-300 font-normal">⚙️</span>}
-                                        </span>
-                                        <span className="text-white font-mono text-[11px] font-black shrink-0 ml-1.5 bg-green-850 px-1.5 py-0.2 rounded">
-                                          {countInList > 1 ? `${countInList}x` : "✓"}
-                                        </span>
+                                        －
                                       </button>
 
-                                      {/* Split Increment Area (+1/3 or +1/2) */}
+                                      {/* Flavor Info */}
+                                      <div className="flex-grow text-center px-1 min-w-0 flex flex-col justify-center items-center leading-tight">
+                                        <span className="truncate text-[11px] sm:text-[12px] font-black w-full select-none">
+                                          🍕 {selectedVar ? selectedVar : item.name}
+                                          {group && <span className="text-[9px] text-green-300 font-normal ml-0.5">⚙️</span>}
+                                        </span>
+                                        <span className="text-[10px] text-green-200 font-mono font-black select-none mt-0.5 bg-green-800 px-1.5 py-0.2 rounded-md">
+                                          {countInList}/{pizzaBuilderSize === "30cm" ? "2" : "3"}
+                                        </span>
+                                      </div>
+
+                                      {/* Increment Button */}
                                       <button
                                         type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
+                                        onClick={() => {
                                           playSound("click");
                                           const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
                                           if (pizzaBuilderFlavors.length >= limit) {
                                             alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
                                             return;
                                           }
-                                          const itemFlavorToDuplicate = selectedVar ? selectedVar : item.name;
-                                          setPizzaBuilderFlavors(prev => [...prev, itemFlavorToDuplicate]);
+                                          const targetFlavor = selectedVar ? selectedVar : item.name;
+                                          setPizzaBuilderFlavors(prev => [...prev, targetFlavor]);
                                         }}
-                                        className="px-2.5 font-mono font-black text-[10.5px] border-l border-green-500 hover:bg-green-700 bg-green-650 transition-colors flex items-center justify-center cursor-pointer shrink-0 outline-none"
-                                        title={`Adicionar mais uma porção deste sabor (${pizzaBuilderSize === "30cm" ? "1/2" : "1/3"})`}
+                                        className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-green-700 hover:bg-green-800 text-white font-extrabold flex items-center justify-center cursor-pointer shrink-0 transition text-sm outline-none border border-green-500"
+                                        title="Adicionar mais 1 porção"
                                       >
-                                        +{pizzaBuilderSize === "30cm" ? "1/2" : "1/3"}
+                                        ＋
                                       </button>
                                     </div>
                                   );
