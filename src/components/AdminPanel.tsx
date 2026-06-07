@@ -38,6 +38,41 @@ import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
 
+const FLAVOR_GROUPS: Record<string, { base: string; variations: string[] }> = {
+  "Calabresa": {
+    base: "Calabresa",
+    variations: ["Calabresa", "Calabresa Acebolada", "Calabresa Cheddar", "Catubresa"]
+  },
+  "Frango": {
+    base: "Frango",
+    variations: ["Frango", "Frango Acebolado", "Frango Catupiry", "Frango Cheddar", "Frango Milho", "Strogonoff Frango"]
+  },
+  "Bacon": {
+    base: "Bacon",
+    variations: ["Bacon", "Bacon Cheddar e Catupiry", "Bacon Crocante", "Bacom Milho", "Mussacrante"]
+  },
+  "Brocolis": {
+    base: "Brocolis Alho e Catupiry",
+    variations: ["Brocolis Alho e Catupiry", "Brocolis Bacom e Catupiry"]
+  },
+  "Lombo": {
+    base: "Lombo",
+    variations: ["Lombo", "Lombo Acebolado", "Lombo Cheddar"]
+  },
+  "Fraldinha": {
+    base: "Fraldinha com Provolone",
+    variations: ["Fraldinha com Provolone", "Fraldinha na Mostarda"]
+  },
+  "Strogonoff": {
+    base: "Strogonoff Carne",
+    variations: ["Strogonoff Carne", "Strogonoff Frango"]
+  },
+  "Chocolate": {
+    base: "Chocolate Preto",
+    variations: ["Chocolate Preto", "Chocolate Branco"]
+  }
+};
+
 interface AdminPanelProps {
   categories: Category[];
   menuItems: MenuItem[];
@@ -478,6 +513,8 @@ export default function AdminPanel({
   const [pizzaBuilderFlavors, setPizzaBuilderFlavors] = useState<string[]>([]); // names of selected pizza menuitems
   const [pizzaBuilderBorder, setPizzaBuilderBorder] = useState<string>("Sem Borda Recheada");
   const [pizzaBuilderObs, setPizzaBuilderObs] = useState("");
+  const [activeComplementBase, setActiveComplementBase] = useState<string | null>(null);
+  const [pizzaBuilderQuantity, setPizzaBuilderQuantity] = useState<number>(1);
   
   // Other single menu item states
   const [nonPizzaSelectedId, setNonPizzaSelectedId] = useState("");
@@ -595,10 +632,10 @@ export default function AdminPanel({
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
     return {
-      pending: orders.filter(o => o.status === "pending" && o.orderType !== "estufa"),
-      preparing: orders.filter(o => o.status === "preparing" && o.orderType !== "estufa"),
-      delivery: orders.filter(o => o.status === "delivery" && o.orderType !== "estufa"),
-      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && o.orderType !== "estufa")
+      pending: orders.filter(o => o.status === "pending" && o.orderType === "entrega"),
+      preparing: orders.filter(o => o.status === "preparing" && o.orderType === "entrega"),
+      delivery: orders.filter(o => o.status === "delivery" && o.orderType === "entrega"),
+      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && o.orderType === "entrega")
     };
   }, [orders]);
 
@@ -5946,41 +5983,38 @@ export default function AdminPanel({
           {activeTab === "vendas_presenciais" && (
             <div className="space-y-6">
               
-              {/* Header Title with quick type buttons - Centered */}
-              <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex justify-center items-center shadow-xl">
-                {/* Sector Toggles Centered */}
-                <div className="flex bg-slate-950 p-1.5 rounded-xl border border-slate-800 mx-auto">
-                  <button
-                    type="button"
-                    onClick={() => { playSound("click"); setPresencialType("retirada"); }}
-                    className={`px-6 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
-                      presencialType === "retirada"
-                        ? "bg-emerald-500 text-slate-950 shadow font-bold"
-                        : "text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    🏪 BALCÃO
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { playSound("click"); setPresencialType("estufa"); }}
-                    className={`px-6 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
-                      presencialType === "estufa"
-                        ? "bg-amber-500 text-slate-950 shadow font-bold"
-                        : "text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    🌡️ ESTUFA
-                  </button>
-                </div>
-              </div>
-
               {/* TWO COLUMN GRID LAYOUT (12 cols) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 
                 {/* LEFT CONSTRUCTING PANEL - 6 cols */}
                 <div className="lg:col-span-6 bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-6 shadow-xl">
                   
+                  {/* Compact Sector Toggles */}
+                  <div className="grid grid-cols-2 gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => { playSound("click"); setPresencialType("retirada"); }}
+                      className={`py-2 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                        presencialType === "retirada"
+                          ? "bg-emerald-500 text-slate-950 shadow font-black"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      🏪 BALCÃO
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { playSound("click"); setPresencialType("estufa"); }}
+                      className={`py-2 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                        presencialType === "estufa"
+                          ? "bg-amber-500 text-slate-950 shadow font-black"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      🌡️ ESTUFA
+                    </button>
+                  </div>
+
                   {presencialType === "retirada" ? (
                     /* DYNAMIC BALCÃO SELECT VIEW */
                     <div className="space-y-5">
@@ -6134,43 +6168,170 @@ export default function AdminPanel({
                           <span className="text-amber-500">Limite: {pizzaBuilderSize === "30cm" ? "Max 2" : "Max 3"}</span>
                         </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[380px] overflow-y-auto pr-1 scrollbar-thin">
-                          {menuItems
-                            .filter(i => {
-                              const cat = categories.find(c => c.id === i.categoryId);
-                              return cat && (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza"));
-                            })
-                            .map(item => {
-                              const isChecked = pizzaBuilderFlavors.includes(item.name);
+                        {/* Interactive list of current selected flavors with easy adjustment */}
+                        {pizzaBuilderFlavors.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 mt-2 mb-2 bg-slate-950/60 p-2 rounded-xl border border-slate-850">
+                            {pizzaBuilderFlavors.map(flavor => {
+                              const grp = Object.values(FLAVOR_GROUPS).find(g => g.variations.includes(flavor));
                               return (
-                                <button
-                                  key={item.id}
-                                  type="button"
+                                <span 
+                                  key={flavor}
                                   onClick={() => {
-                                    playSound("click");
-                                    if (isChecked) {
-                                      setPizzaBuilderFlavors(prev => prev.filter(f => f !== item.name));
-                                    } else {
-                                      const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
-                                      if (pizzaBuilderFlavors.length >= limit) {
-                                        alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
-                                        return;
-                                      }
-                                      setPizzaBuilderFlavors(prev => [...prev, item.name]);
+                                    if (grp) {
+                                      setActiveComplementBase(grp.base);
                                     }
                                   }}
-                                  className={`p-3.5 rounded-xl text-left text-xs transition-all flex items-center justify-between border cursor-pointer ${
-                                    isChecked
-                                      ? "bg-green-600 text-white border-green-500 font-bold shadow-md scale-102"
-                                      : "bg-yellow-400 text-slate-950 border-yellow-300 hover:bg-yellow-300 font-black"
+                                  className={`px-2.5 py-1 rounded-lg text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer hover:bg-slate-850 transition ${
+                                    grp ? "bg-emerald-950 text-emerald-400 border border-emerald-800/85" : "bg-slate-800 text-slate-300 border border-slate-700"
                                   }`}
+                                  title={grp ? "Clique para gerenciar complementos" : ""}
                                 >
-                                  <span className="truncate text-[12px] sm:text-[13px] font-black">{item.name}</span>
-                                  {isChecked && <span className="text-white font-mono text-[11px] font-bold">✓</span>}
-                                </button>
+                                  <span>{flavor}</span>
+                                  {grp && <span className="text-[8px] bg-emerald-850 text-white px-1 py-0.2 rounded uppercase">Variações ⚙️</span>}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      playSound("click");
+                                      setPizzaBuilderFlavors(prev => prev.filter(f => f !== flavor));
+                                      if (grp && activeComplementBase === grp.base) {
+                                        setActiveComplementBase(null);
+                                      }
+                                    }}
+                                    className="text-red-400 hover:text-red-200 font-extrabold ml-1"
+                                  >
+                                    ✕
+                                  </button>
+                                </span>
                               );
                             })}
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[380px] overflow-y-auto pr-1 scrollbar-thin">
+                          {(() => {
+                            const excludedFlavorsList = Object.values(FLAVOR_GROUPS).reduce<string[]>((acc, group) => {
+                              const filtered = group.variations.filter(v => v !== group.base);
+                              return [...acc, ...filtered];
+                            }, []);
+
+                            return menuItems
+                              .filter(i => {
+                                const cat = categories.find(c => c.id === i.categoryId);
+                                return cat && (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza"));
+                              })
+                              .filter(item => !excludedFlavorsList.includes(item.name))
+                              .map(item => {
+                                const group = Object.values(FLAVOR_GROUPS).find(g => g.base === item.name);
+                                const selectedVar = group ? pizzaBuilderFlavors.find(f => group.variations.includes(f)) : null;
+                                const isChecked = group ? !!selectedVar : pizzaBuilderFlavors.includes(item.name);
+
+                                return (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() => {
+                                      playSound("click");
+                                      if (group) {
+                                        if (selectedVar) {
+                                          setPizzaBuilderFlavors(prev => prev.filter(f => f !== selectedVar));
+                                          setActiveComplementBase(null);
+                                        } else {
+                                          const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                                          if (pizzaBuilderFlavors.length >= limit) {
+                                            alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
+                                            return;
+                                          }
+                                          setPizzaBuilderFlavors(prev => [...prev, group.base]);
+                                          setActiveComplementBase(group.base);
+                                        }
+                                      } else {
+                                        const isStandaloneChecked = pizzaBuilderFlavors.includes(item.name);
+                                        if (isStandaloneChecked) {
+                                          setPizzaBuilderFlavors(prev => prev.filter(f => f !== item.name));
+                                          setActiveComplementBase(null);
+                                        } else {
+                                          const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                                          if (pizzaBuilderFlavors.length >= limit) {
+                                            alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
+                                            return;
+                                          }
+                                          setPizzaBuilderFlavors(prev => [...prev, item.name]);
+                                          setActiveComplementBase(null);
+                                        }
+                                      }
+                                    }}
+                                    className={`p-3.5 rounded-xl text-left text-xs transition-all flex items-center justify-between border cursor-pointer ${
+                                      isChecked
+                                        ? "bg-green-600 text-white border-green-500 font-bold shadow-md scale-102"
+                                        : "bg-yellow-400 text-slate-950 border-yellow-300 hover:bg-yellow-300 font-black"
+                                    }`}
+                                  >
+                                    <span className="truncate text-[12px] sm:text-[13px] font-black flex items-center gap-1">
+                                      🍕 {selectedVar ? selectedVar : item.name}
+                                      {group && <span className="text-[10px] text-slate-400 font-normal">⚙️</span>}
+                                    </span>
+                                    {isChecked && <span className="text-white font-mono text-[11px] font-bold">✓</span>}
+                                  </button>
+                                );
+                              });
+                          })()}
                         </div>
+
+                        {/* Companion / Secondary Options Selection Box */}
+                        {activeComplementBase && (() => {
+                          const activeGrp = Object.values(FLAVOR_GROUPS).find(g => g.base === activeComplementBase);
+                          if (!activeGrp) return null;
+                          return (
+                            <div className="bg-slate-950 border-2 border-emerald-500 rounded-xl p-4 space-y-3 shadow-lg animate-fade-in my-3">
+                              <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+                                <span className="text-[11px] font-black uppercase text-emerald-400 tracking-wider flex items-center gap-1.5">
+                                  ⚙️ SELECIONE COMPLEMENTO / VARIAÇÃO:
+                                </span>
+                                <button 
+                                  type="button" 
+                                  onClick={() => setActiveComplementBase(null)}
+                                  className="text-slate-400 hover:text-white font-extrabold text-[10px] bg-slate-900 border border-slate-800 px-2 py-0.5 rounded"
+                                >
+                                  ✕ Ocultar
+                                </button>
+                              </div>
+                              <div className="grid grid-cols-2 gap-2">
+                                {activeGrp.variations.map(varName => {
+                                  const isVarSelected = pizzaBuilderFlavors.includes(varName);
+                                  return (
+                                    <button
+                                      key={varName}
+                                      type="button"
+                                      onClick={() => {
+                                        playSound("click");
+                                        const curList = [...pizzaBuilderFlavors];
+                                        const currentVarInList = curList.find(f => activeGrp.variations.includes(f));
+                                        if (currentVarInList) {
+                                          const idx = curList.indexOf(currentVarInList);
+                                          curList[idx] = varName;
+                                          setPizzaBuilderFlavors(curList);
+                                        } else {
+                                          setPizzaBuilderFlavors([...curList, varName]);
+                                        }
+                                      }}
+                                      className={`p-3 rounded-lg text-xs font-black transition-all text-center border cursor-pointer uppercase ${
+                                        isVarSelected
+                                          ? "bg-emerald-600 text-white border-emerald-500 font-bold scale-[1.01] shadow-md"
+                                          : "bg-slate-900 text-slate-300 border-slate-850 hover:bg-slate-850 hover:text-white"
+                                      }`}
+                                    >
+                                      {varName}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              <p className="text-[10px] text-slate-500 italic font-mono">
+                                * Toque diretamente no sabor base acima se preferir a opção simples tradicional.
+                              </p>
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {/* Border selector */}
@@ -6211,53 +6372,81 @@ export default function AdminPanel({
                         <span className="text-[10px] font-black uppercase text-slate-400 block tracking-wider uppercase">Observações da Pizza</span>
                         <input
                           type="text"
-                          placeholder="Ex: sem cebola, masa bem passada"
+                          placeholder="Ex: sem cebola, massa bem passada"
                           value={pizzaBuilderObs}
                           onChange={(e) => setPizzaBuilderObs(e.target.value)}
                           className="bg-slate-950 text-white border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs w-full outline-none focus:border-red-500"
                         />
                       </div>
 
-                      {/* Add Pizza Button */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (pizzaBuilderFlavors.length === 0) {
-                            alert("Selecione pelo menos 1 sabor da pizza para adicionar!");
-                            return;
-                          }
-                          playSound("click");
-                          
-                          const selectedFlavorItems = menuItems.filter(mi => pizzaBuilderFlavors.includes(mi.name));
-                          const calculatedBasePrice = calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize);
-                          
-                          const borderItem = borders.find(b => b.name === pizzaBuilderBorder);
-                          const borderPrice = borderItem 
-                            ? (pizzaBuilderSize === "30cm" 
-                                ? (borderItem.price30cm !== undefined ? borderItem.price30cm : borderItem.price) 
-                                : (borderItem.price40cm !== undefined ? borderItem.price40cm : borderItem.price))
-                            : 0;
-                          const finalUnitPrice = calculatedBasePrice + borderPrice;
+                      {/* Add Pizza Button with Builder Quantity Adjuster Selector */}
+                      <div className="space-y-2">
+                        <div className="flex gap-2.5 font-sans">
+                          {/* Builder Quantity Selector */}
+                          <div className="flex items-center bg-slate-950 border border-slate-850 p-1 rounded-xl gap-2 w-[110px] shrink-0 justify-between">
+                            <button
+                              type="button"
+                              onClick={() => { playSound("click"); setPizzaBuilderQuantity(prev => Math.max(1, prev - 1)); }}
+                              className="w-8 h-8 rounded-lg bg-slate-900 border border-slate-850 text-white font-black hover:bg-slate-800 flex items-center justify-center cursor-pointer text-sm"
+                            >
+                              -
+                            </button>
+                            <span className="text-white font-mono font-black text-sm">{pizzaBuilderQuantity}</span>
+                            <button
+                              type="button"
+                              onClick={() => { playSound("click"); setPizzaBuilderQuantity(prev => prev + 1); }}
+                              className="w-8 h-8 rounded-lg bg-slate-900 border border-slate-850 text-white font-black hover:bg-slate-800 flex items-center justify-center cursor-pointer text-sm"
+                            >
+                              +
+                            </button>
+                          </div>
 
-                          const newPizzaItem = {
-                            type: "pizza_multi",
-                            size: pizzaBuilderSize,
-                            flavors: selectedFlavorItems,
-                            selectedBorder: pizzaBuilderBorder,
-                            selectedBorderPrice: borderPrice,
-                            quantity: 1,
-                            price: finalUnitPrice,
-                            observations: pizzaBuilderObs
-                          };
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (pizzaBuilderFlavors.length === 0) {
+                                alert("Selecione pelo menos 1 sabor da pizza para adicionar!");
+                                return;
+                              }
+                              playSound("click");
+                              
+                              const selectedFlavorItems = menuItems.filter(mi => pizzaBuilderFlavors.includes(mi.name));
+                              const calculatedBasePrice = calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize);
+                              
+                              const borderItem = borders.find(b => b.name === pizzaBuilderBorder);
+                              const borderPrice = borderItem 
+                                ? (pizzaBuilderSize === "30cm" 
+                                    ? (borderItem.price30cm !== undefined ? borderItem.price30cm : borderItem.price) 
+                                    : (borderItem.price40cm !== undefined ? borderItem.price40cm : borderItem.price))
+                                : 0;
+                              const finalUnitPrice = calculatedBasePrice + borderPrice;
 
-                          setPresencialCart(prev => [...prev, newPizzaItem]);
-                          setPizzaBuilderFlavors([]);
-                          setPizzaBuilderObs("");
-                        }}
-                        className="w-full bg-red-650 hover:bg-red-550 text-white text-[10.5px] font-black uppercase tracking-widest py-2.5 rounded-xl transition cursor-pointer font-sans"
-                      >
-                        ➕ ADICIONAR PIZZA MONTADA AO PEDIDO
-                      </button>
+                              const newPizzaItem = {
+                                type: "pizza_multi",
+                                size: pizzaBuilderSize,
+                                flavors: selectedFlavorItems,
+                                selectedBorder: pizzaBuilderBorder,
+                                selectedBorderPrice: borderPrice,
+                                quantity: pizzaBuilderQuantity,
+                                price: finalUnitPrice,
+                                observations: pizzaBuilderObs
+                              };
+
+                              setPresencialCart(prev => [...prev, newPizzaItem]);
+                              setPizzaBuilderFlavors([]);
+                              setPizzaBuilderObs("");
+                              setPizzaBuilderQuantity(1); // resettled
+                              setActiveComplementBase(null); // closed
+                            }}
+                            className="flex-grow bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-black uppercase tracking-widest py-2.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5"
+                          >
+                            <span>➕ ADICIONAR PIZZA AO PEDIDO</span>
+                            {pizzaBuilderQuantity > 1 && (
+                              <span className="bg-white/20 text-white px-2 py-0.5 rounded text-[10px] font-mono">({pizzaBuilderQuantity}x)</span>
+                            )}
+                          </button>
+                        </div>
+                      </div>
 
                       {/* OTHER SINGLE ITEMS SELECT AREA */}
                       <div className="border-t border-slate-800/80 pt-4 space-y-2.5">
@@ -6347,29 +6536,98 @@ export default function AdminPanel({
                         {presencialCart.length === 0 && pizzaBuilderFlavors.length === 0 ? (
                           <p className="text-slate-400 italic font-medium py-1">Nenhum item adicionado ainda. Escolha ao lado!</p>
                         ) : (
-                          <div className="space-y-1.5 max-h-[140px] overflow-y-auto scrollbar-thin">
+                          <div className="space-y-2 max-h-[220px] overflow-y-auto scrollbar-thin">
                             {presencialCart.map((item, idx) => (
-                              <div key={idx} className="flex justify-between items-center bg-white border border-slate-200 p-2 rounded hover:shadow-xs transition">
-                                <div className="font-semibold text-slate-700 leading-tight">
-                                  {item.quantity}x {item.type === "pizza_multi" ? (
-                                    <span>
-                                      Pizza {item.size} <span className="text-[10px] text-zinc-500 font-mono">({item.flavors.map((f: any) => f.name).join(" + ")})</span>
+                              <div key={idx} className="flex flex-col gap-1.5 bg-white border border-slate-200 p-2.5 rounded hover:shadow-sm transition">
+                                <div className="flex justify-between items-start">
+                                  <div className="font-extrabold text-slate-800 leading-tight text-xs flex-grow">
+                                    <span className="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono font-black text-[10px] mr-1.5 inline-block">
+                                      {item.quantity}x
                                     </span>
-                                  ) : (
-                                    item.menuItem?.name
-                                  )}
-                                  {item.observations && <span className="block text-[10px] text-zinc-400 italic font-sans font-medium">OBS: {item.observations}</span>}
+                                    {item.type === "pizza_multi" ? (
+                                      <span className="inline-block">
+                                        Pizza {item.size} <span className="text-[10px] text-slate-500 font-extrabold block mt-0.5">({item.flavors.map((f: any) => f.name).join(" + ")})</span>
+                                      </span>
+                                    ) : (
+                                      <span className="inline-block text-slate-850 font-bold">{item.menuItem?.name}</span>
+                                    )}
+                                    {item.observations && (
+                                      <span className="block text-[9.5px] text-amber-700 bg-amber-50 rounded px-1.5 py-0.5 mt-1 font-sans font-medium">
+                                        OBS: {item.observations}
+                                      </span>
+                                    )}
+                                  </div>
+                                  
+                                  {/* Delete Button */}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      playSound("click");
+                                      setPresencialCart(prev => prev.filter((_, i) => i !== idx));
+                                    }}
+                                    className="text-red-500 hover:text-red-700 hover:bg-slate-100 p-1 rounded cursor-pointer text-[11px] transition font-bold"
+                                    title="Remover item"
+                                  >
+                                    ✕
+                                  </button>
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    playSound("click");
-                                    setPresencialCart(prev => prev.filter((_, i) => i !== idx));
-                                  }}
-                                  className="text-red-500 hover:text-red-700 hover:bg-red-50 text-[11px] font-black w-6 h-6 flex items-center justify-center rounded cursor-pointer border border-transparent hover:border-red-200"
-                                >
-                                  ✕
-                                </button>
+                                
+                                {/* Inline Controls: Increase, Decrease & Duplicate */}
+                                <div className="flex items-center justify-between border-t border-slate-100 pt-1.5 mt-0.5">
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        playSound("click");
+                                        setPresencialCart(prev => {
+                                          const next = [...prev];
+                                          if (next[idx].quantity > 1) {
+                                            next[idx] = { ...next[idx], quantity: next[idx].quantity - 1 };
+                                          }
+                                          return next;
+                                        });
+                                      }}
+                                      className="w-5 h-5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded font-black text-xs text-center flex items-center justify-center cursor-pointer border border-slate-200"
+                                      title="Diminuir quantidade"
+                                    >
+                                      -
+                                    </button>
+                                    <span className="font-mono font-black text-slate-800 text-[10.5px] w-5 text-center">
+                                      {item.quantity}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        playSound("click");
+                                        setPresencialCart(prev => {
+                                          const next = [...prev];
+                                          next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
+                                          return next;
+                                        });
+                                      }}
+                                      className="w-5 h-5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded font-black text-xs text-center flex items-center justify-center cursor-pointer border border-slate-200"
+                                      title="Aumentar quantidade"
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      playSound("click");
+                                      setPresencialCart(prev => {
+                                        const next = [...prev];
+                                        const copied = { ...next[idx], quantity: 1 };
+                                        return [...prev, copied];
+                                      });
+                                    }}
+                                    className="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded text-[9px] font-black uppercase tracking-wider font-sans cursor-pointer flex items-center gap-1"
+                                    title="Criar outra cópia deste item"
+                                  >
+                                    📋 DUPLICAR
+                                  </button>
+                                </div>
                               </div>
                             ))}
                             
