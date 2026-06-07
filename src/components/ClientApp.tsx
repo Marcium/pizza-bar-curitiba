@@ -268,7 +268,7 @@ interface ClientAppProps {
   balcaoSchedule?: WeeklySchedule;
   deliveryManualOpen?: any;
   balcaoManualOpen?: any;
-  onCreateOrder: (order: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">) => void | Promise<void>;
+  onCreateOrder: (order: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">, setAsActive?: boolean) => void | Promise<void>;
   onCancelActiveOrder: (orderId: string) => void;
   onClearActiveOrder?: () => void;
   onSendOrderChatMessage?: (orderId: string, sender: "admin" | "motoboy" | "client", text: string, to?: "admin" | "motoboy" | "client") => void;

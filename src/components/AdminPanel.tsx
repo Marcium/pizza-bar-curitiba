@@ -128,7 +128,7 @@ interface AdminPanelProps {
   onUpdateMotoboyLocation?: (orderId: string, latitude: number, longitude: number) => void;
   fixedMotoboy?: string | null;
   onSetFixedMotoboy?: (name: string | null) => void;
-  onCreateOrder?: (orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">) => Promise<void> | void;
+  onCreateOrder?: (orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">, setAsActive?: boolean) => Promise<void> | void;
   pdvOnly?: boolean;
   deliveryTimeEstimate?: string;
   preparationTimeEstimate?: string;
@@ -1021,7 +1021,12 @@ export default function AdminPanel({
                                 });
                                 const totalParts = flavorsArr.length || 1;
                                 return grouped.map((g, fIdx) => {
-                                  const fraction = isActualEstufa ? "" : (g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`);
+                                  const fraction = isActualEstufa 
+                                    ? "" 
+                                    : (it.isBuilderItem 
+                                        ? `${g.count}/${it.size === "30cm" ? 2 : 3}` 
+                                        : (g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`)
+                                      );
                                   return (
                                     <div 
                                       key={fIdx} 
@@ -6798,7 +6803,7 @@ export default function AdminPanel({
 
                           try {
                             if (onCreateOrder) {
-                              await onCreateOrder(orderObject);
+                              await onCreateOrder(orderObject, false);
                             }
                             
                             // Instant physical print bypass
@@ -7030,7 +7035,7 @@ export default function AdminPanel({
                             try {
                               // Add user's order to the central cloud synced Firestore & Local DB
                               if (onCreateOrder) {
-                                await onCreateOrder(orderObject);
+                                await onCreateOrder(orderObject, false);
                               }
 
                               // Update audit tracker variable
@@ -7541,20 +7546,39 @@ export default function AdminPanel({
                     playSound("click");
                     const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
                     const curList = [...pizzaBuilderFlavors];
-                    const currentVarInList = curList.find(f => hoveredFlavorGroup.variations.includes(f));
                     
                     if (isVarSelected) {
-                      setPizzaBuilderFlavors(prev => prev.filter(f => f !== varName));
-                    } else if (currentVarInList) {
-                      const idx = curList.indexOf(currentVarInList);
-                      curList[idx] = varName;
-                      setPizzaBuilderFlavors(curList);
-                    } else {
-                      if (pizzaBuilderFlavors.length >= limit) {
-                        alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
-                        return;
+                      // Remove exactly one instance of this variation if clicked again to toggle
+                      const idx = curList.indexOf(varName);
+                      if (idx > -1) {
+                        curList.splice(idx, 1);
+                        setPizzaBuilderFlavors(curList);
                       }
-                      setPizzaBuilderFlavors([...pizzaBuilderFlavors, varName]);
+                    } else {
+                      // Check if the plain base flavor of this group is in the list
+                      const baseIndex = curList.indexOf(hoveredFlavorGroup.base);
+                      
+                      if (baseIndex > -1) {
+                        // Replace the plain base flavor with the selected variation
+                        curList[baseIndex] = varName;
+                        setPizzaBuilderFlavors(curList);
+                      } else if (curList.length < limit) {
+                        // If we are below the limit, add the variation directly
+                        setPizzaBuilderFlavors([...curList, varName]);
+                      } else {
+                        // If at the limit, see if there is any other flavor from this same variation family to replace or swap
+                        const variationFamilyIndex = curList.findIndex(f => 
+                          hoveredFlavorGroup.variations.includes(f)
+                        );
+                        if (variationFamilyIndex > -1) {
+                          curList[variationFamilyIndex] = varName;
+                          setPizzaBuilderFlavors(curList);
+                        } else {
+                          // No flavors of this family are selected and the pizza is full
+                          alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores! Adicione o sabor base "${hoveredFlavorGroup.base}" primeiro ou libere espaço no simulador.`);
+                          return;
+                        }
+                      }
                     }
                     setHoveredFlavorGroup(null);
                   }}

@@ -1272,7 +1272,10 @@ export default function App() {
   };
 
   // Client creates order
-  const handleCreateOrder = (orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed"> & { status?: OrderStatus }) => {
+  const handleCreateOrder = (
+    orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed"> & { status?: OrderStatus },
+    setAsActive: boolean = true
+  ) => {
     const orderNum = (orders.length + 101).toString();
     const newId = "ord_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
     
@@ -1289,7 +1292,7 @@ export default function App() {
     if (isFirebaseReady) {
       return setDoc(doc(db, "orders", newId), sanitizeForFirestore(newOrder))
         .then(() => {
-          if (newOrder.orderType !== "estufa") {
+          if (setAsActive && newOrder.orderType !== "estufa") {
             setActiveOrderId(newId);
           }
           if (autoPrint && newOrder.orderType !== "estufa") {
@@ -1303,7 +1306,7 @@ export default function App() {
         });
     } else {
       setOrders(prev => [newOrder, ...prev]);
-      if (newOrder.orderType !== "estufa") {
+      if (setAsActive && newOrder.orderType !== "estufa") {
         setActiveOrderId(newId);
       }
       if (autoPrint && newOrder.orderType !== "estufa") {
