@@ -722,6 +722,7 @@ export default function AdminPanel({
       phone?: string;
       clientName?: string;
     };
+    isInteractiveBuilder?: boolean;
   }, isKitchenCopy: boolean = false) => {
     const { 
       orderNumber, 
@@ -735,7 +736,8 @@ export default function AdminPanel({
       total,
       paymentMethod,
       changeValue,
-      address
+      address,
+      isInteractiveBuilder
     } = orderInfo;
 
     // Filter items to calculate quantity of anything NOT pizza (such as drinks, beers, sides etc.)
@@ -1023,27 +1025,75 @@ export default function AdminPanel({
                                   return (
                                     <div 
                                       key={fIdx} 
-                                      className={`flex justify-start items-center gap-2.5 font-mono py-1 px-4 text-left w-full mx-auto ${isActualEstufa ? "text-black" : "text-zinc-950"}`}
+                                      className={`flex justify-between items-center gap-2.5 font-mono py-1 px-4 text-left w-full mx-auto ${isActualEstufa ? "text-black" : "text-zinc-950"}`}
                                       style={{ 
                                         fontSize: isActualEstufa 
                                           ? `${24 * scale}px` 
                                           : `${((printSettings.titleFontSize || 20) - 1.5) * scale}px`
                                       }}
                                     >
-                                      {fraction && (
-                                        <span 
-                                          className="bg-zinc-100 border-2 border-black text-black px-1.5 py-0.5 rounded-md font-black text-center shrink-0 min-w-[36px] flex items-center justify-center shadow-sm"
-                                          style={{ 
-                                            fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px`,
-                                            lineHeight: "1.0"
-                                          }}
-                                        >
-                                          {fraction}
+                                      <div className="flex items-center gap-2.5 min-w-0 flex-grow">
+                                        {fraction && (
+                                          <span 
+                                            className="bg-zinc-100 border-2 border-black text-black px-1.5 py-0.5 rounded-md font-black text-center shrink-0 min-w-[36px] flex items-center justify-center shadow-sm"
+                                            style={{ 
+                                              fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px`,
+                                              lineHeight: "1.0"
+                                            }}
+                                          >
+                                            {fraction}
+                                          </span>
+                                        )}
+                                        <span className={`${isActualEstufa ? "font-black" : "font-extrabold"} uppercase tracking-wide leading-tight break-words flex-grow block`}>
+                                          {g.name}
                                         </span>
+                                      </div>
+
+                                      {/* Interactive Adjustment triggers inside standard on-screen simulation comanda */}
+                                      {isInteractiveBuilder && it.isBuilderItem && (
+                                        <div className="flex items-center gap-1.5 shrink-0 ml-2 font-sans select-none">
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.preventDefault();
+                                              e.stopPropagation();
+                                              playSound("click");
+                                              setPizzaBuilderFlavors(prev => {
+                                                const idx = prev.findIndex(f => f.toUpperCase() === g.name.toUpperCase());
+                                                if (idx > -1) {
+                                                  const copy = [...prev];
+                                                  copy.splice(idx, 1);
+                                                  return copy;
+                                                }
+                                                return prev;
+                                              });
+                                            }}
+                                            className="w-10 h-7 rounded border border-red-400 bg-red-100 text-red-700 hover:bg-red-200 hover:text-red-800 font-black flex items-center justify-center cursor-pointer transition text-xs shadow-sm"
+                                            title="Remover 1 porção"
+                                          >
+                                            -1
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.preventDefault();
+                                              e.stopPropagation();
+                                              playSound("click");
+                                              const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                                              if (pizzaBuilderFlavors.length >= limit) {
+                                                alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
+                                                return;
+                                              }
+                                              const originalName = pizzaBuilderFlavors.find(f => f.toUpperCase() === g.name.toUpperCase()) || g.name;
+                                              setPizzaBuilderFlavors(prev => [...prev, originalName]);
+                                            }}
+                                            className="w-10 h-7 rounded border border-emerald-400 bg-emerald-100 text-emerald-700 hover:bg-emerald-200 hover:text-emerald-800 font-black flex items-center justify-center cursor-pointer transition text-xs shadow-sm"
+                                            title="Adicionar mais 1 porção"
+                                          >
+                                            +1
+                                          </button>
+                                        </div>
                                       )}
-                                      <span className={`${isActualEstufa ? "font-black" : "font-extrabold"} uppercase tracking-wide leading-tight break-words flex-grow`}>
-                                        {g.name}
-                                      </span>
                                     </div>
                                   );
                                 });
@@ -6254,84 +6304,7 @@ export default function AdminPanel({
                                   ? pizzaBuilderFlavors.filter(f => group.variations.includes(f)).length
                                   : pizzaBuilderFlavors.filter(f => f === item.name).length;
                                 const isChecked = countInList > 0;
-
-                                if (isChecked) {
-                                  return (
-                                    <div
-                                      key={item.id}
-                                      className="flex items-center justify-between rounded-xl border border-green-500 bg-green-600 shadow-md text-white overflow-hidden p-1 min-h-[48px] font-bold"
-                                      onMouseEnter={(e) => {
-                                        if (group) {
-                                          if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-                                          const rect = e.currentTarget.getBoundingClientRect();
-                                          setHoveredFlavorGroup({
-                                            base: group.base,
-                                            variations: group.variations,
-                                            top: rect.top,
-                                            left: rect.right + 12,
-                                            itemId: item.id
-                                          });
-                                        }
-                                      }}
-                                      onMouseLeave={() => {
-                                        if (group) {
-                                          hoverTimeoutRef.current = setTimeout(() => {
-                                            setHoveredFlavorGroup(null);
-                                          }, 250);
-                                        }
-                                      }}
-                                    >
-                                      {/* Decrement Button */}
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          playSound("click");
-                                          const targetFlavor = selectedVar ? selectedVar : item.name;
-                                          const idx = pizzaBuilderFlavors.indexOf(targetFlavor);
-                                          if (idx > -1) {
-                                            const copy = [...pizzaBuilderFlavors];
-                                            copy.splice(idx, 1);
-                                            setPizzaBuilderFlavors(copy);
-                                          }
-                                        }}
-                                        className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-green-700 hover:bg-green-800 text-white font-extrabold flex items-center justify-center cursor-pointer shrink-0 transition text-sm outline-none border border-green-500"
-                                        title="Remover 1 porção"
-                                      >
-                                        －
-                                      </button>
-
-                                      {/* Flavor Info */}
-                                      <div className="flex-grow text-center px-1 min-w-0 flex flex-col justify-center items-center leading-tight">
-                                        <span className="truncate text-[11px] sm:text-[12px] font-black w-full select-none">
-                                          🍕 {selectedVar ? selectedVar : item.name}
-                                          {group && <span className="text-[9px] text-green-300 font-normal ml-0.5">⚙️</span>}
-                                        </span>
-                                        <span className="text-[10px] text-green-200 font-mono font-black select-none mt-0.5 bg-green-800 px-1.5 py-0.2 rounded-md">
-                                          {countInList}/{pizzaBuilderSize === "30cm" ? "2" : "3"}
-                                        </span>
-                                      </div>
-
-                                      {/* Increment Button */}
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          playSound("click");
-                                          const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
-                                          if (pizzaBuilderFlavors.length >= limit) {
-                                            alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
-                                            return;
-                                          }
-                                          const targetFlavor = selectedVar ? selectedVar : item.name;
-                                          setPizzaBuilderFlavors(prev => [...prev, targetFlavor]);
-                                        }}
-                                        className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-green-700 hover:bg-green-800 text-white font-extrabold flex items-center justify-center cursor-pointer shrink-0 transition text-sm outline-none border border-green-500"
-                                        title="Adicionar mais 1 porção"
-                                      >
-                                        ＋
-                                      </button>
-                                    </div>
-                                  );
-                                }
+                                const targetFlavor = selectedVar ? selectedVar : item.name;
 
                                 return (
                                   <button
@@ -6364,17 +6337,26 @@ export default function AdminPanel({
                                         alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
                                         return;
                                       }
-                                      setPizzaBuilderFlavors(prev => [...prev, item.name]);
+                                      setPizzaBuilderFlavors(prev => [...prev, targetFlavor]);
                                       if (group) {
                                         setActiveComplementBase(group.base);
                                       }
                                     }}
-                                    className="p-3.5 rounded-xl text-left text-xs transition-all flex items-center justify-between border cursor-pointer bg-yellow-400 text-slate-950 border-yellow-300 hover:bg-yellow-300 font-black h-full outline-none"
+                                    className={`p-3.5 rounded-xl text-left text-xs transition-all flex items-center justify-between border cursor-pointer font-black h-full outline-none select-none ${
+                                      isChecked
+                                        ? "bg-yellow-400 text-slate-950 border-[3.5px] border-emerald-650 shadow-md scale-[1.01]"
+                                        : "bg-yellow-400 text-slate-950 border border-yellow-300 hover:bg-yellow-300 shadow-sm"
+                                    }`}
                                   >
                                     <span className="truncate text-[12px] sm:text-[13px] font-black flex items-center gap-1">
-                                      🍕 {item.name}
+                                      🍕 {targetFlavor}
                                       {group && <span className="text-[10px] text-slate-500 font-normal">⚙️</span>}
                                     </span>
+                                    {isChecked && (
+                                      <span className="shrink-0 bg-emerald-700 text-white font-mono font-black rounded-md px-1.5 py-0.5 text-[9.5px] ml-1 leading-none shadow-sm">
+                                        {countInList}/{pizzaBuilderSize === "30cm" ? "2" : "3"}
+                                      </span>
+                                    )}
                                   </button>
                                 );
                               });
@@ -6679,37 +6661,6 @@ export default function AdminPanel({
                                 </div>
                               </div>
                             ))}
-                            
-                            {/* Pizza currently being built in builder */}
-                            {pizzaBuilderFlavors.length > 0 && (
-                              <div className="bg-amber-50 border-2 border-dashed border-amber-300 rounded p-2 text-[11px] transition duration-150 relative">
-                                <span className="absolute top-1 right-1 text-[8px] bg-amber-500 text-slate-950 font-black px-1.5 py-0.2 rounded font-sans uppercase tracking-tight scale-90">
-                                  Montando...
-                                </span>
-                                <div className="font-bold text-slate-800 pr-14 leading-tight">
-                                  1x Pizza {pizzaBuilderSize}
-                                </div>
-                                <div className="text-[10px] text-slate-600 mt-1.5 font-sans space-y-1">
-                                  <div className="flex flex-wrap gap-1">
-                                    {pizzaBuilderFlavors.map(flavor => (
-                                      <button
-                                        key={flavor}
-                                        type="button"
-                                        onClick={() => {
-                                          playSound("click");
-                                          setPizzaBuilderFlavors(prev => prev.filter(f => f !== flavor));
-                                        }}
-                                        className="bg-white hover:bg-red-50 border border-slate-300 hover:border-red-400 text-slate-900 hover:text-red-600 px-1 py-0.5 rounded text-[8.5px] font-bold flex items-center gap-1 transition uppercase cursor-pointer"
-                                        title="Clique para remover"
-                                      >
-                                        <span>{flavor}</span>
-                                        <span className="text-red-500 font-black">✕</span>
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-                              </div>
-                            )}
                           </div>
                         )}
                       </div>
@@ -6717,7 +6668,7 @@ export default function AdminPanel({
                       {/* Realistic Thermal Comanda Simulation - 100% same style as Delivery */}
                       <div className="border border-dashed border-slate-300 p-2.5 rounded bg-[#fafaf0] text-black">
                         {(() => {
-                          const finalItemsForSim = [
+                           const finalItemsForSim = [
                             ...presencialCart,
                             ...(pizzaBuilderFlavors.length > 0 ? [{
                               type: "pizza_multi",
@@ -6749,7 +6700,8 @@ export default function AdminPanel({
                                   ? (b.price30cm !== undefined ? b.price30cm : b.price) 
                                   : (b.price40cm !== undefined ? b.price40cm : b.price));
                               })(),
-                              observations: pizzaBuilderObs
+                              observations: pizzaBuilderObs,
+                              isBuilderItem: true
                             }] : [])
                           ];
                           const orderSubtotal = finalItemsForSim.reduce((sum, it) => sum + ((it.price || 0) * (it.quantity || 1)), 0);
@@ -6762,7 +6714,8 @@ export default function AdminPanel({
                             items: finalItemsForSim,
                             tableNumber: balcaoOption === "MESA" ? presencialTableNumber : undefined,
                             total: orderSubtotal,
-                            paymentMethod: "pix"
+                            paymentMethod: "pix",
+                            isInteractiveBuilder: true
                           });
                         })()}
                       </div>
