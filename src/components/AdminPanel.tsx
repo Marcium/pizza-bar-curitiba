@@ -31,7 +31,10 @@ import {
   Navigation,
   User,
   Store,
-  Camera
+  Camera,
+  Mic,
+  MicOff,
+  Send
 } from "lucide-react";
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule } from "../types";
 import { playSound } from "../sound";
@@ -525,6 +528,140 @@ export default function AdminPanel({
     itemId: string;
   } | null>(null);
   const hoverTimeoutRef = React.useRef<any>(null);
+
+  // AI Order Assistant States for Admin Desk
+  const [aiText, setAiText] = useState("");
+  const [isListening, setIsListening] = useState(false);
+  const [isAiProcessing, setIsAiProcessing] = useState(false);
+  const [aiWarnings, setAiWarnings] = useState<string[]>([]);
+  const [voiceError, setVoiceError] = useState("");
+
+  const addParsedOrderToPresencialCart = (parsedData: any) => {
+    if (!parsedData || !parsedData.items || parsedData.items.length === 0) return false;
+    
+    const newItems: any[] = [];
+    parsedData.items.forEach((item: any) => {
+      if (item.type === "simple") {
+        const foundItem = menuItems.find(mi => mi.id === item.menuItemId) || menuItems.find(mi => mi.name.toLowerCase() === item.name.toLowerCase());
+        if (foundItem) {
+          newItems.push({
+            type: "simple",
+            menuItem: foundItem,
+            quantity: item.quantity || 1,
+            price: foundItem.price,
+            observations: item.observations || ""
+          });
+        }
+      } else {
+        const size = item.size || "40cm";
+        const flavorIdsOrNames = item.flavors || [];
+        const selectedFlavorItems = flavorIdsOrNames.map((idOrName: string) => {
+          const found = menuItems.find(mi => mi.id === idOrName) || menuItems.find(mi => mi.name.toLowerCase() === idOrName.toLowerCase());
+          if (found) return found;
+          return { id: idOrName, name: idOrName, category: "Pizzas", price: 0 };
+        });
+        
+        const flavorNames = selectedFlavorItems.map((f: any) => f.name);
+        const calculatedBasePrice = calculatePresencialPizzaPrice(flavorNames, size as "30cm" | "40cm");
+        
+        const borderItem = borders.find(b => b.id === item.selectedBorderId) || borders.find(b => b.name.toLowerCase() === item.selectedBorderId?.toLowerCase()) || borders.find(b => b.name.toLowerCase() === item.selectedBorderId?.replace("b_","")?.toLowerCase());
+        const borderPrice = borderItem 
+          ? (size === "30cm" 
+              ? (borderItem.price30cm !== undefined ? borderItem.price30cm : borderItem.price) 
+              : (borderItem.price40cm !== undefined ? borderItem.price40cm : borderItem.price))
+          : 0;
+        
+        const finalUnitPrice = calculatedBasePrice + borderPrice;
+        
+        newItems.push({
+          type: "pizza_multi",
+          size: size,
+          flavors: selectedFlavorItems,
+          selectedBorder: borderItem ? borderItem.name : "Sem Borda Recheada",
+          selectedBorderPrice: borderPrice,
+          quantity: item.quantity || 1,
+          price: finalUnitPrice,
+          observations: item.observations || ""
+        });
+      }
+    });
+
+    if (newItems.length > 0) {
+      setPresencialCart(prev => [...prev, ...newItems]);
+      return true;
+    }
+    return false;
+  };
+
+  const startVoiceRecognition = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("Seu navegador não tem suporte nativo para reconhecimento de voz. Por favor digite seu pedido na caixa de texto!");
+      return;
+    }
+    
+    playSound("click");
+    const rec = new SpeechRecognition();
+    rec.lang = "pt-BR";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    
+    rec.onstart = () => {
+      setIsListening(true);
+      setVoiceError("");
+    };
+    
+    rec.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setAiText(transcript);
+    };
+    
+    rec.onerror = (event: any) => {
+      console.error(event);
+      setVoiceError("Erro ou microfone bloqueado. Digite seu pedido na caixa!");
+      setIsListening(false);
+    };
+    
+    rec.onend = () => {
+      setIsListening(false);
+    };
+    
+    rec.start();
+  };
+
+  const handleProcessAiOrder = async () => {
+    if (!aiText.trim()) return;
+    setIsAiProcessing(true);
+    setAiWarnings([]);
+    
+    try {
+      const response = await fetch("/api/gemini/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: aiText, context: "POS/balcao" })
+      });
+      
+      const data = await response.json();
+      if (data.success && data.items && data.items.length > 0) {
+        const itemsAdded = addParsedOrderToPresencialCart(data);
+        if (itemsAdded) {
+          playSound("click");
+          if (data.warnings && data.warnings.length > 0) {
+            setAiWarnings(data.warnings);
+          } else {
+            setAiText("");
+          }
+        }
+      } else {
+        setAiWarnings(data.warnings || ["Não conseguimos entender os sabores ou itens do pedido. Tente digitar ou falar novamente com nomes de produtos do cardápio!"]);
+      }
+    } catch (e) {
+      console.error(e);
+      setAiWarnings(["Ocorreu um erro ao processar o seu pedido. Digite ou reescreva de forma mais simples."]);
+    } finally {
+      setIsAiProcessing(false);
+    }
+  };
   
   // Other single menu item states
   const [nonPizzaSelectedId, setNonPizzaSelectedId] = useState("");
@@ -1412,7 +1549,7 @@ export default function AdminPanel({
   };
 
   return (
-    <div id="admin-panel-root" className={`w-full bg-slate-100 flex flex-col md:flex-row shadow-2xl rounded-2xl ${pdvOnly || activeTab === "vendas_presenciais" ? "overflow-visible" : "overflow-hidden"} border border-slate-300 ${pdvOnly ? "md:h-auto" : "md:h-[750px]"} font-sans`}>
+    <div id="admin-panel-root" className={`w-full bg-slate-100 flex flex-col md:flex-row shadow-2xl rounded-2xl ${pdvOnly ? "overflow-visible md:h-auto" : "overflow-hidden md:h-[750px]"} border border-slate-300 font-sans`}>
       
       {/* LEFT SIDEBAR: WINDOW OS BANNER & SUBSECTIONS */}
       {!pdvOnly && (
@@ -1888,7 +2025,7 @@ export default function AdminPanel({
         )}
 
         {/* MAIN BODY AREA AREA WITH CORRESPONDING TABS */}
-        <div className={`flex-grow p-4 min-h-0 ${pdvOnly || activeTab === "vendas_presenciais" ? "overflow-visible" : "overflow-y-auto"}`}>
+        <div className="flex-grow p-4 min-h-0 overflow-y-auto">
           
           {/* ========================================================
               TAB 1: PEDIDOS / ESTEIRA DE PEDIDOS
@@ -6104,6 +6241,102 @@ export default function AdminPanel({
                 {/* LEFT CONSTRUCTING PANEL - 6 cols */}
                 <div className="lg:col-span-6 bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-6 shadow-xl">
                   
+                  {/* IA ASSISTENTE DE PEDIDOS - BALCÃO & ESTUFA */}
+                  <div className="bg-gradient-to-br from-slate-950 to-slate-900 border border-slate-800 p-4 rounded-xl relative overflow-hidden">
+                    <div className="absolute top-0 right-0 -mt-3 -mr-3 w-12 h-12 bg-emerald-500/10 rounded-full blur-xl pointer-events-none" />
+                    
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="p-1.5 bg-emerald-500/20 rounded-lg text-emerald-400 text-xs">🧠</span>
+                      <div>
+                        <h3 className="text-xs font-black uppercase tracking-wider text-emerald-400">Monte o Pedido com Voz ou Texto (IA)</h3>
+                        <p className="text-[9px] text-slate-400">Atenda o cliente rapidamente usando voz ou teclado</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 mt-2.5">
+                      <div className="flex items-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800">
+                        <textarea
+                          rows={2}
+                          placeholder="Diga ou digite o pedido do balcão aqui... ex: 'Uma lombo acebolado 40cm, borda cheddar e guaraná 2l'"
+                          value={aiText}
+                          onChange={(e) => setAiText(e.target.value)}
+                          className="flex-grow bg-transparent text-[11px] text-white border-0 focus:ring-0 outline-none resize-none font-medium placeholder-slate-500"
+                        />
+                        <div className="flex flex-col gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={startVoiceRecognition}
+                            className={`p-2 rounded-lg cursor-pointer transition active:scale-95 flex items-center justify-center ${
+                              isListening
+                                ? "bg-red-600 text-white animate-pulse"
+                                : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                            }`}
+                            title="Gravar por Voz"
+                          >
+                            {isListening ? (
+                              <MicOff className="w-3.5 h-3.5" />
+                            ) : (
+                              <Mic className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isAiProcessing || !aiText.trim()}
+                            onClick={handleProcessAiOrder}
+                            className={`p-2 rounded-lg cursor-pointer transition active:scale-95 flex items-center justify-center ${
+                              isAiProcessing || !aiText.trim()
+                                ? "bg-slate-800 text-slate-600 cursor-not-allowed"
+                                : "bg-emerald-600 text-white hover:bg-emerald-500"
+                            }`}
+                            title="Processar Pedido por IA"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Feedbacks */}
+                      {isListening && (
+                        <div className="flex items-center gap-1.5 text-[9px] text-red-500 animate-pulse font-bold font-mono pl-1">
+                          <span className="w-2 h-2 rounded-full bg-red-600 inline-block animate-ping" />
+                          🎤 ESCUTANDO PEDIDO DO CLIENTE... FALTE À VONTADE!
+                        </div>
+                      )}
+
+                      {isAiProcessing && (
+                        <div className="flex items-center gap-1.5 text-[9px] text-emerald-400 animate-pulse font-bold font-mono pl-1">
+                          <span className="w-2 h-2 border-2 border-slate-500 border-t-emerald-500 rounded-full inline-block animate-spin mr-1" />
+                          🧠 PROCESSANDO E MAPEANDO COM GENIUS API...
+                        </div>
+                      )}
+
+                      {voiceError && (
+                        <p className="text-[9.5px] text-red-400 font-semibold pl-1">
+                          ⚠️ {voiceError}
+                        </p>
+                      )}
+
+                      {/* Warnings Display Section */}
+                      {aiWarnings.length > 0 && (
+                        <div className="bg-amber-950/40 border border-amber-600/30 p-2.5 rounded-lg text-left space-y-1 mt-2">
+                          <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest block">
+                            ⚠️ DETALHES FALTANDO / AJUSTES IA:
+                          </span>
+                          <ul className="list-disc list-inside space-y-0.5">
+                            {aiWarnings.map((warn, i) => (
+                              <li key={i} className="text-[9px] text-amber-200 font-medium leading-relaxed">
+                                {warn}
+                              </li>
+                            ))}
+                          </ul>
+                          <span className="text-[8px] text-slate-400 block pt-0.5">
+                            *Os itens interpretados foram adicionados à comanda ao lado.
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
                   {/* Compact Sector Toggles */}
                   <div className="grid grid-cols-2 gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
                     <button
@@ -6399,14 +6632,34 @@ export default function AdminPanel({
                                           }}
                                           onClick={() => {
                                             playSound("click");
-                                            const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
-                                            if (pizzaBuilderFlavors.length >= limit) {
-                                              alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
-                                              return;
-                                            }
-                                            setPizzaBuilderFlavors(prev => [...prev, targetFlavor]);
-                                            if (group) {
-                                              setActiveComplementBase(group.base);
+                                            if (isChecked) {
+                                              // Toggle off: remove one instance of this flavor/group variation
+                                              setPizzaBuilderFlavors(prev => {
+                                                const copy = [...prev];
+                                                if (group) {
+                                                  const idx = copy.findIndex(f => group.variations.includes(f));
+                                                  if (idx > -1) {
+                                                    copy.splice(idx, 1);
+                                                  }
+                                                } else {
+                                                  const idx = copy.indexOf(item.name);
+                                                  if (idx > -1) {
+                                                    copy.splice(idx, 1);
+                                                  }
+                                                }
+                                                return copy;
+                                              });
+                                            } else {
+                                              // Add behavior
+                                              const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                                              if (pizzaBuilderFlavors.length >= limit) {
+                                                alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
+                                                return;
+                                              }
+                                              setPizzaBuilderFlavors(prev => [...prev, targetFlavor]);
+                                              if (group) {
+                                                setActiveComplementBase(group.base);
+                                              }
                                             }
                                           }}
                                           className={`p-3 rounded-xl text-left text-xs transition-all flex items-center justify-between border cursor-pointer font-black h-full outline-none select-none ${
