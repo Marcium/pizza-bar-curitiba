@@ -491,6 +491,14 @@ export default function ClientApp({
 
   const handleProcessAiOrder = async () => {
     if (!aiText.trim()) return;
+
+    // Ensure client is logged in (has name & phone registered) so address is already captured
+    if (!clientName.trim() || !phone.trim()) {
+      alert("Para montar seu pedido por mensagem de texto ou voz, você precisa estar cadastrado/logado em seu Perfil para evitarmos pedir endereço novamente. Vamos abrir seu perfil para você preencher os dados rapidinho!");
+      setIsProfileModalOpen(true);
+      return;
+    }
+
     setIsAiProcessing(true);
     setAiWarnings([]);
     
@@ -2032,7 +2040,7 @@ export default function ClientApp({
                 <span className="p-1.5 bg-red-600/20 rounded-lg text-red-400">⚡</span>
                 <div>
                   <h3 className="text-xs font-black uppercase tracking-wider text-red-400">Monte seu Pedido por Voz ou Texto</h3>
-                  <p className="text-[10px] text-slate-300">Diga ou escreva o que deseja e a IA monta o carrinho!</p>
+                  <p className="text-[10px] text-slate-300 font-medium">Diga ou escreva o que deseja de forma rápida!</p>
                 </div>
               </div>
 
@@ -2071,7 +2079,7 @@ export default function ClientApp({
                           ? "bg-slate-850 text-slate-600 cursor-not-allowed"
                           : "bg-red-600 text-white hover:bg-red-500"
                       }`}
-                      title="Enviar pedido por IA"
+                      title="Enviar pedido ao Atendente"
                     >
                       <Send className="w-4 h-4" />
                     </button>
@@ -2082,14 +2090,14 @@ export default function ClientApp({
                 {isListening && (
                   <div className="flex items-center gap-1.5 text-[9.5px] text-red-400 animate-pulse font-bold font-mono pl-1">
                     <span className="w-2 h-2 rounded-full bg-red-500 inline-block animate-ping" />
-                    🎤 OUVINDO SEU PEDIDO... FALTE À VONTADE!
+                    🎤 OUVINDO SEU PEDIDO... PODE FALAR!
                   </div>
                 )}
 
                 {isAiProcessing && (
                   <div className="flex items-center gap-1.5 text-[9.5px] text-slate-200 animate-pulse font-bold font-mono pl-1">
                     <span className="w-2.5 h-2.5 border-2 border-slate-300 border-t-red-600 rounded-full inline-block animate-spin mr-1" />
-                    🧠 PROCESSANDO PEDIDO COM INTELIGÊNCIA ARTIFICIAL...
+                    📞 PROCESSANDO PEDIDO COM O ATENDENTE...
                   </div>
                 )}
 
@@ -2102,8 +2110,8 @@ export default function ClientApp({
                 {/* Warnings Display Section */}
                 {aiWarnings.length > 0 && (
                   <div className="bg-amber-950/50 border border-amber-600/30 p-2.5 rounded-xl text-left space-y-1 mt-2">
-                    <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block">
-                      ⚠️ AJUSTADO PELA IA / DETALHES FALTANDO:
+                    <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block font-mono">
+                      ⚠️ RETORNO DO ATENDENTE / DETALHES FALTANDO:
                     </span>
                     <ul className="list-disc list-inside space-y-0.5">
                       {aiWarnings.map((warn, i) => (
@@ -2112,8 +2120,8 @@ export default function ClientApp({
                         </li>
                       ))}
                     </ul>
-                    <span className="text-[8px] text-slate-400 block pt-1">
-                      *Os itens compreendidos já estão na comanda. Diga os detalhes faltantes para completar!
+                    <span className="text-[8px] text-slate-400 block pt-1 font-mono">
+                      *Os itens identificados já estão em sua sacola. O atendente já vai falar com você para ajustar ou finalizar!
                     </span>
                   </div>
                 )}

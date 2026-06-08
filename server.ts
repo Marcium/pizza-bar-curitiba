@@ -104,59 +104,217 @@ app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
-// Parse voice or text order using Gemini 3.5 Flash
-app.post("/api/gemini/order", async (req, res) => {
-  try {
-    const { text, context } = req.body;
-    if (!text || typeof text !== "string" || !text.trim()) {
-      return res.status(400).json({ error: "O texto do pedido é obrigatório." });
+// Run a robust, high-performance local parser when Gemini API is not configured or fails
+function runFallbackParser(text: string) {
+  const normalized = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  
+  const warnings: string[] = [];
+  const unmatchedItems: string[] = [];
+  const items: any[] = [];
+  
+  // 1. Detect Payment Method
+  let hasPayment = false;
+  const paymentKeywords = ["dinheiro", "pix", "cartao", "credito", "debito", "troco", "pagar com", "forma de pagamento"];
+  for (const kw of paymentKeywords) {
+    if (normalized.includes(kw)) {
+      hasPayment = true;
+      break;
+    }
+  }
+  if (!hasPayment) {
+    warnings.push("O atendente de plantão gostaria de confirmar: qual seria a forma de pagamento para este pedido? (Dinheiro, Cartão ou Pix). Ele já vai falar com você para registrar!");
+  }
+
+  // 2. Size Detection
+  let size: "30cm" | "40cm" = "30cm";
+  let sizeSpecified = false;
+  if (normalized.includes("40cm") || normalized.includes("40 cm") || normalized.includes("grande") || normalized.includes("gigante")) {
+    size = "40cm";
+    sizeSpecified = true;
+  } else if (normalized.includes("30cm") || normalized.includes("30 cm") || normalized.includes("media") || normalized.includes("broto")) {
+    size = "30cm";
+    sizeSpecified = true;
+  } else {
+    if (normalized.includes("pizza") || normalized.includes("meia") || normalized.includes("meio") || normalized.includes("sabor")) {
+      warnings.push("Para a pizza solicitada, assumimos o tamanho padrão de 30cm. O atendente já vai falar com você e pode alterar para 40cm se preferir!");
+    }
+  }
+
+  // 3. Border Detection
+  let selectedBorderId = "b0";
+  if (normalized.includes("borda")) {
+    if (normalized.includes("catup") || normalized.includes("katup")) {
+      selectedBorderId = "b_catupiry";
+    } else if (normalized.includes("cheddar") || normalized.includes("cedar")) {
+      selectedBorderId = "b_cheddar";
+    } else if (normalized.includes("choco") && (normalized.includes("branco") || normalized.includes("branc"))) {
+      selectedBorderId = "b_choc_branco";
+    } else if (normalized.includes("choco") || normalized.includes("preto") || normalized.includes("escura")) {
+      selectedBorderId = "b_choc_preto";
+    }
+  }
+
+  // 4. Pizza Flavor Matching
+  const pizzasRef = MENU_ITEMS_REFERENCE.filter(i => i.type === "pizza");
+  const foundPizzaFlavors: string[] = [];
+
+  pizzasRef.forEach(p => {
+    const pNameNorm = p.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    
+    // We do some smart mappings for common short names
+    let matched = false;
+    if (pNameNorm === "3 amores" && normalized.includes("3 amores")) matched = true;
+    else if (pNameNorm === "4 queijos" && (normalized.includes("4 queijos") || normalized.includes("quatro queijos"))) matched = true;
+    else if (pNameNorm === "calabresa" && normalized.includes("calabresa") && !normalized.includes("calabresa acebolada") && !normalized.includes("calabresa cheddar")) matched = true;
+    else if (pNameNorm === "calabresa acebolada" && (normalized.includes("calabresa acebolada") || (normalized.includes("calabresa") && normalized.includes("cebola")))) matched = true;
+    else if (pNameNorm === "calabresa cheddar" && normalized.includes("calabresa") && normalized.includes("cheddar")) matched = true;
+    else if (pNameNorm === "frango catupiry" && (normalized.includes("frango catupiry") || normalized.includes("frango com catupiry") || (normalized.includes("frango") && normalized.includes("catu")))) matched = true;
+    else if (pNameNorm === "frango cheddar" && normalized.includes("frango") && normalized.includes("cheddar")) matched = true;
+    else if (pNameNorm === "frango milho" && normalized.includes("frango") && normalized.includes("milho")) matched = true;
+    else if (pNameNorm === "mussarela" && (normalized.includes("mussarela") || normalized.includes("mozarela") || normalized.includes("muzarela"))) matched = true;
+    else if (pNameNorm === "lombo acebolado" && normalized.includes("lombo") && normalized.includes("cebola")) matched = true;
+    else if (pNameNorm === "lombo catupiry" && normalized.includes("lombo") && normalized.includes("catu")) matched = true;
+    else if (pNameNorm === "lombo cheddar" && normalized.includes("lombo") && normalized.includes("cheddar")) matched = true;
+    else if (pNameNorm === "lombo" && normalized.includes("lombo") && !normalized.includes("cebola") && !normalized.includes("catu") && !normalized.includes("cheddar")) matched = true;
+    else if (pNameNorm === "chocolate preto" && normalized.includes("chocolate preto")) matched = true;
+    else if (pNameNorm === "chocolate branco" && normalized.includes("chocolate branco")) matched = true;
+    else if (pNameNorm === "banana com canela" && (normalized.includes("banana") || normalized.includes("canela"))) matched = true;
+    else if (pNameNorm === "portuguesa" && normalized.includes("portuguesa")) matched = true;
+    else if (pNameNorm === "marguerita" && (normalized.includes("marguerita") || normalized.includes("margherita"))) matched = true;
+    else if (pNameNorm === "alho" && normalized.includes("alho") && !normalized.includes("brocolis")) matched = true;
+    else if (pNameNorm === "strogonoff carne" && normalized.includes("strogonoff") && (normalized.includes("carne") || normalized.includes("boi"))) matched = true;
+    else if (pNameNorm === "strogonoff frango" && normalized.includes("strogonoff") && normalized.includes("frango")) matched = true;
+    else if (pNameNorm.length > 3 && normalized.includes(pNameNorm)) matched = true;
+
+    if (matched) {
+      foundPizzaFlavors.push(p.id);
+    }
+  });
+
+  const uniquePizzaFlavors = Array.from(new Set(foundPizzaFlavors));
+
+  if (uniquePizzaFlavors.length > 0) {
+    const limit = size === "30cm" ? 2 : 3;
+    if (uniquePizzaFlavors.length > limit) {
+      warnings.push(`A pizza de ${size} aceita no máximo ${limit} sabores. O atendente já vai falar com você para ajustar, mantendo as opções prioritárias.`);
+      while (uniquePizzaFlavors.length > limit) {
+        uniquePizzaFlavors.pop();
+      }
     }
 
-    const systemInstruction = `
-Você é uma inteligência artificial perfeitamente treinada para agir como atendente e caixa de uma pizzaria brasileira de elite de Curitiba chamada "Pizza Bar Curitiba".
-Sua tarefa é analisar a fala transcrita de voz ou o texto escrito do pedido do cliente, identificar quais itens ele quer, mapear com precisão exata para o nosso cardápio oficial, validar regras locais e gerar uma resposta estruturada de pedidos.
+    // Map matched flavors to actual names
+    const mappedFlavors = uniquePizzaFlavors.map(fid => {
+      const p = pizzasRef.find(x => x.id === fid);
+      return p ? p.name : fid;
+    });
 
-CARDÁPIO OFICIAL DE PIZZAS (Identificadores e nomes):
+    items.push({
+      type: "pizza_multi",
+      name: `Pizza ${size} (${mappedFlavors.join(" / ")})`,
+      size: size,
+      flavors: uniquePizzaFlavors,
+      selectedBorderId: selectedBorderId,
+      quantity: 1,
+      observations: ""
+    });
+  }
+
+  // 5. Drinks Matching
+  const drinksRef = MENU_ITEMS_REFERENCE.filter(i => i.type !== "pizza");
+  drinksRef.forEach(d => {
+    const dNameNorm = d.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    let matched = false;
+    
+    if (dNameNorm.includes("coca-cola original 2 litros") && (normalized.includes("coca 2l") || normalized.includes("coca-cola 2") || normalized.includes("coca de 2") || normalized.includes("coca 2 litros") || normalized.includes("coca grande"))) {
+      matched = true;
+    } else if (dNameNorm.includes("coca-cola zero lata") && (normalized.includes("coca zero") || normalized.includes("coca-cola zero") || normalized.includes("coca lata"))) {
+      matched = true;
+    } else if (dNameNorm.includes("heineken") && (normalized.includes("heineken") || normalized.includes("cerveja verde") || normalized.includes("long neck"))) {
+      matched = true;
+    } else if (dNameNorm.includes("brahma") && (normalized.includes("brahma") || normalized.includes("duplo malte"))) {
+      matched = true;
+    } else if (dNameNorm.includes("laranja") && (normalized.includes("laranja") && (normalized.includes("suco") || normalized.includes("del valle")))) {
+      matched = true;
+    } else if (dNameNorm.includes("uva") && (normalized.includes("uva") && (normalized.includes("suco") || normalized.includes("del valle")))) {
+      matched = true;
+    }
+
+    if (matched) {
+      items.push({
+        type: "simple",
+        menuItemId: d.id,
+        name: d.name,
+        quantity: 1,
+        observations: ""
+      });
+    }
+  });
+
+  // 6. Detect potential unmatched items
+  const words = normalized.split(/[\s,.;:!?]+/);
+  // Detect known unavailable foods/drinks
+  const invalidFlavors = ["pepperoni", "peperone", "peperoni", "fanta", "guarana", "sprite", "escarola", "palmito", "strogonof de carne"];
+  invalidFlavors.forEach(term => {
+    if (normalized.includes(term)) {
+      let prettyName = term.charAt(0).toUpperCase() + term.slice(1);
+      if (term.includes("fanta")) prettyName = "Refrigerante Fanta";
+      if (term.includes("guarana")) prettyName = "Refrigerante Guaraná";
+      if (term.includes("sprite")) prettyName = "Refrigerante Sprite";
+      if (term.includes("pepperoni") || term.includes("peperone") || term.includes("peperoni")) prettyName = "Pizza de Pepperoni";
+      
+      if (!unmatchedItems.includes(prettyName)) {
+        unmatchedItems.push(prettyName);
+      }
+    }
+  });
+
+  return {
+    success: items.length > 0,
+    warnings: warnings,
+    unmatchedItems: unmatchedItems,
+    items: items
+  };
+}
+
+// Parse voice or text order using Gemini 3.5 Flash
+app.post("/api/gemini/order", async (req, res) => {
+  const { text, context } = req.body;
+  if (!text || typeof text !== "string" || !text.trim()) {
+    return res.status(400).json({ error: "O texto do pedido é obrigatório." });
+  }
+
+  // Graceful fallback if GEMINI_API_KEY is missing/empty
+  if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY.trim() === "") {
+    console.log("GEMINI_API_KEY não configurada. Usando fallback parser local.");
+    return res.json(runFallbackParser(text));
+  }
+
+  try {
+    const systemInstruction = `
+Você é o atendente virtual do Pizza Bar Curitiba. Sua principal função é agir com presteza, cordialidade e precisão de um atendente humano.
+Sua tarefa é analisar a fala transcrita ou texto escrito do cliente e mapear com precisão exata para o nosso cardápio oficial, sem NUNCA mencionar "IA", "inteligência artificial", "robô", "modelo de linguagem" ou "Gemini". Você é apenas o "atendente do estabelecimento".
+
+CARDÁPIO OFICIAL DE PIZZAS:
 ${JSON.stringify(MENU_ITEMS_REFERENCE.filter(i => i.type === "pizza"), null, 2)}
 
-CARDÁPIO OFICIAL DE OUTROS PRODUTOS / BEBIDAS (Identificadores e nomes):
+CARDÁPIO OFICIAL DE BEBIDAS/OUTROS:
 ${JSON.stringify(MENU_ITEMS_REFERENCE.filter(i => i.type !== "pizza"), null, 2)}
 
-CARDÁPIO OFICIAL DE BORDAS RECHEADAS (Identificadores e nomes):
+CARDÁPIO OFICIAL DE BORDAS:
 ${JSON.stringify(BORDERS_REFERENCE, null, 2)}
 
-REGRAS CRÍTICAS DE NEGÓCIO E VALIDAÇÕES:
-1. TIPOS DE PIZZA:
-   - Se o usuário pedir pizza, ela pode ter múltiplos sabores (meio a meio, 1/3, etc.).
-   - Há apenas dois tamanhos válidos de pizza: "30cm" ou "40cm".
-   - Se o usuário esquecer de explicitar o tamanho da pizza, anote um aviso (warning) avisando que assumiu o tamanho padrão de "30cm".
-   - Pizza de "30cm" suporta no MÁXIMO 2 sabores (flavors).
-   - Pizza de "40cm" suporta no MÁXIMO 3 sabores (flavors).
-   - Se o usuário solicitar mais sabores do que o tamanho permite, anote um "warning" explicando por que isso é proibido e remova o sabor excedente ou sugira aumentar o tamanho da pizza.
+REGRAS CRÍTICAS:
+1. TAMANHO DE PIZZA: Apenas "30cm" ou "40cm" são válidos. Se o cliente não disser o tamanho, anote uma mensagem em "warnings" como se fosse o atendente falando: "Assumi o tamanho padrão de 30cm para sua pizza, o atendente já responderá para alterar se você preferir a de 40cm!".
+2. NÚMERO DE SABORES: 30cm suporta até 2 sabores. 40cm suporta até 3 sabores. Se exceder, remova com educação e crie um warning.
+3. FORMA DE PAGAMENTO: Se o cliente não disser como quer pagar (Dinheiro, Cartão, Pix), avise-o no array de "warnings". NÃO mencione IA nem robôs. Escreva algo como: "O atendente gostaria de saber: qual será a forma de pagamento (Dinheiro, Cartão Pix ou Crédito/Débito)? Ele já vai lhe responder para registrar!".
+4. ITENS ESGOTADOS OU NÃO EXISTENTES: Se o sabor ou item solicitado não existe no cardápio de referência oficial, passe o nome exato do produto solicitado no array "unmatchedItems" e adicione um aviso em "warnings" como: "O item '<nome_do_item>' não está disponível ou está esgotado no momento. O atendente já entrará em contato!".
 
-2. COMBINAÇÃO DE BORDAS:
-   - Se o cliente solicitar borda recheada (ex: borda de catupiry ou borda chocolate preto), combine com a pizza mapeando para o identificador correspondente no CARDÁPIO OFICIAL DE BORDAS.
-   - Se não houver menção, use null para a borda recheada.
-
-3. FUZZY MATCHING / TRANSLATIONS:
-   - Corrija gírias, erros de digitação e variações comuns. Ex: "borda de catupiri" -> "borda de catupiry", "coca zero" -> "Coca-Cola Zero Lata 350ml", "heineken longue" -> "Cerveja Heineken Long Neck 330ml", "meia mussarela e meia brocolis" -> Flavors: ["Mussarela", "Brocolis Alho e Catupiry" ou "Brocolis Bacom e Catupiry" - use sua melhor analogia com base na descrição].
-   - "Lombo Catupiry" ou "Bacom Milho" ou "Frango Catupiry" devem ser mapeados estritamente para seus respectivos sabores de pizza do cardápio.
-
-4. DADOS COMPLEMENTARES:
-   - Extraia observações como: "sem cebola", "bem assada", "borda queimadinha", "copo com gelo" e coloque no campo observations de cada item correspondente.
-   - Analise se o cliente mencionou nome, endereço, ou mesa para atendimento (e passe essa informação se fornecido).
-
-5. ITENS ESGOTADOS OU NÃO EXISTENTES:
-   - Se o cliente pedir algum sabor de pizza, bebida ou borda que NÃO exista ou não esteja listado no cardápio de referência oficial, adicione o nome exato desse produto/sabor solicitado no array de campo "unmatchedItems".
-   - Além disso, adicione um aviso no array de "warnings" dizendo exatamente: "O item '<nome_do_item>' não está disponível ou está esgotado no momento." para alertarmos o usuário.
-
-Se estiver faltando informações vitais (como quais sabores ele quer, ou o que exatamente ele quer comprar), avise amigavelmente no campo "warnings" do JSON e defina "success" como true se o pedido foi minimamente compreensível, ou "success" como false se o texto era puramente sem sentido sobre pizzas ou bebidas.
-Retorne SEMPRE a resposta estritamente formatada no JSON Schema fornecido. Siga fielmente a tipagem do schema.
+Retorne estritamente o JSON Schema.
 `;
 
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash",
-      contents: `Pedido: "${text}"\nContexto de quem pediu: ${context || "cliente"}`,
+      contents: `Pedido: "${text}"\nContexto: ${context || "cliente"}`,
       config: {
         systemInstruction,
         responseMimeType: "application/json",
@@ -164,67 +322,33 @@ Retorne SEMPRE a resposta estritamente formatada no JSON Schema fornecido. Siga 
           type: Type.OBJECT,
           description: "Estrutura do resultado do processamento do pedido",
           properties: {
-            success: {
-              type: Type.BOOLEAN,
-              description: "Indica se o pedido pôde ser minimamente processado e mapeado"
-            },
+            success: { type: Type.BOOLEAN },
             warnings: {
               type: Type.ARRAY,
-              items: { type: Type.STRING },
-              description: "Avisos importantes sobre erros, detalhes faltantes, ajustes de tamanho ou sabores, etc."
+              items: { type: Type.STRING }
             },
             unmatchedItems: {
               type: Type.ARRAY,
-              items: { type: Type.STRING },
-              description: "Lista de nomes de itens pedidos pelo usuário que não foram encontrados no cardápio ou estão esgotados."
+              items: { type: Type.STRING }
             },
-            clientName: {
-              type: Type.STRING,
-              description: "Nome do cliente extraído, se houver"
-            },
-            tableOrMesa: {
-              type: Type.STRING,
-              description: "Número da mesa se for consumo local, ou vazio"
-            },
+            clientName: { type: Type.STRING },
+            tableOrMesa: { type: Type.STRING },
             items: {
               type: Type.ARRAY,
-              description: "Lista de itens do pedido extraídos",
               items: {
                 type: Type.OBJECT,
                 properties: {
-                  type: {
-                    type: Type.STRING,
-                    description: "Se for pizza com múltiplos sabores ou tamanho especial use 'pizza_multi', senão para bebidas ou outros use 'simple'"
-                  },
-                  menuItemId: {
-                    type: Type.STRING,
-                    description: "O id oficial do MenuItem do cardápio (ex: d3 para Coca 2L, p_mussarela se for simples pizza). Se for pizza_multi, deixe vazio ou use o id de uma das pizzas"
-                  },
-                  name: {
-                    type: Type.STRING,
-                    description: "O nome limpo correspondente ao cardápio"
-                  },
-                  size: {
-                    type: Type.STRING,
-                    description: "Exclusivo para pizza_multi: '30cm' ou '40cm'"
-                  },
+                  type: { type: Type.STRING },
+                  menuItemId: { type: Type.STRING },
+                  name: { type: Type.STRING },
+                  size: { type: Type.STRING },
                   flavors: {
                     type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                    description: "Array de IDs das pizzas que compõem os sabores (ex: ['p_calabresa', 'p_frango_catupiry']) se for pizza_multi"
+                    items: { type: Type.STRING }
                   },
-                  selectedBorderId: {
-                    type: Type.STRING,
-                    description: "ID oficial da borda do cardápio de bordas, ex: 'b_catupiry' ou 'b0' se não houver"
-                  },
-                  quantity: {
-                    type: Type.INTEGER,
-                    description: "Quantidade do item. Padrão 1"
-                  },
-                  observations: {
-                    type: Type.STRING,
-                    description: "Observações específicas para o preparo deste item (ex: 'sem cebola')"
-                  }
+                  selectedBorderId: { type: Type.STRING },
+                  quantity: { type: Type.INTEGER },
+                  observations: { type: Type.STRING }
                 },
                 required: ["type", "quantity"]
               }
@@ -238,8 +362,9 @@ Retorne SEMPRE a resposta estritamente formatada no JSON Schema fornecido. Siga 
     const parsedResponse = JSON.parse(response.text || "{}");
     res.json(parsedResponse);
   } catch (error: any) {
-    console.error("Erro ao chamar a API Gemini:", error);
-    res.status(500).json({ error: "Erro interno ao processar o áudio/texto do pedido.", details: error.message });
+    console.warn("Erro ao chamar API Gemini, acionando fallback parser local:", error);
+    // On any error, return the output of runFallbackParser so the app works 100% smoothly!
+    res.json(runFallbackParser(text));
   }
 });
 

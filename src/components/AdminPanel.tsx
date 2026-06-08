@@ -6265,14 +6265,14 @@ export default function AdminPanel({
                 {/* LEFT CONSTRUCTING PANEL - 6 cols */}
                 <div className="lg:col-span-6 bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-6 shadow-xl">
                   
-                  {/* IA ASSISTENTE DE PEDIDOS - BALCÃO & ESTUFA */}
+                  {/* ATENDENTE DE PEDIDOS - BALCÃO & ESTUFA */}
                   <div className="bg-gradient-to-br from-slate-950 to-slate-900 border border-slate-800 p-4 rounded-xl relative overflow-hidden">
                     <div className="absolute top-0 right-0 -mt-3 -mr-3 w-12 h-12 bg-emerald-500/10 rounded-full blur-xl pointer-events-none" />
                     
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="p-1.5 bg-emerald-500/20 rounded-lg text-emerald-400 text-xs">🧠</span>
+                      <span className="p-1.5 bg-emerald-500/20 rounded-lg text-emerald-400 text-xs">📞</span>
                       <div>
-                        <h3 className="text-xs font-black uppercase tracking-wider text-emerald-400">Monte o Pedido com Voz ou Texto (IA)</h3>
+                        <h3 className="text-xs font-black uppercase tracking-wider text-emerald-400">Monte o Pedido com Voz ou Texto</h3>
                         <p className="text-[9px] text-slate-400">Atenda o cliente rapidamente usando voz ou teclado</p>
                       </div>
                     </div>
@@ -6309,10 +6309,10 @@ export default function AdminPanel({
                             onClick={handleProcessAiOrder}
                             className={`p-2 rounded-lg cursor-pointer transition active:scale-95 flex items-center justify-center ${
                               isAiProcessing || !aiText.trim()
-                                ? "bg-slate-800 text-slate-600 cursor-not-allowed"
+                                ? "bg-slate-850 text-slate-600 cursor-not-allowed"
                                 : "bg-emerald-600 text-white hover:bg-emerald-500"
                             }`}
-                            title="Processar Pedido por IA"
+                            title="Processar Pedido"
                           >
                             <Send className="w-3.5 h-3.5" />
                           </button>
@@ -6323,14 +6323,14 @@ export default function AdminPanel({
                       {isListening && (
                         <div className="flex items-center gap-1.5 text-[9px] text-red-500 animate-pulse font-bold font-mono pl-1">
                           <span className="w-2 h-2 rounded-full bg-red-600 inline-block animate-ping" />
-                          🎤 ESCUTANDO PEDIDO DO CLIENTE... FALTE À VONTADE!
+                          🎤 ESCUTANDO PEDIDO DO CLIENTE... PODE FALAR!
                         </div>
                       )}
 
                       {isAiProcessing && (
                         <div className="flex items-center gap-1.5 text-[9px] text-emerald-400 animate-pulse font-bold font-mono pl-1">
                           <span className="w-2 h-2 border-2 border-slate-500 border-t-emerald-500 rounded-full inline-block animate-spin mr-1" />
-                          🧠 PROCESSANDO E MAPEANDO COM GENIUS API...
+                          📞 PROCESSANDO E MAPEANDO COM O ATENDENTE...
                         </div>
                       )}
 
@@ -6343,8 +6343,8 @@ export default function AdminPanel({
                       {/* Warnings Display Section */}
                       {aiWarnings.length > 0 && (
                         <div className="bg-amber-950/40 border border-amber-600/30 p-2.5 rounded-lg text-left space-y-1 mt-2">
-                          <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest block">
-                            ⚠️ DETALHES FALTANDO / AJUSTES IA:
+                          <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest block font-mono">
+                            ⚠️ RETORNO DE ATENDENTE / DETALHES FALTANDO:
                           </span>
                           <ul className="list-disc list-inside space-y-0.5">
                             {aiWarnings.map((warn, i) => (
@@ -6353,8 +6353,8 @@ export default function AdminPanel({
                               </li>
                             ))}
                           </ul>
-                          <span className="text-[8px] text-slate-400 block pt-0.5">
-                            *Os itens interpretados foram adicionados à comanda ao lado.
+                          <span className="text-[8px] text-slate-400 block pt-0.5 font-mono">
+                            *Os itens compreendidos foram adicionados à comanda ao lado.
                           </span>
                         </div>
                       )}
