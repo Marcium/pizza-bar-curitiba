@@ -6284,89 +6284,155 @@ export default function AdminPanel({
                       
                       {/* Pizza Flavors Selection */}
                       <div className="space-y-2">
-                        <div className="flex justify-between items-center text-[10.5px] font-black uppercase text-slate-400 font-mono tracking-wider">
+                        <div className="flex justify-between items-center text-[10.5px] font-black uppercase text-slate-400 font-mono tracking-wider mb-1">
                           <span>SABORES ({pizzaBuilderFlavors.length} selecionados):</span>
-                          <span className="text-amber-500">Limite: {pizzaBuilderSize === "30cm" ? "Max 2" : "Max 3"}</span>
+                          <span className="text-amber-500 font-bold">Limite: {pizzaBuilderSize === "30cm" ? "Max 2" : "Max 3"}</span>
                         </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                          {(() => {
-                            const excludedFlavorsList = Object.values(FLAVOR_GROUPS).reduce<string[]>((acc, group) => {
-                              const filtered = group.variations.filter(v => v !== group.base);
-                              return [...acc, ...filtered];
-                            }, []);
+                        {(() => {
+                          const excludedFlavorsList = Object.values(FLAVOR_GROUPS).reduce<string[]>((acc, group) => {
+                            const filtered = group.variations.filter(v => v !== group.base);
+                            return [...acc, ...filtered];
+                          }, []);
 
-                            return menuItems
-                              .filter(i => {
-                                const cat = categories.find(c => c.id === i.categoryId);
-                                return cat && (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza"));
-                              })
-                              .filter(item => !excludedFlavorsList.includes(item.name))
-                              .map(item => {
-                                const group = Object.values(FLAVOR_GROUPS).find(g => g.base === item.name);
-                                const selectedVar = group ? pizzaBuilderFlavors.find(f => group.variations.includes(f)) : null;
-                                const countInList = group
-                                  ? pizzaBuilderFlavors.filter(f => group.variations.includes(f)).length
-                                  : pizzaBuilderFlavors.filter(f => f === item.name).length;
-                                const isChecked = countInList > 0;
-                                const targetFlavor = selectedVar ? selectedVar : item.name;
+                          const isSweetPizza = (item: any) => {
+                            const sweetIds = ["p_3_amores", "p_banana_canela", "p_beijinho", "p_brigadeiro", "p_chocolate_branco", "p_chocolate_preto", "p_confete", "p_doce_leite", "p_pacoca", "p_prestigio", "p_sensacao"];
+                            if (sweetIds.includes(item.id)) return true;
+                            const nameLower = (item.name || "").toLowerCase();
+                            const descLower = (item.description || "").toLowerCase();
+                            if (nameLower.includes("chocolate") || nameLower.includes("doce de leite") || nameLower.includes("beijinho") || nameLower.includes("brigadeiro") || nameLower.includes("banana com canela") || nameLower.includes("paçoca") || nameLower.includes("sensação") || nameLower.includes("prestígio") || nameLower.includes("confete") || nameLower.includes("sensacao")) {
+                              return true;
+                            }
+                            if (descLower.includes("base doce") || descLower.includes("massa doce") || descLower.includes("creme doce")) {
+                              return true;
+                            }
+                            return false;
+                          };
 
-                                return (
-                                  <button
-                                    key={item.id}
-                                    type="button"
-                                    onMouseEnter={(e) => {
-                                      if (group) {
-                                        if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-                                        const rect = e.currentTarget.getBoundingClientRect();
-                                        setHoveredFlavorGroup({
-                                          base: group.base,
-                                          variations: group.variations,
-                                          top: rect.top,
-                                          left: rect.right + 12,
-                                          itemId: item.id
-                                        });
-                                      }
-                                    }}
-                                    onMouseLeave={() => {
-                                      if (group) {
-                                        hoverTimeoutRef.current = setTimeout(() => {
-                                          setHoveredFlavorGroup(null);
-                                        }, 250);
-                                      }
-                                    }}
-                                    onClick={() => {
-                                      playSound("click");
-                                      const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
-                                      if (pizzaBuilderFlavors.length >= limit) {
-                                        alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
-                                        return;
-                                      }
-                                      setPizzaBuilderFlavors(prev => [...prev, targetFlavor]);
-                                      if (group) {
-                                        setActiveComplementBase(group.base);
-                                      }
-                                    }}
-                                    className={`p-3.5 rounded-xl text-left text-xs transition-all flex items-center justify-between border cursor-pointer font-black h-full outline-none select-none ${
-                                      isChecked
-                                        ? "bg-yellow-400 text-slate-950 border-[3.5px] border-emerald-650 shadow-md scale-[1.01]"
-                                        : "bg-yellow-400 text-slate-950 border border-yellow-300 hover:bg-yellow-300 shadow-sm"
-                                    }`}
-                                  >
-                                    <span className="truncate text-[12px] sm:text-[13px] font-black flex items-center gap-1">
-                                      🍕 {targetFlavor}
-                                      {group && <span className="text-[10px] text-slate-500 font-normal">⚙️</span>}
-                                    </span>
-                                    {isChecked && (
-                                      <span className="shrink-0 bg-emerald-700 text-white font-mono font-black rounded-md px-1.5 py-0.5 text-[9.5px] ml-1 leading-none shadow-sm">
-                                        {countInList}/{pizzaBuilderSize === "30cm" ? "2" : "3"}
-                                      </span>
-                                    )}
-                                  </button>
-                                );
-                              });
-                          })()}
-                        </div>
+                          const candidateItems = menuItems
+                            .filter(i => {
+                              const cat = categories.find(c => c.id === i.categoryId);
+                              return cat && (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza"));
+                            })
+                            .filter(item => !excludedFlavorsList.includes(item.name));
+
+                          const promocionais = candidateItems.filter(i => !isSweetPizza(i) && i.flavorType === "promocional");
+                          const tradicionais = candidateItems.filter(i => !isSweetPizza(i) && (i.flavorType === "tradicional" || !i.flavorType));
+                          const especiais = candidateItems.filter(i => !isSweetPizza(i) && i.flavorType === "especial");
+                          const doces = candidateItems.filter(i => isSweetPizza(i));
+
+                          const sections = [
+                            {
+                              id: "promo",
+                              title: "🏷️ Sabores Promocionais",
+                              items: promocionais,
+                              uncheckedClass: "bg-rose-50 hover:bg-rose-100 text-rose-950 border-rose-300",
+                              checkedClass: "bg-rose-150 text-rose-950 border-[3.5px] border-rose-600 shadow-md scale-[1.01]",
+                              borderColor: "border-rose-500"
+                            },
+                            {
+                              id: "tradicional",
+                              title: "🍕 Sabores Tradicionais",
+                              items: tradicionais,
+                              uncheckedClass: "bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300",
+                              checkedClass: "bg-amber-150 text-amber-950 border-[3.5px] border-emerald-600 shadow-md scale-[1.01]",
+                              borderColor: "border-amber-500"
+                            },
+                            {
+                              id: "especial",
+                              title: "⭐ Sabores Especiais",
+                              items: especiais,
+                              uncheckedClass: "bg-indigo-50 hover:bg-indigo-100 text-indigo-950 border-indigo-300",
+                              checkedClass: "bg-indigo-200 text-indigo-950 border-[3.5px] border-indigo-600 shadow-md scale-[1.01]",
+                              borderColor: "border-indigo-500"
+                            },
+                            {
+                              id: "doce",
+                              title: "🍫 Pizzas Doces",
+                              items: doces,
+                              uncheckedClass: "bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-950 border-fuchsia-300",
+                              checkedClass: "bg-fuchsia-200 text-fuchsia-950 border-[3.5px] border-fuchsia-600 shadow-md scale-[1.01]",
+                              borderColor: "border-fuchsia-500"
+                            }
+                          ].filter(sec => sec.items.length > 0);
+
+                          return (
+                            <div className="space-y-5">
+                              {sections.map(sec => (
+                                <div key={sec.id} className={`space-y-2 border-l-4 ${sec.borderColor} pl-3 py-1 bg-slate-900/40 rounded-r-xl pr-1`}>
+                                  <div className="text-[10.5px] font-black uppercase text-slate-300 font-mono tracking-wider mb-2 flex items-center gap-1">
+                                    {sec.title}
+                                  </div>
+                                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                    {sec.items.map(item => {
+                                      const group = Object.values(FLAVOR_GROUPS).find(g => g.base === item.name);
+                                      const selectedVar = group ? pizzaBuilderFlavors.find(f => group.variations.includes(f)) : null;
+                                      const countInList = group
+                                        ? pizzaBuilderFlavors.filter(f => group.variations.includes(f)).length
+                                        : pizzaBuilderFlavors.filter(f => f === item.name).length;
+                                      const isChecked = countInList > 0;
+                                      const targetFlavor = selectedVar ? selectedVar : item.name;
+
+                                      return (
+                                        <button
+                                          key={item.id}
+                                          type="button"
+                                          onMouseEnter={(e) => {
+                                            if (group) {
+                                              if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+                                              const rect = e.currentTarget.getBoundingClientRect();
+                                              setHoveredFlavorGroup({
+                                                base: group.base,
+                                                variations: group.variations,
+                                                top: rect.top,
+                                                left: rect.right + 12,
+                                                itemId: item.id
+                                              });
+                                            }
+                                          }}
+                                          onMouseLeave={() => {
+                                            if (group) {
+                                              hoverTimeoutRef.current = setTimeout(() => {
+                                                setHoveredFlavorGroup(null);
+                                              }, 250);
+                                            }
+                                          }}
+                                          onClick={() => {
+                                            playSound("click");
+                                            const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                                            if (pizzaBuilderFlavors.length >= limit) {
+                                              alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
+                                              return;
+                                            }
+                                            setPizzaBuilderFlavors(prev => [...prev, targetFlavor]);
+                                            if (group) {
+                                              setActiveComplementBase(group.base);
+                                            }
+                                          }}
+                                          className={`p-3 rounded-xl text-left text-xs transition-all flex items-center justify-between border cursor-pointer font-black h-full outline-none select-none ${
+                                            isChecked
+                                              ? sec.checkedClass
+                                              : `${sec.uncheckedClass} border shadow-sm`
+                                          }`}
+                                        >
+                                          <span className="truncate text-[12px] sm:text-[13px] font-black flex items-center gap-1">
+                                            🍕 {targetFlavor}
+                                            {group && <span className="text-[10px] text-slate-500 font-normal">⚙️</span>}
+                                          </span>
+                                          {isChecked && (
+                                            <span className="shrink-0 bg-emerald-700 text-white font-mono font-black rounded-md px-1.5 py-0.5 text-[9.5px] ml-1 leading-none shadow-sm">
+                                              {countInList}/{pizzaBuilderSize === "30cm" ? "2" : "3"}
+                                            </span>
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {/* Border selector */}
