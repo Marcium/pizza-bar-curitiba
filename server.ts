@@ -1,6 +1,7 @@
 import express from "express";
 import path from "path";
 import dotenv from "dotenv";
+import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 
@@ -293,14 +294,19 @@ app.post("/api/gemini/order", async (req, res) => {
     const { text, context } = req.body || {};
     textValue = text || "";
     
+    // Log request to file to debug
+    fs.appendFileSync("order_log.txt", `[${new Date().toISOString()}] REQUEST text: "${textValue}", context: "${context || "client"}"\n`);
+    
     if (!textValue || typeof textValue !== "string" || !textValue.trim()) {
+      fs.appendFileSync("order_log.txt", `[${new Date().toISOString()}] Bad Request: Empty text\n`);
       return res.status(400).json({ error: "O texto do pedido é obrigatório." });
     }
 
     // Graceful fallback if GEMINI_API_KEY is missing/empty
     if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY.trim() === "") {
-      console.log("GEMINI_API_KEY não configurada. Usando fallback parser local.");
-      return res.json(runFallbackParser(textValue));
+      const fallbackResult = runFallbackParser(textValue);
+      fs.appendFileSync("order_log.txt", `[${new Date().toISOString()}] Fallback result returned: ${JSON.stringify(fallbackResult)}\n`);
+      return res.json(fallbackResult);
     }
 
     const systemInstruction = `
@@ -374,13 +380,17 @@ Retorne estritamente o JSON Schema.
     });
 
     const parsedResponse = JSON.parse(response.text || "{}");
+    fs.appendFileSync("order_log.txt", `[${new Date().toISOString()}] Gemini API Success returned: ${JSON.stringify(parsedResponse)}\n`);
     res.json(parsedResponse);
   } catch (error: any) {
-    console.warn("Erro ao chamar API Gemini, acionando fallback parser local:", error);
+    fs.appendFileSync("order_log.txt", `[${new Date().toISOString()}] ERROR: ${error?.message || error}\n`);
     // On any error, return the output of runFallbackParser so the app works 100% smoothly!
     try {
-      res.json(runFallbackParser(textValue));
-    } catch (parseErr) {
+      const fallbackResult = runFallbackParser(textValue);
+      fs.appendFileSync("order_log.txt", `[${new Date().toISOString()}] Handled error via fallback: ${JSON.stringify(fallbackResult)}\n`);
+      res.json(fallbackResult);
+    } catch (parseErr: any) {
+      fs.appendFileSync("order_log.txt", `[${new Date().toISOString()}] FATAL parser error: ${parseErr?.message || parseErr}\n`);
       res.status(500).json({ error: "Erro interno no processamento do pedido.", details: error?.message || "" });
     }
   }

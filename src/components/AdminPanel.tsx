@@ -654,8 +654,14 @@ export default function AdminPanel({
       }
       
       if (!response.ok || !data) {
+        let errorText = "";
+        if (response.status === 200 && !data) {
+          errorText = "O servidor está inicializando ou sincronizando atualizações do cardápio de pizza. Por favor, aguarde de 5 a 10 segundos e tente enviar novamente!";
+        } else {
+          errorText = data?.error || (parseError ? "Resposta com formato inválido do servidor." : "A rede falhou ou a chave de API não foi configurada.");
+        }
         setAiWarnings([
-          `Erro no Atendente (${response.status}): ${data?.error || (parseError ? "Resposta com formato inválido do servidor." : "A rede falhou ou a chave de API não foi configurada.")}`,
+          `Erro no Atendente (${response.status}): ${errorText}`,
           "Verifique seu texto ou configure a GEMINI_API_KEY. Se a oscilação continuar, lance os itens do pedido à direita manualmente."
         ]);
         setIsAiProcessing(false);

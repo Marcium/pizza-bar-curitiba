@@ -522,7 +522,12 @@ export default function ClientApp({
       }
       
       if (!response.ok || !data) {
-        const errorText = data?.error || (parseError ? "Resposta com formato inválido do servidor." : "Ocorreu uma oscilação na rede.");
+        let errorText = "";
+        if (response.status === 200 && !data) {
+          errorText = "O servidor está inicializando ou sincronizando atualizações do cardápio de pizza. Por favor, aguarde de 5 a 10 segundos e tente enviar novamente!";
+        } else {
+          errorText = data?.error || (parseError ? "Resposta com formato inválido do servidor." : "Ocorreu uma instabilidade na rede local.");
+        }
         setAiWarnings([
           `Ocorreu um problema no processamento com o Atendente (Status ${response.status}): ${errorText}`,
           "Por favor, tente enviar novamente por texto ou telefone ou adicione os itens direto na sua sacola de compras."
