@@ -159,16 +159,16 @@ export default function App() {
 
   const [deliveryManualOpen, setDeliveryManualOpen] = useState<any>(() => {
     const saved = localStorage.getItem("pizza_delivery_manual_open");
-    if (!saved) return "auto";
-    if (saved === "true") return "auto";
+    if (!saved) return "open";
+    if (saved === "true" || saved === "auto") return "open";
     if (saved === "false") return "closed";
     return saved; // "open" | "closed" | "auto"
   });
 
   const [balcaoManualOpen, setBalcaoManualOpen] = useState<any>(() => {
     const saved = localStorage.getItem("pizza_balcao_manual_open");
-    if (!saved) return "auto";
-    if (saved === "true") return "auto";
+    if (!saved) return "open";
+    if (saved === "true" || saved === "auto") return "open";
     if (saved === "false") return "closed";
     return saved; // "open" | "closed" | "auto"
   });
@@ -725,7 +725,9 @@ export default function App() {
   // Save changes to localStorage on any state modification
   useEffect(() => {
     localStorage.setItem("pizza_store_open", String(isStoreOpen));
-  }, [isStoreOpen]);
+    localStorage.setItem("pizza_delivery_manual_open", deliveryManualOpen);
+    localStorage.setItem("pizza_balcao_manual_open", balcaoManualOpen);
+  }, [isStoreOpen, deliveryManualOpen, balcaoManualOpen]);
 
   useEffect(() => {
     localStorage.setItem("pizza_motoboys", JSON.stringify(motoboys));
