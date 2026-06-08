@@ -641,13 +641,24 @@ export default function AdminPanel({
         body: JSON.stringify({ text: aiText, context: "POS/balcao" })
       });
       
-      const data = await response.json();
+      let data: any = null;
+      let parseError = false;
+      const contentType = response.headers.get("content-type");
+      if (contentType && contentType.includes("application/json")) {
+        try {
+          data = await response.json();
+        } catch (e) {
+          console.error("Erro ao fazer parse do JSON do pedido no admin:", e);
+          parseError = true;
+        }
+      }
       
-      if (!response.ok) {
+      if (!response.ok || !data) {
         setAiWarnings([
-          `Erro na IA (${response.status}): ${data.error || "A rede falhou ou a chave de API não foi configurada."}`,
-          data.details ? `Detalhes: ${data.details}` : "Verifique seu texto ou configure a GEMINI_API_KEY."
+          `Erro no Atendente (${response.status}): ${data?.error || (parseError ? "Resposta com formato inválido do servidor." : "A rede falhou ou a chave de API não foi configurada.")}`,
+          "Verifique seu texto ou configure a GEMINI_API_KEY. Se a oscilação continuar, lance os itens do pedido à direita manualmente."
         ]);
+        setIsAiProcessing(false);
         return;
       }
 

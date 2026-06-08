@@ -509,13 +509,25 @@ export default function ClientApp({
         body: JSON.stringify({ text: aiText, context: "client" })
       });
       
-      const data = await response.json();
+      let data: any = null;
+      let parseError = false;
+      const contentType = response.headers.get("content-type");
+      if (contentType && contentType.includes("application/json")) {
+        try {
+          data = await response.json();
+        } catch (e) {
+          console.error("Erro ao fazer parse do JSON do pedido:", e);
+          parseError = true;
+        }
+      }
       
-      if (!response.ok) {
+      if (!response.ok || !data) {
+        const errorText = data?.error || (parseError ? "Resposta com formato inválido do servidor." : "Ocorreu uma oscilação na rede.");
         setAiWarnings([
-          `Ocorreu um problema no processamento da IA: ${data.error || "Erro desconhecido"}.`,
-          data.details ? `Detalhes: ${data.details}` : "Por favor, reescreva seu pedido ou adicione os itens manualmente."
+          `Ocorreu um problema no processamento com o Atendente (Status ${response.status}): ${errorText}`,
+          "Por favor, tente enviar novamente por texto ou telefone ou adicione os itens direto na sua sacola de compras."
         ]);
+        setIsAiProcessing(false);
         return;
       }
 

@@ -278,18 +278,21 @@ function runFallbackParser(text: string) {
 
 // Parse voice or text order using Gemini 3.5 Flash
 app.post("/api/gemini/order", async (req, res) => {
-  const { text, context } = req.body;
-  if (!text || typeof text !== "string" || !text.trim()) {
-    return res.status(400).json({ error: "O texto do pedido é obrigatório." });
-  }
-
-  // Graceful fallback if GEMINI_API_KEY is missing/empty
-  if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY.trim() === "") {
-    console.log("GEMINI_API_KEY não configurada. Usando fallback parser local.");
-    return res.json(runFallbackParser(text));
-  }
-
+  let textValue = "";
   try {
+    const { text, context } = req.body || {};
+    textValue = text || "";
+    
+    if (!textValue || typeof textValue !== "string" || !textValue.trim()) {
+      return res.status(400).json({ error: "O texto do pedido é obrigatório." });
+    }
+
+    // Graceful fallback if GEMINI_API_KEY is missing/empty
+    if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY.trim() === "") {
+      console.log("GEMINI_API_KEY não configurada. Usando fallback parser local.");
+      return res.json(runFallbackParser(textValue));
+    }
+
     const systemInstruction = `
 Você é o atendente virtual do Pizza Bar Curitiba. Sua principal função é agir com presteza, cordialidade e precisão de um atendente humano.
 Sua tarefa é analisar a fala transcrita ou texto escrito do cliente e mapear com precisão exata para o nosso cardápio oficial, sem NUNCA mencionar "IA", "inteligência artificial", "robô", "modelo de linguagem" ou "Gemini". Você é apenas o "atendente do estabelecimento".
@@ -314,7 +317,7 @@ Retorne estritamente o JSON Schema.
 
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash",
-      contents: `Pedido: "${text}"\nContexto: ${context || "cliente"}`,
+      contents: `Pedido: "${textValue}"\nContexto: ${context || "cliente"}`,
       config: {
         systemInstruction,
         responseMimeType: "application/json",
@@ -364,7 +367,11 @@ Retorne estritamente o JSON Schema.
   } catch (error: any) {
     console.warn("Erro ao chamar API Gemini, acionando fallback parser local:", error);
     // On any error, return the output of runFallbackParser so the app works 100% smoothly!
-    res.json(runFallbackParser(text));
+    try {
+      res.json(runFallbackParser(textValue));
+    } catch (parseErr) {
+      res.status(500).json({ error: "Erro interno no processamento do pedido.", details: error?.message || "" });
+    }
   }
 });
 
