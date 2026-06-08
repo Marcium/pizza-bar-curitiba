@@ -642,22 +642,46 @@ export default function AdminPanel({
       });
       
       const data = await response.json();
+      
+      if (!response.ok) {
+        setAiWarnings([
+          `Erro na IA (${response.status}): ${data.error || "A rede falhou ou a chave de API não foi configurada."}`,
+          data.details ? `Detalhes: ${data.details}` : "Verifique seu texto ou configure a GEMINI_API_KEY."
+        ]);
+        return;
+      }
+
+      const hasUnmatched = data.unmatchedItems && data.unmatchedItems.length > 0;
+      let finalWarnings = [...(data.warnings || [])];
+
+      if (hasUnmatched) {
+        data.unmatchedItems.forEach((item: string) => {
+          const warnMsg = `O item "${item}" solicitado não existe ou está esgotado no momento no cardápio do Pizza Bar!`;
+          if (!finalWarnings.some(w => w.toLowerCase().includes(item.toLowerCase()))) {
+            finalWarnings.push(warnMsg);
+          }
+        });
+      }
+
       if (data.success && data.items && data.items.length > 0) {
         const itemsAdded = addParsedOrderToPresencialCart(data);
         if (itemsAdded) {
           playSound("click");
-          if (data.warnings && data.warnings.length > 0) {
-            setAiWarnings(data.warnings);
+          if (finalWarnings.length > 0) {
+            setAiWarnings(finalWarnings);
           } else {
             setAiText("");
           }
         }
       } else {
-        setAiWarnings(data.warnings || ["Não conseguimos entender os sabores ou itens do pedido. Tente digitar ou falar novamente com nomes de produtos do cardápio!"]);
+        setAiWarnings(finalWarnings.length > 0 ? finalWarnings : ["Não conseguimos entender os sabores ou itens do pedido. Tente digitar ou falar novamente com nomes de produtos do cardápio!"]);
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      setAiWarnings(["Ocorreu um erro ao processar o seu pedido. Digite ou reescreva de forma mais simples."]);
+      setAiWarnings([
+        "Ocorreu um erro ao processar o seu pedido por IA.",
+        `Detalhes técnicos do erro: ${e.message || e.toString()}`
+      ]);
     } finally {
       setIsAiProcessing(false);
     }

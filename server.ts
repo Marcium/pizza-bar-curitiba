@@ -146,6 +146,10 @@ REGRAS CRÍTICAS DE NEGÓCIO E VALIDAÇÕES:
    - Extraia observações como: "sem cebola", "bem assada", "borda queimadinha", "copo com gelo" e coloque no campo observations de cada item correspondente.
    - Analise se o cliente mencionou nome, endereço, ou mesa para atendimento (e passe essa informação se fornecido).
 
+5. ITENS ESGOTADOS OU NÃO EXISTENTES:
+   - Se o cliente pedir algum sabor de pizza, bebida ou borda que NÃO exista ou não esteja listado no cardápio de referência oficial, adicione o nome exato desse produto/sabor solicitado no array de campo "unmatchedItems".
+   - Além disso, adicione um aviso no array de "warnings" dizendo exatamente: "O item '<nome_do_item>' não está disponível ou está esgotado no momento." para alertarmos o usuário.
+
 Se estiver faltando informações vitais (como quais sabores ele quer, ou o que exatamente ele quer comprar), avise amigavelmente no campo "warnings" do JSON e defina "success" como true se o pedido foi minimamente compreensível, ou "success" como false se o texto era puramente sem sentido sobre pizzas ou bebidas.
 Retorne SEMPRE a resposta estritamente formatada no JSON Schema fornecido. Siga fielmente a tipagem do schema.
 `;
@@ -168,6 +172,11 @@ Retorne SEMPRE a resposta estritamente formatada no JSON Schema fornecido. Siga 
               type: Type.ARRAY,
               items: { type: Type.STRING },
               description: "Avisos importantes sobre erros, detalhes faltantes, ajustes de tamanho ou sabores, etc."
+            },
+            unmatchedItems: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+              description: "Lista de nomes de itens pedidos pelo usuário que não foram encontrados no cardápio ou estão esgotados."
             },
             clientName: {
               type: Type.STRING,

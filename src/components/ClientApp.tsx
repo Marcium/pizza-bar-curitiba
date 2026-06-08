@@ -502,12 +502,34 @@ export default function ClientApp({
       });
       
       const data = await response.json();
+      
+      if (!response.ok) {
+        setAiWarnings([
+          `Ocorreu um problema no processamento da IA: ${data.error || "Erro desconhecido"}.`,
+          data.details ? `Detalhes: ${data.details}` : "Por favor, reescreva seu pedido ou adicione os itens manualmente."
+        ]);
+        return;
+      }
+
+      const hasUnmatched = data.unmatchedItems && data.unmatchedItems.length > 0;
+      let finalWarnings = [...(data.warnings || [])];
+
+      if (hasUnmatched) {
+        data.unmatchedItems.forEach((item: string) => {
+          const warnMsg = `O item "${item}" solicitado não existe ou está esgotado no momento no cardápio do Pizza Bar!`;
+          if (!finalWarnings.some(w => w.toLowerCase().includes(item.toLowerCase()))) {
+            finalWarnings.push(warnMsg);
+          }
+        });
+      }
+
       if (data.success && data.items && data.items.length > 0) {
         const itemsAdded = addParsedOrderToCart(data);
         if (itemsAdded) {
           playSound("click");
-          if (data.warnings && data.warnings.length > 0) {
-            setAiWarnings(data.warnings);
+          if (finalWarnings.length > 0) {
+            setAiWarnings(finalWarnings);
+            // Don't fully clear input if we have warnings so user can correct
           } else {
             setAiText("");
             alert("Sucesso! Identificamos e adicionamos tudo diretamente ao seu Carrinho! 🛒🍕 Verifique agora.");
@@ -515,11 +537,14 @@ export default function ClientApp({
           }
         }
       } else {
-        setAiWarnings(data.warnings || ["Não conseguimos entender os sabores ou itens do pedido. Tente falar novamente usando ingredientes do cardápio!"]);
+        setAiWarnings(finalWarnings.length > 0 ? finalWarnings : ["Não conseguimos entender os sabores ou itens do pedido. Tente falar novamente usando nomes do cardápio!"]);
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      setAiWarnings(["Instabilidade na rede ou erro na IA ao processar o áudio. Escreva com mais detalhes."]);
+      setAiWarnings([
+        "Instabilidade na rede ou erro na IA ao processar o áudio.",
+        `Detalhes técnicos do erro: ${e.message || e.toString()}`
+      ]);
     } finally {
       setIsAiProcessing(false);
     }
