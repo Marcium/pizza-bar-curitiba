@@ -57,7 +57,7 @@ const FLAVOR_GROUPS: Record<string, { base: string; variations: string[] }> = {
   },
   "Lombo": {
     base: "Lombo",
-    variations: ["Lombo", "Lombo Acebolado", "Lombo Cheddar"]
+    variations: ["Lombo", "Lombo Acebolado", "Lombo Catupiry", "Lombo Cheddar"]
   },
   "Fraldinha": {
     base: "Fraldinha com Provolone",
@@ -1412,7 +1412,7 @@ export default function AdminPanel({
   };
 
   return (
-    <div id="admin-panel-root" className={`w-full bg-slate-100 flex flex-col md:flex-row shadow-2xl rounded-2xl overflow-hidden border border-slate-300 ${pdvOnly ? "md:h-auto" : "md:h-[750px]"} font-sans`}>
+    <div id="admin-panel-root" className={`w-full bg-slate-100 flex flex-col md:flex-row shadow-2xl rounded-2xl ${pdvOnly || activeTab === "vendas_presenciais" ? "overflow-visible" : "overflow-hidden"} border border-slate-300 ${pdvOnly ? "md:h-auto" : "md:h-[750px]"} font-sans`}>
       
       {/* LEFT SIDEBAR: WINDOW OS BANNER & SUBSECTIONS */}
       {!pdvOnly && (
@@ -1888,7 +1888,7 @@ export default function AdminPanel({
         )}
 
         {/* MAIN BODY AREA AREA WITH CORRESPONDING TABS */}
-        <div className="flex-grow p-4 min-h-0 overflow-y-auto">
+        <div className={`flex-grow p-4 min-h-0 ${pdvOnly || activeTab === "vendas_presenciais" ? "overflow-visible" : "overflow-y-auto"}`}>
           
           {/* ========================================================
               TAB 1: PEDIDOS / ESTEIRA DE PEDIDOS
@@ -6477,105 +6477,6 @@ export default function AdminPanel({
                         />
                       </div>
 
-                      {/* Actions Division: Limpar, Adicionar, Quantidade */}
-                      <div className="space-y-4 pt-3 border-t border-slate-800/60 mt-4">
-                        {/* 1. LIMPAR E INICIAR NOVO PEDIDO (Muito Destacado) */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (window.confirm("Deseja realmente limpar todos os itens e iniciar um novo pedido?")) {
-                              playSound("click");
-                              setPresencialCart([]);
-                              setPresencialClientName("");
-                              setPresencialTableNumber("");
-                              setPizzaBuilderFlavors([]);
-                              setPizzaBuilderObs("");
-                              setPizzaBuilderQuantity(1);
-                              setActiveComplementBase(null);
-                            }
-                          }}
-                          className="w-full text-center py-3.5 bg-rose-700 hover:bg-rose-600 border-2 border-rose-500 hover:border-rose-400 text-white rounded-xl font-extrabold uppercase tracking-wider text-xs transition-all shadow-lg shadow-rose-900/30 active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer transition"
-                        >
-                          🧹 LIMPAR E INICIAR NOVO PEDIDO
-                        </button>
-
-                        {/* 2. ADICIONAR MAIS UMA PIZZA AO PEDIDO */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (pizzaBuilderFlavors.length === 0) {
-                              alert("Selecione pelo menos 1 sabor da pizza para adicionar!");
-                              return;
-                            }
-                            playSound("click");
-                            
-                            const selectedFlavorItems = pizzaBuilderFlavors.map(name => {
-                              const found = menuItems.find(mi => mi.name === name);
-                              if (found) return found;
-                              return { id: name, name: name, category: "Pizzas", price: 0 };
-                            });
-                            const calculatedBasePrice = calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize);
-                            
-                            const borderItem = borders.find(b => b.name === pizzaBuilderBorder);
-                            const borderPrice = borderItem 
-                              ? (pizzaBuilderSize === "30cm" 
-                                  ? (borderItem.price30cm !== undefined ? borderItem.price30cm : borderItem.price) 
-                                  : (borderItem.price40cm !== undefined ? borderItem.price40cm : borderItem.price))
-                              : 0;
-                            const finalUnitPrice = calculatedBasePrice + borderPrice;
-
-                            const newPizzaItem = {
-                              type: "pizza_multi",
-                              size: pizzaBuilderSize,
-                              flavors: selectedFlavorItems,
-                              selectedBorder: pizzaBuilderBorder,
-                              selectedBorderPrice: borderPrice,
-                              quantity: pizzaBuilderQuantity,
-                              price: finalUnitPrice,
-                              observations: pizzaBuilderObs
-                            };
-
-                            setPresencialCart(prev => [...prev, newPizzaItem]);
-                            setPizzaBuilderFlavors([]);
-                            setPizzaBuilderObs("");
-                            setPizzaBuilderQuantity(1); // resettled
-                            setActiveComplementBase(null); // closed
-                          }}
-                          className="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black uppercase tracking-widest py-3.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shadow-md hover:shadow-emerald-600/20 active:scale-[0.99] border border-emerald-500 hover:border-emerald-400"
-                        >
-                          ➕ ADICIONAR MAIS UMA PIZZA AO PEDIDO
-                          {pizzaBuilderQuantity > 1 && (
-                            <span className="bg-white/20 text-white px-2 py-0.5 rounded text-[10px] font-mono">({pizzaBuilderQuantity}x)</span>
-                          )}
-                        </button>
-
-                        {/* 3. MAIS PIZZAS DESSE SABOR (Quantity adjustment matching image) */}
-                        <div className="flex flex-col items-center justify-center space-y-2 p-3.5 bg-slate-950/80 rounded-2xl border border-slate-800">
-                          <span className="text-[10px] text-amber-500 font-black uppercase tracking-widest font-mono">
-                            MAIS PIZZAS DESSE SABOR
-                          </span>
-                          <div className="flex items-center border border-white/90 rounded-full p-2.5 gap-5 bg-slate-900 shadow-inner">
-                            <button
-                              type="button"
-                              onClick={() => { playSound("click"); setPizzaBuilderQuantity(prev => Math.max(1, prev - 1)); }}
-                              className="w-10 h-10 rounded-full bg-slate-950 border border-slate-700 hover:bg-slate-800 text-white font-extrabold hover:text-white flex items-center justify-center cursor-pointer text-xl transition duration-150 shadow-md active:scale-90"
-                            >
-                              -
-                            </button>
-                            <span className="text-white font-mono font-black text-2xl px-3 min-w-[32px] text-center select-none">
-                              {pizzaBuilderQuantity}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => { playSound("click"); setPizzaBuilderQuantity(prev => prev + 1); }}
-                              className="w-10 h-10 rounded-full bg-slate-950 border border-slate-700 hover:bg-slate-800 text-white font-extrabold hover:text-white flex items-center justify-center cursor-pointer text-xl transition duration-150 shadow-md active:scale-90"
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-
                       {/* OTHER SINGLE ITEMS SELECT AREA */}
                       <div className="border-t border-slate-800/80 pt-4 space-y-2.5">
                         <span className="text-[10.5px] text-slate-400 font-bold uppercase tracking-tight block font-sans">🥤 Bebidas, Sobremesas & Outros Itens</span>
@@ -6819,8 +6720,106 @@ export default function AdminPanel({
 
                     </div>
 
-                    {/* ACTION SUBMIT BUTTONLogo Abaixo */}
-                    <div className="pt-4 border-t border-slate-200 mt-4 font-sans">
+                    {/* Action buttons section - placed directly below comanda simulation */}
+                    <div className="pt-4 border-t border-slate-200 mt-4 font-sans space-y-3.5">
+                      
+                      {/* 1. LIMPAR E INICIAR NOVO PEDIDO (Muito Destacado) */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm("Deseja realmente limpar todos os itens e iniciar um novo pedido?")) {
+                            playSound("click");
+                            setPresencialCart([]);
+                            setPresencialClientName("");
+                            setPresencialTableNumber("");
+                            setPizzaBuilderFlavors([]);
+                            setPizzaBuilderObs("");
+                            setPizzaBuilderQuantity(1);
+                            setActiveComplementBase(null);
+                          }
+                        }}
+                        className="w-full text-center py-3.5 bg-rose-700 hover:bg-rose-600 border-2 border-rose-500 hover:border-rose-400 text-white rounded-xl font-extrabold uppercase tracking-wider text-xs transition-all shadow-lg shadow-rose-900/30 active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer transition-all duration-150"
+                      >
+                        🧹 LIMPAR E INICIAR NOVO PEDIDO
+                      </button>
+
+                      {/* 2. ADICIONAR MAIS UMA PIZZA AO PEDIDO */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (pizzaBuilderFlavors.length === 0) {
+                            alert("Selecione pelo menos 1 sabor da pizza para adicionar!");
+                            return;
+                          }
+                          playSound("click");
+                          
+                          const selectedFlavorItems = pizzaBuilderFlavors.map(name => {
+                            const found = menuItems.find(mi => mi.name === name);
+                            if (found) return found;
+                            return { id: name, name: name, category: "Pizzas", price: 0 };
+                          });
+                          const calculatedBasePrice = calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize);
+                          
+                          const borderItem = borders.find(b => b.name === pizzaBuilderBorder);
+                          const borderPrice = borderItem 
+                            ? (pizzaBuilderSize === "30cm" 
+                                ? (borderItem.price30cm !== undefined ? borderItem.price30cm : borderItem.price) 
+                                : (borderItem.price40cm !== undefined ? borderItem.price40cm : borderItem.price))
+                            : 0;
+                          const finalUnitPrice = calculatedBasePrice + borderPrice;
+
+                          const newPizzaItem = {
+                            type: "pizza_multi",
+                            size: pizzaBuilderSize,
+                            flavors: selectedFlavorItems,
+                            selectedBorder: pizzaBuilderBorder,
+                            selectedBorderPrice: borderPrice,
+                            quantity: pizzaBuilderQuantity,
+                            price: finalUnitPrice,
+                            observations: pizzaBuilderObs
+                          };
+
+                          setPresencialCart(prev => [...prev, newPizzaItem]);
+                          setPizzaBuilderFlavors([]);
+                          setPizzaBuilderObs("");
+                          setPizzaBuilderQuantity(1); // resettled
+                          setActiveComplementBase(null); // closed
+                        }}
+                        className="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black uppercase tracking-widest py-3.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shadow-md hover:shadow-emerald-600/20 active:scale-[0.99] border-2 border-emerald-500 hover:border-emerald-400"
+                      >
+                        ➕ ADICIONAR MAIS UMA PIZZA AO PEDIDO
+                        {pizzaBuilderQuantity > 1 && (
+                          <span className="bg-white/20 text-white px-2 py-0.5 rounded text-[10px] font-mono">({pizzaBuilderQuantity}x)</span>
+                        )}
+                      </button>
+
+                      {/* 3. MAIS PIZZAS DESSE SABOR quantity picker */}
+                      <div className="flex flex-col items-center justify-center space-y-2 p-3 bg-slate-100 hover:bg-slate-200/50 rounded-2xl border border-slate-300/80 shadow-inner transition duration-150">
+                        <span className="text-[10px] text-slate-500 font-extrabold uppercase tracking-widest font-mono text-center">
+                          MAIS PIZZAS DESSE SABOR
+                        </span>
+                        <div className="flex items-center border border-slate-400/80 rounded-full p-1 gap-4 bg-white shadow-md">
+                          <button
+                            type="button"
+                            onClick={() => { playSound("click"); setPizzaBuilderQuantity(prev => Math.max(1, prev - 1)); }}
+                            className="w-8 h-8 rounded-full bg-slate-900 border border-slate-700 hover:bg-slate-800 text-white font-extrabold flex items-center justify-center cursor-pointer text-base transition duration-150 active:scale-90"
+                          >
+                            -
+                          </button>
+                          <span className="text-slate-900 font-mono font-black text-xl px-2 min-w-[28px] text-center select-none">
+                            {pizzaBuilderQuantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => { playSound("click"); setPizzaBuilderQuantity(prev => prev + 1); }}
+                            className="w-8 h-8 rounded-full bg-slate-900 border border-slate-700 hover:bg-slate-800 text-white font-extrabold flex items-center justify-center cursor-pointer text-base transition duration-150 active:scale-90"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* 4. BOTÃO IMPRIMIR E FINALIZAR */}
                       <button
                         type="button"
                         disabled={presencialCart.length === 0 && pizzaBuilderFlavors.length === 0}
@@ -6859,7 +6858,7 @@ export default function AdminPanel({
                                   ? (b.price30cm !== undefined ? b.price30cm : b.price) 
                                   : (b.price40cm !== undefined ? b.price40cm : b.price));
                               })(),
-                              quantity: 1,
+                              quantity: pizzaBuilderQuantity,
                               price: calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize) + (() => {
                                 const b = borders.find(x => x.name === pizzaBuilderBorder);
                                 if (!b) return 0;
@@ -6925,35 +6924,15 @@ export default function AdminPanel({
                             alert("Houve um erro para cadastrar: " + e.message);
                           }
                         }}
-                        className={`w-full text-center py-3.5 rounded-xl font-extrabold uppercase transition tracking-widest text-xs flex items-center justify-center gap-2 cursor-pointer ${
+                        className={`w-full text-center py-4 rounded-xl font-extrabold uppercase transition tracking-widest text-xs flex items-center justify-center gap-2 cursor-pointer ${
                           presencialCart.length === 0 && pizzaBuilderFlavors.length === 0
                             ? "bg-slate-200 text-slate-400 cursor-not-allowed"
-                            : "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/10"
+                            : "bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/10 active:scale-[0.99] border-2 border-amber-500 hover:border-amber-400"
                         }`}
                       >
-                        🖨️ IMPRIMIR
+                        🖨️ EMITIR E IMPRIMIR PEDIDO
                       </button>
 
-                      <button
-                        type="button"
-                        disabled={presencialCart.length === 0 && pizzaBuilderFlavors.length === 0}
-                        onClick={() => {
-                          playSound("click");
-                          setPresencialCart([]);
-                          setPresencialClientName("");
-                          setPresencialTableNumber("");
-                          setPizzaBuilderFlavors([]);
-                          setPizzaBuilderObs("");
-                          alert("form-clear-ok");
-                        }}
-                        className={`w-full text-center py-2.5 rounded-xl font-semibold uppercase transition tracking-wider text-[11px] flex items-center justify-center gap-1 cursor-pointer mt-2.5 border ${
-                          presencialCart.length === 0 && pizzaBuilderFlavors.length === 0
-                            ? "bg-slate-800/40 text-slate-500 cursor-not-allowed border-slate-900"
-                            : "bg-slate-800 hover:bg-slate-700 text-slate-350 hover:text-white border-slate-700"
-                        }`}
-                      >
-                        🧹 LIMPAR E INICIAR NOVO PEDIDO
-                      </button>
                     </div>
 
                   </div>

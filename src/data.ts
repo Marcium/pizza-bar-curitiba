@@ -329,6 +329,15 @@ export const DEFAULT_MENU_ITEMS: MenuItem[] = [
     isAvailable: true,
   },
   {
+    id: "p_lombo_catupiry",
+    name: "Lombo Catupiry",
+    description: "Lombo canadense de primeiríssima qualidade fatiado, com requintada cobertura de queijo Catupiry original.",
+    price: 45.50,
+    categoryId: "cat_salgada",
+    image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80",
+    isAvailable: true,
+  },
+  {
     id: "p_lombo_cheddar",
     name: "Lombo Cheddar",
     description: "Lombo canadense curado magro fatiado com cobertura generosa de queijo cheddar picante cremoso.",
