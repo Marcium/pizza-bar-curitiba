@@ -11,15 +11,25 @@ app.use(express.json());
 
 const PORT = 3000;
 
-// Initialize Gemini Client
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
+// Lazy initialization of Gemini Client to prevent crashing on boot when API key is not present
+let aiInstance: GoogleGenAI | null = null;
+function getGeminiClient(): GoogleGenAI {
+  if (!aiInstance) {
+    const key = process.env.GEMINI_API_KEY;
+    if (!key || key.trim() === "") {
+      throw new Error("GEMINI_API_KEY não configurada.");
     }
+    aiInstance = new GoogleGenAI({
+      apiKey: key,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        }
+      }
+    });
   }
-});
+  return aiInstance;
+}
 
 // Hardcoded reference items for Gemini to perform exact matching
 const MENU_ITEMS_REFERENCE = [
@@ -315,6 +325,7 @@ REGRAS CRÍTICAS:
 Retorne estritamente o JSON Schema.
 `;
 
+    const ai = getGeminiClient();
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash",
       contents: `Pedido: "${textValue}"\nContexto: ${context || "cliente"}`,
