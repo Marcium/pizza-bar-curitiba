@@ -633,47 +633,236 @@ export default function AdminPanel({
     if (!aiText.trim()) return;
     setIsAiProcessing(true);
     setAiWarnings([]);
-    
+
     try {
-      const response = await fetch("/api/gemini/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: aiText, context: "POS/balcao" })
+      // 100% LOCAL DETERMINISTIC EXTRACTION ENGINE (Zero API Delay, Fully Offline)
+      const normalized = aiText.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      
+      let prepText = normalized
+        .replace(/acebolada/g, "acebolado")
+        .replace(/calabreza/g, "calabresa")
+        .replace(/brotinho/g, "30cm")
+        .replace(/broto/g, "30cm")
+        .replace(/gigante/g, "40cm")
+        .replace(/familia/g, "40cm")
+        .replace(/grande/g, "40cm")
+        .replace(/media/g, "30cm")
+        .replace(/medio/g, "30cm")
+        .replace(/pequena/g, "30cm")
+        .replace(/4\s*queijos/g, "quatro queijos")
+        .replace(/3\s*amores/g, "tres amores");
+
+      const warnings: string[] = [];
+      const unmatchedItems: string[] = [];
+      const items: any[] = [];
+
+      // Helper for numerical quantities preceding matches
+      const numberWords: { [key: string]: number } = {
+        "uma": 1, "um": 1, "duas": 2, "dois": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6,
+        "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10
+      };
+
+      const getQuantityBefore = (fullText: string, matchedSub: string): number => {
+        const index = fullText.indexOf(matchedSub);
+        if (index <= 0) return 1;
+        const before = fullText.substring(Math.max(0, index - 15), index).trim().split(/\s+/);
+        for (let i = before.length - 1; i >= 0; i--) {
+          const w = before[i].toLowerCase();
+          if (numberWords[w] !== undefined) {
+            return numberWords[w];
+          }
+        }
+        return 1;
+      };
+
+      // 1. Size Detection
+      let size: "30cm" | "40cm" = "30cm";
+      if (normalized.includes("40cm") || normalized.includes("40 cm") || normalized.includes("grande") || normalized.includes("gigante") || normalized.includes("familia")) {
+        size = "40cm";
+      }
+
+      // 2. Border Detection
+      let selectedBorderId = "b0"; // Default: sem borda
+      if (normalized.includes("borda")) {
+        const foundBorder = borders.find(b => {
+          const bNorm = b.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          if (bNorm.includes("catupiry") && (normalized.includes("catup") || normalized.includes("katup"))) return true;
+          if (bNorm.includes("cheddar") && (normalized.includes("cheddar") || normalized.includes("cedar"))) return true;
+          if (bNorm.includes("chocolate branco") && normalized.includes("branco")) return true;
+          if (bNorm.includes("chocolate preto") && (normalized.includes("preto") || normalized.includes("escur") || normalized.includes("escura"))) return true;
+          
+          // Fallback matching border names
+          const words = bNorm.split(/\s+/).filter(w => w.length > 2 && w !== "borda" && w !== "com" && w !== "recheada" && w !== "de");
+          return words.length > 0 && words.every(w => normalized.includes(w));
+        });
+        if (foundBorder) {
+          selectedBorderId = foundBorder.id;
+        }
+      }
+
+      // 3. Pizza Flavor Matching from active menu items
+      const pizzas = menuItems.filter(item => {
+        const cat = categories.find(c => c.id === item.categoryId);
+        return cat ? (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza")) : false;
       });
-      
-      let data: any = null;
-      let parseError = false;
-      const contentType = response.headers.get("content-type");
-      if (contentType && contentType.includes("application/json")) {
-        try {
-          data = await response.json();
-        } catch (e) {
-          console.error("Erro ao fazer parse do JSON do pedido no admin:", e);
-          parseError = true;
-        }
-      }
-      
-      if (!response.ok || !data) {
-        let errorText = "";
-        if (response.status === 200 && !data) {
-          errorText = "O servidor está inicializando ou sincronizando atualizações do cardápio de pizza. Por favor, aguarde de 5 a 10 segundos e tente enviar novamente!";
+      const sortedPizzas = [...pizzas].sort((a, b) => b.name.length - a.name.length);
+      const matchedPizzaIds: string[] = [];
+      let pizzaQty = 1;
+
+      sortedPizzas.forEach(p => {
+        const pNameNorm = p.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        let isMatch = false;
+
+        // Substring checks in remaining prepText
+        if (prepText.includes(pNameNorm)) {
+          isMatch = true;
         } else {
-          errorText = data?.error || (parseError ? "Resposta com formato inválido do servidor." : "A rede falhou ou a chave de API não foi configurada.");
+          // words-based check
+          const words = pNameNorm.split(/\s+/).filter(w => w.length > 2 && w !== "com" && w !== "sem" && w !== "com/" && w !== "na/");
+          if (words.length > 1 && words.every(w => prepText.includes(w))) {
+            isMatch = true;
+          }
         }
-        setAiWarnings([
-          `Erro no Atendente (${response.status}): ${errorText}`,
-          "Verifique seu texto ou configure a GEMINI_API_KEY. Se a oscilação continuar, lance os itens do pedido à direita manualmente."
-        ]);
-        setIsAiProcessing(false);
-        return;
+
+        // Specials
+        if (!isMatch) {
+          if (pNameNorm === "4 queijos" && (prepText.includes("quatro queijos") || prepText.includes("4 queijos"))) isMatch = true;
+          if (pNameNorm === "3 amores" && (prepText.includes("tres amores") || prepText.includes("3 amores"))) isMatch = true;
+          if (pNameNorm === "mussarela" && (prepText.includes("mucarela") || prepText.includes("mozarela") || prepText.includes("muzarela"))) isMatch = true;
+          if (pNameNorm === "frango catupiry" && prepText.includes("frango") && (prepText.includes("catu") || prepText.includes("katup"))) isMatch = true;
+          if (pNameNorm === "calabresa acebolada" && prepText.includes("calabresa") && prepText.includes("cebola")) isMatch = true;
+          if (pNameNorm === "lombo acebolado" && prepText.includes("lombo") && prepText.includes("cebola")) isMatch = true;
+        }
+
+        if (isMatch) {
+          matchedPizzaIds.push(p.id);
+          // Try to see if there was a specific quantity for this pizza
+          pizzaQty = getQuantityBefore(prepText, pNameNorm);
+
+          // Remove matches from prepText so we do not trigger sub-phrases of this pizza name
+          prepText = prepText.replace(pNameNorm, "[matched]");
+          const words = pNameNorm.split(/\s+/).filter(w => w.length > 2);
+          words.forEach(w => {
+            prepText = prepText.replace(w, "[matched]");
+          });
+        }
+      });
+
+      // 4. Non-pizza/Drinks matching from dynamically loaded menuItems
+      const nonPizzas = menuItems.filter(item => {
+        const cat = categories.find(c => c.id === item.categoryId);
+        if (!cat) return true;
+        return cat.type !== "pizza" && !cat.name.toLowerCase().includes("pizza") && !cat.name.toLowerCase().includes("borda");
+      });
+      const sortedNonPizzas = [...nonPizzas].sort((a, b) => b.name.length - a.name.length);
+      const matchedNonPizzas: any[] = [];
+
+      sortedNonPizzas.forEach(item => {
+        const itemNameNorm = item.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        let isMatch = false;
+
+        // Custom mappings for common beverages
+        if (itemNameNorm.includes("coca-cola original 2 litros") && (prepText.includes("coca 2l") || prepText.includes("coca-cola 2") || prepText.includes("coca de 2") || prepText.includes("coca 2 litros") || prepText.includes("coca grande"))) {
+          isMatch = true;
+        } else if (itemNameNorm.includes("coca-cola zero lata") && (prepText.includes("coca zero") || prepText.includes("coca-cola zero") || prepText.includes("coca lata"))) {
+          isMatch = true;
+        } else if (itemNameNorm.includes("heineken") && (prepText.includes("heineken") || prepText.includes("cerveja verde") || prepText.includes("long neck"))) {
+          isMatch = true;
+        } else if (itemNameNorm.includes("brahma") && (prepText.includes("brahma") || prepText.includes("duplo malte"))) {
+          isMatch = true;
+        } else if (itemNameNorm.includes("laranja") && (prepText.includes("laranja") && (prepText.includes("suco") || prepText.includes("del valle")))) {
+          isMatch = true;
+        } else if (itemNameNorm.includes("uva") && (prepText.includes("uva") && (prepText.includes("suco") || prepText.includes("del valle")))) {
+          isMatch = true;
+        } else if (prepText.includes(itemNameNorm)) {
+          isMatch = true;
+        } else {
+          const words = itemNameNorm.split(/\s+/).filter(w => w.length > 2 && w !== "com" && w !== "sem");
+          if (words.length > 1 && words.every(w => prepText.includes(w))) {
+            isMatch = true;
+          }
+        }
+
+        if (isMatch) {
+          const matchedQty = getQuantityBefore(prepText, itemNameNorm);
+          matchedNonPizzas.push({
+            type: "simple",
+            menuItemId: item.id,
+            name: item.name,
+            quantity: matchedQty,
+            observations: ""
+          });
+
+          // Redact matching text to prevent duplicate sub-phrase matches
+          prepText = prepText.replace(itemNameNorm, "[matched]");
+          const words = itemNameNorm.split(/\s+/).filter(w => w.length > 2);
+          words.forEach(w => {
+            prepText = prepText.replace(w, "[matched]");
+          });
+        }
+      });
+
+      // 5. Unmatched alerts for common out-of-stock items
+      const outOfStockTerms = ["fanta", "guarana", "sprite", "pepperoni", "peperone", "peperoni", "palmito", "escarola"];
+      outOfStockTerms.forEach(term => {
+        if (normalized.includes(term)) {
+          let prettyName = term.charAt(0).toUpperCase() + term.slice(1);
+          if (term.includes("fanta")) prettyName = "Refrigerante Fanta";
+          if (term.includes("guarana")) prettyName = "Refrigerante Guaraná";
+          if (term.includes("sprite")) prettyName = "Refrigerante Sprite";
+          if (term.includes("pepperoni") || term.includes("peperone") || term.includes("peperoni")) prettyName = "Pizza de Pepperoni";
+          
+          if (!unmatchedItems.includes(prettyName)) {
+            unmatchedItems.push(prettyName);
+          }
+        }
+      });
+
+      // Compile Pizza group
+      const uniquePizzaFlavors = Array.from(new Set(matchedPizzaIds));
+      if (uniquePizzaFlavors.length > 0) {
+        const limit = size === "30cm" ? 2 : 3;
+        if (uniquePizzaFlavors.length > limit) {
+          warnings.push(`A pizza de ${size} aceita no máximo ${limit} sabores. Removemos o excedente.`);
+          while (uniquePizzaFlavors.length > limit) {
+            uniquePizzaFlavors.pop();
+          }
+        }
+
+        // Warnings for size defaults if not mentioned
+        const sizeKeywords = ["30cm", "40cm", "grande", "gigante", "familia", "broto", "pequena", "media"];
+        const hasSizeWords = sizeKeywords.some(kw => normalized.includes(kw));
+        if (!hasSizeWords) {
+          warnings.push("Assumimos o tamanho padrão de 30cm para sua pizza pelas palavras do texto. Altere na comanda se desejar de 40cm!");
+        }
+
+        items.push({
+          type: "pizza_multi",
+          size: size,
+          flavors: uniquePizzaFlavors,
+          selectedBorderId: selectedBorderId,
+          quantity: pizzaQty,
+          observations: ""
+        });
       }
+
+      // Append simple items (Drinks, etc.)
+      items.push(...matchedNonPizzas);
+
+      // Final structured body
+      const data = {
+        success: items.length > 0,
+        warnings: warnings,
+        unmatchedItems: unmatchedItems,
+        items: items
+      };
 
       const hasUnmatched = data.unmatchedItems && data.unmatchedItems.length > 0;
       let finalWarnings = [...(data.warnings || [])];
 
       if (hasUnmatched) {
         data.unmatchedItems.forEach((item: string) => {
-          const warnMsg = `O item "${item}" solicitado não existe ou está esgotado no momento no cardápio do Pizza Bar!`;
+          const warnMsg = `O item "${item}" solicitado não existe ou está esgotado no momento no cardápio!`;
           if (!finalWarnings.some(w => w.toLowerCase().includes(item.toLowerCase()))) {
             finalWarnings.push(warnMsg);
           }
@@ -694,10 +883,10 @@ export default function AdminPanel({
         setAiWarnings(finalWarnings.length > 0 ? finalWarnings : ["Não conseguimos entender os sabores ou itens do pedido. Tente digitar ou falar novamente com nomes de produtos do cardápio!"]);
       }
     } catch (e: any) {
-      console.error(e);
+      console.error("Local parsing error:", e);
       setAiWarnings([
-        "Ocorreu um erro ao processar o seu pedido por IA.",
-        `Detalhes técnicos do erro: ${e.message || e.toString()}`
+        "Erro local no processamento do pedido.",
+        `Detalhes: ${e.message || e.toString()}`
       ]);
     } finally {
       setIsAiProcessing(false);
@@ -6287,10 +6476,10 @@ export default function AdminPanel({
                     <div className="absolute top-0 right-0 -mt-3 -mr-3 w-12 h-12 bg-emerald-500/10 rounded-full blur-xl pointer-events-none" />
                     
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="p-1.5 bg-emerald-500/20 rounded-lg text-emerald-400 text-xs">📞</span>
+                      <span className="p-1.5 bg-emerald-500/20 rounded-lg text-emerald-400 text-xs">⚡</span>
                       <div>
-                        <h3 className="text-xs font-black uppercase tracking-wider text-emerald-400">Monte o Pedido com Voz ou Texto</h3>
-                        <p className="text-[9px] text-slate-400">Atenda o cliente rapidamente usando voz ou teclado</p>
+                        <h3 className="text-xs font-black uppercase tracking-wider text-emerald-400">Monte o Pedido com Voz ou Texto (Offline)</h3>
+                        <p className="text-[9px] text-slate-400">Processamento local e instantâneo, sem riscos de quedas de conexão!</p>
                       </div>
                     </div>
 
