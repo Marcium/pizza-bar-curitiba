@@ -6959,7 +6959,7 @@ export default function AdminPanel({
                               title: "🏷️ Sabores Promocionais",
                               items: promocionais,
                               uncheckedClass: "bg-rose-50 hover:bg-rose-100 text-rose-950 border-rose-300",
-                              checkedClass: "bg-rose-150 text-rose-950 border-[3.5px] border-rose-600 shadow-md scale-[1.01]",
+                              checkedClass: "bg-rose-200 text-rose-950 border-[3.5px] border-rose-600 shadow-md scale-[1.01]",
                               borderColor: "border-rose-500"
                             },
                             {
@@ -6967,7 +6967,7 @@ export default function AdminPanel({
                               title: "🍕 Sabores Tradicionais",
                               items: tradicionais,
                               uncheckedClass: "bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300",
-                              checkedClass: "bg-amber-150 text-amber-950 border-[3.5px] border-emerald-600 shadow-md scale-[1.01]",
+                              checkedClass: "bg-amber-200 text-amber-950 border-[3.5px] border-emerald-600 shadow-md scale-[1.01]",
                               borderColor: "border-amber-500"
                             },
                             {
@@ -7029,35 +7029,48 @@ export default function AdminPanel({
                                               }, 250);
                                             }
                                           }}
-                                          onClick={() => {
+                                          onClick={(e) => {
                                             playSound("click");
-                                            if (isChecked) {
-                                              // Toggle off: remove one instance of this flavor/group variation
-                                              setPizzaBuilderFlavors(prev => {
-                                                const copy = [...prev];
-                                                if (group) {
-                                                  const idx = copy.findIndex(f => group.variations.includes(f));
-                                                  if (idx > -1) {
-                                                    copy.splice(idx, 1);
-                                                  }
-                                                } else {
+                                            if (group) {
+                                              // If it's a variation group (e.g., Lombo, Calabresa)
+                                              const hasAnyVar = pizzaBuilderFlavors.some(f => group.variations.includes(f));
+                                              if (!hasAnyVar) {
+                                                const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                                                if (pizzaBuilderFlavors.length >= limit) {
+                                                  alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
+                                                  return;
+                                                }
+                                                // Add initial plain/base flavor
+                                                setPizzaBuilderFlavors(prev => [...prev, item.name]);
+                                              }
+                                              
+                                              // Open variations menu next to the clicked button
+                                              const rect = e.currentTarget.getBoundingClientRect();
+                                              setHoveredFlavorGroup({
+                                                base: group.base,
+                                                variations: group.variations,
+                                                top: rect.top,
+                                                left: rect.right + 12,
+                                                itemId: item.id
+                                              });
+                                            } else {
+                                              // Simple flavor (no variations group)
+                                              if (isChecked) {
+                                                setPizzaBuilderFlavors(prev => {
+                                                  const copy = [...prev];
                                                   const idx = copy.indexOf(item.name);
                                                   if (idx > -1) {
                                                     copy.splice(idx, 1);
                                                   }
+                                                  return copy;
+                                                });
+                                              } else {
+                                                const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                                                if (pizzaBuilderFlavors.length >= limit) {
+                                                  alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
+                                                  return;
                                                 }
-                                                return copy;
-                                              });
-                                            } else {
-                                              // Add behavior
-                                              const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
-                                              if (pizzaBuilderFlavors.length >= limit) {
-                                                alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
-                                                return;
-                                              }
-                                              setPizzaBuilderFlavors(prev => [...prev, targetFlavor]);
-                                              if (group) {
-                                                setActiveComplementBase(group.base);
+                                                setPizzaBuilderFlavors(prev => [...prev, item.name]);
                                               }
                                             }
                                           }}
@@ -8184,18 +8197,9 @@ export default function AdminPanel({
                         // If we are below the limit, add the variation directly
                         setPizzaBuilderFlavors([...curList, varName]);
                       } else {
-                        // If at the limit, see if there is any other flavor from this same variation family to replace or swap
-                        const variationFamilyIndex = curList.findIndex(f => 
-                          hoveredFlavorGroup.variations.includes(f)
-                        );
-                        if (variationFamilyIndex > -1) {
-                          curList[variationFamilyIndex] = varName;
-                          setPizzaBuilderFlavors(curList);
-                        } else {
-                          // No flavors of this family are selected and the pizza is full
-                          alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores! Adicione o sabor base "${hoveredFlavorGroup.base}" primeiro ou libere espaço no simulador.`);
-                          return;
-                        }
+                        // If at the limit and no plain base flavor to replace, show limit warning instead of silent substitution
+                        alert(`A pizza de ${pizzaBuilderSize} já atingiu o limite de ${limit} sabores! Remova algum sabor no simulador antes de adicionar outro.`);
+                        return;
                       }
                     }
                     setHoveredFlavorGroup(null);
