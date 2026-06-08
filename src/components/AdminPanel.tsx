@@ -1299,14 +1299,67 @@ export default function AdminPanel({
                             );
                           } else {
                             return (
-                              <div key={idx} className="text-center py-2 border-b border-zinc-150 last:border-0">
-                                <p className="font-extrabold uppercase text-zinc-900" style={{ fontSize: `${((printSettings.headerFontSize || 17) - 4) * scale}px` }}>
-                                  • {it.quantity}x {name}
-                                </p>
-                                {it.observations && (
-                                  <p className="italic font-black text-zinc-805 bg-zinc-100 p-0.5 inline-block rounded border border-zinc-300" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>
-                                    OBS: {it.observations.toUpperCase()}
+                              <div key={idx} className="text-center py-2 border-b border-zinc-150 last:border-0 flex items-center justify-between gap-2.5 w-full">
+                                <div className="text-left min-w-0 flex-grow">
+                                  <p className="font-extrabold uppercase text-zinc-900" style={{ fontSize: `${((printSettings.headerFontSize || 17) - 4) * scale}px` }}>
+                                    • {it.quantity}x {name}
                                   </p>
+                                  {it.observations && (
+                                    <p className="italic font-black text-zinc-805 bg-zinc-100 p-0.5 inline-block rounded border border-zinc-300 mt-0.5" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>
+                                      OBS: {it.observations.toUpperCase()}
+                                    </p>
+                                  )}
+                                </div>
+                                {isInteractiveBuilder && !it.isBuilderItem && (
+                                  <div className="flex items-center gap-1 shrink-0 font-sans select-none">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        playSound("click");
+                                        setPresencialCart(prev => {
+                                          const next = [...prev];
+                                          if (next[idx].quantity > 1) {
+                                            next[idx] = { ...next[idx], quantity: next[idx].quantity - 1 };
+                                          } else {
+                                            return prev.filter((_, i) => i !== idx);
+                                          }
+                                          return next;
+                                        });
+                                      }}
+                                      className="w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center font-black text-xs cursor-pointer border border-slate-350 shadow-sm"
+                                      title="Diminuir"
+                                    >
+                                      -
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        playSound("click");
+                                        setPresencialCart(prev => {
+                                          const next = [...prev];
+                                          next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
+                                          return next;
+                                        });
+                                      }}
+                                      className="w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center font-black text-xs cursor-pointer border border-slate-350 shadow-sm"
+                                      title="Aumentar"
+                                    >
+                                      +
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (window.confirm(`Deseja remover ${name} do pedido?`)) {
+                                          playSound("click");
+                                          setPresencialCart(prev => prev.filter((_, i) => i !== idx));
+                                        }
+                                      }}
+                                      className="w-6 h-6 rounded-full bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center font-black text-xs cursor-pointer border border-red-200 shadow-sm ml-1"
+                                      title="Remover"
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
                                 )}
                               </div>
                             );
@@ -1370,6 +1423,58 @@ export default function AdminPanel({
                                     {it.size === "30cm" ? "30cm" : "40cm"}
                                   </div>
                                 )}
+
+                                {isInteractiveBuilder && !it.isBuilderItem && (
+                                  <div className="flex items-center gap-1 shrink-0 font-sans select-none ml-2 bg-zinc-50 border border-zinc-300 rounded p-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        playSound("click");
+                                        setPresencialCart(prev => {
+                                          const next = [...prev];
+                                          if (next[idx].quantity > 1) {
+                                            next[idx] = { ...next[idx], quantity: next[idx].quantity - 1 };
+                                          } else {
+                                            return prev.filter((_, i) => i !== idx);
+                                          }
+                                          return next;
+                                        });
+                                      }}
+                                      className="w-5.5 h-5.5 rounded-full bg-white hover:bg-slate-100 text-slate-800 flex items-center justify-center font-black text-xs cursor-pointer border border-zinc-350 shadow-sm"
+                                      title="Diminuir"
+                                    >
+                                      -
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        playSound("click");
+                                        setPresencialCart(prev => {
+                                          const next = [...prev];
+                                          next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
+                                          return next;
+                                        });
+                                      }}
+                                      className="w-5.5 h-5.5 rounded-full bg-white hover:bg-slate-100 text-slate-800 flex items-center justify-center font-black text-xs cursor-pointer border border-zinc-350 shadow-sm"
+                                      title="Aumentar"
+                                    >
+                                      +
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (window.confirm(`Deseja remover esta pizza de ${it.size} do pedido?`)) {
+                                          playSound("click");
+                                          setPresencialCart(prev => prev.filter((_, i) => i !== idx));
+                                        }
+                                      }}
+                                      className="w-5.5 h-5.5 rounded-full bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center font-black text-xs cursor-pointer border border-red-200 shadow-sm ml-0.5"
+                                      title="Remover Pizza"
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
+                                )}
                               </div>
                             )}
 
@@ -1422,7 +1527,7 @@ export default function AdminPanel({
                                       </div>
 
                                       {/* Interactive Adjustment triggers inside standard on-screen simulation comanda */}
-                                      {isInteractiveBuilder && it.isBuilderItem && (
+                                      {isInteractiveBuilder && (
                                         <div className="flex items-center gap-1.5 shrink-0 ml-2 font-sans select-none">
                                           <button
                                             type="button"
@@ -1430,15 +1535,48 @@ export default function AdminPanel({
                                               e.preventDefault();
                                               e.stopPropagation();
                                               playSound("click");
-                                              setPizzaBuilderFlavors(prev => {
-                                                const idx = prev.findIndex(f => f.toUpperCase() === g.name.toUpperCase());
-                                                if (idx > -1) {
-                                                  const copy = [...prev];
-                                                  copy.splice(idx, 1);
-                                                  return copy;
-                                                }
-                                                return prev;
-                                              });
+                                              
+                                              if (it.isBuilderItem) {
+                                                setPizzaBuilderFlavors(prev => {
+                                                  const iVal = prev.findIndex(f => f.toUpperCase() === g.name.toUpperCase());
+                                                  if (iVal > -1) {
+                                                    const copy = [...prev];
+                                                    copy.splice(iVal, 1);
+                                                    return copy;
+                                                  }
+                                                  return prev;
+                                                });
+                                              } else {
+                                                // Item is inside presencialCart at index idx
+                                                setPresencialCart(prev => {
+                                                  const next = [...prev];
+                                                  if (!next[idx]) return prev;
+                                                  const cartItem = { ...next[idx] };
+                                                  if (cartItem.flavors) {
+                                                    const fIdx = cartItem.flavors.findIndex((f: any) => {
+                                                      const nameStr = (typeof f === "string" ? f : f.name || "").toUpperCase();
+                                                      return nameStr === g.name.toUpperCase();
+                                                    });
+                                                    if (fIdx > -1) {
+                                                      const nextFlavors = [...cartItem.flavors];
+                                                      nextFlavors.splice(fIdx, 1);
+                                                      if (nextFlavors.length === 0) {
+                                                        // If no flavors left, remove pizza completely
+                                                        return prev.filter((_, i) => i !== idx);
+                                                      } else {
+                                                        cartItem.flavors = nextFlavors;
+                                                        // Recalculate price:
+                                                        const flavorNames = nextFlavors.map((f: any) => typeof f === "string" ? f : f.name);
+                                                        const basePrice = calculatePresencialPizzaPrice(flavorNames, cartItem.size);
+                                                        const borderPrice = cartItem.selectedBorderPrice || 0;
+                                                        cartItem.price = basePrice + borderPrice;
+                                                        next[idx] = cartItem;
+                                                      }
+                                                    }
+                                                  }
+                                                  return next;
+                                                });
+                                              }
                                             }}
                                             className="w-10 h-7 rounded border border-red-400 bg-red-100 text-red-700 hover:bg-red-200 hover:text-red-800 font-black flex items-center justify-center cursor-pointer transition text-xs shadow-sm"
                                             title="Remover 1 porção"
@@ -1451,13 +1589,44 @@ export default function AdminPanel({
                                               e.preventDefault();
                                               e.stopPropagation();
                                               playSound("click");
-                                              const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
-                                              if (pizzaBuilderFlavors.length >= limit) {
-                                                alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
-                                                return;
+                                              
+                                              if (it.isBuilderItem) {
+                                                const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                                                if (pizzaBuilderFlavors.length >= limit) {
+                                                  alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
+                                                  return;
+                                                }
+                                                const originalName = pizzaBuilderFlavors.find(f => f.toUpperCase() === g.name.toUpperCase()) || g.name;
+                                                setPizzaBuilderFlavors(prev => [...prev, originalName]);
+                                              } else {
+                                                // Item is inside presencialCart at index idx
+                                                setPresencialCart(prev => {
+                                                  const next = [...prev];
+                                                  if (!next[idx]) return prev;
+                                                  const cartItem = { ...next[idx] };
+                                                  if (cartItem.flavors) {
+                                                    const limit = cartItem.size === "30cm" ? 2 : 3;
+                                                    if (cartItem.flavors.length >= limit) {
+                                                      alert(`A pizza de ${cartItem.size} aceita no máximo ${limit} sabores!`);
+                                                      return prev;
+                                                    }
+                                                    const matchFl = cartItem.flavors.find((f: any) => {
+                                                      const nameStr = (typeof f === "string" ? f : f.name || "").toUpperCase();
+                                                      return nameStr === g.name.toUpperCase();
+                                                    });
+                                                    if (matchFl) {
+                                                      cartItem.flavors = [...cartItem.flavors, matchFl];
+                                                      // Recalculate price:
+                                                      const flavorNames = cartItem.flavors.map((f: any) => typeof f === "string" ? f : f.name);
+                                                      const basePrice = calculatePresencialPizzaPrice(flavorNames, cartItem.size);
+                                                      const borderPrice = cartItem.selectedBorderPrice || 0;
+                                                      cartItem.price = basePrice + borderPrice;
+                                                      next[idx] = cartItem;
+                                                    }
+                                                  }
+                                                  return next;
+                                                });
                                               }
-                                              const originalName = pizzaBuilderFlavors.find(f => f.toUpperCase() === g.name.toUpperCase()) || g.name;
-                                              setPizzaBuilderFlavors(prev => [...prev, originalName]);
                                             }}
                                             className="w-10 h-7 rounded border border-emerald-400 bg-emerald-100 text-emerald-700 hover:bg-emerald-200 hover:text-emerald-800 font-black flex items-center justify-center cursor-pointer transition text-xs shadow-sm"
                                             title="Adicionar mais 1 porção"
@@ -7040,111 +7209,6 @@ export default function AdminPanel({
                         </span>
                       </div>
 
-                      {/* Interactive Cart Management Panel */}
-                      <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs font-sans text-left">
-                        <p className="font-extrabold uppercase text-slate-800 border-b border-slate-200 pb-1 mb-2 tracking-wide text-[10px]">
-                          🛒 Gerenciar Itens (Clique em ✕ para remover)
-                        </p>
-                        {presencialCart.length === 0 && pizzaBuilderFlavors.length === 0 ? (
-                          <p className="text-slate-400 italic font-medium py-1">Nenhum item adicionado ainda. Escolha ao lado!</p>
-                        ) : (
-                          <div className="space-y-2 max-h-[220px] overflow-y-auto scrollbar-thin">
-                            {presencialCart.map((item, idx) => (
-                              <div key={idx} className="flex flex-col gap-1.5 bg-white border border-slate-200 p-2.5 rounded hover:shadow-sm transition">
-                                <div className="flex justify-between items-start">
-                                  <div className="font-extrabold text-slate-800 leading-tight text-xs flex-grow">
-                                    <span className="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono font-black text-[10px] mr-1.5 inline-block">
-                                      {item.quantity}x
-                                    </span>
-                                    {item.type === "pizza_multi" ? (
-                                      <span className="inline-block">
-                                        Pizza {item.size} <span className="text-[10px] text-slate-500 font-extrabold block mt-0.5">({item.flavors.map((f: any) => f.name).join(" + ")})</span>
-                                      </span>
-                                    ) : (
-                                      <span className="inline-block text-slate-850 font-bold">{item.menuItem?.name}</span>
-                                    )}
-                                    {item.observations && (
-                                      <span className="block text-[9.5px] text-amber-700 bg-amber-50 rounded px-1.5 py-0.5 mt-1 font-sans font-medium">
-                                        OBS: {item.observations}
-                                      </span>
-                                    )}
-                                  </div>
-                                  
-                                  {/* Delete Button */}
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      playSound("click");
-                                      setPresencialCart(prev => prev.filter((_, i) => i !== idx));
-                                    }}
-                                    className="text-red-500 hover:text-red-700 hover:bg-slate-100 p-1 rounded cursor-pointer text-[11px] transition font-bold"
-                                    title="Remover item"
-                                  >
-                                    ✕
-                                  </button>
-                                </div>
-                                
-                                {/* Inline Controls: Increase, Decrease & Duplicate */}
-                                <div className="flex items-center justify-between border-t border-slate-100 pt-1.5 mt-0.5">
-                                  <div className="flex items-center gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        playSound("click");
-                                        setPresencialCart(prev => {
-                                          const next = [...prev];
-                                          if (next[idx].quantity > 1) {
-                                            next[idx] = { ...next[idx], quantity: next[idx].quantity - 1 };
-                                          }
-                                          return next;
-                                        });
-                                      }}
-                                      className="w-5 h-5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded font-black text-xs text-center flex items-center justify-center cursor-pointer border border-slate-200"
-                                      title="Diminuir quantidade"
-                                    >
-                                      -
-                                    </button>
-                                    <span className="font-mono font-black text-slate-800 text-[10.5px] w-5 text-center">
-                                      {item.quantity}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        playSound("click");
-                                        setPresencialCart(prev => {
-                                          const next = [...prev];
-                                          next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
-                                          return next;
-                                        });
-                                      }}
-                                      className="w-5 h-5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded font-black text-xs text-center flex items-center justify-center cursor-pointer border border-slate-200"
-                                      title="Aumentar quantidade"
-                                    >
-                                      +
-                                    </button>
-                                  </div>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      playSound("click");
-                                      setPresencialCart(prev => {
-                                        const next = [...prev];
-                                        const copied = { ...next[idx], quantity: 1 };
-                                        return [...prev, copied];
-                                      });
-                                    }}
-                                    className="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded text-[9px] font-black uppercase tracking-wider font-sans cursor-pointer flex items-center gap-1"
-                                    title="Criar outra cópia deste item"
-                                  >
-                                    📋 DUPLICAR
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
 
                       {/* Realistic Thermal Comanda Simulation - 100% same style as Delivery */}
                       <div className="border border-dashed border-slate-300 p-2.5 rounded bg-[#fafaf0] text-black">
