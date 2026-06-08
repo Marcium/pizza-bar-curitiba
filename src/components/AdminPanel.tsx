@@ -6289,7 +6289,7 @@ export default function AdminPanel({
                           <span className="text-amber-500">Limite: {pizzaBuilderSize === "30cm" ? "Max 2" : "Max 3"}</span>
                         </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[380px] overflow-y-auto pr-1 scrollbar-thin">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                           {(() => {
                             const excludedFlavorsList = Object.values(FLAVOR_GROUPS).reduce<string[]>((acc, group) => {
                               const filtered = group.variations.filter(v => v !== group.base);
