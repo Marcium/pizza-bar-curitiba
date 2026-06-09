@@ -485,6 +485,99 @@ export default function AdminPanel({
     return Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 15);
   };
 
+  const getParsedBalcaoData = (text: string) => {
+    const raw = (text || "").trim();
+    if (!raw) {
+      return {
+        clientName: "NÃO INFORMADO",
+        orderType: "retirada" as const,
+        labelText: "VIAGEM",
+        tableNumber: undefined,
+        extractedObs: ""
+      };
+    }
+
+    const lower = raw.toLowerCase();
+    
+    // Extract observations if any are written in the name/main input
+    // "sem cebola", "sem oregano", "sem orégano", "bem assada", "bem assado", "sem tomate", "caprichado", "massa bem assada", "sem azeitona", "sem azeitonas"
+    const obsKeywords = [
+      "sem cebola", "sem oregano", "sem orégano", "bem assada", 
+      "bem assado", "sem tomate", "caprichado", "massa bem assada", 
+      "sem azeitona", "sem azeitonas", "borda recheada", "sem milho"
+    ];
+    
+    let extractedObsList: string[] = [];
+    let nameWithNoObs = raw;
+
+    obsKeywords.forEach(keyword => {
+      // Create a regex to match the keyword as a separate phrase/word
+      const regex = new RegExp(`\\b${keyword}\\b`, "gi");
+      if (regex.test(nameWithNoObs)) {
+        extractedObsList.push(keyword.toUpperCase());
+        nameWithNoObs = nameWithNoObs.replace(regex, "");
+      }
+    });
+
+    // Clean remaining spaces, dashes
+    nameWithNoObs = nameWithNoObs.replace(/\s+/g, " ").trim();
+    nameWithNoObs = nameWithNoObs.replace(/^[-,\s]+|[-,\s]+$/g, "").trim();
+
+    const cleanLower = nameWithNoObs.toLowerCase();
+
+    // Check for "mesa" with number or just "mesa"
+    const mesaRegex = /\b(?:mesa|m)\s*-?\s*(\d+)\b/i;
+    const matchMesa = nameWithNoObs.match(mesaRegex);
+
+    if (matchMesa) {
+      const tableNum = matchMesa[1];
+      let finalClient = nameWithNoObs.replace(mesaRegex, "").replace(/\b(?:mesa|m)\b/gi, "").trim();
+      finalClient = finalClient.replace(/^[-,\s]+|[-,\s]+$/g, "").trim();
+      return {
+        clientName: finalClient || "NÃO INFORMADO",
+        orderType: "mesa" as const,
+        labelText: `MESA ${tableNum}`,
+        tableNumber: tableNum,
+        extractedObs: extractedObsList.join(", ")
+      };
+    }
+
+    // Just "mesa" (without number)
+    if (/\bmesa\b/i.test(cleanLower)) {
+      let finalClient = nameWithNoObs.replace(/\bmesa\b/gi, "").trim();
+      finalClient = finalClient.replace(/^[-,\s]+|[-,\s]+$/g, "").trim();
+      return {
+        clientName: finalClient || "NÃO INFORMADO",
+        orderType: "mesa" as const,
+        labelText: "MESA",
+        tableNumber: "LOCAL",
+        extractedObs: extractedObsList.join(", ")
+      };
+    }
+
+    // "viagem" keyword
+    if (/\bviagem\b/i.test(cleanLower)) {
+      let finalClient = nameWithNoObs.replace(/\bviagem\b/gi, "").trim();
+      finalClient = finalClient.replace(/^[-,\s]+|[-,\s]+$/g, "").trim();
+      return {
+        clientName: finalClient || "NÃO INFORMADO",
+        orderType: "retirada" as const,
+        labelText: "VIAGEM",
+        tableNumber: undefined,
+        extractedObs: extractedObsList.join(", ")
+      };
+    }
+
+    // Default: treated as a customer name, default orderType is "retirada" (VIAGEM)
+    return {
+      clientName: nameWithNoObs || "NÃO INFORMADO",
+      orderType: "retirada" as const,
+      labelText: "VIAGEM",
+      tableNumber: undefined,
+      extractedObs: extractedObsList.join(", ")
+    };
+  };
+
   const [presencialTableNumber, setPresencialTableNumber] = useState("");
   const [balcaoOption, setBalcaoOption] = useState<"VIAGEM" | "MESA">("VIAGEM");
   const [presencialPaymentStatus, setPresencialPaymentStatus] = useState<"pago" | "pendente">("pendente");
@@ -6792,42 +6885,52 @@ export default function AdminPanel({
                       {/* Compact Travel & Size Toggles - stacked closely */}
                       <div className="space-y-2 font-mono">
                         <div className="grid grid-cols-2 gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => { playSound("click"); setBalcaoOption("VIAGEM"); }}
-                            className={`p-3 rounded-xl border font-black text-xs transition-all uppercase tracking-wider cursor-pointer flex items-center justify-center gap-1.5 ${
-                              balcaoOption === "VIAGEM"
-                                ? "bg-emerald-950 border-emerald-500 text-emerald-400 scale-[1.01] shadow"
-                                : "bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-400"
-                            }`}
-                          >
-                            🥡 PARA VIAGEM
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => { playSound("click"); setBalcaoOption("MESA"); }}
-                            className={`p-3 rounded-xl border font-black text-xs transition-all uppercase tracking-wider cursor-pointer flex items-center justify-center gap-1.5 ${
-                              balcaoOption === "MESA"
-                                ? "bg-emerald-950 border-emerald-500 text-emerald-400 scale-[1.01] shadow"
-                                : "bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-400"
-                            }`}
-                          >
-                            🍽️ CONSUMO NA MESA
-                          </button>
+                          {(() => {
+                            const computedParsed = getParsedBalcaoData(presencialClientName);
+                            const isViagemActive = computedParsed.orderType === "retirada";
+                            const isMesaActive = computedParsed.orderType === "mesa";
+
+                            return (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSound("click");
+                                    setBalcaoOption("VIAGEM");
+                                    const name = computedParsed.clientName === "NÃO INFORMADO" ? "" : computedParsed.clientName;
+                                    setPresencialClientName(name ? `${name} VIAGEM` : "VIAGEM");
+                                  }}
+                                  className={`p-3 transition-all rounded-xl border font-black text-xs uppercase tracking-wider cursor-pointer flex items-center justify-center gap-1.5 ${
+                                    isViagemActive
+                                      ? "bg-emerald-950 border-emerald-500 text-emerald-400 scale-[1.01] shadow"
+                                      : "bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-400"
+                                  }`}
+                                >
+                                  🥡 PARA VIAGEM
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSound("click");
+                                    setBalcaoOption("MESA");
+                                    const name = computedParsed.clientName === "NÃO INFORMADO" ? "" : computedParsed.clientName;
+                                    const tbl = computedParsed.tableNumber || presencialTableNumber || "1";
+                                    setPresencialClientName(name ? `${name} MESA ${tbl}` : `MESA ${tbl}`);
+                                  }}
+                                  className={`p-3 transition-all rounded-xl border font-black text-xs uppercase tracking-wider cursor-pointer flex items-center justify-center gap-1.5 ${
+                                    isMesaActive
+                                      ? "bg-emerald-950 border-emerald-500 text-emerald-400 scale-[1.01] shadow"
+                                      : "bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-400"
+                                  }`}
+                                >
+                                  🍽️ CONSUMO NA MESA
+                                </button>
+                              </>
+                            );
+                          })()}
                         </div>
 
-                        {balcaoOption === "MESA" && (
-                          <div className="flex items-center gap-2.5 bg-slate-950 p-2 rounded-xl border border-slate-800 justify-center">
-                            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">NÚMERO DA MESA:</span>
-                            <input
-                              type="text"
-                              placeholder="Ex: 5"
-                              value={presencialTableNumber}
-                              onChange={(e) => setPresencialTableNumber(e.target.value)}
-                              className="bg-slate-900 border border-slate-800 text-white p-1 rounded-lg w-20 text-center text-xs font-black focus:border-emerald-500 outline-none"
-                            />
-                          </div>
-                        )}
+
 
                         <div className="grid grid-cols-2 gap-2.5">
                           <button
@@ -6922,10 +7025,7 @@ export default function AdminPanel({
                         </div>
 
                         {(() => {
-                          const excludedFlavorsList = Object.values(FLAVOR_GROUPS).reduce<string[]>((acc, group) => {
-                            const filtered = group.variations.filter(v => v !== group.base);
-                            return [...acc, ...filtered];
-                          }, []);
+                          const excludedFlavorsList: string[] = [];
 
                           const isSweetPizza = (item: any) => {
                             const sweetIds = ["p_3_amores", "p_banana_canela", "p_beijinho", "p_brigadeiro", "p_chocolate_branco", "p_chocolate_preto", "p_confete", "p_doce_leite", "p_pacoca", "p_prestigio", "p_sensacao"];
@@ -6997,81 +7097,31 @@ export default function AdminPanel({
                                   </div>
                                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                     {sec.items.map(item => {
-                                      const group = Object.values(FLAVOR_GROUPS).find(g => g.base === item.name);
-                                      const selectedVar = group ? pizzaBuilderFlavors.find(f => group.variations.includes(f)) : null;
-                                      const countInList = group
-                                        ? pizzaBuilderFlavors.filter(f => group.variations.includes(f)).length
-                                        : pizzaBuilderFlavors.filter(f => f === item.name).length;
+                                      const countInList = pizzaBuilderFlavors.filter(f => f === item.name).length;
                                       const isChecked = countInList > 0;
-                                      const targetFlavor = selectedVar ? selectedVar : item.name;
 
                                       return (
                                         <button
                                           key={item.id}
                                           type="button"
-                                          onMouseEnter={(e) => {
-                                            if (group) {
-                                              if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-                                              const rect = e.currentTarget.getBoundingClientRect();
-                                              setHoveredFlavorGroup({
-                                                base: group.base,
-                                                variations: group.variations,
-                                                top: rect.top,
-                                                left: rect.right + 12,
-                                                itemId: item.id
-                                              });
-                                            }
-                                          }}
-                                          onMouseLeave={() => {
-                                            if (group) {
-                                              hoverTimeoutRef.current = setTimeout(() => {
-                                                setHoveredFlavorGroup(null);
-                                              }, 250);
-                                            }
-                                          }}
                                           onClick={(e) => {
                                             playSound("click");
-                                            if (group) {
-                                              // If it's a variation group (e.g., Lombo, Calabresa)
-                                              const hasAnyVar = pizzaBuilderFlavors.some(f => group.variations.includes(f));
-                                              if (!hasAnyVar) {
-                                                const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
-                                                if (pizzaBuilderFlavors.length >= limit) {
-                                                  alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
-                                                  return;
+                                            if (isChecked) {
+                                              setPizzaBuilderFlavors(prev => {
+                                                const copy = [...prev];
+                                                const idx = copy.indexOf(item.name);
+                                                if (idx > -1) {
+                                                  copy.splice(idx, 1);
                                                 }
-                                                // Add initial plain/base flavor
-                                                setPizzaBuilderFlavors(prev => [...prev, item.name]);
-                                              }
-                                              
-                                              // Open variations menu next to the clicked button
-                                              const rect = e.currentTarget.getBoundingClientRect();
-                                              setHoveredFlavorGroup({
-                                                base: group.base,
-                                                variations: group.variations,
-                                                top: rect.top,
-                                                left: rect.right + 12,
-                                                itemId: item.id
+                                                return copy;
                                               });
                                             } else {
-                                              // Simple flavor (no variations group)
-                                              if (isChecked) {
-                                                setPizzaBuilderFlavors(prev => {
-                                                  const copy = [...prev];
-                                                  const idx = copy.indexOf(item.name);
-                                                  if (idx > -1) {
-                                                    copy.splice(idx, 1);
-                                                  }
-                                                  return copy;
-                                                });
-                                              } else {
-                                                const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
-                                                if (pizzaBuilderFlavors.length >= limit) {
-                                                  alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores!`);
-                                                  return;
-                                                }
-                                                setPizzaBuilderFlavors(prev => [...prev, item.name]);
+                                              const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                                              if (pizzaBuilderFlavors.length >= limit) {
+                                                alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores! Remova algum sabor no simulador antes de adicionar outro.`);
+                                                return;
                                               }
+                                              setPizzaBuilderFlavors(prev => [...prev, item.name]);
                                             }
                                           }}
                                           className={`p-3 rounded-xl text-left text-xs transition-all flex items-center justify-between border cursor-pointer font-black h-full outline-none select-none ${
@@ -7081,12 +7131,11 @@ export default function AdminPanel({
                                           }`}
                                         >
                                           <span className="truncate text-[12px] sm:text-[13px] font-black flex items-center gap-1">
-                                            🍕 {targetFlavor}
-                                            {group && <span className="text-[10px] text-slate-500 font-normal">⚙️</span>}
+                                            🍕 {item.name}
                                           </span>
                                           {isChecked && (
                                             <span className="shrink-0 bg-emerald-700 text-white font-mono font-black rounded-md px-1.5 py-0.5 text-[9.5px] ml-1 leading-none shadow-sm">
-                                              {countInList}/{pizzaBuilderSize === "30cm" ? "2" : "3"}
+                                              ATIVO
                                             </span>
                                           )}
                                         </button>
@@ -7226,6 +7275,11 @@ export default function AdminPanel({
                       {/* Realistic Thermal Comanda Simulation - 100% same style as Delivery */}
                       <div className="border border-dashed border-slate-300 p-2.5 rounded bg-[#fafaf0] text-black">
                         {(() => {
+                           const parsed = getParsedBalcaoData(presencialClientName);
+                           const combinedBuilderObs = [pizzaBuilderObs, parsed.extractedObs]
+                             .filter(Boolean)
+                             .join(", ");
+
                            const finalItemsForSim = [
                             ...presencialCart,
                             ...(pizzaBuilderFlavors.length > 0 ? [{
@@ -7236,7 +7290,7 @@ export default function AdminPanel({
                                   id: "builder_" + name,
                                   name: name,
                                   price: 0,
-                                  description: balcaoOption === "MESA" ? "Personalizada para Mesa" : "Personalizada para Viagem",
+                                  description: parsed.orderType === "mesa" ? "Personalizada para Mesa" : "Personalizada para Viagem",
                                   categoryId: "cat_salgada",
                                   isActive: true
                                 };
@@ -7258,19 +7312,19 @@ export default function AdminPanel({
                                   ? (b.price30cm !== undefined ? b.price30cm : b.price) 
                                   : (b.price40cm !== undefined ? b.price40cm : b.price));
                               })(),
-                              observations: pizzaBuilderObs,
+                              observations: combinedBuilderObs,
                               isBuilderItem: true
                             }] : [])
                           ];
                           const orderSubtotal = finalItemsForSim.reduce((sum, it) => sum + ((it.price || 0) * (it.quantity || 1)), 0);
 
                           return renderUniversalComandaMarkup({
-                            orderNumber: balcaoOption === "MESA" ? "BALCÃO" : "VIAGEM",
+                            orderNumber: parsed.orderType === "mesa" ? "BALCÃO" : "VIAGEM",
                             createdAt: new Date(),
-                            clientName: presencialClientName.trim() || (balcaoOption === "MESA" ? "MESA (LOCAL)" : "CLIENTE VIAGEM"),
-                            orderType: balcaoOption === "MESA" ? "mesa" : "retirada",
+                            clientName: parsed.clientName,
+                            orderType: parsed.orderType,
                             items: finalItemsForSim,
-                            tableNumber: balcaoOption === "MESA" ? presencialTableNumber : undefined,
+                            tableNumber: parsed.tableNumber,
                             total: orderSubtotal,
                             paymentMethod: "pix",
                             isInteractiveBuilder: true
@@ -7313,6 +7367,11 @@ export default function AdminPanel({
                           }
                           playSound("click");
                           
+                          const parsed = getParsedBalcaoData(presencialClientName);
+                          const combinedBuilderObs = [pizzaBuilderObs, parsed.extractedObs]
+                            .filter(Boolean)
+                            .join(", ");
+
                           const selectedFlavorItems = pizzaBuilderFlavors.map(name => {
                             const found = menuItems.find(mi => mi.name === name);
                             if (found) return found;
@@ -7336,7 +7395,7 @@ export default function AdminPanel({
                             selectedBorderPrice: borderPrice,
                             quantity: pizzaBuilderQuantity,
                             price: finalUnitPrice,
-                            observations: pizzaBuilderObs
+                            observations: combinedBuilderObs
                           };
 
                           setPresencialCart(prev => [...prev, newPizzaItem]);
@@ -7388,10 +7447,10 @@ export default function AdminPanel({
                           
                           playSound("print-beep");
 
-                          const clientStr = presencialClientName.trim() || (balcaoOption === "MESA" ? "MESA (LOCAL)" : "CLIENTE VIAGEM");
-                          const targetStreet = balcaoOption === "MESA" ? "Consumo na Mesa" : "Atendimento para Viagem";
-                          const targetNumber = "Local";
-                          const targetNeigh = balcaoOption === "MESA" ? "Na Mesa" : "Embalagem Viagem";
+                          const parsed = getParsedBalcaoData(presencialClientName);
+                          const combinedBuilderObs = [pizzaBuilderObs, parsed.extractedObs]
+                            .filter(Boolean)
+                            .join(", ");
 
                           // Compile full list combining pre-added cart items and active builder states
                           const finalItems = [
@@ -7404,7 +7463,7 @@ export default function AdminPanel({
                                   id: "builder_" + name,
                                   name: name,
                                   price: 0,
-                                  description: balcaoOption === "MESA" ? "Personalizada para Mesa" : "Personalizada para Viagem",
+                                  description: parsed.orderType === "mesa" ? "Personalizada para Mesa" : "Personalizada para Viagem",
                                   categoryId: "cat_salgada",
                                   isActive: true
                                 };
@@ -7426,11 +7485,14 @@ export default function AdminPanel({
                                   ? (b.price30cm !== undefined ? b.price30cm : b.price) 
                                   : (b.price40cm !== undefined ? b.price40cm : b.price));
                               })(),
-                              observations: pizzaBuilderObs
+                              observations: combinedBuilderObs
                             }] : [])
                           ];
 
                           const orderSubtotal = finalItems.reduce((sum, it) => sum + (it.price * (it.quantity || 1)), 0);
+
+                          const targetStreet = parsed.orderType === "mesa" ? "Consumo na Mesa" : "Atendimento para Viagem";
+                          const targetNeigh = parsed.orderType === "mesa" ? "Na Mesa" : "Embalagem Viagem";
 
                           const orderObject: any = {
                             items: finalItems,
@@ -7439,16 +7501,16 @@ export default function AdminPanel({
                             discount: 0,
                             total: orderSubtotal,
                             paymentMethod: "pix",
-                            orderType: balcaoOption === "MESA" ? "mesa" : "retirada",
+                            orderType: parsed.orderType,
                             paymentStatus: "pago",
                             status: "preparing",
                             address: {
-                              clientName: clientStr,
+                              clientName: parsed.clientName,
                               phone: "(41) 99999-9999",
                               street: targetStreet,
-                              number: targetNumber,
+                              number: parsed.tableNumber || "Local",
                               neighborhood: targetNeigh,
-                              reference: balcaoOption === "MESA" ? "Mesa / Consumo Local" : "Balcão"
+                              reference: parsed.orderType === "mesa" ? "Mesa / Consumo Local" : "Balcão"
                             }
                           };
 
@@ -7459,19 +7521,18 @@ export default function AdminPanel({
                             
                             // Instant physical print bypass
                             triggerDirectPrint({
-                              orderNumber: "BALCÃO",
+                              orderNumber: parsed.orderType === "mesa" ? "BALCÃO" : "VIAGEM",
                               createdAt: new Date(),
-                              clientName: clientStr,
-                              orderType: balcaoOption === "MESA" ? "mesa" : "retirada",
+                              clientName: parsed.clientName,
+                              orderType: parsed.orderType,
                               items: finalItems,
-                              tableNumber: balcaoOption === "MESA" ? "MESA" : undefined,
+                              tableNumber: parsed.tableNumber,
                               total: orderSubtotal,
                               paymentMethod: "pix"
                             });
 
                             setTimeout(() => {
-                              const targetType = balcaoOption === "MESA" ? "mesa" : "retirada";
-                              const matched = orders.find(o => o.orderType === targetType && o.address.clientName === clientStr);
+                              const matched = orders.find(o => o.orderType === parsed.orderType && o.address.clientName === parsed.clientName);
                               if (matched) {
                                 setSelectedReceiptOrder(matched);
                               } else {
@@ -8145,79 +8206,7 @@ export default function AdminPanel({
         return null;
       })()}
 
-      {/* FLOATING HOVER VARIATION MENU */}
-      {hoveredFlavorGroup && (
-        <div 
-          className="fixed z-[9999] bg-slate-950 border-2 border-emerald-500 rounded-xl p-3 shadow-[0_10px_35px_rgba(0,0,0,0.9)] space-y-2 w-56 animate-fade-in font-sans"
-          style={{
-            top: `${hoveredFlavorGroup.top}px`,
-            left: `${hoveredFlavorGroup.left}px`,
-          }}
-          onMouseEnter={() => {
-            if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-          }}
-          onMouseLeave={() => {
-            hoverTimeoutRef.current = setTimeout(() => {
-              setHoveredFlavorGroup(null);
-            }, 200);
-          }}
-        >
-          <div className="text-[11px] font-black uppercase text-emerald-400 border-b border-slate-800 pb-1.5 mb-1.5 tracking-wider flex items-center justify-between">
-            <span>⚙️ VARIAÇÕES:</span>
-            <span className="text-[9px] bg-emerald-950 text-emerald-400 px-1 py-0.2 rounded font-mono font-normal">HOVER</span>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            {hoveredFlavorGroup.variations.map(varName => {
-              const isVarSelected = pizzaBuilderFlavors.includes(varName);
-              return (
-                <button
-                  key={varName}
-                  type="button"
-                  onClick={() => {
-                    playSound("click");
-                    const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
-                    const curList = [...pizzaBuilderFlavors];
-                    
-                    if (isVarSelected) {
-                      // Remove exactly one instance of this variation if clicked again to toggle
-                      const idx = curList.indexOf(varName);
-                      if (idx > -1) {
-                        curList.splice(idx, 1);
-                        setPizzaBuilderFlavors(curList);
-                      }
-                    } else {
-                      // Check if the plain base flavor of this group is in the list
-                      const baseIndex = curList.indexOf(hoveredFlavorGroup.base);
-                      
-                      if (baseIndex > -1) {
-                        // Replace the plain base flavor with the selected variation
-                        curList[baseIndex] = varName;
-                        setPizzaBuilderFlavors(curList);
-                      } else if (curList.length < limit) {
-                        // If we are below the limit, add the variation directly
-                        setPizzaBuilderFlavors([...curList, varName]);
-                      } else {
-                        // If at the limit and no plain base flavor to replace, show limit warning instead of silent substitution
-                        alert(`A pizza de ${pizzaBuilderSize} já atingiu o limite de ${limit} sabores! Remova algum sabor no simulador antes de adicionar outro.`);
-                        return;
-                      }
-                    }
-                    setHoveredFlavorGroup(null);
-                  }}
-                  className={`w-full text-left p-2 rounded-lg text-xs font-black uppercase tracking-wide transition-all border flex items-center justify-between cursor-pointer ${
-                    isVarSelected
-                      ? "bg-green-600 border-green-500 text-white shadow-md font-bold"
-                      : "bg-slate-900 border-slate-850 text-slate-300 hover:bg-slate-800 hover:text-white font-bold"
-                  }`}
-                >
-                  <span className="truncate text-[11px] font-bold">🍕 {varName}</span>
-                  {isVarSelected && <span className="text-white text-[10px]">✓</span>}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+
 
     </div>
   );
