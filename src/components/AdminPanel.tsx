@@ -7725,6 +7725,25 @@ export default function AdminPanel({
                             };
 
                             try {
+                              // Trigger automatic print
+                              triggerDirectPrint({
+                                orderNumber: "ESTUFA",
+                                createdAt: new Date(),
+                                clientName: "REPOSIÇÃO DE ESTUFA",
+                                orderType: "estufa",
+                                items: [
+                                  {
+                                    type: "pizza_multi",
+                                    size: "40cm",
+                                    flavors: selectedEstufaFlavors.map(name => ({ name })),
+                                    selectedBorder: "Sem Borda",
+                                    quantity: 1,
+                                    price: 0,
+                                    observations: estufaObs || "REPOSIÇÃO DE ESTUFA"
+                                  }
+                                ]
+                              });
+
                               // Add user's order to the central cloud synced Firestore & Local DB
                               if (onCreateOrder) {
                                 await onCreateOrder(orderObject, false);
@@ -7747,7 +7766,7 @@ export default function AdminPanel({
                               : "bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/15"
                           }`}
                         >
-                          🚀 ENVIAR COZINHA
+                          🖨️ IMPRIMIR
                         </button>
 
                         <button
@@ -7863,7 +7882,7 @@ export default function AdminPanel({
                                     }}
                                     className="w-full px-2 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white font-bold text-[9px] rounded-lg tracking-wider transition uppercase cursor-pointer text-center border border-slate-800 flex items-center justify-center gap-1.5"
                                   >
-                                    🖨️ Imprimir Reposição
+                                    🖨️ Reimprimir Reposição
                                   </button>
                                 </div>
                               </div>
