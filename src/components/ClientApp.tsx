@@ -848,17 +848,31 @@ export default function ClientApp({
     return orders.find(o => o.id === activeOrderId) || null;
   }, [orders, activeOrderId]);
 
-  const [lastTriggeredOrderId, setLastTriggeredOrderId] = useState<string | null>(null);
+  const [playedScratchcardOrderIds, setPlayedScratchcardOrderIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("pizza_played_scratch_orders");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
     if (activeOrder) {
-      const isReadyForScratch = 
-        activeOrder.clientConfirmedDelivery && 
-        activeOrder.motoboyConfirmedDelivery && 
-        activeOrder.adminReleasedScratchcard;
+      const isDelivery = activeOrder.orderType === "delivery" || !activeOrder.orderType;
       
-      if (isReadyForScratch && lastTriggeredOrderId !== activeOrder.id) {
-        setLastTriggeredOrderId(activeOrder.id);
+      const isReadyForScratch = isDelivery
+        ? (activeOrder.clientConfirmedDelivery && 
+           activeOrder.motoboyConfirmedDelivery && 
+           activeOrder.adminReleasedScratchcard)
+        : (activeOrder.clientConfirmedDelivery || activeOrder.status === "completed");
+      
+      if (isReadyForScratch && !playedScratchcardOrderIds.includes(activeOrder.id)) {
+        setPlayedScratchcardOrderIds(prev => {
+          const updated = Array.from(new Set([...prev, activeOrder.id]));
+          localStorage.setItem("pizza_played_scratch_orders", JSON.stringify(updated));
+          return updated;
+        });
         triggerScratchcardLottery();
         if (onUpdateOrderFields) {
           onUpdateOrderFields(activeOrder.id, { status: "completed" });
@@ -867,7 +881,7 @@ export default function ClientApp({
         }
       }
     }
-  }, [activeOrder, lastTriggeredOrderId, onUpdateOrderFields, onUpdateOrderStatus]);
+  }, [activeOrder, playedScratchcardOrderIds, onUpdateOrderFields, onUpdateOrderStatus]);
 
   // Real-time tracking layout anchor (immediately hides once order is completed or cancelled as requested)
   const isTracking = !!activeOrder && activeOrder.status !== "completed" && activeOrder.status !== "cancelled";
@@ -1731,10 +1745,19 @@ export default function ClientApp({
                 </div>
               )}
 
-            {activeOrder && (activeOrder.status === "preparing" || activeOrder.status === "delivery") && (
+            {activeOrder && 
+             activeOrder.status !== "cancelled" && 
+             activeOrder.status !== "pending" && 
+             !playedScratchcardOrderIds.includes(activeOrder.id) && (
               <div className="bg-gradient-to-r from-emerald-600 via-green-600 to-emerald-700 p-3.5 rounded-2xl border border-green-500/30 mt-3 text-left space-y-2.5 shadow-sm animate-pulse-subtle">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10.5px] text-yellow-300 font-extrabold uppercase tracking-wide">📦 Recebeu seu pedido ou Pizza Quente?</span>
+                  <span className="text-[10.5px] text-yellow-300 font-extrabold uppercase tracking-wide">
+                    {activeOrder.orderType === "mesa" 
+                      ? "🍽️ Tudo pronto na sua mesa? Ganhar Raspadinha!" 
+                      : activeOrder.orderType === "retirada" 
+                        ? "🥡 Retirou seus produtos? Ganhar Raspadinha!" 
+                        : "📦 Recebeu seu pedido ou Pizza Quente? Ganhar Raspadinha!"}
+                  </span>
                   <span className="bg-black/30 text-white font-mono text-[8.5px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider text-[8px]">Ganhar Raspadinha!</span>
                 </div>
                 
@@ -1745,13 +1768,19 @@ export default function ClientApp({
                       ⏳ Confirmado por você!
                     </p>
                     <p className="text-[10px] text-white/90 font-medium font-sans leading-relaxed">
-                      Sua entrega foi gravada! Aguardando o motoboy registrar e a administração liberar. Assim que esses passos concluírem, a Raspadinha surgirá automaticamente aqui!
+                      {activeOrder.orderType === "retirada" || activeOrder.orderType === "mesa"
+                        ? "Parabéns! Sua Raspadinha de sorte foi liberada e está surgindo!"
+                        : "Sua entrega foi gravada! Aguardando o motoboy registrar e a administração liberar. Assim que esses passos concluírem, a Raspadinha surgirá automaticamente aqui!"}
                     </p>
                   </div>
                 ) : (
                   <>
                     <p className="text-[10.5px] text-white/90 leading-relaxed font-sans">
-                      Confirme a entrega para que possamos validar seu motoboy no sistema. Além disso, você receberá uma **Figurinha da Sorte da Pizzaria** para raspar e ganhar prêmios incríveis!
+                      {activeOrder.orderType === "mesa"
+                        ? "Confirme que está consumindo na mesa para liberar sua Figurinha da Sorte da Pizzaria para raspar e ganhar prêmios!"
+                        : activeOrder.orderType === "retirada"
+                          ? "Confirme que retirou ou está retirando seu pedido no balcão para liberar sua Figurinha da Sorte e ganhar prêmios!"
+                          : "Confirme a entrega para que possamos validar seu motoboy no sistema. Além disso, você receberá uma Figurinha da Sorte da Pizzaria para raspar e ganhar prêmios incríveis!"}
                     </p>
                     {activeOrder.motoboyConfirmedDelivery && activeOrder.adminReleasedScratchcard ? (
                       <button
@@ -1773,7 +1802,13 @@ export default function ClientApp({
                         }}
                         className="w-full bg-yellow-400 hover:bg-yellow-500 text-slate-950 font-black uppercase py-2 px-3 rounded-xl text-[11px] tracking-wider shadow-md hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        <span>✅ CONFIRMAR ENTREGA E RASPAR EXCLUSIVO</span>
+                        <span>
+                          {activeOrder.orderType === "mesa" 
+                            ? "✅ CONFIRMAR MESA E RASPAR EXCLUSIVO" 
+                            : activeOrder.orderType === "retirada" 
+                              ? "✅ CONFIRMAR RETIRADA E RASPAR EXCLUSIVO" 
+                              : "✅ CONFIRMAR ENTREGA E RASPAR EXCLUSIVO"}
+                        </span>
                       </button>
                     )}
                   </>
