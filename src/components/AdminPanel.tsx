@@ -5572,8 +5572,8 @@ export default function AdminPanel({
                       onClick={() => { setDeliveryConfigMode("map"); playSound("click"); }}
                       className={`px-3 py-1 text-[10px] font-black uppercase rounded-lg transition ${
                         deliveryConfigMode === "map"
-                          ? "bg-white text-red-600 shadow-xs font-bold"
-                          : "text-slate-600 hover:text-slate-900 font-bold"
+                          ? "bg-white text-red-650 shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
                       🗺️ Mapa e Raios (Sugerido)
@@ -5583,16 +5583,39 @@ export default function AdminPanel({
                       onClick={() => { setDeliveryConfigMode("neighborhoods"); playSound("click"); }}
                       className={`px-3 py-1 text-[10px] font-black uppercase rounded-lg transition ${
                         deliveryConfigMode === "neighborhoods"
-                          ? "bg-white text-red-600 shadow-xs font-bold"
+                          ? "bg-white text-red-650 shadow-xs font-bold"
                           : "text-slate-600 hover:text-slate-900 font-bold"
                       }`}
                     >
-                      传统 Bairros iFood
+                      📍 Bairros iFood
                     </button>
                   </div>
                 </div>
 
-                {/* iFood style Metrics Stats Banner */}
+                {deliveryConfigMode === "map" && (
+                  <div className="space-y-4 animate-fade-in text-left">
+                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                      <p className="font-extrabold text-slate-800 text-[11px] uppercase tracking-wide flex items-center gap-1.5 mb-1">
+                        <span>📡</span> Sistema de Taxa de Entrega Automática (Raios Concéntricos)
+                      </p>
+                      <p className="text-[10px] text-zinc-500 font-medium leading-relaxed font-bold">
+                        Configure e teste taxas estimadas em linha reta a partir da rua Trajano Reis, 289. Use o painel lateral ao lado do mapa para Adicionar, Editar e Excluir os raios de atendimento manualmente!
+                      </p>
+                    </div>
+
+                    <DeliveryAreaMap
+                      deliveryCircles={deliveryCircles}
+                      onUpdateCircles={onUpdateDeliveryCircles}
+                      editable={true}
+                      excludedNeighborhoods={excludedNeighborhoods}
+                      onUpdateExclusions={onUpdateExcludedNeighborhoods}
+                    />
+                  </div>
+                )}
+
+                {deliveryConfigMode === "neighborhoods" && (
+                  <>
+                    {/* iFood style Metrics Stats Banner */}
                 <div className="grid grid-cols-3 gap-2.5">
                   <div className="bg-red-50/60 border border-red-100 p-2.5 rounded-xl text-center">
                     <p className="text-[8px] uppercase font-black text-red-700 tracking-wide">🗺️ Regiões</p>
@@ -5817,7 +5840,8 @@ export default function AdminPanel({
                     </div>
                   </form>
                 </div>
-              </div>
+              </>)}
+            </div>
 
             </div>
 

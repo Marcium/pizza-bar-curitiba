@@ -34,7 +34,7 @@ import {
   MicOff,
   Send
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 
@@ -307,6 +307,8 @@ interface ClientAppProps {
   onUpdateOrderStatus?: (orderId: string, status: Order["status"]) => void;
   onUpdateOrderFields?: (orderId: string, fields: Partial<Order>) => void;
   pizzaCategoryPrices?: any;
+  deliveryCircles?: DeliveryCircle[];
+  excludedNeighborhoods?: string[];
 }
 
 export default function ClientApp({
@@ -351,7 +353,9 @@ export default function ClientApp({
     tradicional40cm: 49.90,
     especial30cm: 56.90,
     especial40cm: 69.90
-  }
+  },
+  deliveryCircles = [],
+  excludedNeighborhoods = []
 }: ClientAppProps) {
   
   // Navigation: "browse" | "cart" | "checkout"
@@ -1047,6 +1051,15 @@ export default function ClientApp({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("dinheiro");
   const [cashChangeText, setCashChangeText] = useState("");
   const [orderType, setOrderType] = useState<"entrega" | "retirada" | "mesa">("entrega");
+  
+  // Radial automated geocoding states for automatic circular delivery fees
+  const [detectedDistance, setDetectedDistance] = useState<number | null>(null);
+  const [detectedMatchedCircle, setDetectedMatchedCircle] = useState<DeliveryCircle | null>(null);
+  const [detectedIsExcluded, setDetectedIsExcluded] = useState(false);
+  const [customGeocodedFee, setCustomGeocodedFee] = useState<number | null>(null);
+  const [isCalculatingDistance, setIsCalculatingDistance] = useState(false);
+  const [addressFeedback, setAddressFeedback] = useState("");
+
   const [tableNumber, setTableNumber] = useState("");
 
   // Customer registration and inline warning diagnostics

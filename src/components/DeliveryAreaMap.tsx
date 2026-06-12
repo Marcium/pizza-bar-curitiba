@@ -45,6 +45,106 @@ export default function DeliveryAreaMap({
   const [showExclusionModal, setShowExclusionModal] = useState(false);
   const [newExclusion, setNewExclusion] = useState("");
 
+  // Concentric circle management states (Only for admin setup)
+  const [mapSubTab, setMapSubTab] = useState<"circles" | "test">(editable ? "circles" : "test");
+  
+  // Create circle state
+  const [newCircleName, setNewCircleName] = useState("");
+  const [newCircleDistance, setNewCircleDistance] = useState("");
+  const [newCircleFee, setNewCircleFee] = useState("");
+  const [newCircleTime, setNewCircleTime] = useState("30-40 min");
+
+  // Edit circle states
+  const [editingCircleId, setEditingCircleId] = useState<string | null>(null);
+  const [editCircleName, setEditCircleName] = useState("");
+  const [editCircleDistance, setEditCircleDistance] = useState("");
+  const [editCircleFee, setEditCircleFee] = useState("");
+  const [editCircleTime, setEditCircleTime] = useState("");
+
+  const handleAddCircle = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onUpdateCircles) return;
+    const distNum = parseFloat(newCircleDistance);
+    const feeNum = parseFloat(newCircleFee);
+    
+    if (isNaN(distNum) || isNaN(feeNum)) {
+      playSound("error");
+      alert("Por favor, insira valores numéricos válidos para distância e taxa.");
+      return;
+    }
+
+    const nameToUse = newCircleName.trim() || `Raio de ${distNum} km`;
+    const newCircle: DeliveryCircle = {
+      id: "circle_" + Date.now().toString() + "_" + Math.floor(Math.random() * 1000),
+      name: nameToUse,
+      maxDistanceKm: distNum,
+      fee: feeNum,
+      deliveryTime: newCircleTime.trim() || "30-40 min",
+      isActive: true,
+    };
+
+    const updated = [...deliveryCircles, newCircle].sort((a, b) => a.maxDistanceKm - b.maxDistanceKm);
+    
+    onUpdateCircles(updated);
+    setNewCircleName("");
+    setNewCircleDistance("");
+    setNewCircleFee("");
+    setNewCircleTime("30-40 min");
+    playSound("success");
+  };
+
+  const handleStartEditCircle = (circle: DeliveryCircle, fallbackId: string) => {
+    setEditingCircleId(circle.id || fallbackId);
+    setEditCircleName(circle.name);
+    setEditCircleDistance(circle.maxDistanceKm.toString());
+    setEditCircleFee(circle.fee.toString());
+    setEditCircleTime(circle.deliveryTime || "");
+    playSound("click");
+  };
+
+  const handleSaveCircle = (id: string) => {
+    if (!onUpdateCircles) return;
+    const distNum = parseFloat(editCircleDistance);
+    const feeNum = parseFloat(editCircleFee);
+
+    if (isNaN(distNum) || isNaN(feeNum)) {
+      playSound("error");
+      alert("Por favor, insira valores válidos.");
+      return;
+    }
+
+    const updated = deliveryCircles.map((c, idx) => {
+      const cid = c.id || `fallback_${idx}`;
+      if (cid === id) {
+        return {
+          ...c,
+          id: c.id || "circle_" + Date.now().toString() + "_" + idx,
+          name: editCircleName.trim(),
+          maxDistanceKm: distNum,
+          fee: feeNum,
+          deliveryTime: editCircleTime.trim(),
+        };
+      }
+      return c;
+    }).sort((a, b) => a.maxDistanceKm - b.maxDistanceKm);
+
+    onUpdateCircles(updated);
+    setEditingCircleId(null);
+    playSound("success");
+  };
+
+  const handleRemoveCircle = (id: string) => {
+    if (!onUpdateCircles) return;
+    if (confirm("Deseja realmente excluir este raio de entrega?")) {
+      const updated = deliveryCircles.filter((c, idx) => {
+        const cid = c.id || `fallback_${idx}`;
+        return cid !== id;
+      });
+      onUpdateCircles(updated);
+      playSound("error");
+    }
+  };
+
   // Sound triggering helper
   const playSound = (type: "click" | "success" | "error" | "status-change" | "new-order") => {
     try {
@@ -447,9 +547,37 @@ export default function DeliveryAreaMap({
         </div>
 
         {/* Informative Stats & Dynamic controls widget block */}
-        <div className="lg:col-span-4 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex flex-col justify-between space-y-3.5 text-xs text-slate-700 font-sans">
+        <div className="lg:col-span-4 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex flex-col justify-start space-y-3.5 text-xs text-slate-700 font-sans min-h-[340px]">
           
-          {/* Exclusions Sub-Manager inside Admin Panel */}
+          {/* Subtabs for map control (circles config vs distance testing) */}
+          {editable && (
+            <div className="flex gap-1 bg-slate-200/60 p-1 rounded-xl w-full">
+              <button
+                type="button"
+                onClick={() => { setMapSubTab("circles"); playSound("click"); }}
+                className={`flex-1 py-1.5 text-[9.5px] font-black uppercase rounded-lg transition ${
+                  mapSubTab === "circles"
+                    ? "bg-white text-red-650 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                ⚙️ Configurar Raios
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMapSubTab("test"); playSound("click"); }}
+                className={`flex-1 py-1.5 text-[9.5px] font-black uppercase rounded-lg transition ${
+                  mapSubTab === "test"
+                    ? "bg-white text-red-650 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                🧪 Testar Endereço
+              </button>
+            </div>
+          )}
+
+          {/* Render exclusion modal override */}
           {editable && showExclusionModal ? (
             <div className="space-y-3 text-slate-800 flex-grow">
               <h5 className="font-extrabold text-[10.5px] uppercase text-red-600 flex items-center gap-1 border-b border-slate-200 pb-1.5">
@@ -489,91 +617,279 @@ export default function DeliveryAreaMap({
                 )}
               </div>
             </div>
-          ) : (
-            <div className="space-y-3 flex-grow">
-              <h5 className="font-extrabold text-[10.5px] uppercase text-slate-800 border-b border-slate-100 pb-1 flex items-center gap-1 justify-between">
-                <span>⚡ Testador / Calculadora</span>
-                <span className="text-[8.5px] font-mono text-slate-400 bg-slate-200/50 px-1.5 py-0.5 rounded uppercase">Tempo Real</span>
-              </h5>
+          ) : mapSubTab === "circles" ? (
+            /* Sub Tab 1: Circular ranges management visual workspace */
+            <div className="space-y-3 flex-grow flex flex-col justify-between">
+              <div className="space-y-2.5">
+                <h5 className="font-extrabold text-[10.5px] uppercase text-slate-800 border-b border-slate-155 pb-1 flex items-center justify-between">
+                  <span>⚙️ Raios de Frete Manuais</span>
+                  <span className="text-[8.5px] font-mono text-indigo-500 bg-indigo-50 px-1.5 py-0.5 rounded uppercase font-black">Circular</span>
+                </h5>
 
-              {/* Real-time distance evaluation display and details inside Map block */}
-              {testCoords || clientCoords ? (
-                <div className="space-y-2 text-[10.5px]">
-                  {(() => {
-                    const activePoint = clientCoords || testCoords;
-                    if (!activePoint) return null;
-                    const evalInfo = evaluateCoordinates(activePoint.lat, activePoint.lng, currentClientNeighborhood);
-                    return (
-                      <>
-                        <div className="bg-white p-2.5 rounded-xl border border-slate-150 space-y-1.5">
-                          <div className="flex justify-between border-b border-slate-100 pb-1">
-                            <span className="text-slate-400 font-medium">Distância em Linha Reta</span>
-                            <span className="font-extrabold text-slate-800">{evalInfo.distanceKm.toFixed(2)} km</span>
+                {/* Circles List */}
+                <div className="space-y-2 max-h-[190px] overflow-y-auto pr-0.5">
+                  {deliveryCircles.length === 0 ? (
+                    <p className="text-[10px] text-slate-400 font-medium italic text-center p-4 bg-white rounded-xl border border-dashed border-slate-200">
+                      Nenhum raio cadastrado. Adicione um abaixo.
+                    </p>
+                  ) : (
+                    deliveryCircles.map((circle, index) => {
+                      const fallbackId = `fallback_${index}`;
+                      const circleId = circle.id || fallbackId;
+                      const isEditing = editingCircleId === circleId;
+
+                      if (isEditing) {
+                        return (
+                          <div key={circleId} className="bg-white p-3 rounded-xl border border-indigo-200 space-y-2 text-[10px] text-left">
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="text-[8px] uppercase font-black text-slate-400 block mb-0.5">Identificador</label>
+                                <input
+                                  type="text"
+                                  className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-1.5 py-0.5 text-[10px] font-bold"
+                                  value={editCircleName}
+                                  onChange={(e) => setEditCircleName(e.target.value)}
+                                />
+                              </div>
+                              <div>
+                                <label className="text-[8px] uppercase font-black text-slate-400 block mb-0.5">Raio Máximo (Km)</label>
+                                <input
+                                  type="number"
+                                  step="0.1"
+                                  min="0.1"
+                                  className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-1.5 py-0.5 text-[10px] font-mono font-bold"
+                                  value={editCircleDistance}
+                                  onChange={(e) => setEditCircleDistance(e.target.value)}
+                                />
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="text-[8px] uppercase font-black text-slate-400 block mb-0.5">Taxa de Entrega (R$)</label>
+                                <input
+                                  type="number"
+                                  step="0.5"
+                                  min="0"
+                                  className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-1.5 py-0.5 text-[10px] font-mono font-bold"
+                                  value={editCircleFee}
+                                  onChange={(e) => setEditCircleFee(e.target.value)}
+                                />
+                              </div>
+                              <div>
+                                <label className="text-[8px] uppercase font-black text-slate-400 block mb-0.5">Tempo Estimado</label>
+                                <input
+                                  type="text"
+                                  className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-1.5 py-0.5 text-[10px]"
+                                  value={editCircleTime}
+                                  onChange={(e) => setEditCircleTime(e.target.value)}
+                                />
+                              </div>
+                            </div>
+                            <div className="flex justify-end gap-1.5 pt-1 border-t border-slate-100">
+                              <button
+                                type="button"
+                                onClick={() => { setEditingCircleId(null); playSound("click"); }}
+                                className="px-2.5 py-1 text-[9px] font-bold text-slate-500 hover:bg-slate-100 rounded"
+                              >
+                                Cancelar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSaveCircle(circleId)}
+                                className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white text-[9px] font-black rounded uppercase"
+                              >
+                                Salvar
+                              </button>
+                            </div>
                           </div>
-                          <div className="flex justify-between border-b border-slate-100 pb-1">
-                            <span className="text-slate-400 font-medium">Zona Diagnosticada</span>
-                            <span className="font-black text-slate-900">{evalInfo.matchedZone}</span>
+                        );
+                      }
+
+                      return (
+                        <div key={circleId} className="bg-white p-2 text-[10.5px] rounded-xl border border-slate-200 flex items-center justify-between hover:border-slate-300 transition text-left">
+                          <div className="space-y-0.5 font-bold">
+                            <div className="flex items-center gap-1.5">
+                              <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
+                              <span className="font-extrabold text-slate-800">{circle.name}</span>
+                              <span className="text-[9px] text-indigo-600 font-mono font-bold">({circle.maxDistanceKm} km)</span>
+                            </div>
+                            <div className="flex gap-2 text-[9.5px] text-zinc-500 font-bold">
+                              <span>💰 Frete: R$ {circle.fee.toFixed(2)}</span>
+                              <span>⏱️ {circle.deliveryTime || "35min"}</span>
+                            </div>
                           </div>
-                          <div className="flex justify-between border-b border-slate-100 pb-1">
-                            <span className="text-slate-400 font-medium">Estimativa Média</span>
-                            <span className="font-extrabold text-slate-700">⏱️ {evalInfo.deliveryTime}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-400 font-medium">Valor do Frete Estimado</span>
-                            <span className="font-black text-red-650 text-xs">
-                              {evalInfo.isExcluded ? "Não Atendido" : `R$ ${evalInfo.fee.toFixed(2)}`}
-                            </span>
+                          <div className="flex gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditCircle(circle, fallbackId)}
+                              className="text-slate-500 hover:text-black py-0.5 px-1.5 text-[9px] font-bold hover:bg-slate-100 rounded border border-slate-100 transition"
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveCircle(circleId)}
+                              className="text-red-500 hover:text-red-700 p-0.5 hover:bg-red-50 rounded"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
 
-                        {evalInfo.isExcluded ? (
-                          <div className="bg-red-50 text-red-900 p-2.5 rounded-xl border border-red-200 flex items-start gap-1.5 font-bold animate-pulse-subtle">
-                            <AlertTriangle className="w-6 h-6 text-red-600 shrink-0" />
-                            <div className="text-[9.5px] leading-snug">
-                              <p className="uppercase text-red-950 font-black">Fora da Área de Entrega!</p>
-                              <p className="font-medium text-red-800 mt-0.5">
-                                Este endereço ultrapassa os raios cadastrados ou pertence a um bairro com entrega desativada.
-                              </p>
+              {/* Add New Circle Form */}
+              <form onSubmit={handleAddCircle} className="bg-white p-2.5 rounded-xl border border-slate-200 text-[10px] space-y-2 mt-2">
+                <p className="font-black uppercase text-indigo-600 text-[8.5px] border-b border-indigo-50/60 pb-1 flex items-center gap-1">
+                  <span>➕</span> Criar Novo Raio Manual (iFood)
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label className="text-[7.5px] uppercase font-black text-slate-400 block mb-0.5 font-bold">Nome (Opcional)</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Raio de 4km"
+                      value={newCircleName}
+                      onChange={(e) => setNewCircleName(e.target.value)}
+                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-1.5 py-0.5 text-[10px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[7.5px] uppercase font-black text-slate-400 block mb-0.5 font-bold">Distância Max (Km)</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      required
+                      placeholder="Ex: 4.0"
+                      value={newCircleDistance}
+                      onChange={(e) => setNewCircleDistance(e.target.value)}
+                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-1.5 py-0.5 text-[10px] font-mono font-bold"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label className="text-[7.5px] uppercase font-black text-slate-400 block mb-0.5 font-bold">Taxa de Frete (R$)</label>
+                    <input
+                      type="number"
+                      step="0.10"
+                      required
+                      placeholder="Ex: 7.00"
+                      value={newCircleFee}
+                      onChange={(e) => setNewCircleFee(e.target.value)}
+                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-1.5 py-0.5 text-[10px] font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[7.5px] uppercase font-black text-slate-400 block mb-0.5 font-bold">Tempo Estimado</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: 35-45 min"
+                      value={newCircleTime}
+                      onChange={(e) => setNewCircleTime(e.target.value)}
+                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-1.5 py-0.5 text-[10px]"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-1.5 rounded-lg text-[9px] uppercase font-black transition tracking-wide shadow-xs active:scale-95 flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" /> Adicionar Raio Manual
+                </button>
+              </form>
+            </div>
+          ) : (
+            /* Sub Tab 2: Testador / Calculadora layout */
+            <div className="space-y-3 flex-grow flex flex-col justify-between">
+              <div className="space-y-2.5 font-bold">
+                <h5 className="font-extrabold text-[10.5px] uppercase text-slate-800 border-b border-slate-100 pb-1 flex items-center gap-1 justify-between">
+                  <span>⚡ Testador de Coordenadas</span>
+                  <span className="text-[8.5px] font-mono text-emerald-500 bg-emerald-50 px-1.5 py-0.5 rounded uppercase font-black">Tempo Real</span>
+                </h5>
+
+                {testCoords || clientCoords ? (
+                  <div className="space-y-2 text-[10.5px]">
+                    {(() => {
+                      const activePoint = clientCoords || testCoords;
+                      if (!activePoint) return null;
+                      const evalInfo = evaluateCoordinates(activePoint.lat, activePoint.lng, currentClientNeighborhood);
+                      return (
+                        <>
+                          <div className="bg-white p-2.5 rounded-xl border border-slate-150 space-y-1.5">
+                            <div className="flex justify-between border-b border-slate-100 pb-1">
+                              <span className="text-slate-400 font-medium">Distância em Linha Reta</span>
+                              <span className="font-extrabold text-slate-800">{evalInfo.distanceKm.toFixed(2)} km</span>
+                            </div>
+                            <div className="flex justify-between border-b border-slate-100 pb-1">
+                              <span className="text-slate-400 font-medium">Zona Diagnosticada</span>
+                              <span className="font-black text-slate-900">{evalInfo.matchedZone}</span>
+                            </div>
+                            <div className="flex justify-between border-b border-slate-100 pb-1">
+                              <span className="text-slate-400 font-medium">Estimativa Média</span>
+                              <span className="font-extrabold text-slate-700">⏱️ {evalInfo.deliveryTime}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-slate-400 font-medium">Valor do Frete Estimado</span>
+                              <span className="font-black text-red-650 text-xs">
+                                {evalInfo.isExcluded ? "Não Atendido" : `R$ ${evalInfo.fee.toFixed(2)}`}
+                              </span>
                             </div>
                           </div>
-                        ) : (
-                          <div className="bg-emerald-50 text-emerald-900 p-2.5 rounded-xl border border-emerald-100 flex items-start gap-1.5 font-bold">
-                            <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                            <div className="text-[9.5px] leading-snug">
-                              <p className="uppercase text-emerald-950 font-black">Área Atendida!</p>
-                              <p className="font-medium text-emerald-700 mt-0.5">
-                                O preço de entrega será computado automaticamente no carrinho com esta tarifa.
-                              </p>
+
+                          {evalInfo.isExcluded ? (
+                            <div className="bg-red-50 text-red-900 p-2 rounded-xl border border-red-100 flex items-start gap-1 font-bold animate-pulse-subtle text-left">
+                              <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                              <div className="text-[9.5px] leading-snug">
+                                <p className="uppercase text-red-950 font-black">Fora da Área de Entrega!</p>
+                                <p className="font-medium text-red-800 mt-0.5">
+                                  Este endereço ultrapassa as distâncias cadastradas ou pertence a um bairro excluído.
+                                </p>
+                              </div>
                             </div>
-                          </div>
-                        )}
-                      </>
-                    );
-                  })()}
+                          ) : (
+                            <div className="bg-emerald-50 text-emerald-900 p-2 rounded-xl border border-emerald-100 flex items-start gap-1 font-bold text-left">
+                              <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                              <div className="text-[9.5px] leading-snug">
+                                <p className="uppercase text-emerald-950 font-black">Área Atendida!</p>
+                                <p className="font-medium text-emerald-700 mt-0.5">
+                                  A taxa será calculada automaticamente neste valor ao confirmar o checkout.
+                                </p>
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
+                ) : (
+                  <div className="p-4 text-center bg-white border border-dashed border-slate-200 rounded-xl text-slate-400 italic font-medium leading-normal">
+                    Clique em qualquer ponto do mapa ou faça uma busca acima para calcular taxas e tempo em tempo real.
+                  </div>
+                )}
+              </div>
+
+              {/* Map Rings Legend / pricing ranges widget info box block */}
+              <div className="bg-white p-2 rounded-xl border border-slate-200 text-[10px] space-y-1.5 text-left">
+                <p className="font-black uppercase text-slate-500 text-[8.5px] border-b border-slate-100 pb-1">Limites e Taxas Cadastradas</p>
+                <div className="space-y-1 max-h-[100px] overflow-y-auto pr-0.5 font-mono">
+                  {deliveryCircles.map((circle, index) => (
+                    <div key={index} className="flex justify-between border-b border-dotted border-slate-100 pb-0.5">
+                      <span className="font-bold text-slate-800">{circle.maxDistanceKm} km</span>
+                      <span className="font-medium text-zinc-500">{circle.deliveryTime || "35min"}</span>
+                      <span className="font-black text-red-600">R$ {circle.fee.toFixed(2)}</span>
+                    </div>
+                  ))}
                 </div>
-              ) : (
-                <div className="p-4 text-center bg-white border border-dashed border-slate-200 rounded-xl text-slate-400 italic">
-                  Clique em qualquer ponto do mapa para testar a distância e visualizar o preço do frete estimado instantaneamente.
-                </div>
-              )}
+              </div>
             </div>
           )}
 
-          {/* Map Rings Legend / pricing ranges widget info box block */}
-          <div className="bg-white p-2.5 rounded-xl border border-slate-200 text-[10px] space-y-1.5">
-            <p className="font-black uppercase text-slate-500 text-[8.5px] border-b border-slate-100 pb-1">Tabela de Limites Cadastrados</p>
-            <div className="space-y-1 max-h-[141px] overflow-y-auto pr-0.5 font-mono">
-              {deliveryCircles.map((circle, index) => (
-                <div key={index} className="flex justify-between border-b border-dotted border-slate-100 pb-0.5">
-                  <span className="font-bold text-slate-800">{circle.maxDistanceKm} km</span>
-                  <span className="font-medium text-zinc-500">{circle.deliveryTime || "35min"}</span>
-                  <span className="font-black text-red-600">R$ {circle.fee.toFixed(2)}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
         </div>
+
       </div>
     </div>
   );
