@@ -1185,6 +1185,11 @@ export default function AdminPanel({
       clientName?: string;
     };
     isInteractiveBuilder?: boolean;
+    deliveryFee?: number;
+    discount?: number;
+    subtotal?: number;
+    couponCode?: string;
+    assignedMotoboy?: string;
   }, isKitchenCopy: boolean = false) => {
     const { 
       orderNumber, 
@@ -1199,7 +1204,12 @@ export default function AdminPanel({
       paymentMethod,
       changeValue,
       address,
-      isInteractiveBuilder
+      isInteractiveBuilder,
+      deliveryFee,
+      discount,
+      subtotal,
+      couponCode,
+      assignedMotoboy
     } = orderInfo;
 
     // Filter items to calculate quantity of anything NOT pizza (such as drinks, beers, sides etc.)
@@ -1775,20 +1785,69 @@ export default function AdminPanel({
                 );
 
               case 'address':
-                return orderType === "delivery" && address && !isKitchenCopy && (
+                return (orderType === "entrega" || orderType === "delivery") && address && !isKitchenCopy && (
                   <div 
                     key="address" 
-                    className={`${isHighlighted ? "bg-zinc-105 bg-zinc-100 text-black border-4 border-black" : "border border-black bg-zinc-50"} p-2 text-left my-2 font-mono leading-snug space-y-0.5`} 
-                    style={{ fontSize: `${((printSettings.itemFontSize || 14) - 1.5) * scale}px` }}
+                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black text-black" : "border-4 border-black bg-white"} p-3 text-left my-2 font-mono leading-snug space-y-1.5`} 
+                    style={{ fontSize: `${((printSettings.itemFontSize || 14) - 0.5) * scale}px` }}
                   >
-                    <p className="font-extrabold uppercase bg-red-600 text-white p-0.5 text-center mb-1">📍 ENTREGA</p>
-                    <p className="font-black">CLIENTE: {displayClientName.toUpperCase()}</p>
-                    <p className="font-black">FONE: {address.phone}</p>
-                    <p className="font-black">END: {address.street?.toUpperCase()}, {address.number}</p>
-                    <p className="font-black">BAIRRO: {address.neighborhood?.toUpperCase()}</p>
+                    <p className="font-extrabold uppercase bg-black text-white p-1 text-center mb-2 tracking-widest text-[13px]">🏍️ VIA DE ENTREGA DO MOTOBOY</p>
+                    
+                    <p className="font-black text-[13px]">👤 CLIENTE: {displayClientName.toUpperCase()}</p>
+                    
+                    <div className="border border-black border-dashed p-1.5 my-1 text-[12px] bg-zinc-100">
+                      <p className="font-black">📞 CONTATO: <span className="text-[13px] bg-black text-white px-1.5 py-0.5 rounded">{address.phone}</span></p>
+                    </div>
+
+                    <div className="border border-black border-dashed p-2 my-1 space-y-1 bg-zinc-50">
+                      <p className="font-bold uppercase text-[9px] text-zinc-500 tracking-wider">📍 ENDEREÇO DE ENTREGA:</p>
+                      <p className="font-black text-[14px] underline">RUA: {address.street?.toUpperCase()}</p>
+                      <p className="font-black text-[14.5px] bg-black text-white px-2 py-0.5 inline-block rounded">Nº: {address.number}</p>
+                      <p className="font-black text-[13px]">BAIRRO: {address.neighborhood?.toUpperCase()}</p>
+                    </div>
+
                     {address.reference && (
-                      <p className="italic border-t border-black border-dashed pt-0.5 mt-1">REF: {address.reference.toUpperCase()}</p>
+                      <p className="italic border-t border-black border-dotted pt-1 mt-1 text-[11px] bg-yellow-50 p-1.5 border">
+                        💡 REFERÊNCIA: <strong className="font-black text-[12px]">{address.reference.toUpperCase()}</strong>
+                      </p>
                     )}
+
+                    {assignedMotoboy && (
+                      <p className="font-black text-[12px] text-zinc-700 bg-zinc-100 p-1 rounded border">👤 MOTOBOY DESIGNADO: {assignedMotoboy.toUpperCase()}</p>
+                    )}
+
+                    <div className="border-t-2 border-black border-dashed pt-2 mt-2 space-y-1 bg-zinc-50 p-2">
+                      <p className="font-extrabold uppercase text-[9px] text-zinc-500 tracking-wider">💰 VALORES & RECEBIMENTO:</p>
+                      {typeof subtotal === "number" && (
+                        <p className="flex justify-between font-bold text-[11px]"><span>SUBTOTAL ITENS:</span> <span>R$ {subtotal.toFixed(2)}</span></p>
+                      )}
+                      {typeof deliveryFee === "number" && (
+                        <p className="flex justify-between font-bold text-[11px]"><span>TAXA ENTREGA:</span> <span>R$ {deliveryFee.toFixed(2)}</span></p>
+                      )}
+                      {typeof discount === "number" && discount > 0 && (
+                        <p className="flex justify-between font-bold text-[11px] text-red-600"><span>DESCONTOS / CUPOM:</span> <span className="bg-zinc-200 px-1 font-black">- R$ {discount.toFixed(2)}</span></p>
+                      )}
+                      {couponCode && (
+                        <p className="font-bold text-[9px] text-zinc-500">CUPOM APLICADO: {couponCode.toUpperCase()}</p>
+                      )}
+                      
+                      <div className="border-t border-black border-dashed pt-1.5 flex justify-between items-center bg-black text-white p-1 rounded">
+                        <span className="font-black text-[9px] tracking-wide">FORMA PGTO:</span>
+                        <span className="font-black text-[12px] uppercase px-1.5 py-0.5 bg-white text-black border border-black rounded">{paymentMethod ? (paymentMethod === "dinheiro" ? "DINHEIRO" : paymentMethod === "cartao_credito" ? "CARTÃO CRÉDITO" : "CARTÃO DÉBITO") : "NÃO INFORMADA"}</span>
+                      </div>
+
+                      <div className="flex justify-between items-center text-[14px] font-black pt-1 bg-zinc-100 p-1 rounded border mt-1">
+                        <span>A COBRAR:</span>
+                        <span className="text-[16px] bg-red-650 text-red-600 font-extrabold">R$ {total ? total.toFixed(2) : "0.00"}</span>
+                      </div>
+
+                      {paymentMethod === "dinheiro" && changeValue && changeValue > 0 ? (
+                        <div className="bg-red-50 border border-red-200 text-red-900 p-1.5 rounded text-center mt-1 space-y-0.5">
+                          <p className="font-black text-[11px]">💵 TROCO PARA: R$ {changeValue.toFixed(2)}</p>
+                          <p className="font-black text-[11px] bg-red-600 text-white py-0.5 rounded">RETORNAR TROCO: R$ {(changeValue - (total || 0)).toFixed(2)}</p>
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
                 );
 
@@ -8329,7 +8388,12 @@ export default function AdminPanel({
                 total: order.total,
                 paymentMethod: order.paymentMethod,
                 changeValue: order.changeValue,
-                address: order.address
+                address: order.address,
+                deliveryFee: order.deliveryFee,
+                discount: order.discount,
+                subtotal: order.subtotal,
+                couponCode: order.couponCode,
+                assignedMotoboy: order.assignedMotoboy
               }, receiptPrintType === "cozinha")}
             </div>
           );

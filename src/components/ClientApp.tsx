@@ -363,9 +363,10 @@ export default function ClientApp({
   const [myClaimedCodes, setMyClaimedCodes] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem("minhas_raspadinhas_v2");
-      return saved ? JSON.parse(saved) : ["PIZZALOVER"];
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.filter(code => code !== "PIZZALOVER") : [];
     } catch {
-      return ["PIZZALOVER"];
+      return [];
     }
   });
 
@@ -621,12 +622,12 @@ export default function ClientApp({
     } else {
       // Comfort thank-you award
       setActiveScratchCoupon({
-        code: "PIZZALOVER",
-        description: "Obrigado pela preferência! Desconto especial aplicado: PIZZALOVER!"
+        code: "QUEROPIZZA",
+        description: "Obrigado pela preferência! Cupom especial de 10% de desconto aplicado: QUEROPIZZA!"
       });
       setScratchRewardClaimed(false);
       
-      const updatedCodes = Array.from(new Set([...myClaimedCodes, "PIZZALOVER"]));
+      const updatedCodes = Array.from(new Set([...myClaimedCodes, "QUEROPIZZA"]));
       setMyClaimedCodes(updatedCodes);
       localStorage.setItem("minhas_raspadinhas_v2", JSON.stringify(updatedCodes));
       
@@ -801,6 +802,7 @@ export default function ClientApp({
   // -------------------------------------------------------------
   const [multiPizzaOpen, setMultiPizzaOpen] = useState(false);
   const [multiSize, setMultiSize] = useState<"30cm" | "40cm">("30cm");
+  const [splitOption, setSplitOption] = useState<"inteira" | "meio" | "terco">("meio");
   // Which flavor IDs are selected
   const [selectedFlavorIds, setSelectedFlavorIds] = useState<string[]>([]);
   // Border selection
@@ -813,8 +815,8 @@ export default function ClientApp({
     return borders.filter(b => b.isAvailable);
   }, [borders]);
 
-  // Compute flavor limits based on size
-  const flavorMaxCount = multiSize === "30cm" ? 2 : 3;
+  // Compute flavor limits based on chosen split option
+  const flavorMaxCount = splitOption === "inteira" ? 1 : splitOption === "meio" ? 2 : 3;
 
   // Compute interactive fractional price of multi pizza based on the average of selected flavors
   const computedMultiPizzaUnitPrice = useMemo(() => {
@@ -3092,8 +3094,8 @@ export default function ClientApp({
                       multiSize === "30cm" ? "bg-red-50 border-red-500 text-red-700 font-extrabold" : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
                     }`}
                   >
-                    <p className="text-[11px]">🍕 Média - 30cm</p>
-                    <span className="text-[9px] text-slate-400 font-normal">Aceita até <strong>2 Sabores</strong></span>
+                    <p className="text-[11px] font-bold">🍕 Média - 30cm</p>
+                    <span className="text-[9px] text-slate-400 font-normal">Ideal para 1 a 2 pessoas</span>
                   </button>
 
                   <button
@@ -3103,8 +3105,60 @@ export default function ClientApp({
                       multiSize === "40cm" ? "bg-red-50 border-red-500 text-red-700 font-extrabold" : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
                     }`}
                   >
-                    <p className="text-[11px]">🍕 Família - 40cm</p>
-                    <span className="text-[9px] text-slate-400 font-normal">Aceita até <strong>3 Sabores</strong> (Especial)</span>
+                    <p className="text-[11px] font-bold">🍕 Família - 40cm</p>
+                    <span className="text-[9px] text-slate-400 font-normal">Grande de 8 fatias</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Step 2: Opção de Divisão de Sabores (iFood system!) */}
+              <div className="space-y-1.5">
+                <span className="text-[10px] uppercase font-black text-slate-400">Passo 2: Opção de Divisão (Sabores)</span>
+                
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("click");
+                      setSplitOption("inteira");
+                      setSelectedFlavorIds(prev => prev.slice(0, 1));
+                    }}
+                    className={`p-2 rounded-xl border text-center transition cursor-pointer flex flex-col items-center justify-center ${
+                      splitOption === "inteira" ? "bg-red-50 border-red-500 text-red-700 font-extrabold" : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
+                    }`}
+                  >
+                    <span className="text-[10px] font-black uppercase">🔴 1 Sabor</span>
+                    <span className="text-[8.5px] text-slate-400 font-normal mt-0.5">(Inteira)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("click");
+                      setSplitOption("meio");
+                      setSelectedFlavorIds(prev => prev.slice(0, 2));
+                    }}
+                    className={`p-2 rounded-xl border text-center transition cursor-pointer flex flex-col items-center justify-center ${
+                      splitOption === "meio" ? "bg-red-50 border-red-500 text-red-700 font-extrabold" : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
+                    }`}
+                  >
+                    <span className="text-[10px] font-black uppercase">🌓 2 Sabores</span>
+                    <span className="text-[8.5px] text-slate-400 font-normal mt-0.5">(Meio a Meio)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("click");
+                      setSplitOption("terco");
+                      setSelectedFlavorIds(prev => prev.slice(0, 3));
+                    }}
+                    className={`p-2 rounded-xl border text-center transition cursor-pointer flex flex-col items-center justify-center ${
+                      splitOption === "terco" ? "bg-red-50 border-red-500 text-red-700 font-extrabold animate-pulse" : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
+                    }`}
+                  >
+                    <span className="text-[10px] font-black uppercase">🍕 3 Sabores</span>
+                    <span className="text-[8.5px] text-slate-400 font-normal mt-0.5">(Em Terço)</span>
                   </button>
                 </div>
               </div>
@@ -3112,7 +3166,7 @@ export default function ClientApp({
               {/* Step 2: Sabores check selections */}
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center text-[10px] uppercase font-black tracking-wider text-slate-400">
-                  <span>Passo 2: Escolha as Coberturas</span>
+                  <span>Passo 3: Escolha as Coberturas</span>
                   <span className="bg-red-100 text-red-800 px-1.5 py-0.2 rounded font-bold">
                     {selectedFlavorIds.length} de {flavorMaxCount}
                   </span>
@@ -3172,7 +3226,7 @@ export default function ClientApp({
 
               {/* Step 3: Stuffed pizza borders */}
               <div className="space-y-1.5">
-                <span className="text-[10px] uppercase font-black text-slate-400 block">Passo 3: Borda Recheada opcional</span>
+                <span className="text-[10px] uppercase font-black text-slate-400 block">Passo 4: Borda Recheada opcional</span>
                 
                 <div className="grid grid-cols-1 gap-1 max-h-[110px] overflow-y-auto rounded-xl border border-slate-100 p-1.5">
                   {activeBorders.map(border => {
@@ -3647,7 +3701,7 @@ export default function ClientApp({
                     {myClaimedCodes.map(code => {
                       // Look up coupon details if available in global list
                       const details = coupons.find(c => c.code.toUpperCase() === code.toUpperCase());
-                      const desc = details ? details.description : (code === "PIZZALOVER" ? "Desconto Especial / Frete Grátis na Pizza!" : "Desconto Conquistado na Loteria");
+                      const desc = details ? details.description : "Desconto Conquistado na Loteria";
                       return (
                         <div key={code} className="bg-amber-50/50 border border-amber-200/60 rounded-2xl p-3 flex items-center justify-between text-left relative overflow-hidden animate-scale-in">
                           <div className="absolute right-0 top-0 bottom-0 w-2.5 bg-gradient-to-b from-amber-300 to-yellow-400 opacity-70"></div>
