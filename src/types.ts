@@ -51,6 +51,17 @@ export interface Address {
   number: string;
   neighborhood: string;
   reference?: string;
+  lat?: number;
+  lng?: number;
+}
+
+export interface DeliveryCircle {
+  id: string;
+  name: string;
+  maxDistanceKm: number;
+  fee: number;
+  deliveryTime?: string;
+  isActive?: boolean;
 }
 
 export interface OrderItem {

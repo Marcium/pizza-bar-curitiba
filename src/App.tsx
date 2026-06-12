@@ -19,7 +19,7 @@ import {
   LogOut,
   Key
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule } from "./types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle } from "./types";
 import { 
   collection, 
   doc, 
@@ -140,6 +140,22 @@ export default function App() {
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodFee[]>(() => {
     const saved = localStorage.getItem("pizza_neighborhoods");
     return saved ? JSON.parse(saved) : DEFAULT_NEIGHBORHOODS;
+  });
+
+  const [deliveryCircles, setDeliveryCircles] = useState<DeliveryCircle[]>(() => {
+    const saved = localStorage.getItem("pizza_delivery_circles");
+    return saved ? JSON.parse(saved) : [
+      { id: "c1", name: "Raio 1.5 km (Zona 1)", maxDistanceKm: 1.5, fee: 5.00, deliveryTime: "20-30 min", isActive: true },
+      { id: "c2", name: "Raio 3.0 km (Zona 2)", maxDistanceKm: 3.0, fee: 7.00, deliveryTime: "25-35 min", isActive: true },
+      { id: "c3", name: "Raio 5.0 km (Zona 3)", maxDistanceKm: 5.0, fee: 9.50, deliveryTime: "30-45 min", isActive: true },
+      { id: "c4", name: "Raio 7.5 km (Zona 4)", maxDistanceKm: 7.5, fee: 12.00, deliveryTime: "40-55 min", isActive: true },
+      { id: "c5", name: "Raio 10.0 km (Zona 5)", maxDistanceKm: 10.0, fee: 16.00, deliveryTime: "45-60 min", isActive: true }
+    ];
+  });
+
+  const [excludedNeighborhoods, setExcludedNeighborhoods] = useState<string[]>(() => {
+    const saved = localStorage.getItem("pizza_excluded_neighborhoods");
+    return saved ? JSON.parse(saved) : ["Bairro Industrial Excluído"];
   });
 
   const [ingredients, setIngredients] = useState<Ingredient[]>(() => {
@@ -613,6 +629,14 @@ export default function App() {
           setPizzaCategoryPrices(data.pizzaCategoryPrices);
           localStorage.setItem("pizza_category_prices", JSON.stringify(data.pizzaCategoryPrices));
         }
+        if (data.deliveryCircles !== undefined) {
+          setDeliveryCircles(data.deliveryCircles);
+          localStorage.setItem("pizza_delivery_circles", JSON.stringify(data.deliveryCircles));
+        }
+        if (data.excludedNeighborhoods !== undefined) {
+          setExcludedNeighborhoods(data.excludedNeighborhoods);
+          localStorage.setItem("pizza_excluded_neighborhoods", JSON.stringify(data.excludedNeighborhoods));
+        }
       } else {
         // Bootstrap settings if not present
         setDoc(doc(db, "systemSettings", "global"), {
@@ -634,6 +658,14 @@ export default function App() {
           scratchCardEnabledDelivery: true,
           scratchCardEnabledRetirada: true,
           scratchCardEnabledMesa: true,
+          deliveryCircles: [
+            { id: "c1", name: "Raio 1.5 km (Zona 1)", maxDistanceKm: 1.5, fee: 5.00, deliveryTime: "20-30 min", isActive: true },
+            { id: "c2", name: "Raio 3.0 km (Zona 2)", maxDistanceKm: 3.0, fee: 7.00, deliveryTime: "25-35 min", isActive: true },
+            { id: "c3", name: "Raio 5.0 km (Zona 3)", maxDistanceKm: 5.0, fee: 9.50, deliveryTime: "30-45 min", isActive: true },
+            { id: "c4", name: "Raio 7.5 km (Zona 4)", maxDistanceKm: 7.5, fee: 12.00, deliveryTime: "40-55 min", isActive: true },
+            { id: "c5", name: "Raio 10.0 km (Zona 5)", maxDistanceKm: 10.0, fee: 16.00, deliveryTime: "45-60 min", isActive: true }
+          ],
+          excludedNeighborhoods: ["Bairro Industrial Excluído"],
           pizzaCategoryPrices: {
             promocional30cm: 39.90,
             promocional40cm: 44.90,
@@ -946,6 +978,26 @@ export default function App() {
       updateDoc(doc(db, "systemSettings", "global"), {
         pizzaCategoryPrices: newPrices
       }).catch(err => console.error("Error updating pizza category prices in Firestore:", err));
+    }
+  };
+
+  const handleUpdateDeliveryCircles = (circles: DeliveryCircle[]) => {
+    setDeliveryCircles(circles);
+    localStorage.setItem("pizza_delivery_circles", JSON.stringify(circles));
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        deliveryCircles: circles
+      }).catch(err => console.error("Error updating deliveryCircles in Firestore:", err));
+    }
+  };
+
+  const handleUpdateExcludedNeighborhoods = (nbhs: string[]) => {
+    setExcludedNeighborhoods(nbhs);
+    localStorage.setItem("pizza_excluded_neighborhoods", JSON.stringify(nbhs));
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        excludedNeighborhoods: nbhs
+      }).catch(err => console.error("Error updating excludedNeighborhoods in Firestore:", err));
     }
   };
   
@@ -1727,6 +1779,10 @@ export default function App() {
                   onUpdateScratchCardSettings={handleUpdateScratchCardSettings}
                   pizzaCategoryPrices={pizzaCategoryPrices}
                   onUpdatePizzaCategoryPrices={handleUpdatePizzaCategoryPrices}
+                  deliveryCircles={deliveryCircles}
+                  onUpdateDeliveryCircles={handleUpdateDeliveryCircles}
+                  excludedNeighborhoods={excludedNeighborhoods}
+                  onUpdateExcludedNeighborhoods={handleUpdateExcludedNeighborhoods}
                 />
               </>
             ) : (
@@ -1791,6 +1847,8 @@ export default function App() {
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUpdateOrderFields={handleUpdateOrderFields}
             pizzaCategoryPrices={pizzaCategoryPrices}
+            deliveryCircles={deliveryCircles}
+            excludedNeighborhoods={excludedNeighborhoods}
           />
         </div>
       )}

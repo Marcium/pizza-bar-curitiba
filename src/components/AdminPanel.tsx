@@ -36,10 +36,11 @@ import {
   MicOff,
   Send
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
+import DeliveryAreaMap from "./DeliveryAreaMap";
 
 const FLAVOR_GROUPS: Record<string, { base: string; variations: string[] }> = {
   "Calabresa": {
@@ -157,6 +158,10 @@ interface AdminPanelProps {
   pizzaCategoryPrices?: any;
   onUpdatePizzaCategoryPrices?: (prices: any) => void;
   onUpdateOrderFields?: (orderId: string, fields: Partial<Order>) => void;
+  deliveryCircles: DeliveryCircle[];
+  onUpdateDeliveryCircles: (circles: DeliveryCircle[]) => void;
+  excludedNeighborhoods: string[];
+  onUpdateExcludedNeighborhoods: (exclusions: string[]) => void;
 }
 
 export interface ComandaBlock {
@@ -270,12 +275,23 @@ export default function AdminPanel({
   onUpdateBalcaoSchedule = () => {},
   isDeliveryOpen = true,
   isBalcaoOpen = true,
+  deliveryCircles = [],
+  onUpdateDeliveryCircles = () => {},
+  excludedNeighborhoods = [],
+  onUpdateExcludedNeighborhoods = () => {},
 }: AdminPanelProps) {
   
   // Active Management Tab: "pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao"
   const [activeTab, setActiveTab] = useState<"pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao">(() => {
     return pdvOnly ? "vendas_presenciais" : "pedidos";
   });
+  
+  const [deliveryConfigMode, setDeliveryConfigMode] = useState<"map" | "neighborhoods">("map");
+  const [editingCircleId, setEditingCircleId] = useState<string | null>(null);
+  const [newCircleRadius, setNewCircleRadius] = useState<string>("2.0");
+  const [newCircleFee, setNewCircleFee] = useState<string>("7.00");
+  const [newCircleName, setNewCircleName] = useState<string>("");
+  const [newCircleTime, setNewCircleTime] = useState<string>("30-45 min");
   
   // Active Pedidos Subtab: "esteira" | "historico" | "motoboys_fluxo"
   const [pedidosSubTab, setPedidosSubTab] = useState<"esteira" | "historico" | "motoboys_fluxo">("esteira");
@@ -5539,23 +5555,40 @@ export default function AdminPanel({
                 </div>
               </div>
 
-              {/* Box 2: Bairros & Taxas de Entrega - iFood Style Delivery Regions Manager */}
+              {/* Box 2: Bairros & Taxas de Entrega - iFood Style Delivery Regions & Circular Map Manager */}
               <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-5 shadow-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                  <div className="text-left">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3 text-left">
+                  <div>
                     <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 leading-tight">
-                      <MapPin className="w-4 h-4 text-red-500 animate-bounce-subtle" /> Regiões de Entrega iFood
+                      <MapPin className="w-4 h-4 text-red-500 animate-bounce-subtle" /> Configuração do Frete (Mapa e Bairros)
                     </h3>
-                    <p className="text-[10px] text-zinc-500 font-medium">Controle suas taxas de frete, prazos médios de entrega e áreas de atendimento.</p>
+                    <p className="text-[10px] text-zinc-500 font-medium">Configure taxas de entrega manualmente gerando círculos a partir do centro (Trajano Reis, 289) ou defina bairros tradicionalmente.</p>
                   </div>
-                  <div className="relative shrink-0">
-                    <input 
-                      type="text" 
-                      placeholder="🔍 Buscar bairro ou região..."
-                      value={neighSearchText}
-                      onChange={(e) => setNeighSearchText(e.target.value)}
-                      className="bg-slate-50 text-slate-800 placeholder-zinc-400 font-bold border border-slate-200 rounded-xl px-3 py-1.5 text-xs w-full sm:w-52 outline-none focus:bg-white focus:border-red-400 focus:ring-1 focus:ring-red-200 transition"
-                    />
+                  
+                  {/* Internal subtabs mode selector */}
+                  <div className="flex gap-1.5 bg-slate-100 p-1.5 rounded-xl self-start sm:self-center">
+                    <button
+                      type="button"
+                      onClick={() => { setDeliveryConfigMode("map"); playSound("click"); }}
+                      className={`px-3 py-1 text-[10px] font-black uppercase rounded-lg transition ${
+                        deliveryConfigMode === "map"
+                          ? "bg-white text-red-600 shadow-xs font-bold"
+                          : "text-slate-600 hover:text-slate-900 font-bold"
+                      }`}
+                    >
+                      🗺️ Mapa e Raios (Sugerido)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setDeliveryConfigMode("neighborhoods"); playSound("click"); }}
+                      className={`px-3 py-1 text-[10px] font-black uppercase rounded-lg transition ${
+                        deliveryConfigMode === "neighborhoods"
+                          ? "bg-white text-red-600 shadow-xs font-bold"
+                          : "text-slate-600 hover:text-slate-900 font-bold"
+                      }`}
+                    >
+                      传统 Bairros iFood
+                    </button>
                   </div>
                 </div>
 
