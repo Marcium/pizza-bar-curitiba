@@ -300,6 +300,9 @@ export default function App() {
   const [scratchCardPrizesWonToday, setScratchCardPrizesWonToday] = useState<number>(0);
   const [scratchCardLastPrizeDate, setScratchCardLastPrizeDate] = useState<string>("");
   const [scratchCardEnabled, setScratchCardEnabled] = useState<boolean>(true);
+  const [scratchCardEnabledDelivery, setScratchCardEnabledDelivery] = useState<boolean>(true);
+  const [scratchCardEnabledRetirada, setScratchCardEnabledRetirada] = useState<boolean>(true);
+  const [scratchCardEnabledMesa, setScratchCardEnabledMesa] = useState<boolean>(true);
 
   // Check if session is a restricted client (opened via exclusive client link - hides admin panel and motoboy features)
   const [isClientRestricted, setIsClientRestricted] = useState<boolean>(() => {
@@ -599,6 +602,9 @@ export default function App() {
         if (data.scratchCardPrizesWonToday !== undefined) setScratchCardPrizesWonToday(data.scratchCardPrizesWonToday);
         if (data.scratchCardLastPrizeDate !== undefined) setScratchCardLastPrizeDate(data.scratchCardLastPrizeDate);
         if (data.scratchCardEnabled !== undefined) setScratchCardEnabled(data.scratchCardEnabled);
+        if (data.scratchCardEnabledDelivery !== undefined) setScratchCardEnabledDelivery(data.scratchCardEnabledDelivery);
+        if (data.scratchCardEnabledRetirada !== undefined) setScratchCardEnabledRetirada(data.scratchCardEnabledRetirada);
+        if (data.scratchCardEnabledMesa !== undefined) setScratchCardEnabledMesa(data.scratchCardEnabledMesa);
         if (data.printSettings !== undefined) {
           setPrintSettings(data.printSettings);
           localStorage.setItem("pizza_print_settings", JSON.stringify(data.printSettings));
@@ -625,6 +631,9 @@ export default function App() {
           scratchCardPrizesWonToday: 0,
           scratchCardLastPrizeDate: "",
           scratchCardEnabled: true,
+          scratchCardEnabledDelivery: true,
+          scratchCardEnabledRetirada: true,
+          scratchCardEnabledMesa: true,
           pizzaCategoryPrices: {
             promocional30cm: 39.90,
             promocional40cm: 44.90,
@@ -877,11 +886,27 @@ export default function App() {
     }
   };
 
-  const handleUpdateScratchCardSettings = (prob: number, limit: number, enabled?: boolean) => {
+  const handleUpdateScratchCardSettings = (
+    prob: number,
+    limit: number,
+    enabled?: boolean,
+    enabledDelivery?: boolean,
+    enabledRetirada?: boolean,
+    enabledMesa?: boolean
+  ) => {
     setScratchCardWinProbability(prob);
     setScratchCardDailyLimit(limit);
     if (enabled !== undefined) {
       setScratchCardEnabled(enabled);
+    }
+    if (enabledDelivery !== undefined) {
+      setScratchCardEnabledDelivery(enabledDelivery);
+    }
+    if (enabledRetirada !== undefined) {
+      setScratchCardEnabledRetirada(enabledRetirada);
+    }
+    if (enabledMesa !== undefined) {
+      setScratchCardEnabledMesa(enabledMesa);
     }
     if (isFirebaseReady) {
       const updateData: any = {
@@ -890,6 +915,15 @@ export default function App() {
       };
       if (enabled !== undefined) {
         updateData.scratchCardEnabled = enabled;
+      }
+      if (enabledDelivery !== undefined) {
+        updateData.scratchCardEnabledDelivery = enabledDelivery;
+      }
+      if (enabledRetirada !== undefined) {
+        updateData.scratchCardEnabledRetirada = enabledRetirada;
+      }
+      if (enabledMesa !== undefined) {
+        updateData.scratchCardEnabledMesa = enabledMesa;
       }
       updateDoc(doc(db, "systemSettings", "global"), updateData).catch(err => console.error("Error updating scratchcard settings in Firestore:", err));
     }
@@ -1687,6 +1721,9 @@ export default function App() {
                   scratchCardPrizesWonToday={scratchCardPrizesWonToday}
                   scratchCardLastPrizeDate={scratchCardLastPrizeDate}
                   scratchCardEnabled={scratchCardEnabled}
+                  scratchCardEnabledDelivery={scratchCardEnabledDelivery}
+                  scratchCardEnabledRetirada={scratchCardEnabledRetirada}
+                  scratchCardEnabledMesa={scratchCardEnabledMesa}
                   onUpdateScratchCardSettings={handleUpdateScratchCardSettings}
                   pizzaCategoryPrices={pizzaCategoryPrices}
                   onUpdatePizzaCategoryPrices={handleUpdatePizzaCategoryPrices}
@@ -1747,6 +1784,9 @@ export default function App() {
             scratchCardPrizesWonToday={scratchCardPrizesWonToday}
             scratchCardLastPrizeDate={scratchCardLastPrizeDate}
             scratchCardEnabled={scratchCardEnabled}
+            scratchCardEnabledDelivery={scratchCardEnabledDelivery}
+            scratchCardEnabledRetirada={scratchCardEnabledRetirada}
+            scratchCardEnabledMesa={scratchCardEnabledMesa}
             onRecordScratchCardPrizeWon={handleRecordScratchCardPrizeWon}
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUpdateOrderFields={handleUpdateOrderFields}

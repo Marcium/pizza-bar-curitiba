@@ -143,7 +143,17 @@ interface AdminPanelProps {
   scratchCardPrizesWonToday?: number;
   scratchCardLastPrizeDate?: string;
   scratchCardEnabled?: boolean;
-  onUpdateScratchCardSettings?: (prob: number, limit: number, enabled?: boolean) => void;
+  scratchCardEnabledDelivery?: boolean;
+  scratchCardEnabledRetirada?: boolean;
+  scratchCardEnabledMesa?: boolean;
+  onUpdateScratchCardSettings?: (
+    prob: number,
+    limit: number,
+    enabled?: boolean,
+    enabledDelivery?: boolean,
+    enabledRetirada?: boolean,
+    enabledMesa?: boolean
+  ) => void;
   pizzaCategoryPrices?: any;
   onUpdatePizzaCategoryPrices?: (prices: any) => void;
   onUpdateOrderFields?: (orderId: string, fields: Partial<Order>) => void;
@@ -237,6 +247,9 @@ export default function AdminPanel({
   scratchCardPrizesWonToday = 0,
   scratchCardLastPrizeDate = "",
   scratchCardEnabled = true,
+  scratchCardEnabledDelivery = true,
+  scratchCardEnabledRetirada = true,
+  scratchCardEnabledMesa = true,
   onUpdateScratchCardSettings,
   pizzaCategoryPrices = {
     promocional30cm: 39.90,
@@ -1077,6 +1090,16 @@ export default function AdminPanel({
   // Neighborhood Form
   const [newNeighName, setNewNeighName] = useState("");
   const [newNeighFee, setNewNeighFee] = useState("");
+  const [newNeighDeliveryTime, setNewNeighDeliveryTime] = useState("30-45 min");
+  const [newNeighIsActive, setNewNeighIsActive] = useState(true);
+  const [newNeighDistance, setNewNeighDistance] = useState("3.0");
+  const [neighSearchText, setNeighSearchText] = useState("");
+
+  const filteredNeighborhoods = useMemo(() => {
+    return neighborhoods.filter(n => 
+      n.name.toLowerCase().includes(neighSearchText.toLowerCase())
+    );
+  }, [neighborhoods, neighSearchText]);
 
   // System statistics
   const dashboardStats = useMemo(() => {
@@ -2082,13 +2105,21 @@ export default function AdminPanel({
     const feeNum = parseFloat(newNeighFee.replace(",", "."));
     if (isNaN(feeNum)) return;
 
+    const distNum = parseFloat(newNeighDistance.replace(",", "."));
+
     onAddNeighborhood({
       name: newNeighName.trim(),
-      fee: feeNum
+      fee: feeNum,
+      deliveryTime: newNeighDeliveryTime || "30-45 min",
+      isActive: newNeighIsActive,
+      distanceKm: isNaN(distNum) ? 3.0 : distNum
     });
 
     setNewNeighName("");
     setNewNeighFee("");
+    setNewNeighDeliveryTime("30-45 min");
+    setNewNeighIsActive(true);
+    setNewNeighDistance("3.0");
     playSound("status-change");
   };
 
@@ -5193,7 +5224,7 @@ export default function AdminPanel({
                       onClick={() => {
                         playSound("click");
                         if (onUpdateScratchCardSettings) {
-                          onUpdateScratchCardSettings(scratchCardWinProbability, scratchCardDailyLimit, !scratchCardEnabled);
+                          onUpdateScratchCardSettings(scratchCardWinProbability, scratchCardDailyLimit, !scratchCardEnabled, scratchCardEnabledDelivery, scratchCardEnabledRetirada, scratchCardEnabledMesa);
                         }
                       }}
                       className={`w-full text-slate-950 font-black text-[9.5px] py-2 rounded-xl uppercase tracking-wider transition duration-300 cursor-pointer shadow-sm text-center ${
@@ -5220,7 +5251,7 @@ export default function AdminPanel({
                         value={scratchCardWinProbability}
                         onChange={(e) => {
                           if (onUpdateScratchCardSettings) {
-                            onUpdateScratchCardSettings(parseInt(e.target.value), scratchCardDailyLimit, scratchCardEnabled);
+                            onUpdateScratchCardSettings(parseInt(e.target.value), scratchCardDailyLimit, scratchCardEnabled, scratchCardEnabledDelivery, scratchCardEnabledRetirada, scratchCardEnabledMesa);
                           }
                         }}
                         className="w-full accent-yellow-400 cursor-pointer mt-1"
@@ -5245,7 +5276,7 @@ export default function AdminPanel({
                         onChange={(e) => {
                           const n = parseInt(e.target.value) || 5;
                           if (onUpdateScratchCardSettings) {
-                            onUpdateScratchCardSettings(scratchCardWinProbability, n, scratchCardEnabled);
+                            onUpdateScratchCardSettings(scratchCardWinProbability, n, scratchCardEnabled, scratchCardEnabledDelivery, scratchCardEnabledRetirada, scratchCardEnabledMesa);
                           }
                         }}
                         className="w-20 bg-white text-slate-950 font-bold px-2 py-1 rounded text-center text-xs border border-slate-300 outline-none"
@@ -5278,7 +5309,7 @@ export default function AdminPanel({
                         playSound("click");
                         if (confirm("Deseja zerar manualmente as estatísticas de sorteio de hoje?")) {
                           if (onUpdateScratchCardSettings) {
-                            onUpdateScratchCardSettings(scratchCardWinProbability, scratchCardDailyLimit, scratchCardEnabled);
+                            onUpdateScratchCardSettings(scratchCardWinProbability, scratchCardDailyLimit, scratchCardEnabled, scratchCardEnabledDelivery, scratchCardEnabledRetirada, scratchCardEnabledMesa);
                             alert("Contador de prêmios de hoje redefinido para zero!");
                           }
                         }
@@ -5287,6 +5318,57 @@ export default function AdminPanel({
                     >
                       🔄 Resetar Contador Diário
                     </button>
+                  </div>
+                </div>
+
+                {/* Sub Box: Raspadinha por Modalidade de Pedido (Wording: "Crie um campo para ativa ou desativar raspadinhas para pedidos para retirada e para consumo na mesa") */}
+                <div className="bg-black/25 p-3.5 rounded-xl border border-white/10 space-y-3 text-left">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-lg">⚙️</span>
+                    <div>
+                      <h4 className="text-[10.5px] uppercase font-black text-amber-200 leading-tight">Configurações Específicas por Tipo de Pedido</h4>
+                      <p className="text-[9px] text-amber-100/70">Ative ou desative se os clientes nestas modalidades de pedidos receberão raspadinhas da sorte na conclusão:</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <label className="flex items-center justify-between bg-black/15 px-3 py-1.5 rounded-lg border border-white/5 cursor-pointer hover:bg-black/30 transition select-none">
+                      <span className="text-[10.5px] text-white font-bold flex items-center gap-1.5">🛵 Delivery (Entrega)</span>
+                      <input 
+                        type="checkbox"
+                        checked={scratchCardEnabledDelivery}
+                        onChange={(e) => {
+                          playSound("click");
+                          onUpdateScratchCardSettings?.(scratchCardWinProbability, scratchCardDailyLimit, scratchCardEnabled, e.target.checked, scratchCardEnabledRetirada, scratchCardEnabledMesa);
+                        }}
+                        className="w-4 h-4 accent-amber-500 cursor-pointer"
+                      />
+                    </label>
+
+                    <label className="flex items-center justify-between bg-black/15 px-3 py-1.5 rounded-lg border border-white/5 cursor-pointer hover:bg-black/30 transition select-none">
+                      <span className="text-[10.5px] text-white font-bold flex items-center gap-1.5">🥡 Retirada (Balcão)</span>
+                      <input 
+                        type="checkbox"
+                        checked={scratchCardEnabledRetirada}
+                        onChange={(e) => {
+                          playSound("click");
+                          onUpdateScratchCardSettings?.(scratchCardWinProbability, scratchCardDailyLimit, scratchCardEnabled, scratchCardEnabledDelivery, e.target.checked, scratchCardEnabledMesa);
+                        }}
+                        className="w-4 h-4 accent-amber-500 cursor-pointer"
+                      />
+                    </label>
+
+                    <label className="flex items-center justify-between bg-black/15 px-3 py-1.5 rounded-lg border border-white/5 cursor-pointer hover:bg-black/30 transition select-none">
+                      <span className="text-[10.5px] text-white font-bold flex items-center gap-1.5">🍽️ Consumo na Mesa</span>
+                      <input 
+                        type="checkbox"
+                        checked={scratchCardEnabledMesa}
+                        onChange={(e) => {
+                          playSound("click");
+                          onUpdateScratchCardSettings?.(scratchCardWinProbability, scratchCardDailyLimit, scratchCardEnabled, scratchCardEnabledDelivery, scratchCardEnabledRetirada, e.target.checked);
+                        }}
+                        className="w-4 h-4 accent-amber-500 cursor-pointer"
+                      />
+                    </label>
                   </div>
                 </div>
 
@@ -5457,103 +5539,249 @@ export default function AdminPanel({
                 </div>
               </div>
 
-              {/* Box 2: Bairros & Taxas de Entrega */}
-              <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-4">
-                <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-red-500" /> Bairros e Taxas de Entrega Mapeadas
-                </h3>
-
-                <div className="space-y-2 max-h-[220px] overflow-y-auto">
-                  {neighborhoods.map(fee => (
-                    <div key={fee.name} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
-                      <div className="text-xs flex-grow">
-                        <p className="font-bold text-slate-800 text-[13px]">{fee.name}</p>
-                        <div className="flex items-center gap-1.5 mt-1.5">
-                          <span className="text-[10px] text-zinc-400 font-extrabold uppercase">Taxa R$:</span>
-                          <input
-                            type="number"
-                            step="0.50"
-                            min="0"
-                            className="bg-white text-slate-800 font-mono text-[11px] font-bold border border-slate-300 rounded px-1.5 py-0.5 w-16 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-200"
-                            defaultValue={fee.fee}
-                            id={`neigh-fee-input-${fee.name.replace(/\s+/g, "-")}`}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                const newVal = parseFloat((e.target as HTMLInputElement).value);
-                                if (!isNaN(newVal)) {
-                                  onAddNeighborhood({ name: fee.name, fee: newVal });
-                                  playSound("click");
-                                  (e.target as HTMLInputElement).blur();
-                                }
-                              }
-                            }}
-                          />
-                          <button
-                            onClick={() => {
-                              const inputEl = document.getElementById(`neigh-fee-input-${fee.name.replace(/\s+/g, "-")}`) as HTMLInputElement;
-                              if (inputEl) {
-                                const newVal = parseFloat(inputEl.value);
-                                if (!isNaN(newVal)) {
-                                  onAddNeighborhood({ name: fee.name, fee: newVal });
-                                  playSound("click");
-                                }
-                              }
-                            }}
-                            className="bg-zinc-800 hover:bg-black text-[9px] text-white px-2 py-0.5 rounded font-bold uppercase cursor-pointer flex items-center gap-0.5 transition active:scale-95"
-                            title="Salvar alteração da taxa"
-                          >
-                            💾 Alterar
-                          </button>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => {
-                          onDeleteNeighborhood(fee.name);
-                          playSound("error");
-                        }}
-                        className="text-slate-400 hover:text-red-500 transition p-1.5 cursor-pointer shrink-0 self-start mt-0.5"
-                        title="Remover Bairro"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
+              {/* Box 2: Bairros & Taxas de Entrega - iFood Style Delivery Regions Manager */}
+              <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-5 shadow-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div className="text-left">
+                    <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 leading-tight">
+                      <MapPin className="w-4 h-4 text-red-500 animate-bounce-subtle" /> Regiões de Entrega iFood
+                    </h3>
+                    <p className="text-[10px] text-zinc-500 font-medium">Controle suas taxas de frete, prazos médios de entrega e áreas de atendimento.</p>
+                  </div>
+                  <div className="relative shrink-0">
+                    <input 
+                      type="text" 
+                      placeholder="🔍 Buscar bairro ou região..."
+                      value={neighSearchText}
+                      onChange={(e) => setNeighSearchText(e.target.value)}
+                      className="bg-slate-50 text-slate-800 placeholder-zinc-400 font-bold border border-slate-200 rounded-xl px-3 py-1.5 text-xs w-full sm:w-52 outline-none focus:bg-white focus:border-red-400 focus:ring-1 focus:ring-red-200 transition"
+                    />
+                  </div>
                 </div>
 
-                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 mt-2 text-xs">
-                  <h4 className="font-bold mb-2">➕ Cadastrar Novo Bairro e Taxa</h4>
-                  <form onSubmit={handleSaveNeighborhood} className="space-y-3">
-                    <div className="grid grid-cols-2 gap-2">
-                       <div>
-                         <label className="text-[9px] uppercase font-bold text-slate-400">Nome do Bairro</label>
-                         <input
-                           type="text"
-                           required
-                           placeholder="Parque das Flores"
-                           value={newNeighName}
-                           onChange={(e) => setNewNeighName(e.target.value)}
-                           className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1 text-xs"
-                         />
-                       </div>
-                       <div>
-                         <label className="text-[9px] uppercase font-bold text-slate-400">Taxa de Entrega (R$)</label>
-                         <input
-                           type="text"
-                           required
-                           placeholder="Ex: 8.50"
-                           value={newNeighFee}
-                           onChange={(e) => setNewNeighFee(e.target.value)}
-                           className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1 font-mono text-xs"
-                         />
-                       </div>
+                {/* iFood style Metrics Stats Banner */}
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="bg-red-50/60 border border-red-100 p-2.5 rounded-xl text-center">
+                    <p className="text-[8px] uppercase font-black text-red-700 tracking-wide">🗺️ Regiões</p>
+                    <p className="text-base font-extrabold text-red-950 mt-0.5">
+                      {neighborhoods.filter(n => n.isActive !== false).length} <span className="text-[10px] text-red-700/70 font-semibold">de {neighborhoods.length}</span>
+                    </p>
+                  </div>
+                  <div className="bg-amber-50/60 border border-amber-100 p-2.5 rounded-xl text-center">
+                    <p className="text-[8px] uppercase font-black text-amber-700 tracking-wide">⏱️ Tempo Médio</p>
+                    <p className="text-base font-extrabold text-amber-950 mt-0.5">~35 min</p>
+                  </div>
+                  <div className="bg-zinc-50 border border-zinc-200 p-2.5 rounded-xl text-center">
+                    <p className="text-[8px] uppercase font-black text-zinc-600 tracking-wide">💰 Frete Limites</p>
+                    <p className="text-xs font-extrabold text-zinc-800 mt-1 uppercase">
+                      {(() => {
+                        const fees = neighborhoods.map(n => n.fee);
+                        const min = fees.length > 0 ? Math.min(...fees) : 0;
+                        const max = fees.length > 0 ? Math.max(...fees) : 0;
+                        return `R$ ${min.toFixed(0)} - R$ ${max.toFixed(0)}`;
+                      })()}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 max-h-[310px] overflow-y-auto pr-1">
+                  {filteredNeighborhoods.length === 0 ? (
+                    <div className="p-8 bg-slate-50 text-center rounded-xl border border-dashed border-slate-200 text-zinc-400 font-medium">
+                      Nenhuma região ou bairro coincide com a busca.
                     </div>
-                    <button
-                      type="submit"
-                      className="w-full bg-slate-900 hover:bg-black text-white font-bold py-1.5 rounded transition font-sans text-[11px] uppercase cursor-pointer"
-                    >
-                      Salvar Novo Bairro 💾
-                    </button>
+                  ) : (
+                    filteredNeighborhoods.map(fee => {
+                      const sanitName = fee.name.replace(/\s+/g, "-");
+                      return (
+                        <div key={fee.name} className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4 text-left hover:border-slate-300 transition duration-150">
+                          <div className="flex-grow space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-zinc-400">📍</span>
+                              <span className="font-extrabold text-slate-800 text-[13.5px] leading-tight">{fee.name}</span>
+                              <span className={`text-[8.5px] font-black px-1.5 py-0.5 rounded uppercase ${
+                                fee.isActive !== false 
+                                  ? "bg-red-100 text-red-700" 
+                                  : "bg-slate-200 text-zinc-500"
+                              }`}>
+                                {fee.isActive !== false ? "Ativa" : "Inativa"}
+                              </span>
+                            </div>
+                            
+                            {/* Detailed metrics & Inline editing form row */}
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
+                              <div>
+                                <label className="text-[8px] uppercase font-black text-zinc-400 block mb-0.5">Taxa de Entrega</label>
+                                <div className="relative">
+                                  <span className="absolute left-1.5 top-0.5 text-[9px] font-bold text-zinc-400">R$</span>
+                                  <input
+                                    type="number"
+                                    step="0.50"
+                                    min="0"
+                                    className="bg-white text-slate-800 font-mono text-[10px] font-black border border-slate-300 rounded px-1 py-0.5 pl-5 w-full outline-none focus:border-red-400 focus:ring-1 focus:ring-red-200"
+                                    defaultValue={fee.fee}
+                                    id={`neigh-fee-input-${sanitName}`}
+                                  />
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="text-[8px] uppercase font-black text-zinc-400 block mb-0.5">Tempo Estimado</label>
+                                <input
+                                  type="text"
+                                  className="bg-white text-slate-800 font-bold text-[10px] border border-slate-300 rounded px-1.5 py-0.5 w-full outline-none focus:border-red-400 focus:ring-1 focus:ring-red-200"
+                                  defaultValue={fee.deliveryTime || "30-45 min"}
+                                  id={`neigh-time-input-${sanitName}`}
+                                  placeholder="30-45 min"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="text-[8px] uppercase font-black text-zinc-400 block mb-0.5">Distância (Km)</label>
+                                <input
+                                  type="number"
+                                  step="0.1"
+                                  min="0"
+                                  className="bg-white text-slate-800 font-mono text-[10px] font-bold border border-slate-300 rounded px-1.5 py-0.5 w-full outline-none focus:border-red-400 focus:ring-1 focus:ring-red-200"
+                                  defaultValue={fee.distanceKm !== undefined ? fee.distanceKm : 3.0}
+                                  id={`neigh-dist-input-${sanitName}`}
+                                  placeholder="Ex: 2.5"
+                                />
+                              </div>
+
+                              <div className="flex items-center justify-between">
+                                <div className="text-left">
+                                  <label className="text-[8px] uppercase font-black text-zinc-400 block mb-0.5">Ativo iFood</label>
+                                  <input
+                                    type="checkbox"
+                                    className="w-4 h-4 accent-red-600 block cursor-pointer"
+                                    defaultChecked={fee.isActive !== false}
+                                    id={`neigh-active-input-${sanitName}`}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex sm:flex-col gap-2 shrink-0 justify-end">
+                            <button
+                              onClick={() => {
+                                const feeIn = document.getElementById(`neigh-fee-input-${sanitName}`) as HTMLInputElement;
+                                const timeIn = document.getElementById(`neigh-time-input-${sanitName}`) as HTMLInputElement;
+                                const distIn = document.getElementById(`neigh-dist-input-${sanitName}`) as HTMLInputElement;
+                                const activeIn = document.getElementById(`neigh-active-input-${sanitName}`) as HTMLInputElement;
+                                
+                                if (feeIn) {
+                                  const feeVal = parseFloat(feeIn.value);
+                                  const timeVal = timeIn ? timeIn.value : (fee.deliveryTime || "30-45 min");
+                                  const distVal = distIn ? parseFloat(distIn.value) : (fee.distanceKm ?? 3.0);
+                                  const activeVal = activeIn ? activeIn.checked : (fee.isActive !== false);
+
+                                  if (!isNaN(feeVal)) {
+                                    onAddNeighborhood({
+                                      name: fee.name,
+                                      fee: feeVal,
+                                      deliveryTime: timeVal,
+                                      distanceKm: isNaN(distVal) ? 3.0 : distVal,
+                                      isActive: activeVal
+                                    });
+                                    playSound("click");
+                                    alert(`Região "${fee.name}" atualizada com sucesso no iFood!`);
+                                  }
+                                }
+                              }}
+                              className="bg-zinc-900 hover:bg-black text-[9px] text-white px-3 py-1.5 rounded-lg font-extrabold uppercase cursor-pointer flex items-center justify-center gap-1 transition active:scale-95 flex-grow sm:flex-grow-0 shadow-xs"
+                              title="Salvar alterações estilo iFood"
+                            >
+                              💾 Salvar
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (confirm(`Remover permanentemente a região de entrega "${fee.name}"?`)) {
+                                  onDeleteNeighborhood(fee.name);
+                                  playSound("error");
+                                }
+                              }}
+                              className="bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 text-[10px] px-2.5 py-1.5 rounded-lg transition cursor-pointer flex items-center justify-center gap-1"
+                              title="Excluir região"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" /> Excluir
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Create New iFood Region Form Layout */}
+                <div className="bg-red-50/40 p-4 rounded-xl border border-red-100 text-xs">
+                  <h4 className="font-extrabold text-red-950 uppercase text-[10px] mb-3 flex items-center gap-1">
+                    <span>➕</span> Incluir e Mapear Nova Região de Atendimento iFood
+                  </h4>
+                  <form onSubmit={handleSaveNeighborhood} className="space-y-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                      <div>
+                        <label className="text-[9px] uppercase font-bold text-slate-500 block mb-1">Nome da Região / Bairro</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ex: Portão, Bigorrilho"
+                          value={newNeighName}
+                          onChange={(e) => setNewNeighName(e.target.value)}
+                          className="w-full bg-white text-slate-800 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-red-400"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9px] uppercase font-bold text-slate-500 block mb-1">Valor da Taxa (R$)</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Ex: 7.50"
+                          value={newNeighFee}
+                          onChange={(e) => setNewNeighFee(e.target.value)}
+                          className="w-full bg-white text-slate-800 border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono text-xs focus:outline-none focus:border-red-400"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9px] uppercase font-bold text-slate-500 block mb-1">Prazo de Entrega Estimado</label>
+                        <input
+                          type="text"
+                          placeholder="Ex: 30-40 min"
+                          value={newNeighDeliveryTime}
+                          onChange={(e) => setNewNeighDeliveryTime(e.target.value)}
+                          className="w-full bg-white text-slate-800 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-red-400"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9px] uppercase font-bold text-slate-500 block mb-1">Distância Estimada (Km)</label>
+                        <input
+                          type="text"
+                          placeholder="Ex: 4.2"
+                          value={newNeighDistance}
+                          onChange={(e) => setNewNeighDistance(e.target.value)}
+                          className="w-full bg-white text-slate-800 border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono text-xs focus:outline-none focus:border-red-400"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-red-100/50 pt-2.5">
+                      <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 select-none">
+                        <input 
+                          type="checkbox"
+                          checked={newNeighIsActive}
+                          onChange={(e) => setNewNeighIsActive(e.target.checked)}
+                          className="w-4 h-4 accent-red-600"
+                        />
+                        <span className="text-[10px] font-bold">Marcar como região ativa de frete no iFood</span>
+                      </label>
+                      
+                      <button
+                        type="submit"
+                        className="bg-red-650 hover:bg-red-700 text-white font-black py-2 px-5 rounded-lg transition font-sans text-[10px] uppercase cursor-pointer flex items-center gap-1.5 shadow-sm shadow-red-600/10 active:scale-95 text-center"
+                      >
+                        💾 Mapear e Salvar Região
+                      </button>
+                    </div>
                   </form>
                 </div>
               </div>

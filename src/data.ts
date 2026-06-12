@@ -646,11 +646,17 @@ export const DEFAULT_COUPONS: Coupon[] = [
 ];
 
 export const DEFAULT_NEIGHBORHOODS: NeighborhoodFee[] = [
-  { name: "Centro", fee: 5.00 },
-  { name: "Bairro Alto", fee: 7.00 },
-  { name: "Vila Nova", fee: 8.00 },
-  { name: "Jardim América", fee: 10.00 },
-  { name: "Retirada no Balcão", fee: 0.00 }
+  { name: "Centro", fee: 5.00, deliveryTime: "25-35 min", isActive: true, distanceKm: 1.5 },
+  { name: "Batel", fee: 6.00, deliveryTime: "30-40 min", isActive: true, distanceKm: 2.8 },
+  { name: "Água Verde", fee: 7.00, deliveryTime: "35-45 min", isActive: true, distanceKm: 3.5 },
+  { name: "Portão", fee: 8.50, deliveryTime: "40-50 min", isActive: true, distanceKm: 5.2 },
+  { name: "Jardim Botânico", fee: 7.55, deliveryTime: "30-45 min", isActive: true, distanceKm: 4.1 },
+  { name: "Cabral", fee: 8.00, deliveryTime: "35-45 min", isActive: true, distanceKm: 4.5 },
+  { name: "Santa Felicidade", fee: 12.00, deliveryTime: "45-60 min", isActive: true, distanceKm: 7.5 },
+  { name: "Bairro Alto", fee: 10.00, deliveryTime: "40-55 min", isActive: true, distanceKm: 6.8 },
+  { name: "Vila Nova", fee: 9.00, deliveryTime: "35-50 min", isActive: true, distanceKm: 5.9 },
+  { name: "Jardim América", fee: 11.00, deliveryTime: "45-60 min", isActive: true, distanceKm: 7.2 },
+  { name: "Retirada no Balcão", fee: 0.00, deliveryTime: "15-25 min", isActive: true, distanceKm: 0.0 }
 ];
 
 export const DEFAULT_INGREDIENTS: Ingredient[] = [

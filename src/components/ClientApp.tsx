@@ -300,6 +300,9 @@ interface ClientAppProps {
   scratchCardPrizesWonToday: number;
   scratchCardLastPrizeDate: string;
   scratchCardEnabled?: boolean;
+  scratchCardEnabledDelivery?: boolean;
+  scratchCardEnabledRetirada?: boolean;
+  scratchCardEnabledMesa?: boolean;
   onRecordScratchCardPrizeWon?: (wonTodayCount: number, todayStr: string) => void;
   onUpdateOrderStatus?: (orderId: string, status: Order["status"]) => void;
   onUpdateOrderFields?: (orderId: string, fields: Partial<Order>) => void;
@@ -335,6 +338,9 @@ export default function ClientApp({
   scratchCardPrizesWonToday,
   scratchCardLastPrizeDate,
   scratchCardEnabled = true,
+  scratchCardEnabledDelivery = true,
+  scratchCardEnabledRetirada = true,
+  scratchCardEnabledMesa = true,
   onRecordScratchCardPrizeWon,
   onUpdateOrderStatus,
   onUpdateOrderFields,
@@ -601,9 +607,23 @@ export default function ClientApp({
     }
   };
 
+  const isScratchcardEnabledForActiveOrder = () => {
+    if (!scratchCardEnabled) return false;
+    if (!activeOrder) return false;
+    const type = activeOrder.orderType || "entrega";
+    if (type === "entrega" || type === "delivery") {
+      return !!scratchCardEnabledDelivery;
+    } else if (type === "retirada") {
+      return !!scratchCardEnabledRetirada;
+    } else if (type === "mesa") {
+      return !!scratchCardEnabledMesa;
+    }
+    return false;
+  };
+
   const triggerScratchcardLottery = () => {
-    if (!scratchCardEnabled) {
-      console.log("Promoção de Raspadinhas está desligada globalmente.");
+    if (!isScratchcardEnabledForActiveOrder()) {
+      console.log("Promoção de Raspadinhas está desligada para este pedido.");
       return;
     }
     // 1. Filter coupons currently marked as potential scratch prizes
@@ -883,7 +903,7 @@ export default function ClientApp({
   });
 
   useEffect(() => {
-    if (activeOrder && scratchCardEnabled) {
+    if (activeOrder && isScratchcardEnabledForActiveOrder()) {
       const isReadyForScratch = activeOrder.status === "completed";
       
       if (isReadyForScratch && !playedScratchcardOrderIds.includes(activeOrder.id)) {
@@ -895,7 +915,7 @@ export default function ClientApp({
         triggerScratchcardLottery();
       }
     }
-  }, [activeOrder, playedScratchcardOrderIds, scratchCardEnabled]);
+  }, [activeOrder, playedScratchcardOrderIds, scratchCardEnabled, scratchCardEnabledDelivery, scratchCardEnabledRetirada, scratchCardEnabledMesa]);
 
   // Real-time tracking layout anchor (immediately hides once order is completed or cancelled as requested)
   const isTracking = !!activeOrder && activeOrder.status !== "completed" && activeOrder.status !== "cancelled";
@@ -1786,6 +1806,7 @@ export default function ClientApp({
             {activeOrder && 
              activeOrder.status !== "cancelled" && 
              activeOrder.status !== "pending" && 
+             isScratchcardEnabledForActiveOrder() &&
              !playedScratchcardOrderIds.includes(activeOrder.id) && (
               <div className="bg-gradient-to-r from-emerald-600 via-green-600 to-emerald-700 p-3.5 rounded-2xl border border-green-500/30 mt-3 text-left space-y-2.5 shadow-sm animate-pulse-subtle">
                 <div className="flex items-center justify-between">
@@ -2793,9 +2814,9 @@ export default function ClientApp({
                       className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1.5 text-xs outline-none"
                     >
                       <option value="">Selecione o Bairro...</option>
-                      {neighborhoods.map(feeObj => (
+                      {neighborhoods.filter(n => n.isActive !== false).map(feeObj => (
                         <option key={feeObj.name} value={feeObj.name}>
-                          {feeObj.name} {feeObj.fee === 0 ? "(Grátis)" : `(+R$ ${feeObj.fee.toFixed(2)})`}
+                          {feeObj.name} — {feeObj.fee === 0 ? "Grátis" : `R$ ${feeObj.fee.toFixed(2)}`} {feeObj.deliveryTime ? `• ⏱️ ${feeObj.deliveryTime}` : ""} {feeObj.distanceKm ? ` • 📍 ${feeObj.distanceKm} km` : ""}
                         </option>
                       ))}
                     </select>
@@ -3592,9 +3613,9 @@ export default function ClientApp({
                       className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none"
                     >
                       <option value="">Selecione o Bairro...</option>
-                      {neighborhoods.map(feeObj => (
+                      {neighborhoods.filter(n => n.isActive !== false).map(feeObj => (
                         <option key={feeObj.name} value={feeObj.name}>
-                          {feeObj.name} {feeObj.fee === 0 ? "(Entrega Grátis)" : `(+ R$ ${feeObj.fee.toFixed(2)})`}
+                          {feeObj.name} — {feeObj.fee === 0 ? "Grátis" : `R$ ${feeObj.fee.toFixed(2)}`} {feeObj.deliveryTime ? `• ⏱️ ${feeObj.deliveryTime}` : ""} {feeObj.distanceKm ? ` • 📍 ${feeObj.distanceKm} km` : ""}
                         </option>
                       ))}
                     </select>

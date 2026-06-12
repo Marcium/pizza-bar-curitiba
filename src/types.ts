@@ -119,6 +119,9 @@ export interface Order {
 export interface NeighborhoodFee {
   name: string;
   fee: number;
+  deliveryTime?: string;
+  isActive?: boolean;
+  distanceKm?: number;
 }
 
 export interface DaySchedule {
