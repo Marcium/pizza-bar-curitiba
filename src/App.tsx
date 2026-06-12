@@ -298,6 +298,7 @@ export default function App() {
   const [scratchCardDailyLimit, setScratchCardDailyLimit] = useState<number>(5);
   const [scratchCardPrizesWonToday, setScratchCardPrizesWonToday] = useState<number>(0);
   const [scratchCardLastPrizeDate, setScratchCardLastPrizeDate] = useState<string>("");
+  const [scratchCardEnabled, setScratchCardEnabled] = useState<boolean>(true);
 
   // Check if session is a restricted client (opened via exclusive client link - hides admin panel and motoboy features)
   const [isClientRestricted, setIsClientRestricted] = useState<boolean>(() => {
@@ -596,6 +597,7 @@ export default function App() {
         if (data.scratchCardDailyLimit !== undefined) setScratchCardDailyLimit(data.scratchCardDailyLimit);
         if (data.scratchCardPrizesWonToday !== undefined) setScratchCardPrizesWonToday(data.scratchCardPrizesWonToday);
         if (data.scratchCardLastPrizeDate !== undefined) setScratchCardLastPrizeDate(data.scratchCardLastPrizeDate);
+        if (data.scratchCardEnabled !== undefined) setScratchCardEnabled(data.scratchCardEnabled);
         if (data.printSettings !== undefined) {
           setPrintSettings(data.printSettings);
           localStorage.setItem("pizza_print_settings", JSON.stringify(data.printSettings));
@@ -621,6 +623,7 @@ export default function App() {
           scratchCardDailyLimit: 5,
           scratchCardPrizesWonToday: 0,
           scratchCardLastPrizeDate: "",
+          scratchCardEnabled: true,
           pizzaCategoryPrices: {
             promocional30cm: 39.90,
             promocional40cm: 44.90,
@@ -873,14 +876,21 @@ export default function App() {
     }
   };
 
-  const handleUpdateScratchCardSettings = (prob: number, limit: number) => {
+  const handleUpdateScratchCardSettings = (prob: number, limit: number, enabled?: boolean) => {
     setScratchCardWinProbability(prob);
     setScratchCardDailyLimit(limit);
+    if (enabled !== undefined) {
+      setScratchCardEnabled(enabled);
+    }
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      const updateData: any = {
         scratchCardWinProbability: prob,
         scratchCardDailyLimit: limit
-      }).catch(err => console.error("Error updating scratchcard settings in Firestore:", err));
+      };
+      if (enabled !== undefined) {
+        updateData.scratchCardEnabled = enabled;
+      }
+      updateDoc(doc(db, "systemSettings", "global"), updateData).catch(err => console.error("Error updating scratchcard settings in Firestore:", err));
     }
   };
 
@@ -1675,6 +1685,7 @@ export default function App() {
                   scratchCardDailyLimit={scratchCardDailyLimit}
                   scratchCardPrizesWonToday={scratchCardPrizesWonToday}
                   scratchCardLastPrizeDate={scratchCardLastPrizeDate}
+                  scratchCardEnabled={scratchCardEnabled}
                   onUpdateScratchCardSettings={handleUpdateScratchCardSettings}
                   pizzaCategoryPrices={pizzaCategoryPrices}
                   onUpdatePizzaCategoryPrices={handleUpdatePizzaCategoryPrices}
@@ -1734,6 +1745,7 @@ export default function App() {
             scratchCardDailyLimit={scratchCardDailyLimit}
             scratchCardPrizesWonToday={scratchCardPrizesWonToday}
             scratchCardLastPrizeDate={scratchCardLastPrizeDate}
+            scratchCardEnabled={scratchCardEnabled}
             onRecordScratchCardPrizeWon={handleRecordScratchCardPrizeWon}
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUpdateOrderFields={handleUpdateOrderFields}

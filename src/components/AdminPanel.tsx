@@ -142,7 +142,8 @@ interface AdminPanelProps {
   scratchCardDailyLimit?: number;
   scratchCardPrizesWonToday?: number;
   scratchCardLastPrizeDate?: string;
-  onUpdateScratchCardSettings?: (prob: number, limit: number) => void;
+  scratchCardEnabled?: boolean;
+  onUpdateScratchCardSettings?: (prob: number, limit: number, enabled?: boolean) => void;
   pizzaCategoryPrices?: any;
   onUpdatePizzaCategoryPrices?: (prices: any) => void;
   onUpdateOrderFields?: (orderId: string, fields: Partial<Order>) => void;
@@ -235,6 +236,7 @@ export default function AdminPanel({
   scratchCardDailyLimit = 5,
   scratchCardPrizesWonToday = 0,
   scratchCardLastPrizeDate = "",
+  scratchCardEnabled = true,
   onUpdateScratchCardSettings,
   pizzaCategoryPrices = {
     promocional30cm: 39.90,
@@ -2658,6 +2660,30 @@ export default function AdminPanel({
                           {order.changeValue && <p className="text-red-600 font-bold">Troco p/ R$ {order.changeValue.toFixed(2)}</p>}
                         </div>
 
+                        {/* Imprimir comandos directly from the card */}
+                        <div className="grid grid-cols-2 gap-1.5 mb-2.5 mt-1 select-none">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handlePhysicalPrint(order, "cozinha");
+                            }}
+                            className="bg-red-50 hover:bg-red-100 text-red-700 text-[9px] font-black py-1.5 px-2 rounded-lg border border-red-200 uppercase transition flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Printer className="w-3 h-3" /> Cozinha
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handlePhysicalPrint(order, "motoboy");
+                            }}
+                            className="bg-slate-50 hover:bg-slate-100 text-slate-800 text-[9px] font-black py-1.5 px-2 rounded-lg border border-slate-300 uppercase tracking-tight transition flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Printer className="w-3 h-3 text-amber-500" /> Motoboy
+                          </button>
+                        </div>
+
                         {/* Action buttons */}
                         <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
                           <button
@@ -2808,6 +2834,30 @@ export default function AdminPanel({
                             </div>
                           );
                         })()}
+
+                        {/* Imprimir comandos directly from the card */}
+                        <div className="grid grid-cols-2 gap-1.5 mb-2.5 mt-1 select-none">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handlePhysicalPrint(order, "cozinha");
+                            }}
+                            className="bg-red-50 hover:bg-red-100 text-red-700 text-[9px] font-black py-1.5 px-2 rounded-lg border border-red-200 uppercase transition flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Printer className="w-3 h-3" /> Cozinha
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handlePhysicalPrint(order, "motoboy");
+                            }}
+                            className="bg-slate-50 hover:bg-slate-100 text-slate-800 text-[9px] font-black py-1.5 px-2 rounded-lg border border-slate-300 uppercase tracking-tight transition flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Printer className="w-3 h-3 text-amber-500" /> Motoboy
+                          </button>
+                        </div>
 
                         {(() => {
                           const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
@@ -3037,6 +3087,30 @@ export default function AdminPanel({
                             </div>
                           </div>
                         )}
+
+                        {/* Imprimir comandos directly from the card */}
+                        <div className="grid grid-cols-2 gap-1.5 mb-2 mt-1 select-none">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handlePhysicalPrint(order, "cozinha");
+                            }}
+                            className="bg-red-50 hover:bg-red-100 text-red-700 text-[9px] font-black py-1.5 px-2 rounded-lg border border-red-200 uppercase transition flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Printer className="w-3 h-3" /> Cozinha
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handlePhysicalPrint(order, "motoboy");
+                            }}
+                            className="bg-slate-50 hover:bg-slate-100 text-slate-800 text-[9px] font-black py-1.5 px-2 rounded-lg border border-slate-300 uppercase tracking-tight transition flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Printer className="w-3 h-3 text-amber-500" /> Motoboy
+                          </button>
+                        </div>
 
                         <button
                           onClick={() => {
@@ -3663,18 +3737,21 @@ export default function AdminPanel({
                                     </button>
                                   </div>
 
-                                  {/* MOTOBOY CONFIRMED SCRATCHCARD SECTION */}
-                                  {order.motoboyConfirmedDelivery && (
+                                  {/* CLIENT OR MOTOBOY CONFIRMED SCRATCHCARD SECTION */}
+                                  {(order.motoboyConfirmedDelivery || order.clientConfirmedDelivery) && (
                                     <div className="bg-emerald-950/80 border border-emerald-500/40 p-2.5 rounded-lg text-[10px] space-y-2">
-                                      <div className="flex items-center justify-between">
-                                        <p className="text-emerald-400 font-extrabold uppercase flex items-center gap-1 animate-pulse">
-                                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-ping shrink-0" />
-                                          🏍️ MOTOBOY CONFIRMOU ENTREGA!
-                                        </p>
+                                      <div className="flex flex-col gap-1">
                                         {order.clientConfirmedDelivery && (
-                                          <span className="bg-blue-600/30 text-blue-300 border border-blue-500/20 text-[8px] font-black uppercase px-1.5 py-0.5 rounded">
-                                            Cliente já confirmou
-                                          </span>
+                                          <p className="text-amber-400 font-extrabold uppercase flex items-center gap-1.5 animate-pulse">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block animate-ping shrink-0" />
+                                            🙋 CLIENTE CONFIRMOU ENTREGA!
+                                          </p>
+                                        )}
+                                        {order.motoboyConfirmedDelivery && (
+                                          <p className="text-emerald-400 font-extrabold uppercase flex items-center gap-1.5">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-ping shrink-0" />
+                                            🏍️ MOTOBOY CONFIRMOU ENTREGA!
+                                          </p>
                                         )}
                                       </div>
                                       
@@ -3686,7 +3763,7 @@ export default function AdminPanel({
                                           }}
                                           className="w-full bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-[10px] py-1.5 rounded-md uppercase tracking-wide transition cursor-pointer shadow-md"
                                         >
-                                          🔓 LIBERAR RASPADINHA
+                                          🔓 LIBERAR RASPADINHA (CONCLUIR)
                                         </button>
                                       ) : (
                                         <p className="text-amber-400 font-black uppercase text-[9px] flex items-center gap-1.5 bg-amber-950/20 p-1.5 rounded border border-amber-900/30">
@@ -5035,32 +5112,67 @@ export default function AdminPanel({
                       <p className="text-[10px] text-amber-100 font-semibold">Defina as chances de sorteio e controle o limite diário de brindes!</p>
                     </div>
                   </div>
-                  <span className="bg-black/35 font-mono text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider text-yellow-300">
-                    Sorteador Inteligente Ativo
+                  <span className={`font-mono text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider ${
+                    scratchCardEnabled 
+                      ? "bg-emerald-950/65 text-emerald-300 border border-emerald-550/20" 
+                      : "bg-red-950/65 text-red-350 border border-red-550/20"
+                  }`}>
+                    {scratchCardEnabled ? `🟢 Ativo (${scratchCardWinProbability}%)` : "⏸️ Pausado"}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-sans">
-                  {/* Column 1: Config Probability */}
-                  <div className="bg-black/20 p-4 rounded-xl border border-white/5 space-y-2">
-                    <label className="text-[10px] uppercase font-black text-amber-200 block">
-                      Probabilidade de Ganhar: <span className="text-yellow-300 font-extrabold text-xs">{scratchCardWinProbability}%</span>
-                    </label>
-                    <input 
-                      type="range"
-                      min="0"
-                      max="100"
-                      step="5"
-                      value={scratchCardWinProbability}
-                      onChange={(e) => {
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs font-sans">
+                  {/* Column 0: Ligar / Desligar switcher */}
+                  <div className="bg-black/20 p-4 rounded-xl border border-white/5 space-y-3 flex flex-col justify-between">
+                    <div>
+                      <span className="text-[10px] uppercase font-black text-amber-200 block mb-1">Status da Promoção</span>
+                      <p className="text-[11.5px] font-extrabold text-white flex items-center gap-1.5 uppercase leading-none">
+                        {scratchCardEnabled ? "🟢 Funcionando" : "⏸️ Desativado / Pausado"}
+                      </p>
+                      <p className="text-[9.5px] text-amber-100/80 leading-normal mt-1.5 font-medium">
+                        Liga ou desliga globalmente as raspadinhas premiadas de fidelidade para todos os clientes em finalização de pedidos.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
                         if (onUpdateScratchCardSettings) {
-                          onUpdateScratchCardSettings(parseInt(e.target.value), scratchCardDailyLimit);
+                          onUpdateScratchCardSettings(scratchCardWinProbability, scratchCardDailyLimit, !scratchCardEnabled);
                         }
                       }}
-                      className="w-full accent-yellow-400 cursor-pointer"
-                    />
-                    <p className="text-[9.5px] text-amber-100/80 leading-normal">
-                      A chance base do cliente tirar uma figurinha premiada. Clientes mais fiéis (com mais pedidos concluídos) recebem um bônus adicional de fidelidade automaticamente.
+                      className={`w-full text-slate-950 font-black text-[9.5px] py-2 rounded-xl uppercase tracking-wider transition duration-300 cursor-pointer shadow-sm text-center ${
+                        scratchCardEnabled 
+                          ? "bg-red-400 hover:bg-red-500 hover:text-white"
+                          : "bg-emerald-400 hover:bg-emerald-500"
+                      }`}
+                    >
+                      {scratchCardEnabled ? "⏸️ Pausar Sorteios" : "▶️ Retomar Sorteios"}
+                    </button>
+                  </div>
+
+                  {/* Column 1: Config Probability */}
+                  <div className="bg-black/20 p-4 rounded-xl border border-white/5 space-y-2 flex flex-col justify-between">
+                    <div>
+                      <label className="text-[10px] uppercase font-black text-amber-200 block">
+                        Probabilidade de Ganhar: <span className="text-yellow-300 font-extrabold text-xs">{scratchCardWinProbability}%</span>
+                      </label>
+                      <input 
+                        type="range"
+                        min="0"
+                        max="100"
+                        step="5"
+                        value={scratchCardWinProbability}
+                        onChange={(e) => {
+                          if (onUpdateScratchCardSettings) {
+                            onUpdateScratchCardSettings(parseInt(e.target.value), scratchCardDailyLimit, scratchCardEnabled);
+                          }
+                        }}
+                        className="w-full accent-yellow-400 cursor-pointer mt-1"
+                      />
+                    </div>
+                    <p className="text-[9.5px] text-amber-100/80 leading-normal font-medium mt-1">
+                      A chance base do cliente tirar uma figurinha premiada. Clientes mais fiéis recebem um bônus adicional de fidelidade automaticamente.
                     </p>
                   </div>
 
@@ -5078,7 +5190,7 @@ export default function AdminPanel({
                         onChange={(e) => {
                           const n = parseInt(e.target.value) || 5;
                           if (onUpdateScratchCardSettings) {
-                            onUpdateScratchCardSettings(scratchCardWinProbability, n);
+                            onUpdateScratchCardSettings(scratchCardWinProbability, n, scratchCardEnabled);
                           }
                         }}
                         className="w-20 bg-white text-slate-950 font-bold px-2 py-1 rounded text-center text-xs border border-slate-300 outline-none"
@@ -5111,7 +5223,7 @@ export default function AdminPanel({
                         playSound("click");
                         if (confirm("Deseja zerar manualmente as estatísticas de sorteio de hoje?")) {
                           if (onUpdateScratchCardSettings) {
-                            onUpdateScratchCardSettings(scratchCardWinProbability, scratchCardDailyLimit);
+                            onUpdateScratchCardSettings(scratchCardWinProbability, scratchCardDailyLimit, scratchCardEnabled);
                             alert("Contador de prêmios de hoje redefinido para zero!");
                           }
                         }

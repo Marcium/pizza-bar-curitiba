@@ -284,6 +284,7 @@ interface ClientAppProps {
   scratchCardDailyLimit: number;
   scratchCardPrizesWonToday: number;
   scratchCardLastPrizeDate: string;
+  scratchCardEnabled?: boolean;
   onRecordScratchCardPrizeWon?: (wonTodayCount: number, todayStr: string) => void;
   onUpdateOrderStatus?: (orderId: string, status: Order["status"]) => void;
   onUpdateOrderFields?: (orderId: string, fields: Partial<Order>) => void;
@@ -318,6 +319,7 @@ export default function ClientApp({
   scratchCardDailyLimit,
   scratchCardPrizesWonToday,
   scratchCardLastPrizeDate,
+  scratchCardEnabled = true,
   onRecordScratchCardPrizeWon,
   onUpdateOrderStatus,
   onUpdateOrderFields,
@@ -349,8 +351,15 @@ export default function ClientApp({
   // Scratchcard promotional coupon state
   const [isScratchModalOpen, setIsScratchModalOpen] = useState(false);
   const [scratchRewardClaimed, setScratchRewardClaimed] = useState(false);
+  const [scratchChoice, setScratchChoice] = useState<"interactive" | "instant" | "save" | null>(null);
   const [activeScratchCoupon, setActiveScratchCoupon] = useState<{code: string, description: string} | null>(null);
   const [isCouponsModalOpen, setIsCouponsModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (isScratchModalOpen) {
+      setScratchChoice(null);
+    }
+  }, [isScratchModalOpen]);
   const [myClaimedCodes, setMyClaimedCodes] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem("minhas_raspadinhas_v2");
@@ -576,6 +585,10 @@ export default function ClientApp({
   };
 
   const triggerScratchcardLottery = () => {
+    if (!scratchCardEnabled) {
+      console.log("Promoção de Raspadinhas está desligada globalmente.");
+      return;
+    }
     // 1. Filter coupons currently marked as potential scratch prizes
     const prizePool = coupons.filter(c => c.isScratchReward);
     
@@ -959,7 +972,7 @@ export default function ClientApp({
           // No notification for the client on 'preparing' (Aceitar/Enviar Motoboy)
         } else if (activeOrder.status === "delivery") {
           playSound("new-order");
-          alert("MOTOBOY SE PREPARANDO PARA A ROTA DE ENTREGA, SAIRÁ EM INSTANTES...");
+          alert("🏁 SUA PIZZA ACABA DE SAIR PARA ENTREGA! O motoboy já está a caminho com o seu pedido quentinho... Fique atento(a)! 🏍️🍕");
         }
       }
       lastStatusRef.current = activeOrder.status;
@@ -1707,7 +1720,7 @@ export default function ClientApp({
                 <span className="capitalize underline decoration-yellow-300 font-sans">
                   {activeOrder.status === "pending" && "Enviado à Pizzaria..."}
                   {activeOrder.status === "preparing" && "SEU PEDIDO ESTÁ NA PRODUÇÃO..."}
-                  {activeOrder.status === "delivery" && "MOTOBOY SE PREPARANDO PARA A ROTA DE ENTREGA, SAIRÁ EM INSTANTES..."}
+                  {activeOrder.status === "delivery" && "SUA PIZZA SAIU PARA ENTREGA! O MOTOBOY JÁ ESTÁ A CAMINHO... 🏍️🍕"}
                   {activeOrder.status === "completed" && "Entregue com Sucesso! Aproveite a sua Pizza! 🎉"}
                   {activeOrder.status === "cancelled" && "Seu pedido foi CANCELADO pela loja ou cliente! ❌"}
                 </span>
@@ -3268,47 +3281,147 @@ export default function ClientApp({
             </div>
 
             {/* Modal Body */}
-            <div className="p-5 flex flex-col items-center justify-center space-y-4 text-center">
-              <p className="text-[11px] text-slate-500 font-semibold px-2">
-                Passe o mouse ou deslize o dedo sobre a figurinha cinza para raspar e revelar sua recompensa!
-              </p>
+            <div className="p-5 flex flex-col items-center justify-center text-center">
+              {scratchChoice === null ? (
+                <div className="space-y-4 w-full">
+                  <div className="space-y-1">
+                    <p className="text-[13px] text-slate-700 font-extrabold px-1">
+                      🎉 PARABÉNS! Você ganhou uma raspadinha premiada!
+                    </p>
+                    <p className="text-[10px] text-slate-500 font-semibold px-2 leading-relaxed">
+                      Como gostaria de usufruir da sua raspadinha da sorte? Escolha uma das opções abaixo:
+                    </p>
+                  </div>
 
-              <ScratchCard 
-                couponCode={activeScratchCoupon ? activeScratchCoupon.code : featuredCoupon.code}
-                couponDescription={activeScratchCoupon ? activeScratchCoupon.description : featuredCoupon.description}
-                onComplete={() => {
-                  const savedCode = activeScratchCoupon ? activeScratchCoupon.code : featuredCoupon.code;
-                  const savedDesc = activeScratchCoupon ? activeScratchCoupon.description : featuredCoupon.description;
-                  playSound("new-order");
-                  setScratchRewardClaimed(true);
-                  setAppliedCouponCode(savedCode);
-                  setCouponSuccess(`Cupom ${savedCode} ativado!`);
-                  setClientSuccessBanner(`🎉 PARABÉNS! Você revelou a figurinha e ganhou o cupom [${savedCode}] - ${savedDesc}. Ele foi inserido e pré-aplicado no seu carrinho automaticamente!`);
-                  setTimeout(() => setClientSuccessBanner(null), 8500);
-                }}
-              />
+                  <div className="flex flex-col gap-2.5 pt-2 w-full">
+                    {/* Option 1: Interativo */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        setScratchChoice("interactive");
+                      }}
+                      className="w-full bg-amber-50 hover:bg-amber-100/80 border border-amber-300 text-slate-800 font-extrabold text-[11px] py-3 px-3.5 rounded-2xl flex items-center justify-between transition cursor-pointer text-left shadow-xs"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xl shrink-0">👉</span>
+                        <div>
+                          <p className="font-extrabold text-amber-950 text-[11.5px] leading-tight">Raspar com o dedo/mouse</p>
+                          <p className="text-[9px] text-amber-700 font-bold">Brinque de raspar interativamente</p>
+                        </div>
+                      </div>
+                      <span className="text-slate-400 font-sans text-xs">➔</span>
+                    </button>
 
-              {scratchRewardClaimed && (
-                <div className="bg-green-50 border border-green-200 p-3 rounded-2xl animate-scale-in max-w-[280px]">
-                  <p className="text-[10px] text-green-800 font-extrabold">🏆 CUPOM REVELADO E APLICADO!</p>
-                  <p className="text-[9px] text-slate-500 mt-0.5 leading-normal">
-                    O cupom <span className="font-bold text-slate-800">{activeScratchCoupon ? activeScratchCoupon.code : featuredCoupon.code}</span> dará um desconto especial. Siga para a finalização do seu carrinho ou confira seus cupons na barra superior.
-                  </p>
+                    {/* Option 2: Instantâneo */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("status-change");
+                        const savedCode = activeScratchCoupon ? activeScratchCoupon.code : featuredCoupon.code;
+                        const savedDesc = activeScratchCoupon ? activeScratchCoupon.description : featuredCoupon.description;
+                        setScratchChoice("instant");
+                        setScratchRewardClaimed(true);
+                        setAppliedCouponCode(savedCode);
+                        setCouponSuccess(`Cupom ${savedCode} ativado!`);
+                        setClientSuccessBanner(`🎉 Cupom [${savedCode}] - ${savedDesc} revelado e pré-aplicado ao seu carrinho com sucesso!`);
+                        setTimeout(() => setClientSuccessBanner(null), 8500);
+                      }}
+                      className="w-full bg-orange-50 hover:bg-orange-100/70 border border-orange-300 text-slate-800 font-extrabold text-[11px] py-3 px-3.5 rounded-2xl flex items-center justify-between transition cursor-pointer text-left shadow-xs"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xl shrink-0">⚡</span>
+                        <div>
+                          <p className="font-extrabold text-orange-950 text-[11.5px] leading-tight">Raspar Instantaneamente</p>
+                          <p className="text-[9px] text-orange-700 font-bold">Revela do que se trata sem precisar rabiscar</p>
+                        </div>
+                      </div>
+                      <span className="text-slate-400 font-sans text-xs">➔</span>
+                    </button>
+
+                    {/* Option 3: Guardar em seus cupons */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        const savedCode = activeScratchCoupon ? activeScratchCoupon.code : featuredCoupon.code;
+                        const savedDesc = activeScratchCoupon ? activeScratchCoupon.description : featuredCoupon.description;
+                        setIsScratchModalOpen(false);
+                        setClientSuccessBanner(`🎯 PARABÉNS! O cupom [${savedCode}] foi armazenado na sua carteira de cupons ("SEUS CUPONS" no menu superior) para você usar quando desejar!`);
+                        setTimeout(() => setClientSuccessBanner(null), 9500);
+                      }}
+                      className="w-full bg-slate-50 hover:bg-slate-105 border border-slate-300 text-slate-800 font-extrabold text-[11px] py-3 px-3.5 rounded-2xl flex items-center justify-between transition cursor-pointer text-left shadow-xs"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xl shrink-0">🎒</span>
+                        <div>
+                          <p className="font-extrabold text-slate-900 text-[11.5px] leading-tight">Guardar em SEUS CUPONS</p>
+                          <p className="text-[9px] text-slate-500 font-semibold">Salva na carteira para usar em futuros pedidos</p>
+                        </div>
+                      </div>
+                      <span className="text-slate-400 font-sans text-xs">➔</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4 w-full flex flex-col items-center">
+                  {scratchChoice === "interactive" && (
+                    <>
+                      <p className="text-[11px] text-slate-500 font-semibold px-2 shrink-0">
+                        Passe o mouse ou deslize o dedo sobre a figurinha cinza para raspar e revelar sua recompensa!
+                      </p>
+
+                      <ScratchCard 
+                        couponCode={activeScratchCoupon ? activeScratchCoupon.code : featuredCoupon.code}
+                        couponDescription={activeScratchCoupon ? activeScratchCoupon.description : featuredCoupon.description}
+                        onComplete={() => {
+                          const savedCode = activeScratchCoupon ? activeScratchCoupon.code : featuredCoupon.code;
+                          const savedDesc = activeScratchCoupon ? activeScratchCoupon.description : featuredCoupon.description;
+                          playSound("new-order");
+                          setScratchRewardClaimed(true);
+                          setAppliedCouponCode(savedCode);
+                          setCouponSuccess(`Cupom ${savedCode} ativado!`);
+                          setClientSuccessBanner(`🎉 PARABÉNS! Você revelou a figurinha e ganhou o cupom [${savedCode}] - ${savedDesc}. Ele foi inserido e pré-aplicado no seu carrinho automaticamente!`);
+                          setTimeout(() => setClientSuccessBanner(null), 8505);
+                        }}
+                      />
+                    </>
+                  )}
+
+                  {scratchChoice === "instant" && (
+                    <div className="bg-amber-50 border border-dashed border-amber-300 rounded-3xl p-6 w-full max-w-[270px] space-y-3 animate-scale-in text-center my-2 shadow-xs">
+                      <span className="text-3xl block">🎁</span>
+                      <div>
+                        <p className="text-[10px] text-amber-800 font-black uppercase tracking-widest leading-none">PRÊMIO REVELADO!</p>
+                        <p className="font-extrabold font-mono text-xl text-amber-955 mt-1.5 uppercase tracking-wider">{activeScratchCoupon ? activeScratchCoupon.code : featuredCoupon.code}</p>
+                        <p className="text-slate-650 text-xs font-semibold leading-normal mt-1">{activeScratchCoupon ? activeScratchCoupon.description : featuredCoupon.description}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {scratchRewardClaimed && (
+                    <div className="bg-green-50/70 border border-green-200 p-3 rounded-2xl animate-scale-in max-w-[285px] w-full shrink-0">
+                      <p className="text-[10px] text-green-800 font-black flex items-center justify-center gap-1">🏆 CUPOM REVELADO E APLICADO!</p>
+                      <p className="text-[9px] text-slate-500 mt-0.5 leading-normal font-semibold">
+                        O cupom <span className="font-bold text-slate-800">{activeScratchCoupon ? activeScratchCoupon.code : featuredCoupon.code}</span> dará um desconto especial. Siga para a finalização do seu carrinho ou confira seus cupons na barra superior.
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="w-full pt-2 flex gap-1.5 shrink-0 justify-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        setIsScratchModalOpen(false);
+                      }}
+                      className="w-full max-w-[285px] bg-slate-900 hover:bg-black text-white font-extrabold tracking-wide text-xs py-2.5 rounded-xl cursor-pointer shadow-sm transition"
+                    >
+                      {scratchRewardClaimed ? "Ir para o Cardápio ➔" : "Voltar Depois"}
+                    </button>
+                  </div>
                 </div>
               )}
-
-              <div className="w-full pt-2 flex gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound("click");
-                    setIsScratchModalOpen(false);
-                  }}
-                  className="w-full bg-slate-900 hover:bg-black text-white font-extrabold tracking-wide text-xs py-2.5 rounded-xl cursor-pointer shadow-sm transition"
-                >
-                  {scratchRewardClaimed ? "Ir para o Cardápio ➔" : "Voltar Depois"}
-                </button>
-              </div>
             </div>
 
           </div>
