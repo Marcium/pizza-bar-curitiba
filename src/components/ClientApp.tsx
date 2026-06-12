@@ -654,11 +654,6 @@ export default function ClientApp({
   const handleClientConfirmDelivery = (order: any) => {
     if (onUpdateOrderFields) {
       onUpdateOrderFields(order.id, { clientConfirmedDelivery: true });
-    } else {
-      if (onUpdateOrderStatus) {
-        onUpdateOrderStatus(order.id, "completed");
-      }
-      triggerScratchcardLottery();
     }
   };
 
@@ -888,14 +883,8 @@ export default function ClientApp({
   });
 
   useEffect(() => {
-    if (activeOrder) {
-      const isDelivery = activeOrder.orderType === "delivery" || !activeOrder.orderType;
-      
-      const isReadyForScratch = isDelivery
-        ? (activeOrder.clientConfirmedDelivery && 
-           activeOrder.motoboyConfirmedDelivery && 
-           activeOrder.adminReleasedScratchcard)
-        : (activeOrder.clientConfirmedDelivery || activeOrder.status === "completed");
+    if (activeOrder && scratchCardEnabled) {
+      const isReadyForScratch = activeOrder.status === "completed";
       
       if (isReadyForScratch && !playedScratchcardOrderIds.includes(activeOrder.id)) {
         setPlayedScratchcardOrderIds(prev => {
@@ -904,14 +893,9 @@ export default function ClientApp({
           return updated;
         });
         triggerScratchcardLottery();
-        if (onUpdateOrderFields) {
-          onUpdateOrderFields(activeOrder.id, { status: "completed" });
-        } else if (onUpdateOrderStatus) {
-          onUpdateOrderStatus(activeOrder.id, "completed");
-        }
       }
     }
-  }, [activeOrder, playedScratchcardOrderIds, onUpdateOrderFields, onUpdateOrderStatus]);
+  }, [activeOrder, playedScratchcardOrderIds, scratchCardEnabled]);
 
   // Real-time tracking layout anchor (immediately hides once order is completed or cancelled as requested)
   const isTracking = !!activeOrder && activeOrder.status !== "completed" && activeOrder.status !== "cancelled";

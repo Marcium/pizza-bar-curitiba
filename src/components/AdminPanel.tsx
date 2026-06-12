@@ -282,15 +282,10 @@ export default function AdminPanel({
     playSound("print-beep");
     setDirectPrintMarkup(orderInfo);
 
-    // Keep the receipt structure in the DOM for at least 10 seconds to guarantee
-    // the spooler of thermal printers captures the exact printable markup.
     setTimeout(() => {
       window.print();
-    }, 650);
-
-    setTimeout(() => {
       setDirectPrintMarkup(null);
-    }, 10000); // 10-second safety window
+    }, 650);
   };
   // Keep track of auto-printed order to prevent repetitive window.print loops
   const [lastAutoPrintedOrderId, setLastAutoPrintedOrderId] = useState<string | null>(null);
@@ -1139,6 +1134,7 @@ export default function AdminPanel({
     playSound("print-beep");
     setTimeout(() => {
       window.print();
+      setSelectedReceiptOrder(null);
     }, 450);
   };
 
@@ -1581,7 +1577,8 @@ export default function AdminPanel({
                             )}
 
                             {/* Flavors listed individually, NOT on the same line, with front fractional indicators */}
-                            <div className="space-y-1.5 my-1.5 w-full">
+                            {(isKitchenCopy || isInteractiveBuilder) && (
+                              <div className="space-y-1.5 my-1.5 w-full">
                               {(() => {
                                 const grouped: { name: string; count: number }[] = [];
                                 flavorsArr.forEach((fl: any) => {
@@ -1742,6 +1739,7 @@ export default function AdminPanel({
                                 });
                               })()}
                             </div>
+                            )}
 
                             {/* Borda highlighted */}
                             {it.selectedBorder && it.selectedBorder !== "Sem Borda Recheada" && it.selectedBorder !== "Sem Borda" ? (
@@ -1788,10 +1786,6 @@ export default function AdminPanel({
                     className={`${isHighlighted ? "bg-zinc-100 border-4 border-black text-black" : "border-4 border-black bg-white"} p-3 text-left my-2 font-mono leading-snug space-y-1.5`} 
                     style={{ fontSize: `${((printSettings.itemFontSize || 14) - 0.5) * scale}px` }}
                   >
-                    <p className="font-extrabold uppercase bg-black text-white p-1 text-center mb-2 tracking-widest text-[13px]">🏍️ VIA DE ENTREGA DO MOTOBOY</p>
-                    
-                    <p className="font-black text-[13px]">👤 CLIENTE: {displayClientName.toUpperCase()}</p>
-                    
                     <div className="border border-black border-dashed p-1.5 my-1 text-[12px] bg-zinc-100">
                       <p className="font-black">📞 CONTATO: <span className="text-[13px] bg-black text-white px-1.5 py-0.5 rounded">{address.phone}</span></p>
                     </div>
