@@ -294,6 +294,7 @@ export default function AdminPanel({
   };
   // Keep track of auto-printed order to prevent repetitive window.print loops
   const [lastAutoPrintedOrderId, setLastAutoPrintedOrderId] = useState<string | null>(null);
+  const [autoProcessedOrderIds, setAutoProcessedOrderIds] = useState<string[]>([]);
 
   // Smart Time Assistant states
   const [smartWeather, setSmartWeather] = useState<"sun" | "rainy">("sun");
@@ -1028,34 +1029,32 @@ export default function AdminPanel({
     setPrevMsgCount(currentMsgCount);
   }, [orders, prevMsgCount]);
 
-  // Watch for new incoming pending orders and automatically print them if autoPrint is active
+  // Watch for new incoming pending orders: Automatically accept and trigger automatic printout dialogue
   useEffect(() => {
-    if (autoPrint) {
-      const pendingOrders = orders.filter(o => o.status === "pending" && o.orderType !== "estufa");
-      if (pendingOrders.length > 0) {
-        // Find the newest pending order in the array
-        const sortedPending = [...pendingOrders].sort(
-          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        );
-        const newestPending = sortedPending[0];
+    const pendingOrders = orders.filter(o => o.status === "pending" && o.orderType !== "estufa");
+    if (pendingOrders.length > 0) {
+      // Find the newest pending order in the array
+      const sortedPending = [...pendingOrders].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      const newestPending = sortedPending[0];
+      
+      // Check if the order was created within the last 120 seconds (2 minutes) to prevent historical prints on reload
+      const nowTime = Date.now();
+      const createdAtTime = new Date(newestPending.createdAt).getTime();
+      
+      if (newestPending && !autoProcessedOrderIds.includes(newestPending.id) && (nowTime - createdAtTime < 120000)) {
+        setAutoProcessedOrderIds(prev => [...prev, newestPending.id]);
         
-        // Check if the order was created within the last 120 seconds (2 minutes) to prevent historical prints on reload
-        const nowTime = Date.now();
-        const createdAtTime = new Date(newestPending.createdAt).getTime();
+        // 1. Automatically accept order
+        onUpdateOrderStatus(newestPending.id, "preparing");
         
-        if (newestPending && newestPending.id !== lastAutoPrintedOrderId && (nowTime - createdAtTime < 120000)) {
-          setLastAutoPrintedOrderId(newestPending.id);
-          // Set selection so that its receipt markup is populated in '#receipt-print-root'
-          setSelectedReceiptOrder(newestPending);
-          playSound("print-beep");
-          // Trigger the system print dialogue
-          setTimeout(() => {
-            window.print();
-          }, 600);
-        }
+        // 2. Setup selection / direct print, and trigger the printout
+        setSelectedReceiptOrder(newestPending);
+        triggerDirectPrint(newestPending);
       }
     }
-  }, [orders, autoPrint, lastAutoPrintedOrderId]);
+  }, [orders, autoProcessedOrderIds, onUpdateOrderStatus]);
 
   // Border Form
   const [newBorderName, setNewBorderName] = useState("");
@@ -1349,16 +1348,14 @@ export default function AdminPanel({
                         </p>
                       )
                     )}
-                    {!isKitchenCopy && displayClientName.toUpperCase() !== "REPOSIÇÃO DE ESTUFA" && (
+                    {displayClientName.toUpperCase() !== "REPOSIÇÃO DE ESTUFA" && (
                       <p className="font-extrabold uppercase" style={{ fontSize: `${(printSettings.headerFontSize || 17) * scale}px` }}>
                         CLIENTE: {displayClientName.trim() === "" ? "Não informado" : displayClientName}
                       </p>
                     )}
                     {isKitchenCopy && (
-                      <p className="font-extrabold uppercase" style={{ fontSize: `${(printSettings.headerFontSize || 17) * scale}px` }}>
-                        ESTILO: {orderType === "mesa" ? "MESA (LOCAL)" : orderType === "retirada" ? "VIAGEM" : (
-                          <span style={{ fontSize: "50%" }}>DELIVERY</span>
-                        )}
+                      <p className="font-semibold uppercase" style={{ fontSize: `${((printSettings.headerFontSize || 17) - 2) * scale}px` }}>
+                        ESTILO: {orderType === "mesa" ? "MESA (LOCAL)" : orderType === "retirada" ? "VIAGEM" : "DELIVERY"}
                       </p>
                     )}
                     {orderType === "mesa" && displayTableNumber && (
@@ -3198,7 +3195,7 @@ export default function AdminPanel({
                       {renderUniversalComandaMarkup({
                         orderNumber: selectedReceiptOrder.orderNumber,
                         createdAt: selectedReceiptOrder.createdAt,
-                        clientName: selectedReceiptOrder.address?.clientName,
+                        clientName: selectedReceiptOrder.address?.clientName || selectedReceiptOrder.clientName,
                         orderType: selectedReceiptOrder.orderType,
                         items: selectedReceiptOrder.items,
                         observations: selectedReceiptOrder.observations,
@@ -3206,8 +3203,13 @@ export default function AdminPanel({
                         total: selectedReceiptOrder.total,
                         paymentMethod: selectedReceiptOrder.paymentMethod,
                         changeValue: selectedReceiptOrder.changeValue,
-                        address: selectedReceiptOrder.address
-                      })}
+                        address: selectedReceiptOrder.address,
+                        deliveryFee: selectedReceiptOrder.deliveryFee,
+                        discount: selectedReceiptOrder.discount,
+                        subtotal: selectedReceiptOrder.subtotal,
+                        couponCode: selectedReceiptOrder.couponCode,
+                        assignedMotoboy: selectedReceiptOrder.assignedMotoboy
+                      }, receiptPrintType === "cozinha")}
                     </div>
                   ) : (
                     <div className="text-slate-400 text-center py-16 text-xs italic">
@@ -6775,6 +6777,25 @@ export default function AdminPanel({
                           <p className="text-[10px] text-slate-400">Imprime campo para assinatura no fechamento.</p>
                         </div>
                       </label>
+
+                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
+                        <input
+                          type="checkbox"
+                          checked={!!printSettings.noCommandPrintForMotoboy}
+                          onChange={(e) => {
+                            playSound("click");
+                            onUpdatePrintSettings({
+                              ...printSettings,
+                              noCommandPrintForMotoboy: e.target.checked
+                            });
+                          }}
+                          className="w-4 h-4 rounded accent-red-655 bg-slate-950 border-slate-800 cursor-pointer"
+                        />
+                        <div className="text-xs">
+                          <p className="font-bold text-white">SEM COMANDO IMPRESSO PARA MOTOBOY</p>
+                          <p className="text-[10px] text-slate-400">Entrega digital no App. Imprime apenas a via curta de cozinha.</p>
+                        </div>
+                      </label>
                     </div>
 
                     <div className="space-y-1.5 mt-4">
@@ -8307,9 +8328,24 @@ export default function AdminPanel({
       {/* Unified hidden print element rendered ONLY for print outputs */}
       {(() => {
         if (directPrintMarkup) {
+          const isDelivery = directPrintMarkup.orderType === "entrega" || directPrintMarkup.orderType === "delivery";
+          const onlyKitchen = isDelivery && !!printSettings.noCommandPrintForMotoboy;
+
           return (
             <div id="receipt-print-root" className="hidden print:block bg-white text-black p-2 font-mono text-center">
-              {renderUniversalComandaMarkup(directPrintMarkup)}
+              {onlyKitchen ? (
+                renderUniversalComandaMarkup(directPrintMarkup, true)
+              ) : (
+                <>
+                  <div className="w-full">
+                    {renderUniversalComandaMarkup(directPrintMarkup, true)}
+                  </div>
+                  <div className="my-[40px] border-t-4 border-dashed border-black w-full" style={{ pageBreakAfter: "always" }}></div>
+                  <div className="w-full">
+                    {renderUniversalComandaMarkup(directPrintMarkup, false)}
+                  </div>
+                </>
+              )}
             </div>
           );
         } else if (settlingMotoboy) {

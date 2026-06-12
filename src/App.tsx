@@ -276,6 +276,7 @@ export default function App() {
       showAddressDetails: true,
       showPaymentStatusBadge: true,
       showMotoboySignature: true,
+      noCommandPrintForMotoboy: false,
       footerMessage: "Recibo de concordância do entregador. Obrigado!"
     };
   });

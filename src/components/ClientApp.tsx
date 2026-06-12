@@ -256,6 +256,21 @@ function ScratchCard({ couponCode, couponDescription, onComplete }: ScratchCardP
   );
 }
 
+export const getFormattedFlavorsList = (flavors: { name: string }[]) => {
+  if (!flavors || flavors.length === 0) return "";
+  const counts: { [name: string]: number } = {};
+  flavors.forEach(f => {
+    const name = f.name.toUpperCase();
+    counts[name] = (counts[name] || 0) + 1;
+  });
+  const total = flavors.length;
+  return Object.keys(counts).map(name => {
+    const count = counts[name];
+    const fraction = count === total ? "1/1" : `${count}/${total}`;
+    return `(${fraction}) ${name}`;
+  }).join(" e ");
+};
+
 interface ClientAppProps {
   categories: Category[];
   menuItems: MenuItem[];
@@ -360,15 +375,16 @@ export default function ClientApp({
       setScratchChoice(null);
     }
   }, [isScratchModalOpen]);
-  const [myClaimedCodes, setMyClaimedCodes] = useState<string[]>(() => {
+  const [myClaimedCodes, setMyClaimedCodes] = useState<string[]>([]);
+
+  useEffect(() => {
     try {
-      const saved = localStorage.getItem("minhas_raspadinhas_v2");
-      const parsed = saved ? JSON.parse(saved) : [];
-      return Array.isArray(parsed) ? parsed.filter(code => code !== "PIZZALOVER") : [];
-    } catch {
-      return [];
+      localStorage.removeItem("minhas_raspadinhas_v2");
+      localStorage.removeItem("minhas_raspadinhas");
+    } catch (e) {
+      // safe ignore
     }
-  });
+  }, []);
 
   // AI Order Assistant States
   const [aiText, setAiText] = useState("");
@@ -802,7 +818,6 @@ export default function ClientApp({
   // -------------------------------------------------------------
   const [multiPizzaOpen, setMultiPizzaOpen] = useState(false);
   const [multiSize, setMultiSize] = useState<"30cm" | "40cm">("30cm");
-  const [splitOption, setSplitOption] = useState<"inteira" | "meio" | "terco">("meio");
   // Which flavor IDs are selected
   const [selectedFlavorIds, setSelectedFlavorIds] = useState<string[]>([]);
   // Border selection
@@ -815,17 +830,17 @@ export default function ClientApp({
     return borders.filter(b => b.isAvailable);
   }, [borders]);
 
-  // Compute flavor limits based on chosen split option
-  const flavorMaxCount = splitOption === "inteira" ? 1 : splitOption === "meio" ? 2 : 3;
+  // Compute flavor limits based on selected size (30cm allows 2, 40cm allows 3)
+  const flavorMaxCount = multiSize === "30cm" ? 2 : 3;
 
   // Compute interactive fractional price of multi pizza based on the average of selected flavors
   const computedMultiPizzaUnitPrice = useMemo(() => {
     if (selectedFlavorIds.length === 0) return 0;
     
-    // Find rates of selected items
-    const selectedItems = menuItems.filter(item => selectedFlavorIds.includes(item.id));
-    
-    const priceValues = selectedItems.map(item => {
+    // Process price matching for each flavor ID, keeping counts (duplicates represent slices)
+    const priceValues = selectedFlavorIds.map(fid => {
+      const item = menuItems.find(m => m.id === fid);
+      if (!item) return 0;
       const type = item.flavorType || "tradicional";
       if (multiSize === "30cm") {
         if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
@@ -1143,6 +1158,19 @@ export default function ClientApp({
     return Number(Math.max(0, total).toFixed(2));
   }, [cartSubtotal, deliveryFee, couponDiscount]);
 
+  const discountLabel = useMemo(() => {
+    if (activeCoupon) {
+      if (activeCoupon.discountType === "free_delivery" || activeCoupon.code.toUpperCase() === "TAXALIVRE") {
+        return "TAXA LIVRE";
+      }
+      return `CUPOM: ${activeCoupon.code.toUpperCase()} (${activeCoupon.description})`;
+    }
+    if (selectedCashCouponsTotal > 0) {
+      return "Vales Acumulados";
+    }
+    return "Desconto Cupom";
+  }, [activeCoupon, selectedCashCouponsTotal]);
+
   // Add 1-click single standard item to cart (beverages or basic single pizzas)
   const handleQuickAddSingle = (item: any) => {
     playSound("click");
@@ -1259,11 +1287,18 @@ export default function ClientApp({
   const handleToggleFlavorSelection = (id: string) => {
     playSound("click");
     setSelectedFlavorIds(prev => {
-      if (prev.includes(id)) {
-        return prev.filter(fId => fId !== id);
+      // Find how many times this flavor is already selected
+      const count = prev.filter(fId => fId === id).length;
+      if (count > 0) {
+        // Decrement flavor (remove one occurrence)
+        const idx = prev.indexOf(id);
+        const next = [...prev];
+        next.splice(idx, 1);
+        return next;
       } else {
+        // Add flavor
         if (prev.length >= flavorMaxCount) {
-          alert(`Você já atingiu o limite de ${flavorMaxCount} sabores para essa pizza de ${multiSize}! Remova um para selecionar outro.`);
+          alert(`Você já atingiu o limite de ${flavorMaxCount} sabores para essa pizza de ${multiSize}! Remova uma parte para adicionar outra.`);
           return prev;
         }
         return [...prev, id];
@@ -1284,11 +1319,15 @@ export default function ClientApp({
     }
     
     playSound("click");
-    const chosenFlavors = menuItems.filter(item => selectedFlavorIds.includes(item.id));
+    // Expand flavor IDs based on duplicates in selectedFlavorIds (proportions!)
+    const chosenFlavors = selectedFlavorIds.map(fid => 
+      menuItems.find(item => item.id === fid)
+    ).filter(Boolean) as MenuItem[];
+    
     const borderObj = activeBorders.find(b => b.id === selectedBorderId);
     
-    const formattedFlavorsText = chosenFlavors.map(f => f.name).join(" / ");
-    const nameRepresentation = `Pizza Personalizada ${multiSize} (${formattedFlavorsText})`;
+    const formattedFlavorsText = getFormattedFlavorsList(chosenFlavors);
+    const nameRepresentation = `Pizza Personalizada ${multiSize} - ${formattedFlavorsText}`;
 
     const newCartItem: OrderItem = {
       id: "multi_" + Date.now().toString() + Math.random().toString(36).substring(2, 6),
@@ -2587,8 +2626,8 @@ export default function ClientApp({
                     <span className="font-mono">R$ {cartSubtotal.toFixed(2)}</span>
                   </div>
                   {couponDiscount > 0 && (
-                    <div className="flex justify-between text-green-600">
-                      <span>Desconto Cupom:</span>
+                    <div className="flex justify-between text-green-600 font-bold">
+                      <span className="uppercase text-[10px] tracking-wider">{discountLabel}:</span>
                       <span className="font-mono">- R$ {couponDiscount.toFixed(2)}</span>
                     </div>
                   )}
@@ -2905,7 +2944,7 @@ export default function ClientApp({
                 )}
                 {couponDiscount > 0 && (
                   <div className="flex justify-between text-green-400 font-bold">
-                    <span>Desconto Aplicado:</span>
+                    <span className="uppercase text-[10px] tracking-wider">{discountLabel}:</span>
                     <span>- R$ {couponDiscount.toFixed(2)}</span>
                   </div>
                 )}
@@ -3111,69 +3150,17 @@ export default function ClientApp({
                 </div>
               </div>
 
-              {/* Step 2: Opção de Divisão de Sabores (iFood system!) */}
-              <div className="space-y-1.5">
-                <span className="text-[10px] uppercase font-black text-slate-400">Passo 2: Opção de Divisão (Sabores)</span>
-                
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSound("click");
-                      setSplitOption("inteira");
-                      setSelectedFlavorIds(prev => prev.slice(0, 1));
-                    }}
-                    className={`p-2 rounded-xl border text-center transition cursor-pointer flex flex-col items-center justify-center ${
-                      splitOption === "inteira" ? "bg-red-50 border-red-500 text-red-700 font-extrabold" : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
-                    }`}
-                  >
-                    <span className="text-[10px] font-black uppercase">🔴 1 Sabor</span>
-                    <span className="text-[8.5px] text-slate-400 font-normal mt-0.5">(Inteira)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSound("click");
-                      setSplitOption("meio");
-                      setSelectedFlavorIds(prev => prev.slice(0, 2));
-                    }}
-                    className={`p-2 rounded-xl border text-center transition cursor-pointer flex flex-col items-center justify-center ${
-                      splitOption === "meio" ? "bg-red-50 border-red-500 text-red-700 font-extrabold" : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
-                    }`}
-                  >
-                    <span className="text-[10px] font-black uppercase">🌓 2 Sabores</span>
-                    <span className="text-[8.5px] text-slate-400 font-normal mt-0.5">(Meio a Meio)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSound("click");
-                      setSplitOption("terco");
-                      setSelectedFlavorIds(prev => prev.slice(0, 3));
-                    }}
-                    className={`p-2 rounded-xl border text-center transition cursor-pointer flex flex-col items-center justify-center ${
-                      splitOption === "terco" ? "bg-red-50 border-red-500 text-red-700 font-extrabold animate-pulse" : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
-                    }`}
-                  >
-                    <span className="text-[10px] font-black uppercase">🍕 3 Sabores</span>
-                    <span className="text-[8.5px] text-slate-400 font-normal mt-0.5">(Em Terço)</span>
-                  </button>
-                </div>
-              </div>
-
               {/* Step 2: Sabores check selections */}
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center text-[10px] uppercase font-black tracking-wider text-slate-400">
-                  <span>Passo 3: Escolha as Coberturas</span>
+                  <span>Passo 2: Escolha e Ajuste os Sabores</span>
                   <span className="bg-red-100 text-red-800 px-1.5 py-0.2 rounded font-bold">
-                    {selectedFlavorIds.length} de {flavorMaxCount}
+                    {selectedFlavorIds.length} de {flavorMaxCount} fatias
                   </span>
                 </div>
 
                 <p className="text-[9.5px] font-sans text-slate-400 pb-1">
-                  * O preço calculado será proporcional ao sabor mais valioso selecionado (regra padrão de pizzarias no Brasil).
+                  * Você pode selecionar até {flavorMaxCount} fatias para uma pizza de {multiSize}. Aumente ou diminua as porções ao lado de cada sabor. O preço será a média ponderada dos sabores selecionados.
                 </p>
 
                 {availablePizzaFlavors.length === 0 ? (
@@ -3181,42 +3168,104 @@ export default function ClientApp({
                     Sem sabores de pizza disponíveis no sistema no momento. Cadastre ou ative no Admin!
                   </div>
                 ) : (
-                  <div className="space-y-1.5 max-h-[160px] overflow-y-auto border border-slate-100 p-2 rounded-xl bg-slate-50/50">
+                  <div className="space-y-2 max-h-[220px] overflow-y-auto border border-slate-100 p-2 rounded-xl bg-slate-50/50">
                     {availablePizzaFlavors.map(flavor => {
-                      const isSelected = selectedFlavorIds.includes(flavor.id);
+                      const count = selectedFlavorIds.filter(fid => fid === flavor.id).length;
+                      const isSelected = count > 0;
                       return (
                         <div 
                           key={flavor.id}
-                          onClick={() => handleToggleFlavorSelection(flavor.id)}
-                          className={`p-2 rounded-lg border flex items-center justify-between cursor-pointer transition ${
-                            isSelected ? "bg-red-100 border-red-300 font-bold" : "bg-white border-slate-100 hover:bg-slate-50"
+                          className={`p-2 rounded-lg border flex items-center justify-between transition ${
+                            isSelected ? "bg-red-50 border-red-200 font-bold" : "bg-white border-slate-100 hover:bg-slate-50"
                           }`}
                         >
-                          <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <div className={`w-4 h-4 rounded border flex items-center justify-center ${isSelected ? "bg-red-600 border-red-700 text-white" : "bg-white border-slate-300"} shrink-0`}>
-                              {isSelected && <Check className="w-3 h-3" />}
+                          {/* Left info, clickable for selection if not chosen */}
+                          <div 
+                            onClick={() => {
+                              if (!isSelected) {
+                                playSound("click");
+                                if (selectedFlavorIds.length >= flavorMaxCount) {
+                                  alert(`Você já atingiu o limite de ${flavorMaxCount} fatias para pizza de ${multiSize}!`);
+                                  return;
+                                }
+                                setSelectedFlavorIds(prev => [...prev, flavor.id]);
+                              }
+                            }}
+                            className="flex items-center gap-2 min-w-0 flex-1 h-full select-none"
+                          >
+                            <div className={`w-5 h-5 rounded border flex items-center justify-center ${isSelected ? "bg-red-650 border-red-700 text-white font-extrabold" : "bg-white border-slate-300"} shrink-0`}>
+                              {isSelected ? (
+                                <span className="text-[10px]">{count}</span>
+                              ) : (
+                                <span className="text-slate-300 text-xs text-center font-bold font-sans">+</span>
+                              )}
                             </div>
-                            <div className="flex flex-col min-w-0">
-                              <span className="truncate text-xs font-bold leading-tight text-slate-900">{flavor.name}</span>
-                              <span className="text-[8px] font-black uppercase text-slate-400">
-                                ⭐ {flavor.flavorType || "tradicional"}
+                            <div className="flex flex-col min-w-0 text-left">
+                              <span className="truncate text-xs font-bold leading-tight text-slate-950">{flavor.name}</span>
+                              <span className="text-[8px] font-black uppercase text-slate-400 leading-none">
+                                ⭐ {flavor.flavorType || "tradicional"} 
+                                {isSelected && ` • (${count}/${flavorMaxCount} fatias)`}
                               </span>
                             </div>
                           </div>
-                          <span className="font-mono text-slate-700 font-extrabold text-[10.5px] shrink-0">
-                            R$ {(() => {
-                              const type = flavor.flavorType || "tradicional";
-                              if (multiSize === "30cm") {
-                                if (type === "promocional") return (pizzaCategoryPrices.promocional30cm ?? 39.90).toFixed(2);
-                                if (type === "especial") return (pizzaCategoryPrices.especial30cm ?? 56.90).toFixed(2);
-                                return (pizzaCategoryPrices.tradicional30cm ?? 44.90).toFixed(2);
-                              } else {
-                                if (type === "promocional") return (pizzaCategoryPrices.promocional40cm ?? 44.90).toFixed(2);
-                                if (type === "especial") return (pizzaCategoryPrices.especial40cm ?? 69.90).toFixed(2);
-                                return (pizzaCategoryPrices.tradicional40cm ?? 49.90).toFixed(2);
-                              }
-                            })()}
-                          </span>
+
+                          {/* Right Controls: Increment/Decrement and Price */}
+                          <div className="flex items-center gap-2.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                            {isSelected && (
+                              <div className="flex items-center bg-white border border-slate-200 rounded-lg shadow-xs select-none">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSound("click");
+                                    setSelectedFlavorIds(prev => {
+                                      const idx = prev.indexOf(flavor.id);
+                                      if (idx > -1) {
+                                        const next = [...prev];
+                                        next.splice(idx, 1);
+                                        return next;
+                                      }
+                                      return prev;
+                                    });
+                                  }}
+                                  className="w-6 h-6 text-xs font-black text-slate-600 hover:text-red-600 flex items-center justify-center border-r border-slate-150 hover:bg-slate-100 rounded-l-lg cursor-pointer"
+                                >
+                                  -
+                                </button>
+                                <span className="font-sans font-black text-[10.5px] text-slate-800 px-1.5 min-w-[15px] text-center">
+                                  {count}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (selectedFlavorIds.length >= flavorMaxCount) {
+                                      alert(`Você atingiu o limite máximo de ${flavorMaxCount} fatias para pizza de ${multiSize}.`);
+                                      return;
+                                    }
+                                    playSound("click");
+                                    setSelectedFlavorIds(prev => [...prev, flavor.id]);
+                                  }}
+                                  className="w-6 h-6 text-xs font-black text-slate-600 hover:text-emerald-600 flex items-center justify-center border-l border-slate-150 hover:bg-slate-100 rounded-r-lg cursor-pointer"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            )}
+
+                            <span className="font-mono text-slate-700 font-extrabold text-[10px] shrink-0">
+                              R$ {(() => {
+                                const type = flavor.flavorType || "tradicional";
+                                if (multiSize === "30cm") {
+                                  if (type === "promocional") return (pizzaCategoryPrices.promocional30cm ?? 39.90).toFixed(2);
+                                  if (type === "especial") return (pizzaCategoryPrices.especial30cm ?? 56.90).toFixed(2);
+                                  return (pizzaCategoryPrices.tradicional30cm ?? 44.90).toFixed(2);
+                                } else {
+                                  if (type === "promocional") return (pizzaCategoryPrices.promocional40cm ?? 44.90).toFixed(2);
+                                  if (type === "especial") return (pizzaCategoryPrices.especial40cm ?? 69.90).toFixed(2);
+                                  return (pizzaCategoryPrices.tradicional40cm ?? 49.90).toFixed(2);
+                                }
+                              })()}
+                            </span>
+                          </div>
                         </div>
                       );
                     })}
