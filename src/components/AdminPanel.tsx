@@ -423,7 +423,8 @@ export default function AdminPanel({
   const calculatePresencialPizzaPrice = (flavorNames: string[], size: "30cm" | "40cm") => {
     if (flavorNames.length === 0) return 0;
     const selectedFlavorItems = flavorNames.map(name => {
-      return menuItems.find(mi => mi.name === name);
+      const cleanName = (name || "").trim().toLowerCase();
+      return menuItems.find(mi => (mi.name || "").trim().toLowerCase() === cleanName);
     }).filter(Boolean) as any[];
     
     const flavorPrices = selectedFlavorItems.map(mi => {
@@ -1441,6 +1442,8 @@ export default function AdminPanel({
                               </div>
                             );
                           } else {
+                            const unitPrice = it.price !== undefined ? it.price : (it.menuItem?.price || 0);
+                            const itemSubtotal = unitPrice * (it.quantity || 1);
                             return (
                               <div key={idx} className="text-center py-2 border-b border-zinc-150 last:border-0 flex items-center justify-between gap-2.5 w-full">
                                 <div className="text-left min-w-0 flex-grow">
@@ -1451,6 +1454,12 @@ export default function AdminPanel({
                                     <p className="italic font-black text-zinc-805 bg-zinc-100 p-0.5 inline-block rounded border border-zinc-300 mt-0.5" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>
                                       OBS: {it.observations.toUpperCase()}
                                     </p>
+                                  )}
+                                </div>
+                                <div className="text-right shrink-0 font-bold text-zinc-800 text-xs whitespace-nowrap">
+                                  <span>R$ {unitPrice.toFixed(2)}</span>
+                                  {it.quantity > 1 && (
+                                    <span className="block text-[10px] text-zinc-500 font-medium font-sans">Subtotal: R$ {itemSubtotal.toFixed(2)}</span>
                                   )}
                                 </div>
                                 {isInteractiveBuilder && !it.isBuilderItem && (
@@ -1805,6 +1814,16 @@ export default function AdminPanel({
                                 OBS: {it.observations.toUpperCase()}
                               </div>
                             )}
+
+                            {/* Valor unitário e subtotal para Pizzas */}
+                            {!isActualEstufa && !isKitchenCopy && (
+                              <div className="text-right text-xs font-bold text-zinc-900 pr-5 pt-1 mt-1 border-t border-dotted border-zinc-200">
+                                <span>Valor unitário: R$ {(it.price || 0).toFixed(2)}</span>
+                                {it.quantity > 1 && (
+                                  <span className="block text-[10px] text-zinc-500 font-medium font-sans">Subtotal: R$ {((it.price || 0) * it.quantity).toFixed(2)}</span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         );
                       })
@@ -1889,11 +1908,46 @@ export default function AdminPanel({
 
               case 'totals':
                 // Kitchen copy should NEVER display total as explicitly requested ("diminue... na via da cozinha, nao insira o valor")
-                return typeof total === "number" && !isKitchenCopy && (
+                if (typeof total !== "number" || isKitchenCopy) return null;
+                const isDeliveryOrder = orderType === "entrega" || orderType === "delivery";
+                return (
                   <div 
                     key="totals" 
-                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-3 rounded" : "border-t-2 border-b-2 border-black"} py-2 my-2 leading-tight space-y-0.5 text-center`}
+                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-3 rounded" : "border-t-2 border-b-2 border-black"} py-2 my-2 leading-tight space-y-1.5 text-center`}
                   >
+                    {/* For non-delivery orders (balcão, mesa, etc.), we display the subtotal, discounts and payment details here */}
+                    {!isDeliveryOrder && (
+                      <div className="space-y-1 bg-zinc-50 p-2 border border-black border-dashed rounded-lg text-left my-2 font-mono">
+                        <p className="font-extrabold uppercase text-[9px] text-zinc-500 tracking-wider">💰 DETALHES DE VALORES:</p>
+                        {typeof subtotal === "number" && (
+                          <p className="flex justify-between font-bold text-[11px] text-zinc-900 mb-0.5">
+                            <span>SUBTOTAL ITENS:</span> 
+                            <span>R$ {subtotal.toFixed(2)}</span>
+                          </p>
+                        )}
+                        {typeof discount === "number" && discount > 0 && (
+                          <p className="flex justify-between font-bold text-[11px] text-red-650 mb-0.5">
+                            <span>DESCONTOS / CUPOM:</span> 
+                            <span className="bg-zinc-200 px-1 font-black">- R$ {discount.toFixed(2)}</span>
+                          </p>
+                        )}
+                        {couponCode && (
+                          <p className="font-bold text-[9px] text-zinc-500 mb-0.5">CUPOM APLICADO: {couponCode.toUpperCase()}</p>
+                        )}
+                        <div className="border-t border-black border-dashed pt-1 flex justify-between items-center text-zinc-900 mt-1">
+                          <span className="font-bold text-[10px]">PAGAMENTO:</span>
+                          <span className="font-black text-[11.5px] uppercase px-1.5 py-0.5 bg-black text-white rounded">
+                            {paymentMethod ? (
+                              paymentMethod === "dinheiro" ? "DINHEIRO" : 
+                              paymentMethod === "cartao_credito" ? "CARTÃO CRÉDITO" : 
+                              paymentMethod === "cartao_debito" ? "CARTÃO DÉBITO" : 
+                              paymentMethod === "pix" ? "PIX" : paymentMethod.toUpperCase()
+                            ) : "NÃO INFORMADO"}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
                     {changeValue && changeValue > 0 && (
                       <p className="font-black" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>TROCO PARA R$ {changeValue.toFixed(2)} (REPASSAR: R$ {(changeValue - total).toFixed(2)})</p>
                     )}
