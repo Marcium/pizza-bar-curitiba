@@ -1622,7 +1622,7 @@ export default function AdminPanel({
                             )}
 
                             {/* Flavors listed individually, NOT on the same line, with front fractional indicators */}
-                            {(isKitchenCopy || isInteractiveBuilder) && (
+                            {true && (
                               <div className="space-y-1.5 my-1.5 w-full">
                               {(() => {
                                 const grouped: { name: string; count: number }[] = [];
@@ -3232,10 +3232,42 @@ export default function AdminPanel({
 
               {/* Pipeline Col 4: Print Emulator (BEMATECH THERMAL PRINTER RENDER) */}
               <div className="lg:col-span-5 bg-slate-200 p-3 rounded-xl border border-slate-300 flex flex-col h-full">
-                <div className="border-b border-slate-300 pb-2 mb-3">
-                  <h3 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1 justify-center">
+                <div className="border-b border-slate-300 pb-2 mb-3 flex flex-col sm:flex-row items-center justify-between gap-2">
+                  <h3 className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1">
                     <Printer className="w-4 h-4" /> Impressora Térmica
                   </h3>
+                  {selectedReceiptOrder && (
+                    <div className="flex bg-slate-300 p-0.5 rounded-lg border border-slate-450 font-sans select-none text-[8.5px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          setReceiptPrintType("cozinha");
+                        }}
+                        className={`px-1.5 py-0.5 rounded transition whitespace-nowrap ${
+                          receiptPrintType === "cozinha"
+                            ? "bg-slate-900 text-white shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        VIA COZINHA
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          setReceiptPrintType("motoboy");
+                        }}
+                        className={`px-1.5 py-0.5 rounded transition whitespace-nowrap ${
+                          receiptPrintType === "motoboy"
+                            ? "bg-slate-900 text-white shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        VIA CLIENTE / COBRANÇA
+                      </button>
+                    </div>
+                  )}
                 </div>
                   {selectedReceiptOrder ? (
                     <div className="bg-[#fafaf0] text-black border-2 border-dashed border-slate-400 p-4 rounded shadow-md font-mono text-[9px] leading-relaxed relative select-all flex-grow overflow-y-auto max-h-[500px]">
@@ -8613,12 +8645,16 @@ export default function AdminPanel({
       {/* Unified hidden print element rendered ONLY for print outputs */}
       {(() => {
         if (directPrintMarkup) {
+          const isActualEstufa = directPrintMarkup.isEstufa || directPrintMarkup.orderType === "estufa";
+          const isViagemOrMesaOrEstufa = directPrintMarkup.orderType === "retirada" || directPrintMarkup.orderType === "mesa" || isActualEstufa;
           const isDelivery = directPrintMarkup.orderType === "entrega" || directPrintMarkup.orderType === "delivery";
           const onlyKitchen = isDelivery && !!printSettings.noCommandPrintForMotoboy;
 
           return (
             <div id="receipt-print-root" className="hidden print:block bg-white text-black p-2 font-mono text-center">
-              {onlyKitchen ? (
+              {isViagemOrMesaOrEstufa ? (
+                renderUniversalComandaMarkup(directPrintMarkup, false)
+              ) : onlyKitchen ? (
                 renderUniversalComandaMarkup(directPrintMarkup, true)
               ) : (
                 <>
