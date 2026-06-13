@@ -1912,7 +1912,7 @@ export default function AdminPanel({
         </div>
 
         {/* Generous blank space for physical tear-off/cutting on thermal printers */}
-        <div className="h-32 print:block hidden" />
+        {!isViagemOrMesaOrEstufa && <div className="h-32 print:block hidden" />}
       </div>
     );
   };
