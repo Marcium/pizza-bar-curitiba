@@ -40,6 +40,7 @@ export default function DeliveryAreaMap({
   const [isSearching, setIsSearching] = useState(false);
   const [testCoords, setTestCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [selectedResultIndex, setSelectedResultIndex] = useState<number | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Excluded regions (Bairros excluídos)
   const [showExclusionModal, setShowExclusionModal] = useState(false);
@@ -371,6 +372,14 @@ export default function DeliveryAreaMap({
     }
   }, [clientCoords, testCoords, deliveryCircles, excludedNeighborhoods, isLeafletReady]);
 
+  useEffect(() => {
+    if (mapRef.current) {
+      setTimeout(() => {
+        mapRef.current.invalidateSize();
+      }, 300);
+    }
+  }, [isFullscreen]);
+
   // Method to update address and geocode via open nominatim api
   const handleAddressGeocodeSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -472,27 +481,44 @@ export default function DeliveryAreaMap({
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 text-left space-y-4">
+    <div className={isFullscreen 
+      ? "fixed inset-0 z-[99999] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6 outline-none" 
+      : "bg-white rounded-2xl border border-slate-200 shadow-sm p-4 text-left space-y-4"
+    }>
+      <div className={isFullscreen 
+        ? "bg-white w-full max-w-7xl h-[92vh] rounded-[24px] shadow-2xl p-5 md:p-6 overflow-y-auto space-y-4 text-left flex flex-col" 
+        : "space-y-4"
+      }>
       {/* Top action header */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
           <h4 className="text-xs font-black uppercase text-slate-800 flex items-center gap-1.5">
-            <span className="text-base text-red-500">🗺️</span> Mapa Dinâmico Priscial de Taxas (Trajano Reis, 289)
+            <span className="text-base text-red-500">🗺️</span> {isFullscreen ? "PAINEL DE CONFIGURAÇÃO DE TAXAS EM TELA CHEIA" : "Mapa Dinâmico Priscial de Taxas (Trajano Reis, 289)"}
           </h4>
           <p className="text-[9.5px] text-slate-500 leading-tight">
             Clique no mapa ou busque pelo endereço para calcular a taxa de entrega e tempo de percurso automáticos.
           </p>
         </div>
 
-        {editable && onUpdateExclusions && (
+        <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+          {editable && onUpdateExclusions && (
+            <button
+              type="button"
+              onClick={() => { setShowExclusionModal(!showExclusionModal); playSound("click"); }}
+              className="bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-800 font-extrabold py-1.5 px-3 rounded-lg flex items-center gap-1 transition cursor-pointer"
+            >
+              🚫 {showExclusionModal ? "Ocultar Exclusões" : "Lista de Bairros Excluídos"}
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => setShowExclusionModal(!showExclusionModal)}
-            className="bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-800 font-extrabold py-1.5 px-3 rounded-lg flex items-center gap-1 transition"
+            onClick={() => { setIsFullscreen(!isFullscreen); playSound("click"); }}
+            className="bg-red-650 hover:bg-red-700 text-[10px] text-white font-extrabold py-1.5 px-3 rounded-lg flex items-center gap-1 transition cursor-pointer shadow-sm uppercase font-black"
           >
-            🚫 {showExclusionModal ? "Ocultar Exclusões" : "Lista de Bairros Excluídos"}
+            {isFullscreen ? "🗎 Minimizar Painel" : "🖥️ Maximizar Tela"}
           </button>
-        )}
+        </div>
       </div>
 
       {/* Geocode Search Component */}
@@ -536,18 +562,22 @@ export default function DeliveryAreaMap({
       </form>
 
       {/* Grid Layout map and control panel container */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-grow min-h-0">
         {/* Leaflet instance mount element block */}
-        <div className="lg:col-span-8">
+        <div className="lg:col-span-8 flex flex-col min-h-[300px]">
           <div
             ref={mapContainerRef}
-            className="w-full h-[340px] rounded-2xl overflow-hidden border border-slate-200 shadow-inner z-10"
-            style={{ minHeight: "340px" }}
+            className={`w-full rounded-2xl overflow-hidden border border-slate-200 shadow-inner z-10 transition-all ${
+              isFullscreen ? "h-[50vh] lg:h-[60vh] flex-grow" : "h-[340px]"
+            }`}
+            style={{ minHeight: isFullscreen ? "300px" : "340px" }}
           />
         </div>
 
         {/* Informative Stats & Dynamic controls widget block */}
-        <div className="lg:col-span-4 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex flex-col justify-start space-y-3.5 text-xs text-slate-700 font-sans min-h-[340px]">
+        <div className={`lg:col-span-4 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex flex-col justify-start space-y-3.5 text-xs text-slate-700 font-sans ${
+          isFullscreen ? "h-[50vh] lg:h-[60vh] overflow-y-auto" : "min-h-[340px]"
+        }`}>
           
           {/* Subtabs for map control (circles config vs distance testing) */}
           {editable && (
@@ -891,6 +921,7 @@ export default function DeliveryAreaMap({
         </div>
 
       </div>
+    </div>
     </div>
   );
 }

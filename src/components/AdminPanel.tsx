@@ -1224,7 +1224,7 @@ export default function AdminPanel({
     subtotal?: number;
     couponCode?: string;
     assignedMotoboy?: string;
-  }, isKitchenCopy: boolean = false) => {
+  }, isKitchenCopyInput: boolean = false) => {
     const { 
       orderNumber, 
       createdAt, 
@@ -1246,6 +1246,14 @@ export default function AdminPanel({
       assignedMotoboy
     } = orderInfo;
 
+    const isActualEstufa = isEstufa || orderType === "estufa";
+    // Determine if the order belongs to Viagem (retirada), Mesa, or Estufa
+    const isViagemOrMesaOrEstufa = orderType === "retirada" || orderType === "mesa" || isActualEstufa;
+
+    // "no setor de pedidos para viagem e mesa e estufa queria que fosse como antes, com valores tambem e nome de cliente"
+    // We override isKitchenCopy to false for these sectors, which returns the comanda to its fully featured print layout
+    const isKitchenCopy = isKitchenCopyInput && !isViagemOrMesaOrEstufa;
+
     // Filter items to calculate quantity of anything NOT pizza (such as drinks, beers, sides etc.)
     const nonPizzaQty = items.reduce((sum: number, it: any) => {
       if (isItemPizza(it)) return sum;
@@ -1257,8 +1265,6 @@ export default function AdminPanel({
       timeStyle: "short"
     });
 
-    const isActualEstufa = isEstufa || orderType === "estufa";
-    
     // Explicit requested titles:
     const headerTitle = isActualEstufa 
       ? "ESTUFA" 
