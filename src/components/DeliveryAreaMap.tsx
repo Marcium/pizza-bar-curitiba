@@ -43,11 +43,12 @@ export default function DeliveryAreaMap({
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Excluded regions (Bairros excluídos)
-  const [showExclusionModal, setShowExclusionModal] = useState(false);
   const [newExclusion, setNewExclusion] = useState("");
 
   // Concentric circle management states (Only for admin setup)
-  const [mapSubTab, setMapSubTab] = useState<"circles" | "test">(editable ? "circles" : "test");
+  const [mapSubTab, setMapSubTab] = useState<"circles" | "exclusions" | "test">(
+    editable && onUpdateExclusions ? "circles" : "test"
+  );
   
   // Create circle state
   const [newCircleName, setNewCircleName] = useState("");
@@ -492,29 +493,19 @@ export default function DeliveryAreaMap({
       {/* Top action header */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <h4 className="text-xs font-black uppercase text-slate-800 flex items-center gap-1.5">
-            <span className="text-base text-red-500">🗺️</span> {isFullscreen ? "PAINEL DE CONFIGURAÇÃO DE TAXAS EM TELA CHEIA" : "Mapa Dinâmico Priscial de Taxas (Trajano Reis, 289)"}
+          <h4 className="text-sm font-black uppercase text-slate-800 flex items-center gap-1.5">
+            <span className="text-lg text-red-500">🗺️</span> {isFullscreen ? "PAINEL DE CONFIGURAÇÃO DE TAXAS EM TELA CHEIA" : "Configuração de Taxas de Entrega e Raios no Mapa"}
           </h4>
-          <p className="text-[9.5px] text-slate-500 leading-tight">
-            Clique no mapa ou busque pelo endereço para calcular a taxa de entrega e tempo de percurso automáticos.
+          <p className="text-xs text-slate-500 leading-tight">
+            Configure raios de entrega concêntricos e gerencie bairros bloqueados/excluídos abaixo. Clique no mapa ou busque para testar valores.
           </p>
         </div>
 
         <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-          {editable && onUpdateExclusions && (
-            <button
-              type="button"
-              onClick={() => { setShowExclusionModal(!showExclusionModal); playSound("click"); }}
-              className="bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-800 font-extrabold py-1.5 px-3 rounded-lg flex items-center gap-1 transition cursor-pointer"
-            >
-              🚫 {showExclusionModal ? "Ocultar Exclusões" : "Lista de Bairros Excluídos"}
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => { setIsFullscreen(!isFullscreen); playSound("click"); }}
-            className="bg-red-650 hover:bg-red-700 text-[10px] text-white font-extrabold py-1.5 px-3 rounded-lg flex items-center gap-1 transition cursor-pointer shadow-sm uppercase font-black"
+            className="bg-red-650 hover:bg-red-700 text-xs text-white font-extrabold py-2 px-4 rounded-xl flex items-center gap-1.5 transition cursor-pointer shadow-sm uppercase font-black"
           >
             {isFullscreen ? "🗎 Minimizar Painel" : "🖥️ Maximizar Tela"}
           </button>
@@ -527,17 +518,17 @@ export default function DeliveryAreaMap({
           <div className="relative flex-grow">
             <input
               type="text"
-              placeholder="Digite sua Rua e Número... (Ex: Av Paraná 1200)"
+              placeholder="Digite um Endereço para testar ou localizar... (Ex: Av Paraná, 1200 - Centro)"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-slate-100 focus:bg-white text-slate-800 placeholder-slate-400 font-bold border border-slate-200 focus:border-red-500 focus:ring-1 focus:ring-red-200 rounded-xl px-3 py-2 text-xs w-full pl-8 outline-none transition"
+              className="bg-slate-100 focus:bg-white text-slate-800 placeholder-slate-400 font-bold border border-slate-250 focus:border-red-500 focus:ring-1 focus:ring-red-200 rounded-xl px-4 py-2.5 text-xs w-full pl-9 outline-none transition"
             />
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
           </div>
           <button
             type="submit"
             disabled={isSearching}
-            className="bg-red-600 hover:bg-red-700 text-white font-extrabold text-[10.5px] uppercase px-4 py-2 rounded-xl transition duration-150 shadow-xs flex items-center gap-1 shrink-0 cursor-pointer"
+            className="bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs uppercase px-5 py-2.5 rounded-xl transition duration-150 shadow-sm flex items-center gap-1 shrink-0 cursor-pointer"
           >
             {isSearching ? "Buscando..." : "Buscar"}
           </button>
@@ -551,7 +542,7 @@ export default function DeliveryAreaMap({
                 key={idx}
                 type="button"
                 onClick={() => chooseSearchResult(idx)}
-                className="w-full text-left p-2.5 hover:bg-red-50/50 border-b border-slate-100 text-[11px] text-slate-700 font-bold flex items-center gap-2 transition"
+                className="w-full text-left p-3 hover:bg-red-50/50 border-b border-slate-100 text-xs text-slate-700 font-bold flex items-center gap-2 transition"
               >
                 <span>📍</span>
                 <span className="truncate">{item.display_name}</span>
@@ -562,102 +553,138 @@ export default function DeliveryAreaMap({
       </form>
 
       {/* Grid Layout map and control panel container */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-grow min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-grow min-h-0">
         {/* Leaflet instance mount element block */}
-        <div className="lg:col-span-8 flex flex-col min-h-[300px]">
+        <div className="lg:col-span-7 flex flex-col">
           <div
             ref={mapContainerRef}
-            className={`w-full rounded-2xl overflow-hidden border border-slate-200 shadow-inner z-10 transition-all ${
-              isFullscreen ? "h-[50vh] lg:h-[60vh] flex-grow" : "h-[340px]"
+            className={`w-full rounded-2xl overflow-hidden border-2 border-slate-200 shadow-inner z-10 transition-all ${
+              isFullscreen ? "h-[50vh] lg:h-[65vh] flex-grow" : "h-[520px]"
             }`}
-            style={{ minHeight: isFullscreen ? "300px" : "340px" }}
+            style={{ minHeight: isFullscreen ? "450px" : "520px" }}
           />
         </div>
 
         {/* Informative Stats & Dynamic controls widget block */}
-        <div className={`lg:col-span-4 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex flex-col justify-start space-y-3.5 text-xs text-slate-700 font-sans ${
-          isFullscreen ? "h-[50vh] lg:h-[60vh] overflow-y-auto" : "min-h-[340px]"
+        <div className={`lg:col-span-5 bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-col justify-start space-y-4 text-xs text-slate-700 font-sans ${
+          isFullscreen ? "h-[50vh] lg:h-[65vh] overflow-y-auto" : "min-h-[520px]"
         }`}>
           
-          {/* Subtabs for map control (circles config vs distance testing) */}
+          {/* Subtabs for map control (circles config vs exclusions tab vs distance testing) */}
           {editable && (
-            <div className="flex gap-1 bg-slate-200/60 p-1 rounded-xl w-full">
+            <div className="flex gap-1.5 bg-slate-200/80 p-1.5 rounded-xl w-full border border-slate-350 shadow-xs">
               <button
                 type="button"
                 onClick={() => { setMapSubTab("circles"); playSound("click"); }}
-                className={`flex-1 py-1.5 text-[9.5px] font-black uppercase rounded-lg transition ${
+                className={`flex-1 py-2 text-[11px] font-black uppercase rounded-lg transition-all duration-150 ${
                   mapSubTab === "circles"
-                    ? "bg-white text-red-650 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-slate-900 text-white shadow-md font-extrabold"
+                    : "text-slate-600 hover:bg-slate-300/50 hover:text-slate-900"
                 }`}
               >
-                ⚙️ Configurar Raios
+                ⚙️ Raios (Frete)
               </button>
+              {onUpdateExclusions && (
+                <button
+                  type="button"
+                  onClick={() => { setMapSubTab("exclusions"); playSound("click"); }}
+                  className={`flex-1 py-2 text-[11px] font-black uppercase rounded-lg transition-all duration-150 ${
+                    mapSubTab === "exclusions"
+                      ? "bg-red-650 text-white shadow-md font-extrabold"
+                      : "text-slate-600 hover:bg-slate-300/50 hover:text-slate-900"
+                  }`}
+                >
+                  🚫 Excluir Regiões
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => { setMapSubTab("test"); playSound("click"); }}
-                className={`flex-1 py-1.5 text-[9.5px] font-black uppercase rounded-lg transition ${
+                className={`flex-1 py-2 text-[11px] font-black uppercase rounded-lg transition-all duration-150 ${
                   mapSubTab === "test"
-                    ? "bg-white text-red-650 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-slate-900 text-white shadow-md font-extrabold"
+                    : "text-slate-600 hover:bg-slate-300/50 hover:text-slate-900"
                 }`}
               >
-                🧪 Testar Endereço
+                🧪 Testar Frete
               </button>
             </div>
           )}
 
-          {/* Render exclusion modal override */}
-          {editable && showExclusionModal ? (
-            <div className="space-y-3 text-slate-800 flex-grow">
-              <h5 className="font-extrabold text-[10.5px] uppercase text-red-600 flex items-center gap-1 border-b border-slate-200 pb-1.5">
-                🚫 Gerenciador de Exclusões de Frete
-              </h5>
-              <form onSubmit={handleAddNeighborhoodExclusion} className="flex gap-1.5">
-                <input
-                  type="text"
-                  placeholder="Nome do Bairro a excluir..."
-                  value={newExclusion}
-                  onChange={(e) => setNewExclusion(e.target.value)}
-                  className="bg-white border border-zinc-200 font-bold rounded-lg px-2 py-1 text-[11px] w-full outline-none focus:border-red-400"
-                />
-                <button
-                  type="submit"
-                  className="bg-red-650 text-white rounded-lg p-1.5 flex items-center justify-center hover:bg-red-700"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-              </form>
-              <div className="space-y-1.5 max-h-[190px] overflow-y-auto pr-0.5">
-                {excludedNeighborhoods.length === 0 ? (
-                  <p className="text-[10px] text-slate-400 font-medium italic text-center p-3">Nenhum bairro bloqueado.</p>
-                ) : (
-                  excludedNeighborhoods.map((nbh, index) => (
-                    <div key={index} className="flex items-center justify-between p-1.5 bg-red-50 text-red-950 font-bold rounded-lg border border-red-100 text-[10.5px]">
-                      <span>🚷 {nbh}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveExclusion(index)}
-                        className="text-red-500 hover:text-red-700 p-1"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+          {/* Render Active Tab Panel Component */}
+          {mapSubTab === "exclusions" && onUpdateExclusions ? (
+            <div className="space-y-4 text-slate-800 flex-grow flex flex-col justify-between">
+              <div className="space-y-3">
+                <div className="border-b border-slate-250 pb-2">
+                  <h5 className="font-extrabold text-xs uppercase text-red-650 flex items-center gap-1.5">
+                    🚫 Bloquear Bairros (Exclusões de Frete)
+                  </h5>
+                  <p className="text-[11px] text-slate-500 mt-1 leading-normal">
+                    Bairros listados aqui serão identificados como <strong>fora da área de entrega</strong> durante o fechamento de pedidos, bloqueando o envio automático de forma segura.
+                  </p>
+                </div>
+
+                <form onSubmit={handleAddNeighborhoodExclusion} className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Nome exato do bairro para bloquear..."
+                    value={newExclusion}
+                    onChange={(e) => setNewExclusion(e.target.value)}
+                    className="bg-white border-2 border-slate-250 font-bold rounded-xl px-3 py-2 text-xs w-full outline-none focus:border-red-500 focus:ring-1 focus:ring-red-100 placeholder:text-slate-400"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-red-600 hover:bg-red-700 text-white font-extrabold rounded-xl px-4 py-2 flex items-center justify-center transition active:scale-95 cursor-pointer text-xs uppercase shadow-sm"
+                  >
+                    Bloquear
+                  </button>
+                </form>
+
+                <div className="space-y-2 max-h-[300px] overflow-y-auto pr-0.5">
+                  {excludedNeighborhoods.length === 0 ? (
+                    <div className="text-center p-6 bg-white border-2 border-dashed border-slate-250 rounded-2xl">
+                      <p className="text-xs text-slate-400 font-medium italic">Nenhum bairro está bloqueado no momento.</p>
+                      <p className="text-[10px] text-slate-400 mt-1 leading-normal">Todos os endereços dentro dos limites de raio serão atendidos normalmente!</p>
                     </div>
-                  ))
-                )}
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2">
+                      {excludedNeighborhoods.map((nbh, index) => (
+                        <div key={index} className="flex items-center justify-between p-3 bg-red-50/70 hover:bg-red-50 text-red-950 font-bold rounded-xl border border-red-100 text-xs transition duration-100">
+                          <span className="flex items-center gap-1.5">
+                            <span className="text-red-500">🚷</span> 
+                            <span>{nbh}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveExclusion(index)}
+                            className="bg-white hover:bg-red-150 text-red-600 hover:text-red-800 p-1.5 rounded-lg border border-red-150 transition shadow-xs cursor-pointer"
+                            title="Remover Bloqueio"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="bg-amber-50 border border-amber-200 p-3 rounded-xl text-[11px] leading-relaxed text-amber-950 font-bold flex items-start gap-1.5">
+                <span>💡</span>
+                <span><strong>Dica:</strong> O frete para os bairros adicionados aqui será recusado automaticamente tanto no painel do administrador quanto no aplicativo do cliente.</span>
               </div>
             </div>
           ) : mapSubTab === "circles" ? (
             /* Sub Tab 1: Circular ranges management visual workspace */
             <div className="space-y-3 flex-grow flex flex-col justify-between">
               <div className="space-y-2.5">
-                <h5 className="font-extrabold text-[10.5px] uppercase text-slate-800 border-b border-slate-155 pb-1 flex items-center justify-between">
-                  <span>⚙️ Raios de Frete Manuais</span>
-                  <span className="text-[8.5px] font-mono text-indigo-500 bg-indigo-50 px-1.5 py-0.5 rounded uppercase font-black">Circular</span>
+                <h5 className="font-extrabold text-xs uppercase text-slate-800 border-b border-slate-155 pb-1.5 flex items-center justify-between">
+                  <span>⚙️ Raios de Frete Cadastrados</span>
+                  <span className="text-[9px] font-mono text-indigo-500 bg-indigo-50 px-2 py-0.5 rounded uppercase font-black">Métrica Circular</span>
                 </h5>
 
                 {/* Circles List */}
-                <div className="space-y-2 max-h-[190px] overflow-y-auto pr-0.5">
+                <div className="space-y-2 max-h-[280px] overflow-y-auto pr-0.5">
                   {deliveryCircles.length === 0 ? (
                     <p className="text-[10px] text-slate-400 font-medium italic text-center p-4 bg-white rounded-xl border border-dashed border-slate-200">
                       Nenhum raio cadastrado. Adicione um abaixo.
@@ -772,23 +799,23 @@ export default function DeliveryAreaMap({
               </div>
 
               {/* Add New Circle Form */}
-              <form onSubmit={handleAddCircle} className="bg-white p-2.5 rounded-xl border border-slate-200 text-[10px] space-y-2 mt-2">
-                <p className="font-black uppercase text-indigo-600 text-[8.5px] border-b border-indigo-50/60 pb-1 flex items-center gap-1">
-                  <span>➕</span> Criar Novo Raio Manual (iFood)
+              <form onSubmit={handleAddCircle} className="bg-white p-4 rounded-xl border border-indigo-100 text-xs space-y-3 mt-3 shadow-xs">
+                <p className="font-black uppercase text-indigo-700 text-[10px] border-b border-indigo-50 pb-1.5 flex items-center gap-1.5">
+                  <span>➕</span> Criar Novo Raio de Frete
                 </p>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[7.5px] uppercase font-black text-slate-400 block mb-0.5 font-bold">Nome (Opcional)</label>
+                    <label className="text-[9.5px] uppercase font-black text-slate-500 block mb-1 font-bold">Nome do Raio (Opcional)</label>
                     <input
                       type="text"
                       placeholder="Ex: Raio de 4km"
                       value={newCircleName}
                       onChange={(e) => setNewCircleName(e.target.value)}
-                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-1.5 py-0.5 text-[10px]"
+                      className="w-full bg-slate-50 hover:bg-slate-100/50 focus:bg-white text-slate-800 border border-slate-200 rounded-lg py-2 px-3 text-xs outline-none focus:border-indigo-500 transition font-medium"
                     />
                   </div>
                   <div>
-                    <label className="text-[7.5px] uppercase font-black text-slate-400 block mb-0.5 font-bold">Distância Max (Km)</label>
+                    <label className="text-[9.5px] uppercase font-black text-slate-500 block mb-1 font-bold">Distância Max (Km)</label>
                     <input
                       type="number"
                       step="0.1"
@@ -796,13 +823,13 @@ export default function DeliveryAreaMap({
                       placeholder="Ex: 4.0"
                       value={newCircleDistance}
                       onChange={(e) => setNewCircleDistance(e.target.value)}
-                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-1.5 py-0.5 text-[10px] font-mono font-bold"
+                      className="w-full bg-slate-50 hover:bg-slate-100/50 focus:bg-white text-slate-800 border border-slate-200 rounded-lg py-2 px-3 text-xs font-mono font-bold outline-none focus:border-indigo-500 transition"
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[7.5px] uppercase font-black text-slate-400 block mb-0.5 font-bold">Taxa de Frete (R$)</label>
+                    <label className="text-[9.5px] uppercase font-black text-slate-500 block mb-1 font-bold">Taxa de Frete (R$)</label>
                     <input
                       type="number"
                       step="0.10"
@@ -810,25 +837,25 @@ export default function DeliveryAreaMap({
                       placeholder="Ex: 7.00"
                       value={newCircleFee}
                       onChange={(e) => setNewCircleFee(e.target.value)}
-                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-1.5 py-0.5 text-[10px] font-mono font-bold"
+                      className="w-full bg-slate-50 hover:bg-slate-100/50 focus:bg-white text-slate-800 border border-slate-200 rounded-lg py-2 px-3 text-xs font-mono font-bold outline-none focus:border-indigo-500 transition"
                     />
                   </div>
                   <div>
-                    <label className="text-[7.5px] uppercase font-black text-slate-400 block mb-0.5 font-bold">Tempo Estimado</label>
+                    <label className="text-[9.5px] uppercase font-black text-slate-500 block mb-1 font-bold">Tempo de Entrega</label>
                     <input
                       type="text"
                       placeholder="Ex: 35-45 min"
                       value={newCircleTime}
                       onChange={(e) => setNewCircleTime(e.target.value)}
-                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-1.5 py-0.5 text-[10px]"
+                      className="w-full bg-slate-50 hover:bg-slate-100/50 focus:bg-white text-slate-800 border border-slate-200 rounded-lg py-2 px-3 text-xs outline-none focus:border-indigo-500 transition font-medium"
                     />
                   </div>
                 </div>
                 <button
                   type="submit"
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-1.5 rounded-lg text-[9px] uppercase font-black transition tracking-wide shadow-xs active:scale-95 flex items-center justify-center gap-1 cursor-pointer"
+                  className="w-full bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white py-2 px-4 rounded-xl text-xs uppercase font-black transition tracking-wide shadow-sm flex items-center justify-center gap-1.5 cursor-pointer mt-1"
                 >
-                  <Plus className="w-3 h-3" /> Adicionar Raio Manual
+                  <Plus className="w-4 h-4" /> Adicionar Raio de Frete
                 </button>
               </form>
             </div>
@@ -903,14 +930,14 @@ export default function DeliveryAreaMap({
               </div>
 
               {/* Map Rings Legend / pricing ranges widget info box block */}
-              <div className="bg-white p-2 rounded-xl border border-slate-200 text-[10px] space-y-1.5 text-left">
-                <p className="font-black uppercase text-slate-500 text-[8.5px] border-b border-slate-100 pb-1">Limites e Taxas Cadastradas</p>
-                <div className="space-y-1 max-h-[100px] overflow-y-auto pr-0.5 font-mono">
+              <div className="bg-white p-3 rounded-xl border border-slate-200 text-xs space-y-2 text-left shadow-xs">
+                <p className="font-black uppercase text-slate-500 text-[10px] border-b border-slate-100 pb-1.5 matches-label">Legenda de Limites e Valores</p>
+                <div className="space-y-1.5 max-h-[180px] overflow-y-auto pr-0.5 font-mono text-[11px]">
                   {deliveryCircles.map((circle, index) => (
-                    <div key={index} className="flex justify-between border-b border-dotted border-slate-100 pb-0.5">
-                      <span className="font-bold text-slate-800">{circle.maxDistanceKm} km</span>
-                      <span className="font-medium text-zinc-500">{circle.deliveryTime || "35min"}</span>
-                      <span className="font-black text-red-600">R$ {circle.fee.toFixed(2)}</span>
+                    <div key={index} className="flex justify-between border-b border-dotted border-slate-200 pb-1 font-bold">
+                      <span className="text-slate-800">Até {circle.maxDistanceKm} km</span>
+                      <span className="text-slate-550 font-sans font-medium">{circle.deliveryTime || "35min"}</span>
+                      <span className="text-red-600 font-extrabold">R$ {circle.fee.toFixed(2)}</span>
                     </div>
                   ))}
                 </div>
