@@ -198,7 +198,7 @@ export default function AdminPanel({
   setAutoPrint,
   isStoreOpen,
   setIsStoreOpen,
-  onUpdateOrderStatus,
+  onUpdateOrderStatus: onUpdateOrderStatusProp,
   onCancelOrder,
   motoboys,
   onAddMotoboy,
@@ -348,32 +348,29 @@ export default function AdminPanel({
     triggerDirectPrint(order);
   };
 
+  // Local wrapper to intercept order status transitions and execute automated printing
+  const onUpdateOrderStatus = (orderId: string, status: OrderStatus) => {
+    // Call the parent state updater
+    onUpdateOrderStatusProp(orderId, status);
+
+    // If order transitions to preparing, and autoPrint is active, print it automatically
+    if (status === "preparing") {
+      const targetOrder = orders.find(o => o.id === orderId);
+      // Skip manual estufa and double-print-protected simulated balcão phone numbers
+      if (
+        targetOrder && 
+        autoPrint && 
+        targetOrder.orderType !== "estufa" && 
+        targetOrder.address?.phone !== "(41) 99999-9999"
+      ) {
+        detectAndPrintBematechWindows(targetOrder);
+      }
+    }
+  };
+
   // Keep track of auto-printed order to prevent repetitive window.print loops
   const [lastAutoPrintedOrderId, setLastAutoPrintedOrderId] = useState<string | null>(null);
   const [autoProcessedOrderIds, setAutoProcessedOrderIds] = useState<string[]>([]);
-  const [printedPreparingOrderIds, setPrintedPreparingOrderIds] = useState<string[]>([]);
-
-  // Watch for any order transition to "preparing" and trigger automatic print (excluding manual desk orders to prevent double printing)
-  useEffect(() => {
-    if (!autoPrint) return;
-
-    const preparingOrders = orders.filter(o => 
-      o.status === "preparing" && 
-      o.orderType !== "estufa" && 
-      o.address?.phone !== "(41) 99999-9999"
-    );
-    preparingOrders.forEach(order => {
-      if (!printedPreparingOrderIds.includes(order.id)) {
-        setPrintedPreparingOrderIds(prev => {
-          if (prev.includes(order.id)) return prev;
-          return [...prev, order.id];
-        });
-        
-        // Trigger auto-print with Bematech Windows driver wrapper
-        detectAndPrintBematechWindows(order);
-      }
-    });
-  }, [orders, printedPreparingOrderIds, autoPrint, printSettings]);
 
   // Smart Time Assistant states
   const [smartWeather, setSmartWeather] = useState<"sun" | "rainy">("sun");
