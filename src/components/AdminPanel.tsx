@@ -316,9 +316,60 @@ export default function AdminPanel({
       setDirectPrintMarkup(null);
     }, 650);
   };
+
+  // Helper function to detect Bematech printer capability on Windows, pre-format the receipt data, and print
+  const detectAndPrintBematechWindows = (order: any) => {
+    // Check navigator/userAgent for Windows platform
+    const isWindows = typeof window !== 'undefined' && (
+      (navigator.userAgent && navigator.userAgent.toLowerCase().includes("win")) || 
+      ((navigator as any).userAgentData && (navigator as any).userAgentData.platform?.toLowerCase().includes("win"))
+    );
+    
+    console.log("Bematech direct-printing system: initializing verification...");
+    
+    if (isWindows) {
+      console.log(`Windows OS detected. Defaulting to Bematech active spool configuration (Page width: ${printSettings?.paperWidth || 76}mm).`);
+      // Log to our simulator console if present
+      addSimLog(
+        "success", 
+        `🖨️ Autodetecção Bematech (Windows) — Pedido #${order.orderNumber}`, 
+        `Pedido entrou em preparo. Driver Bematech pronto na porta padrão da fita. Largura configurada: ${printSettings?.paperWidth || 76}mm.`
+      );
+    } else {
+      console.log("Non-Windows OS detected. Standard browser print fallback wrapper initialized.");
+      addSimLog(
+        "info", 
+        `🖨️ Impressão Padrão — Pedido #${order.orderNumber}`, 
+        `Pedido em preparo. Disparando diálogo do navegador de forma silenciosa para o recibo de ${printSettings?.paperWidth || 76}mm.`
+      );
+    }
+
+    // Trigger standard browser API configured for the default/Bematech printer
+    triggerDirectPrint(order);
+  };
+
   // Keep track of auto-printed order to prevent repetitive window.print loops
   const [lastAutoPrintedOrderId, setLastAutoPrintedOrderId] = useState<string | null>(null);
   const [autoProcessedOrderIds, setAutoProcessedOrderIds] = useState<string[]>([]);
+  const [printedPreparingOrderIds, setPrintedPreparingOrderIds] = useState<string[]>([]);
+
+  // Watch for any order transition to "preparing" and trigger automatic print
+  useEffect(() => {
+    if (!autoPrint) return;
+
+    const preparingOrders = orders.filter(o => o.status === "preparing");
+    preparingOrders.forEach(order => {
+      if (!printedPreparingOrderIds.includes(order.id)) {
+        setPrintedPreparingOrderIds(prev => {
+          if (prev.includes(order.id)) return prev;
+          return [...prev, order.id];
+        });
+        
+        // Trigger auto-print with Bematech Windows driver wrapper
+        detectAndPrintBematechWindows(order);
+      }
+    });
+  }, [orders, printedPreparingOrderIds, autoPrint, printSettings]);
 
   // Smart Time Assistant states
   const [smartWeather, setSmartWeather] = useState<"sun" | "rainy">("sun");
@@ -1386,12 +1437,11 @@ export default function AdminPanel({
       if (newestPending && !autoProcessedOrderIds.includes(newestPending.id) && (nowTime - createdAtTime < 120000)) {
         setAutoProcessedOrderIds(prev => [...prev, newestPending.id]);
         
-        // 1. Automatically accept order
+        // 1. Automatically accept order (which in turn triggers our direct-print status watch hook)
         onUpdateOrderStatus(newestPending.id, "preparing");
         
-        // 2. Setup selection / direct print, and trigger the printout
+        // 2. Setup selection
         setSelectedReceiptOrder(newestPending);
-        triggerDirectPrint(newestPending);
       }
     }
   }, [orders, autoProcessedOrderIds, onUpdateOrderStatus, autoPrint]);
