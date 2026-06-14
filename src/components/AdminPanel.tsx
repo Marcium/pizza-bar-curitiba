@@ -5646,9 +5646,10 @@ export default function AdminPanel({
                   </form>
                 </div>
               </div>
+            </div>
 
-              {/* Box 2: Bairros & Taxas de Entrega - iFood Style Delivery Regions & Circular Map Manager */}
-              <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-5 shadow-xs">
+            {/* Box 2: Bairros & Taxas de Entrega - iFood Style Delivery Regions & Circular Map Manager */}
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 space-y-5 shadow-xs mt-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3 text-left">
                   <div>
                     <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 leading-tight">
@@ -5933,8 +5934,6 @@ export default function AdminPanel({
                   </form>
                 </div>
               </>)}
-            </div>
-
             </div>
 
             {/* Box 2.5: Link Exclusivo para Clientes */}
@@ -7437,12 +7436,6 @@ export default function AdminPanel({
                             <option key={name} value={name} />
                           ))}
                         </datalist>
-                        
-                        {/* Auto Live Dates */}
-                        <div className="flex gap-2 text-xs font-mono text-slate-400 justify-between items-center bg-slate-950/50 p-2.5 rounded-lg border border-slate-850/60 w-full">
-                          <span>📅 Data: <span className="text-emerald-400 font-bold">{liveDateTime.toLocaleDateString("pt-BR")}</span></span>
-                          <span>⏰ Hora: <span className="text-emerald-400 font-bold">{liveDateTime.toLocaleTimeString("pt-BR")}</span></span>
-                        </div>
                       </div>
 
                       {/* Compact Travel & Size Toggles - stacked closely */}
@@ -7501,7 +7494,7 @@ export default function AdminPanel({
                             onClick={() => { playSound("click"); setPizzaBuilderSize("30cm"); setPizzaBuilderFlavors([]); }}
                             className={`p-3 rounded-xl border font-black text-xs transition-all uppercase tracking-wider cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                               pizzaBuilderSize === "30cm"
-                                ? "bg-emerald-950 border-emerald-500 text-emerald-400 scale-[1.01] shadow"
+                                ? "bg-amber-950/70 border-amber-500 text-amber-400 scale-[1.01] shadow-md ring-1 ring-amber-550/30"
                                 : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-300"
                             }`}
                           >
@@ -7513,7 +7506,7 @@ export default function AdminPanel({
                             onClick={() => { playSound("click"); setPizzaBuilderSize("40cm"); setPizzaBuilderFlavors([]); }}
                             className={`p-3 rounded-xl border font-black text-xs transition-all uppercase tracking-wider cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                               pizzaBuilderSize === "40cm"
-                                ? "bg-emerald-950 border-emerald-500 text-emerald-400 scale-[1.01] shadow"
+                                ? "bg-amber-950/70 border-amber-500 text-amber-400 scale-[1.01] shadow-md ring-1 ring-amber-550/30"
                                 : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-300"
                             }`}
                           >
