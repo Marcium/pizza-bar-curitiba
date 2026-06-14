@@ -650,6 +650,319 @@ export default function AdminPanel({
   } | null>(null);
   const hoverTimeoutRef = React.useRef<any>(null);
 
+  // Delivery Simulation Mode states & handlers
+  const [isSimulationActive, setIsSimulationActive] = useState<boolean>(() => {
+    return localStorage.getItem("delivery_sim_active") === "true";
+  });
+  const [simMinInterval, setSimMinInterval] = useState<number>(() => {
+    const v = localStorage.getItem("delivery_sim_min");
+    return v ? parseInt(v, 10) : 10;
+  });
+  const [simMaxInterval, setSimMaxInterval] = useState<number>(() => {
+    const v = localStorage.getItem("delivery_sim_max");
+    return v ? parseInt(v, 10) : 35;
+  });
+  const [simulationLogs, setSimulationLogs] = useState<{
+    id: string;
+    timestamp: string;
+    type: "success" | "warning" | "error" | "info";
+    message: string;
+    description?: string;
+  }[]>(() => {
+    const saved = localStorage.getItem("delivery_sim_logs");
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const addSimLog = (type: "success" | "warning" | "error" | "info", message: string, description?: string) => {
+    const newLog = {
+      id: "log_" + Date.now().toString() + Math.random().toString(36).substring(2, 5),
+      timestamp: new Date().toLocaleTimeString("pt-BR"),
+      type,
+      message,
+      description
+    };
+    setSimulationLogs(prev => {
+      const updated = [newLog, ...prev].slice(0, 50); // Keep last 50 logs
+      localStorage.setItem("delivery_sim_logs", JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  useEffect(() => {
+    localStorage.setItem("delivery_sim_active", String(isSimulationActive));
+  }, [isSimulationActive]);
+
+  useEffect(() => {
+    localStorage.setItem("delivery_sim_min", String(simMinInterval));
+  }, [simMinInterval]);
+
+  useEffect(() => {
+    localStorage.setItem("delivery_sim_max", String(simMaxInterval));
+  }, [simMaxInterval]);
+
+  const triggerSingleDeliverySimulation = () => {
+    try {
+      const clientNames = [
+        "Gabriel Silva", "Bruna Oliveira", "Rodrigo Santos", "Mariana Costa", "Felipe Souza",
+        "Aline Rodrigues", "Lucas Ferreira", "Sofia Almeida", "Tiago Pereira", "Juliana Martins",
+        "Bruno Dias", "Camila Rocha", "Rafael Lima", "Larissa Neves", "Thiago Carvalho",
+        "Isabela Gomes", "Mateus Ribeiro", "Beatriz Alves", "William Barbosa", "Renata Cardoso"
+      ];
+      const chosenName = clientNames[Math.floor(Math.random() * clientNames.length)];
+
+      const SIMULATED_PLACES = [
+        { street: "Rua Visconde de Nácar", number: "1200", neighborhood: "Mercês", reference: "Canal da Música", lat: -25.4325, lng: -49.2789, phone: "41991234501" },
+        { street: "Avenida Batel", number: "1500", neighborhood: "Batel", reference: "Shopping Batel", lat: -25.4435, lng: -49.2882, phone: "41991234502" },
+        { street: "Rua Padre Anchieta", number: "2000", neighborhood: "Bigorrilho", reference: "Condor Champagnat", lat: -25.4348, lng: -49.2995, phone: "41991234503" },
+        { street: "Avenida Manoel Ribas", number: "1000", neighborhood: "Mercês", reference: "Portal de Santa Felicidade", lat: -25.4241, lng: -49.2855, phone: "41991234504" },
+        { street: "Rua Mateus Leme", number: "1500", neighborhood: "Bom Retiro", reference: "Perto da OAB Curitiba", lat: -25.4182, lng: -49.2698, phone: "41991234505" },
+        { street: "Avenida Paraná", number: "800", neighborhood: "Cabral", reference: "Próximo ao Terminal Cabral", lat: -25.4095, lng: -49.2558, phone: "41991234506" },
+        { street: "Rua Erasto Gaertner", number: "500", neighborhood: "Bacacheri", reference: "Perto do Cindacta", lat: -25.3995, lng: -49.2395, phone: "41991234507" },
+        { street: "Avenida República Argentina", number: "2500", neighborhood: "Portão", reference: "Próximo Palladium", lat: -25.4678, lng: -49.2942, phone: "41991234508" },
+        { street: "Rua Itupava", number: "1200", neighborhood: "Hugo Lange", reference: "Polo Gastronômico", lat: -25.4255, lng: -49.2502, phone: "41991234509" },
+        { street: "Rua Brigadeiro Franco", number: "3000", neighborhood: "Rebouças", reference: "Arena da Baixada", lat: -25.4491, lng: -49.2721, phone: "41991234510" },
+        { street: "Rua Alberto Folloni", number: "400", neighborhood: "Juvevê", reference: "Perto do MON", lat: -25.4158, lng: -49.2612, phone: "41991234511" },
+        { street: "Praça Tiradentes", number: "100", neighborhood: "Centro", reference: "Catedral Metropolitana", lat: -25.4297, lng: -49.2711, phone: "41991234512" },
+        { street: "Rua Augusto Stresser", number: "600", neighborhood: "Juvevê", reference: "Confeitaria Banoffi", lat: -25.4199, lng: -49.2530, phone: "41991234513" },
+        { street: "Avenida João Gualberto", number: "1100", neighborhood: "Alto da Glória", reference: "Alto da Glória", lat: -25.4165, lng: -49.2645, phone: "41991234514" },
+        { street: "Rua Brigadeiro Franco", number: "1200", neighborhood: "Centro", reference: "Próximo ao Ouvidor Pardinho", lat: -25.4380, lng: -49.2770, phone: "41991234515" }
+      ];
+      const chosenAddress = SIMULATED_PLACES[Math.floor(Math.random() * SIMULATED_PLACES.length)];
+
+      let evaluatedFee = 0;
+      let distanceKm = 0;
+      let isExcluded = false;
+      let regionName = "Nenhuma";
+
+      const RESTAURANT_CENTER = { lat: -25.4284, lng: -49.2736 };
+      const R = 6371;
+      const dLat = ((chosenAddress.lat - RESTAURANT_CENTER.lat) * Math.PI) / 180;
+      const dLon = ((chosenAddress.lng - RESTAURANT_CENTER.lng) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((RESTAURANT_CENTER.lat * Math.PI) / 180) *
+          Math.cos((chosenAddress.lat * Math.PI) / 180) *
+          Math.sin(dLon / 2) *
+          Math.sin(dLon / 2);
+      const cVal = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      distanceKm = R * cVal;
+
+      if (deliveryConfigMode === "map") {
+        const activeCircles = [...deliveryCircles]
+          .filter((c) => c.isActive !== false)
+          .sort((aCircle, bCircle) => aCircle.maxDistanceKm - bCircle.maxDistanceKm);
+        
+        const isExcludedByNeighborhood = (excludedNeighborhoods || []).some(
+          (nbh) => nbh.trim().toLowerCase() === chosenAddress.neighborhood.trim().toLowerCase()
+        );
+
+        if (isExcludedByNeighborhood) {
+          isExcluded = true;
+          regionName = "Excluído por Regra de Bairro";
+        } else {
+          const match = activeCircles.find((c) => distanceKm <= c.maxDistanceKm);
+          if (match) {
+            regionName = match.name;
+            evaluatedFee = match.fee;
+          } else {
+            isExcluded = true;
+            regionName = "Longe demais (Fora dos Círculos)";
+          }
+        }
+      } else {
+        const foundNeigh = (neighborhoods || []).find(
+          (n) => n.name.trim().toLowerCase() === chosenAddress.neighborhood.trim().toLowerCase()
+        );
+        if (foundNeigh && foundNeigh.isActive !== false) {
+          regionName = foundNeigh.name;
+          evaluatedFee = foundNeigh.fee;
+        } else {
+          isExcluded = true;
+          regionName = "Bairro não cadastrado ou inativo";
+        }
+      }
+
+      const availablePizzas = (menuItems || []).filter(mi => mi.isAvailable && mi.categoryId === "cat_salgada");
+      const availableSimple = (menuItems || []).filter(mi => mi.isAvailable && mi.categoryId !== "cat_salgada");
+
+      const simulatedItems: any[] = [];
+      let subtotal = 0;
+
+      const itemCount = Math.floor(Math.random() * 3) + 1;
+      for (let i = 0; i < itemCount; i++) {
+        const isPizza = Math.random() < 0.7 && availablePizzas.length > 0;
+        if (isPizza) {
+          const size = Math.random() < 0.5 ? "30cm" : "40cm";
+          const maxFlavors = size === "30cm" ? 2 : 3;
+          const flavorCount = Math.floor(Math.random() * maxFlavors) + 1;
+          const selectedFlavors: any[] = [];
+          const selectedFlavorNames: string[] = [];
+
+          for (let f = 0; f < flavorCount; f++) {
+            const randomFlv = availablePizzas[Math.floor(Math.random() * availablePizzas.length)];
+            selectedFlavors.push(randomFlv);
+            selectedFlavorNames.push(randomFlv.name);
+          }
+
+          const basePizzaPrice = calculatePresencialPizzaPrice(selectedFlavorNames, size as "30cm" | "40cm");
+          
+          let borderPrice = 0;
+          let chosenBorderName = "Sem Borda Recheada";
+          if (Math.random() < 0.5 && (borders || []).length > 0) {
+            const availableBorders = (borders || []).filter(b => b.isAvailable);
+            if (availableBorders.length > 0) {
+              const bItem = availableBorders[Math.floor(Math.random() * availableBorders.length)];
+              chosenBorderName = bItem.name;
+              borderPrice = size === "30cm" 
+                ? (bItem.price30cm !== undefined ? bItem.price30cm : bItem.price) 
+                : (bItem.price40cm !== undefined ? bItem.price40cm : bItem.price);
+            }
+          }
+
+          const pizzaUnitPrice = basePizzaPrice + borderPrice;
+          const qty = 1;
+          subtotal += pizzaUnitPrice * qty;
+
+          simulatedItems.push({
+            id: "sim_item_" + Date.now().toString() + Math.random().toString(36).substring(2, 5),
+            type: "pizza_multi",
+            size,
+            flavors: selectedFlavors,
+            selectedBorder: chosenBorderName,
+            selectedBorderPrice: borderPrice,
+            quantity: qty,
+            price: pizzaUnitPrice,
+            observations: Math.random() < 0.4 ? "Enviar guardanapos" : ""
+          });
+        } else if (availableSimple.length > 0) {
+          const sItem = availableSimple[Math.floor(Math.random() * availableSimple.length)];
+          const qty = Math.floor(Math.random() * 2) + 1;
+          subtotal += sItem.price * qty;
+
+          simulatedItems.push({
+            id: "sim_item_" + Date.now().toString() + Math.random().toString(36).substring(2, 5),
+            type: "simple",
+            menuItem: sItem,
+            quantity: qty,
+            price: sItem.price,
+            observations: ""
+          });
+        }
+      }
+
+      if (simulatedItems.length === 0) {
+        addSimLog("error", "Simulação falhou: Nenhum produto padrão disponível no cardápio");
+        return;
+      }
+
+      let discount = 0;
+      let appliedCoupon: any = null;
+      if (Math.random() < 0.3 && (coupons || []).length > 0) {
+        const activeCoupons = (coupons || []).filter(c => c.isActive && subtotal >= (c.minOrderValue || 0));
+        if (activeCoupons.length > 0) {
+          appliedCoupon = activeCoupons[Math.floor(Math.random() * activeCoupons.length)];
+          if (appliedCoupon.discountType === "free_delivery") {
+            discount = evaluatedFee;
+          } else if (appliedCoupon.discountType === "percentage") {
+            discount = Number((subtotal * (appliedCoupon.value / 100)).toFixed(2));
+          } else if (appliedCoupon.discountType === "fixed") {
+            discount = Math.min(appliedCoupon.value, subtotal);
+          }
+        }
+      }
+
+      const pmOpts = ["dinheiro", "cartao_credito", "cartao_debito", "pix"];
+      const paymentMethod = pmOpts[Math.floor(Math.random() * pmOpts.length)] as any;
+      let changeValue = 0;
+      const totalOrderValue = Math.max(0, subtotal + evaluatedFee - discount);
+
+      if (paymentMethod === "dinheiro") {
+        const remainder = totalOrderValue % 10;
+        changeValue = remainder === 0 ? totalOrderValue : totalOrderValue + (10 - remainder);
+        if (Math.random() < 0.3) {
+          changeValue = totalOrderValue;
+        }
+      }
+
+      const payload = {
+        items: simulatedItems,
+        subtotal: Number(subtotal.toFixed(2)),
+        deliveryFee: evaluatedFee,
+        discount: Number(discount.toFixed(2)),
+        total: Number(totalOrderValue.toFixed(2)),
+        paymentMethod,
+        changeValue: paymentMethod === "dinheiro" && changeValue > totalOrderValue ? Number((changeValue - totalOrderValue).toFixed(2)) : undefined,
+        couponCode: appliedCoupon ? appliedCoupon.code : undefined,
+        orderType: "entrega" as const,
+        status: "pending" as const,
+        address: {
+          clientName: chosenName,
+          phone: chosenAddress.phone,
+          street: chosenAddress.street,
+          number: chosenAddress.number,
+          neighborhood: chosenAddress.neighborhood,
+          reference: chosenAddress.reference,
+          lat: chosenAddress.lat,
+          lng: chosenAddress.lng
+        },
+        paymentStatus: paymentMethod === "pix" ? "pago" as const : "pendente" as const
+      };
+
+      if (onCreateOrder) {
+        onCreateOrder(payload);
+
+        const itemsDesc = simulatedItems.map(it => {
+          if (it.type === "pizza_multi") {
+            return `${it.quantity}x Pizza ${it.size} (${it.flavors.map((f: any) => f.name).join("/")})`;
+          }
+          return `${it.quantity}x ${it.menuItem.name}`;
+        }).join(", ");
+
+        if (isExcluded) {
+          addSimLog(
+            "warning",
+            `⚠️ Fora de Área: ${chosenName} (${chosenAddress.neighborhood})`,
+            `Rua: ${chosenAddress.street}, ${chosenAddress.number}. Dist: ${distanceKm.toFixed(2)} km. Regra: ${regionName}. Produtos: ${itemsDesc}`
+          );
+        } else {
+          addSimLog(
+            "success",
+            `✅ Pedido de ${chosenName} criado (${chosenAddress.neighborhood})`,
+            `Parâmetros: R$ ${evaluatedFee.toFixed(2)} de frete (${distanceKm.toFixed(2)} km). Total: R$ ${payload.total.toFixed(2)}. Pgto: ${paymentMethod.toUpperCase()}${appliedCoupon ? ` (Cupom: ${appliedCoupon.code})` : ""}. Produtos: ${itemsDesc}`
+          );
+        }
+      } else {
+        addSimLog("error", "Simulador inoperante: onCreateOrder está indefinido!");
+      }
+    } catch (e: any) {
+      console.error(e);
+      addSimLog("error", "Erro interno na simulação de pedido:", e.message || String(e));
+    }
+  };
+
+  useEffect(() => {
+    if (!isSimulationActive) return;
+
+    let timeoutId: any = null;
+
+    const scheduleNext = () => {
+      const minSec = Math.max(2, simMinInterval);
+      const maxSec = Math.max(minSec, simMaxInterval);
+      const randomSeconds = Math.floor(Math.random() * (maxSec - minSec + 1)) + minSec;
+      
+      timeoutId = setTimeout(() => {
+        triggerSingleDeliverySimulation();
+        scheduleNext();
+      }, randomSeconds * 1000);
+    };
+
+    scheduleNext();
+
+    return () => {
+      if (timeoutId) clearTimeout(timeoutId);
+    };
+  }, [isSimulationActive, simMinInterval, simMaxInterval, menuItems, borders, coupons, deliveryCircles, neighborhoods, deliveryConfigMode, excludedNeighborhoods]);
+
   // AI Order Assistant States for Admin Desk
   const [aiText, setAiText] = useState("");
   const [isListening, setIsListening] = useState(false);
@@ -2200,7 +2513,7 @@ export default function AdminPanel({
   };
 
   return (
-    <div id="admin-panel-root" className={`w-full bg-slate-100 flex flex-col md:flex-row shadow-2xl rounded-2xl ${pdvOnly ? "overflow-visible md:h-auto" : "overflow-hidden md:h-[750px]"} border border-slate-300 font-sans`}>
+    <div id="admin-panel-root" className={`w-full bg-slate-100 flex flex-col md:flex-row shadow-2xl rounded-2xl ${pdvOnly ? "overflow-visible md:h-auto" : "overflow-hidden md:h-[880px]"} border border-slate-300 font-sans`}>
       
       {/* LEFT SIDEBAR: WINDOW OS BANNER & SUBSECTIONS */}
       {!pdvOnly && (
@@ -5934,6 +6247,178 @@ export default function AdminPanel({
                   </form>
                 </div>
               </>)}
+            </div>
+
+            {/* Box 2.4: MODO SIMULAÇÃO DELIVERY (REQUISITO: SIMULAÇÃO DINÂMICA DE ENTREGAS EM CURITIBA) */}
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 mt-6 text-left animate-fade-in shadow-xs space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-black text-rose-650 uppercase tracking-wider flex items-center gap-2">
+                    <span className="relative flex h-3 w-3">
+                      {isSimulationActive && (
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      )}
+                      <span className={`relative inline-flex rounded-full h-3 w-3 ${isSimulationActive ? 'bg-emerald-500' : 'bg-slate-350'}`}></span>
+                    </span>
+                    🚨 Painel de Simulação de Entregas (Real-Time Delivery Simulator)
+                  </h3>
+                  <p className="text-[10px] text-zinc-500 font-medium">Instancie e teste as regras de frete (círculos e bairros) gerando pedidos automáticos com endereços reais de Curitiba.</p>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("click");
+                      setIsSimulationActive(!isSimulationActive);
+                      addSimLog("info", isSimulationActive ? "Simulador desativado pelo administrador" : "Simulador ativo pelo administrador. Buscando localizações de Curitiba...");
+                    }}
+                    className={`px-4 py-2 text-[10px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow-xs ${
+                      isSimulationActive 
+                        ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/10" 
+                        : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                    }`}
+                  >
+                    {isSimulationActive ? "🟢 MODO SIMULAÇÃO ATIVO" : "🔴 MODO SIMULAÇÃO INATIVO"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("click");
+                      triggerSingleDeliverySimulation();
+                    }}
+                    className="bg-red-650 hover:bg-red-700 text-white px-4 py-2 text-[10px] font-heavy font-sans uppercase rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-sm active:scale-95"
+                  >
+                    ⚡ Simular Pedido Agora
+                  </button>
+                </div>
+              </div>
+
+              {/* Controls and Stats Row */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 leading-normal">
+                {/* Simulator Rules Configuration */}
+                <div className="lg:col-span-5 bg-slate-50 p-4 rounded-xl border border-slate-200/60 flex flex-col justify-between">
+                  <div className="space-y-4">
+                    <p className="text-[11px] font-extrabold uppercase text-slate-700 tracking-wide flex items-center gap-1">
+                      ⏱️ Configuração de Intervalos
+                    </p>
+                    <p className="text-[10px] text-slate-500 leading-normal">
+                      Defina a faixa de tempo no qual o sistema fará novos pedidos aleatórios em Curitiba. O intervalo varia dinamicamente entre o mínimo e o máximo estipulados.
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-3.5 pt-1">
+                      <div className="space-y-1">
+                        <label className="text-[9px] uppercase font-bold text-slate-500 block">Tempo Mínimo (segundos)</label>
+                        <input
+                          type="number"
+                          min="2"
+                          max={simMaxInterval}
+                          value={simMinInterval}
+                          onChange={(e) => {
+                            const val = Math.max(2, parseInt(e.target.value, 10) || 2);
+                            setSimMinInterval(val);
+                          }}
+                          className="w-full bg-white text-slate-800 border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono text-xs focus:outline-none focus:border-red-400"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[9px] uppercase font-bold text-slate-500 block">Tempo Máximo (segundos)</label>
+                        <input
+                          type="number"
+                          min={simMinInterval}
+                          max="600"
+                          value={simMaxInterval}
+                          onChange={(e) => {
+                            const val = Math.max(simMinInterval, parseInt(e.target.value, 10) || simMinInterval);
+                            setSimMaxInterval(val);
+                          }}
+                          className="w-full bg-white text-slate-800 border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono text-xs focus:outline-none focus:border-red-400"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-2">
+                      <span className="text-[9.5px] font-semibold text-rose-700 bg-rose-50 border border-rose-100 rounded px-2 py-1 block leading-relaxed">
+                        🎯 <strong>Regras do Simulador:</strong> Escolhe sabores de pizza multissabores (tamanhos 30cm/40cm), adiciona bebidas, testa cupons fiscais cadastrados, determina preços baseados nos custos dos bairros/raios e preenche nomes e contatos simulados em endereços 100% autênticos!
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-slate-200/50">
+                    <div className="bg-white p-2.5 rounded-lg border border-slate-200 text-center">
+                      <p className="text-[8px] uppercase tracking-wider font-extrabold text-slate-500">Total Simulado</p>
+                      <p className="text-sm font-black text-slate-800 mt-0.5">{simulationLogs.length}</p>
+                    </div>
+                    <div className="bg-emerald-50/40 p-2.5 rounded-lg border border-emerald-100/60 text-center">
+                      <p className="text-[8px] uppercase tracking-wider font-extrabold text-emerald-700">Entregues</p>
+                      <p className="text-sm font-black text-emerald-800 mt-0.5">
+                        {simulationLogs.filter(l => l.type === "success").length}
+                      </p>
+                    </div>
+                    <div className="bg-amber-50/40 p-2.5 rounded-lg border border-amber-100/60 text-center">
+                      <p className="text-[8px] uppercase tracking-wider font-extrabold text-amber-700">Fora do Raio</p>
+                      <p className="text-sm font-black text-amber-800 mt-0.5">
+                        {simulationLogs.filter(l => l.type === "warning").length}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Console Log Outputs Screen */}
+                <div className="lg:col-span-7 bg-slate-950 text-slate-100 p-4 rounded-xl flex flex-col border border-slate-850 h-[320px]">
+                  <div className="flex items-center justify-between border-b border-slate-850 pb-2 mb-2">
+                    <span className="text-[9.5px] font-mono text-slate-400 font-bold tracking-wider uppercase flex items-center gap-1.5">
+                      <span className="inline-block w-2 h-2 rounded-full bg-red-650"></span>
+                      Console de Atividades do Simulador
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        setSimulationLogs([]);
+                        localStorage.removeItem("delivery_sim_logs");
+                      }}
+                      className="text-slate-400 hover:text-white font-mono text-[9px] uppercase tracking-widest hover:underline whitespace-nowrap cursor-pointer"
+                    >
+                      🗑️ Limpar Terminais
+                    </button>
+                  </div>
+
+                  <div className="flex-grow overflow-y-auto pr-1 space-y-2.5 font-mono text-[9.5px] leading-relaxed scrollbar-thin">
+                    {simulationLogs.length === 0 ? (
+                      <div className="h-full flex flex-col justify-center items-center text-slate-500 py-12 space-y-2 select-none">
+                        <span className="text-sm">⏸️ Simulador aguardando início</span>
+                        <p className="text-[8.5px] text-zinc-400 max-w-xs text-center font-normal">Tivemos regras de taxas modificadas? Ative o simulador acima ou gere um pedido pontual para ver os resultados.</p>
+                      </div>
+                    ) : (
+                      simulationLogs.map((log) => (
+                        <div key={log.id} className="border-b border-slate-900/60 pb-2">
+                          <div className="flex items-start justify-between gap-2.5">
+                            <span className="text-slate-500 shrink-0 select-none">[{log.timestamp}]</span>
+                            <span className="flex-grow font-semibold text-slate-200">{log.message}</span>
+                            <span className={`px-1.5 py-0.2 px-1 rounded text-[7.5px] font-bold shrink-0 uppercase tracking-widest ${
+                              log.type === "success" 
+                                ? "bg-emerald-950/80 text-emerald-400 border border-emerald-900/50" 
+                                : log.type === "warning" 
+                                  ? "bg-amber-950/80 text-amber-400 border border-amber-900/50" 
+                                  : log.type === "error"
+                                    ? "bg-rose-950/80 text-rose-400 border border-rose-900/50"
+                                    : "bg-slate-900 text-slate-400 border border-slate-800"
+                            }`}>
+                              {log.type}
+                            </span>
+                          </div>
+                          {log.description && (
+                            <p className="text-slate-400 text-[8.5px] mt-1 pl-4 border-l border-slate-800 leading-normal font-sans">
+                              {log.description}
+                            </p>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Box 2.5: Link Exclusivo para Clientes */}

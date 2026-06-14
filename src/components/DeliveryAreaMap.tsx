@@ -559,15 +559,15 @@ export default function DeliveryAreaMap({
           <div
             ref={mapContainerRef}
             className={`w-full rounded-[28px] overflow-hidden border-2 border-slate-300 shadow-inner z-10 transition-all ${
-              isFullscreen ? "h-[60vh] lg:h-[75vh] flex-grow" : "h-[800px]"
+              isFullscreen ? "h-[60vh] lg:h-[75vh] flex-grow" : "h-[600px]"
             }`}
-            style={{ minHeight: isFullscreen ? "550px" : "800px" }}
+            style={{ minHeight: isFullscreen ? "550px" : "550px" }}
           />
         </div>
 
         {/* Informative Stats & Dynamic controls widget block */}
         <div className={`lg:col-span-5 bg-slate-50 p-6 rounded-[28px] border-2 border-slate-200 flex flex-col justify-start space-y-6 text-sm text-slate-800 font-sans ${
-          isFullscreen ? "h-[60vh] lg:h-[75vh] overflow-y-auto" : "min-h-[800px]"
+          isFullscreen ? "h-[60vh] lg:h-[75vh] overflow-y-auto" : "min-h-[600px]"
         }`}>
           
           {/* Subtabs for map control (circles config vs exclusions tab vs distance testing) */}

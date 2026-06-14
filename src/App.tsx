@@ -1624,7 +1624,7 @@ export default function App() {
           <>
             {/* GLOBAL HUB PORTAL HEADER (SWITCHER DESIGN) */}
             <div className="bg-slate-950/80 backdrop-blur-md border-b border-slate-800 p-4 sticky top-0 z-40 animate-fade-in no-print">
-              <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div className={`${portalMode === "admin" ? "max-w-[1550px] px-2 md:px-8" : "max-w-6xl px-4"} mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-3 w-full`}>
                 
                 <div className="flex items-center gap-4">
                   <PizzaBarLogo className="w-28 h-28 hover:scale-105 transition-all duration-300 transform select-none" />
@@ -1703,7 +1703,7 @@ export default function App() {
             </div>
 
             {/* INTERACTIVE WORKSPACE SCREEN */}
-            <div className="max-w-6xl mx-auto w-full px-4 mt-6 flex-grow flex flex-col justify-center animate-fade-in">
+            <div className={`${portalMode === "admin" ? "max-w-[1550px] px-2 md:px-8" : "max-w-6xl px-4"} mx-auto w-full mt-6 flex-grow flex flex-col justify-center animate-fade-in`}>
               {portalMode === "admin" ? (
               <>
                 <div className="bg-slate-950 px-4 py-1.5 text-[11px] font-mono text-slate-500 flex justify-between rounded-t-2xl border-t border-x border-slate-800/60 shrink-0">
