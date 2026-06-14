@@ -352,25 +352,15 @@ export default function AdminPanel({
   const onUpdateOrderStatus = (orderId: string, status: OrderStatus) => {
     // Call the parent state updater
     onUpdateOrderStatusProp(orderId, status);
-
-    // If order transitions to preparing, and autoPrint is active, print it automatically
-    if (status === "preparing") {
-      const targetOrder = orders.find(o => o.id === orderId);
-      // Skip manual estufa and double-print-protected simulated balcão phone numbers
-      if (
-        targetOrder && 
-        autoPrint && 
-        targetOrder.orderType !== "estufa" && 
-        targetOrder.address?.phone !== "(41) 99999-9999"
-      ) {
-        detectAndPrintBematechWindows(targetOrder);
-      }
-    }
   };
 
   // Keep track of auto-printed order to prevent repetitive window.print loops
   const [lastAutoPrintedOrderId, setLastAutoPrintedOrderId] = useState<string | null>(null);
   const [autoProcessedOrderIds, setAutoProcessedOrderIds] = useState<string[]>([]);
+  
+  // Synchronous refs to prevent race-conditions and double-printing during rapid render cycles
+  const autoProcessedRef = React.useRef<Set<string>>(new Set());
+  const autoPrintedRef = React.useRef<Set<string>>(new Set());
 
   // Smart Time Assistant states
   const [smartWeather, setSmartWeather] = useState<"sun" | "rainy">("sun");
@@ -1419,33 +1409,61 @@ export default function AdminPanel({
     setPrevMsgCount(currentMsgCount);
   }, [orders, prevMsgCount]);
 
-  // Watch for new incoming pending orders: Automatically accept and trigger automatic printout dialogue
+  // Centralized, rock-solid automated order processor and printer (with synchronous safety)
   useEffect(() => {
-    if (!autoPrint) return; // Only run automatic processing if autoPrint is enabled
-    
+    if (!autoPrint) return;
+
+    // --- Part A: Automatically Accept Pending Delivery/Online Orders ---
     const pendingOrders = orders.filter(o => o.status === "pending" && o.orderType !== "estufa");
     if (pendingOrders.length > 0) {
-      // Find the newest pending order in the array
+      // Find the absolute newest pending order to act on
       const sortedPending = [...pendingOrders].sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       );
       const newestPending = sortedPending[0];
-      
-      // Check if the order was created within the last 120 seconds (2 minutes) to prevent historical prints on reload
+
       const nowTime = Date.now();
       const createdAtTime = new Date(newestPending.createdAt).getTime();
-      
-      if (newestPending && !autoProcessedOrderIds.includes(newestPending.id) && (nowTime - createdAtTime < 120000)) {
-        setAutoProcessedOrderIds(prev => [...prev, newestPending.id]);
-        
-        // 1. Automatically accept order (which in turn triggers our direct-print status watch hook)
-        onUpdateOrderStatus(newestPending.id, "preparing");
-        
-        // 2. Setup selection
+
+      // Check if order was created within the last 120 seconds to prevent historical prints on mount/reload
+      if (
+        newestPending &&
+        (nowTime - createdAtTime < 120000) &&
+        !autoProcessedRef.current.has(newestPending.id)
+      ) {
+        // Synchronously record to our ref to completely eliminate race conditions from immediate re-renders
+        autoProcessedRef.current.add(newestPending.id);
+
+        console.log(`[Auto-Accept] Order #${newestPending.orderNumber} automatically accepted.`);
+
+        // 1. Accept order (transitions it to 'preparing' in parent database)
+        onUpdateOrderStatusProp(newestPending.id, "preparing");
+
+        // 2. Select this order in receipts
         setSelectedReceiptOrder(newestPending);
       }
     }
-  }, [orders, autoProcessedOrderIds, onUpdateOrderStatus, autoPrint]);
+
+    // --- Part B: Automatically Print Preparing Delivery Orders (excluding manual counter/desk orders) ---
+    const preparingOrders = orders.filter(
+      (o) =>
+        o.status === "preparing" &&
+        o.orderType !== "estufa" &&
+        o.address?.phone !== "(41) 99999-9999" // Exclude manual counter / bench orders having simulated 41-99999-9999
+    );
+
+    preparingOrders.forEach((order) => {
+      if (!autoPrintedRef.current.has(order.id)) {
+        // Synchronously record to our ref to prevent any potential double prints
+        autoPrintedRef.current.add(order.id);
+
+        console.log(`[Auto-Print] Order #${order.orderNumber} going to print queue.`);
+
+        // Trigger the printout process
+        detectAndPrintBematechWindows(order);
+      }
+    });
+  }, [orders, autoPrint, onUpdateOrderStatusProp, printSettings]);
 
   // Border Form
   const [newBorderName, setNewBorderName] = useState("");
