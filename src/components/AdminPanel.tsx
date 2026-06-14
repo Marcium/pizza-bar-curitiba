@@ -1369,6 +1369,8 @@ export default function AdminPanel({
 
   // Watch for new incoming pending orders: Automatically accept and trigger automatic printout dialogue
   useEffect(() => {
+    if (!autoPrint) return; // Only run automatic processing if autoPrint is enabled
+    
     const pendingOrders = orders.filter(o => o.status === "pending" && o.orderType !== "estufa");
     if (pendingOrders.length > 0) {
       // Find the newest pending order in the array
@@ -1392,7 +1394,7 @@ export default function AdminPanel({
         triggerDirectPrint(newestPending);
       }
     }
-  }, [orders, autoProcessedOrderIds, onUpdateOrderStatus]);
+  }, [orders, autoProcessedOrderIds, onUpdateOrderStatus, autoPrint]);
 
   // Border Form
   const [newBorderName, setNewBorderName] = useState("");
@@ -7765,6 +7767,135 @@ export default function AdminPanel({
                 </div>
 
               </div>
+
+              {/* BEMATECH KIOSK MODE AUTO-PRINT OFFICIAL CONFIGURATION GUIDE */}
+              <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl mt-6 space-y-6 text-slate-100">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xl">🖨️</span>
+                      <h3 className="text-base font-black text-rose-500 uppercase tracking-wider font-mono">
+                        Configuração de Impressão Automática & Silenciosa (Bematech)
+                      </h3>
+                    </div>
+                    <p className="text-xs text-slate-400">
+                      Siga o guia abaixo para configurar sua impressora Bematech (ou similar) para imprimir comandas instantâneas sem abrir nenhuma janela do navegador!
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <div className="bg-slate-950 px-3 py-2 rounded-xl border border-slate-800 flex items-center gap-2">
+                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Status Auto-Print:</span>
+                      <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${
+                        autoPrint 
+                          ? "bg-emerald-950/80 text-emerald-405 border border-emerald-900/50" 
+                          : "bg-rose-950/80 text-rose-405 border border-rose-900/50"
+                      }`}>
+                        {autoPrint ? "🟢 ATIVADO" : "🔴 DESATIVADO"}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        // Trigger a demo test comanda print
+                        const demoOrder = {
+                          orderNumber: "TEST-BM",
+                          createdAt: new Date().toISOString(),
+                          clientName: "CLIENTE TESTE BEMATECH",
+                          orderType: "entrega",
+                          items: [
+                            {
+                              type: "pizza_multi",
+                              size: "30cm",
+                              flavors: [{ name: "CALABRESA" }, { name: "PORTUGUESA" }],
+                              selectedBorder: "Sem Borda",
+                              quantity: 1,
+                              observations: "IMPRESSÃO DE TESTE AUTO-PRINT"
+                            }
+                          ],
+                          address: {
+                            street: "Rua das Flores (Configuração)",
+                            number: "123",
+                            neighborhood: "Centro",
+                            reference: "Proximo ao Computador"
+                          },
+                          subtotal: 45.00,
+                          deliveryFee: 5.00,
+                          discount: 0.00,
+                          total: 50.00,
+                          paymentMethod: "pix"
+                        };
+                        triggerDirectPrint(demoOrder);
+                      }}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-black uppercase tracking-wider px-4 py-2.5 rounded-xl transition shadow-xs cursor-pointer flex items-center gap-2"
+                    >
+                      <span>⚡ Testar Impressão Agora</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-sm">
+                  {/* Passo 1 & 2 */}
+                  <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/60 space-y-3">
+                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">ETAPA 1</span>
+                    <h4 className="font-extrabold text-white text-xs uppercase flex items-center gap-1.5">
+                      <span className="text-emerald-450 text-sm">1.</span> Driver & Padrão do Sistema
+                    </h4>
+                    <p className="text-[11px] text-slate-400 leading-normal">
+                      Certifique-se de que a impressora Bematech (ex: MP-4200 TH, MP-2500) ou similar esteja instalada no sistema operacional.
+                    </p>
+                    <div className="text-[10px] text-amber-300 bg-amber-500/10 border border-amber-500/20 p-2.5 rounded-lg leading-relaxed font-sans">
+                      ⚠️ <strong>REQUISITO:</strong> Defina a Bematech como a <strong>Impressora Padrão</strong> nas configurações do Windows/Linux/Mac. O Google Chrome usará ela automaticamente.
+                    </div>
+                  </div>
+
+                  {/* Passo 3 */}
+                  <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/60 space-y-3">
+                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">ETAPA 2</span>
+                    <h4 className="font-extrabold text-white text-xs uppercase flex items-center gap-1.5">
+                      <span className="text-emerald-450 text-sm">2.</span> Configurar o Google Chrome
+                    </h4>
+                    <p className="text-[11px] text-slate-400 leading-normal">
+                      Para imprimir silenciosamente sem que o navegador mostre a janela de confirmação de impressão toda vez, utilizaremos o <strong>Modo Kiosk</strong> do Chrome.
+                    </p>
+                    <ol className="text-[10px] text-slate-300 space-y-1.5 list-decimal pl-4 leading-normal">
+                      <li>Feche completamente todas as janelas do Chrome.</li>
+                      <li>Clique com o botão direito no seu atalho do Chrome na Área de Trabalho e selecione <strong>Propriedades</strong>.</li>
+                      <li>No campo <strong>Destino</strong>, adicione ao final da linha (com espaço): <code className="bg-slate-900 border border-slate-800 text-yellow-300 px-1 py-0.5 rounded font-mono break-all font-bold">--kiosk --kiosk-printing</code></li>
+                    </ol>
+                  </div>
+
+                  {/* Passo 4 */}
+                  <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/60 space-y-3">
+                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">ETAPA 3</span>
+                    <h4 className="font-extrabold text-white text-xs uppercase flex items-center gap-1.5">
+                      <span className="text-emerald-450 text-sm">3.</span> Configurações de Margem/Cabeçalho
+                    </h4>
+                    <p className="text-[11px] text-slate-400 leading-normal">
+                      Ao rodar a primeira impressão de teste (usando o botão ao lado):
+                    </p>
+                    <ul className="text-[10px] text-slate-300 space-y-1.5 list-disc pl-4 leading-normal">
+                      <li>Use a largura correspondente ao seu papel (estipulada no formulário de papel acima, ex: <strong>76mm</strong> ou <strong>80mm</strong>).</li>
+                      <li>Nas opções de impressão, desmarque <strong>Cabeçalhos e Rodapés</strong>.</li>
+                      <li>Defina as <strong>Margens como "Nenhuma" (None)</strong>.</li>
+                      <li><em>O navegador memorizará estas escolhas para todas as impressões de comanda automáticas seguintes!</em></li>
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="bg-slate-950/60 p-4 rounded-xl border border-slate-850 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-lg">💡</span>
+                    <div>
+                      <p className="font-bold text-slate-200">Como funciona o fluxo operacional automatizado no Pizza Bar?</p>
+                      <p className="text-[11.5px] text-slate-400 font-medium">Sempre que o cliente envia um pedido pelo app, o Pizza Bar aceita o pedido automaticamente na cozinha (mudando para "Em Preparo") e manda o layout completo do pedido para a fita da Bematech sem que você precise tocar no mouse ou no teclado!</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
             </div>
           )}
 
