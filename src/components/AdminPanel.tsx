@@ -1409,61 +1409,8 @@ export default function AdminPanel({
     setPrevMsgCount(currentMsgCount);
   }, [orders, prevMsgCount]);
 
-  // Centralized, rock-solid automated order processor and printer (with synchronous safety)
-  useEffect(() => {
-    if (!autoPrint) return;
-
-    // --- Part A: Automatically Accept Pending Delivery/Online Orders ---
-    const pendingOrders = orders.filter(o => o.status === "pending" && o.orderType !== "estufa");
-    if (pendingOrders.length > 0) {
-      // Find the absolute newest pending order to act on
-      const sortedPending = [...pendingOrders].sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
-      const newestPending = sortedPending[0];
-
-      const nowTime = Date.now();
-      const createdAtTime = new Date(newestPending.createdAt).getTime();
-
-      // Check if order was created within the last 120 seconds to prevent historical prints on mount/reload
-      if (
-        newestPending &&
-        (nowTime - createdAtTime < 120000) &&
-        !autoProcessedRef.current.has(newestPending.id)
-      ) {
-        // Synchronously record to our ref to completely eliminate race conditions from immediate re-renders
-        autoProcessedRef.current.add(newestPending.id);
-
-        console.log(`[Auto-Accept] Order #${newestPending.orderNumber} automatically accepted.`);
-
-        // 1. Accept order (transitions it to 'preparing' in parent database)
-        onUpdateOrderStatusProp(newestPending.id, "preparing");
-
-        // 2. Select this order in receipts
-        setSelectedReceiptOrder(newestPending);
-      }
-    }
-
-    // --- Part B: Automatically Print Preparing Delivery Orders (excluding manual counter/desk orders) ---
-    const preparingOrders = orders.filter(
-      (o) =>
-        o.status === "preparing" &&
-        o.orderType !== "estufa" &&
-        o.address?.phone !== "(41) 99999-9999" // Exclude manual counter / bench orders having simulated 41-99999-9999
-    );
-
-    preparingOrders.forEach((order) => {
-      if (!autoPrintedRef.current.has(order.id)) {
-        // Synchronously record to our ref to prevent any potential double prints
-        autoPrintedRef.current.add(order.id);
-
-        console.log(`[Auto-Print] Order #${order.orderNumber} going to print queue.`);
-
-        // Trigger the printout process
-        detectAndPrintBematechWindows(order);
-      }
-    });
-  }, [orders, autoPrint, onUpdateOrderStatusProp, printSettings]);
+  // Centralized, automated order processing and printing has been removed per user feedback to prevent intermittent print popups.
+  // Printing is now strictly manual upon clicking "Emitir e Imprimir" or selecting from the orders panel.
 
   // Border Form
   const [newBorderName, setNewBorderName] = useState("");
