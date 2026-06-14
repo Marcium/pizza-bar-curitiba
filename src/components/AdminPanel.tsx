@@ -353,11 +353,15 @@ export default function AdminPanel({
   const [autoProcessedOrderIds, setAutoProcessedOrderIds] = useState<string[]>([]);
   const [printedPreparingOrderIds, setPrintedPreparingOrderIds] = useState<string[]>([]);
 
-  // Watch for any order transition to "preparing" and trigger automatic print
+  // Watch for any order transition to "preparing" and trigger automatic print (excluding manual desk orders to prevent double printing)
   useEffect(() => {
     if (!autoPrint) return;
 
-    const preparingOrders = orders.filter(o => o.status === "preparing");
+    const preparingOrders = orders.filter(o => 
+      o.status === "preparing" && 
+      o.orderType !== "estufa" && 
+      o.address?.phone !== "(41) 99999-9999"
+    );
     preparingOrders.forEach(order => {
       if (!printedPreparingOrderIds.includes(order.id)) {
         setPrintedPreparingOrderIds(prev => {
