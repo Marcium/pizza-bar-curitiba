@@ -312,7 +312,11 @@ export default function AdminPanel({
     setDirectPrintMarkup(orderInfo);
 
     setTimeout(() => {
-      window.print();
+      try {
+        window.print();
+      } catch (err) {
+        console.warn("Printing is not supported or blocked in this browser sandbox context:", err);
+      }
       setDirectPrintMarkup(null);
     }, 650);
   };
@@ -1504,7 +1508,11 @@ export default function AdminPanel({
     setSelectedReceiptOrder(order);
     playSound("print-beep");
     setTimeout(() => {
-      window.print();
+      try {
+        window.print();
+      } catch (err) {
+        console.warn("Printing is not supported or blocked in this browser sandbox context:", err);
+      }
       setSelectedReceiptOrder(null);
     }, 450);
   };
@@ -8707,17 +8715,14 @@ export default function AdminPanel({
                               await onCreateOrder(orderObject, false);
                             }
                             
-                            // Instant physical print bypass
-                            triggerDirectPrint({
-                              orderNumber: parsed.orderType === "mesa" ? "BALCÃO" : "VIAGEM",
-                              createdAt: new Date(),
-                              clientName: parsed.clientName,
-                              orderType: parsed.orderType,
-                              items: finalItems,
-                              tableNumber: parsed.tableNumber,
-                              total: orderSubtotal,
-                              paymentMethod: "pix"
-                            });
+                            // Reset Interactive Builder state so it's fresh for next customer
+                            setPresencialCart([]);
+                            setPresencialClientName("");
+                            setPresencialTableNumber("");
+                            setPizzaBuilderFlavors([]);
+                            setPizzaBuilderObs("");
+                            setPizzaBuilderQuantity(1);
+                            setActiveComplementBase(null);
 
                             setTimeout(() => {
                               const matched = orders.find(o => o.orderType === parsed.orderType && o.address.clientName === parsed.clientName);
@@ -8739,7 +8744,7 @@ export default function AdminPanel({
                             : "bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/10 active:scale-[0.99] border-2 border-amber-500 hover:border-amber-400"
                         }`}
                       >
-                        🖨️ EMITIR E IMPRIMIR PEDIDO
+                        🔥 EMITIR E ENVIAR PEDIDO
                       </button>
 
                     </div>
@@ -8913,24 +8918,7 @@ export default function AdminPanel({
                             };
 
                             try {
-                              // Trigger automatic print
-                              triggerDirectPrint({
-                                orderNumber: "ESTUFA",
-                                createdAt: new Date(),
-                                clientName: "REPOSIÇÃO DE ESTUFA",
-                                orderType: "estufa",
-                                items: [
-                                  {
-                                    type: "pizza_multi",
-                                    size: "40cm",
-                                    flavors: selectedEstufaFlavors.map(name => ({ name })),
-                                    selectedBorder: "Sem Borda",
-                                    quantity: 1,
-                                    price: 0,
-                                    observations: estufaObs || "REPOSIÇÃO DE ESTUFA"
-                                  }
-                                ]
-                              });
+                              // Automatic printing has been removed in favor of manual print-on-demand to prevent sandbox errors.
 
                               // Add user's order to the central cloud synced Firestore & Local DB
                               if (onCreateOrder) {
@@ -8954,7 +8942,7 @@ export default function AdminPanel({
                               : "bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/15"
                           }`}
                         >
-                          🖨️ IMPRIMIR
+                          🔥 ENVIAR REPOSIÇÃO Á COZINHA
                         </button>
 
                         <button
@@ -9181,7 +9169,11 @@ export default function AdminPanel({
                   type="button"
                   onClick={() => {
                     playSound("print-beep");
-                    window.print();
+                    try {
+                      window.print();
+                    } catch (err) {
+                      console.warn("Impossível acionar a impressão física neste dispositivo/navegador:", err);
+                    }
                   }}
                   className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black text-xs py-2.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-blue-600/10 hover:scale-[1.01]"
                 >
