@@ -1982,7 +1982,7 @@ export default function AdminPanel({
                                 const totalParts = flavorsArr.length || 1;
                                 return grouped.map((g, fIdx) => {
                                   const fraction = isActualEstufa 
-                                    ? `${g.count}/3`
+                                    ? "1/1"
                                     : (g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`);
                                   return (
                                     <div 
@@ -8128,10 +8128,10 @@ export default function AdminPanel({
                     /* DYNAMIC ESTUFA SELECT REPLENISH VIEWER */
                     <div className="space-y-4">
                       <label className="text-[10.5px] font-black uppercase text-slate-400 tracking-wider block font-mono">
-                        Selecione os Sabores para a Estufa:
+                        Selecione o Sabor Único para a Pizza da Estufa (Inteira):
                       </label>
                       <p className="text-[10px] text-amber-500 font-bold font-mono">
-                        Selecione até 3 fatias no total. Para remover uma fatia, clique no ✕ da respectiva fatia na lista à direita!
+                        As solicitações de estufa são sempre pizzas inteiras de sabor único. Escolha um sabor abaixo para gerar o ticket de comanda.
                       </p>
 
                       {/* 14 Predefined standard flavors with responsive inline portion controls */}
@@ -8141,12 +8141,20 @@ export default function AdminPanel({
                           "PORTUGUESA", "BOLONHESA", "BRÓCOLIS", "4 QUEIJOS",
                           "MUSSARELA", "MARGUERITA", "PALMITO/MILHO", "ALHO", "DOCE"
                         ].map(flavor => {
-                          const flavorCount = selectedEstufaFlavors.filter(f => f === flavor).length;
-                          const isSelected = flavorCount > 0;
+                          const isSelected = selectedEstufaFlavors.includes(flavor);
                           return (
-                            <div
+                            <button
                               key={flavor}
-                              className={`p-3 rounded-xl border flex flex-col justify-between items-center text-center transition-all min-h-[96px] select-none ${
+                              type="button"
+                              onClick={() => {
+                                playSound("click");
+                                if (isSelected) {
+                                  setSelectedEstufaFlavors([]);
+                                } else {
+                                  setSelectedEstufaFlavors([flavor]);
+                                }
+                              }}
+                              className={`p-3 rounded-xl border flex flex-col justify-between items-center text-center transition-all min-h-[96px] select-none cursor-pointer w-full ${
                                 isSelected
                                   ? "bg-amber-950/70 border-amber-500 text-white shadow-md ring-1 ring-amber-500/30 scale-[1.01]"
                                   : "bg-slate-950 border-slate-850 text-slate-400 hover:text-slate-300 hover:border-slate-700"
@@ -8158,69 +8166,18 @@ export default function AdminPanel({
                               </div>
 
                               {/* Controls pill below flavor label */}
-                              {isSelected ? (
-                                <div className="flex items-center justify-between w-full mt-2 pt-1.5 border-t border-amber-500/20" onClick={(e) => e.stopPropagation()}>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.preventDefault();
-                                      e.stopPropagation();
-                                      playSound("click");
-                                      setSelectedEstufaFlavors(prev => {
-                                        const index = prev.indexOf(flavor);
-                                        if (index > -1) {
-                                          const next = [...prev];
-                                          next.splice(index, 1);
-                                          return next;
-                                        }
-                                        return prev;
-                                      });
-                                    }}
-                                    className="w-6 h-6 rounded-lg bg-red-600 hover:bg-red-500 text-white font-black flex items-center justify-center cursor-pointer transition text-xs shadow"
-                                    title="Remover fatia"
-                                  >
-                                    -
-                                  </button>
-                                  <span className="font-extrabold text-[10.5px] font-mono text-amber-400 px-1.5 shrink-0 whitespace-nowrap">
-                                    {flavorCount} fatia{flavorCount > 1 ? "s" : ""}
+                              <div className="w-full mt-2 pt-1.5 border-t border-slate-800/40">
+                                {isSelected ? (
+                                  <span className="font-extrabold text-[10px] font-mono text-emerald-400 uppercase tracking-wider block">
+                                    ⭐ SELECIONADO
                                   </span>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.preventDefault();
-                                      e.stopPropagation();
-                                      playSound("click");
-                                      if (selectedEstufaFlavors.length >= 3) {
-                                        alert("A pizza de reposição da estufa aceita no máximo 3 sabores (fatias)!");
-                                        return;
-                                      }
-                                      setSelectedEstufaFlavors(prev => [...prev, flavor]);
-                                    }}
-                                    className="w-6 h-6 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black flex items-center justify-center cursor-pointer transition text-xs shadow"
-                                    title="Adicionar fatia"
-                                  >
-                                    +
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    playSound("click");
-                                    if (selectedEstufaFlavors.length >= 3) {
-                                      alert("A pizza de reposição da estufa aceita no máximo 3 sabores (fatias)!");
-                                      return;
-                                    }
-                                    setSelectedEstufaFlavors(prev => [...prev, flavor]);
-                                  }}
-                                  className="mt-2 w-full py-1 text-[9.5px] font-extrabold uppercase transition bg-slate-900 border border-slate-800 text-slate-400 hover:text-white rounded-lg hover:bg-slate-850 cursor-pointer"
-                                >
-                                  + Adicionar
-                                </button>
-                              )}
-                            </div>
+                                ) : (
+                                  <span className="font-extrabold text-[9.5px] font-mono text-slate-500 uppercase tracking-wider block">
+                                    SELECIONAR
+                                  </span>
+                                )}
+                              </div>
+                            </button>
                           );
                         })}
                       </div>
