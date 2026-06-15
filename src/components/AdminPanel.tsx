@@ -1983,7 +1983,7 @@ export default function AdminPanel({
                                 const totalParts = flavorsArr.length || 1;
                                 return grouped.map((g, fIdx) => {
                                   const fraction = isActualEstufa 
-                                    ? (g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`)
+                                    ? `${g.count}/3`
                                     : (it.isBuilderItem 
                                         ? `${g.count}/${it.size === "30cm" ? 2 : 3}` 
                                         : (g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`)
@@ -8163,8 +8163,8 @@ export default function AdminPanel({
                         Selecione até 3 fatias no total. Para remover uma fatia, clique no ✕ da respectiva fatia na lista à direita!
                       </p>
 
-                      {/* 14 Predefined standard flavors */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {/* 14 Predefined standard flavors with responsive inline portion controls */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         {[
                           "CALABRESA", "FRANGO", "BACON", "LOMBO", "ESPECIAL",
                           "PORTUGUESA", "BOLONHESA", "BRÓCOLIS", "4 QUEIJOS",
@@ -8173,27 +8173,83 @@ export default function AdminPanel({
                           const flavorCount = selectedEstufaFlavors.filter(f => f === flavor).length;
                           const isSelected = flavorCount > 0;
                           return (
-                            <button
+                            <div
                               key={flavor}
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                playSound("click");
-                                if (selectedEstufaFlavors.length >= 3) {
-                                  alert("A pizza de reposição da estufa aceita no máximo 3 sabores (fatias)!");
-                                  return;
-                                }
-                                setSelectedEstufaFlavors(prev => [...prev, flavor]);
-                              }}
-                              className={`p-4 rounded-xl border text-center text-[12px] sm:text-[13px] font-black font-mono transition-all uppercase cursor-pointer ${
+                              className={`p-3 rounded-xl border flex flex-col justify-between items-center text-center transition-all min-h-[96px] select-none ${
                                 isSelected
-                                  ? "bg-green-600 text-white border-green-500 shadow-md scale-102"
-                                  : "bg-yellow-400 text-slate-950 border-yellow-300 hover:bg-yellow-300"
+                                  ? "bg-amber-950/70 border-amber-500 text-white shadow-md ring-1 ring-amber-500/30 scale-[1.01]"
+                                  : "bg-slate-950 border-slate-850 text-slate-400 hover:text-slate-300 hover:border-slate-700"
                               }`}
                             >
-                              🍕 {flavor} {flavorCount > 0 ? `(${flavorCount}x)` : ""}
-                            </button>
+                              {/* Main flavor Label */}
+                              <div className="flex-grow flex items-center justify-center font-black font-sans text-xs tracking-wide uppercase leading-tight">
+                                🍕 {flavor}
+                              </div>
+
+                              {/* Controls pill below flavor label */}
+                              {isSelected ? (
+                                <div className="flex items-center justify-between w-full mt-2 pt-1.5 border-t border-amber-500/20" onClick={(e) => e.stopPropagation()}>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      playSound("click");
+                                      setSelectedEstufaFlavors(prev => {
+                                        const index = prev.indexOf(flavor);
+                                        if (index > -1) {
+                                          const next = [...prev];
+                                          next.splice(index, 1);
+                                          return next;
+                                        }
+                                        return prev;
+                                      });
+                                    }}
+                                    className="w-6 h-6 rounded-lg bg-red-600 hover:bg-red-500 text-white font-black flex items-center justify-center cursor-pointer transition text-xs shadow"
+                                    title="Remover fatia"
+                                  >
+                                    -
+                                  </button>
+                                  <span className="font-extrabold text-[10.5px] font-mono text-amber-400 px-1.5 shrink-0 whitespace-nowrap">
+                                    {flavorCount} fatia{flavorCount > 1 ? "s" : ""}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      playSound("click");
+                                      if (selectedEstufaFlavors.length >= 3) {
+                                        alert("A pizza de reposição da estufa aceita no máximo 3 sabores (fatias)!");
+                                        return;
+                                      }
+                                      setSelectedEstufaFlavors(prev => [...prev, flavor]);
+                                    }}
+                                    className="w-6 h-6 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black flex items-center justify-center cursor-pointer transition text-xs shadow"
+                                    title="Adicionar fatia"
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    playSound("click");
+                                    if (selectedEstufaFlavors.length >= 3) {
+                                      alert("A pizza de reposição da estufa aceita no máximo 3 sabores (fatias)!");
+                                      return;
+                                    }
+                                    setSelectedEstufaFlavors(prev => [...prev, flavor]);
+                                  }}
+                                  className="mt-2 w-full py-1 text-[9.5px] font-extrabold uppercase transition bg-slate-900 border border-slate-800 text-slate-400 hover:text-white rounded-lg hover:bg-slate-850 cursor-pointer"
+                                >
+                                  + Adicionar
+                                </button>
+                              )}
+                            </div>
                           );
                         })}
                       </div>
