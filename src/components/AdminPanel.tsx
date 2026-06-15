@@ -668,13 +668,8 @@ export default function AdminPanel({
   }, []);
 
   // Clear printed/selected simulation ticket after 2 minutes (120000ms).
-  // If the selected receipt order is an estufa order, immediately clear/hide it from the print mockup.
   useEffect(() => {
     if (selectedReceiptOrder) {
-      if (selectedReceiptOrder.orderType === "estufa") {
-        setSelectedReceiptOrder(null);
-        return;
-      }
       const timer = setTimeout(() => {
         setSelectedReceiptOrder(null);
       }, 120000);
@@ -9242,6 +9237,11 @@ export default function AdminPanel({
          UNIFIED HIGH-ACCURACY THERMAL PRINT ENGINE & STYLE
          ======================================================== */}
       <style dangerouslySetInnerHTML={{__html: `
+        @media screen {
+          #receipt-print-root {
+            display: none !important;
+          }
+        }
         @page {
           margin: 0 !important;
           size: auto;
@@ -9355,7 +9355,7 @@ export default function AdminPanel({
           const onlyKitchen = isDelivery && !!printSettings.noCommandPrintForMotoboy;
 
           return (
-            <div id="receipt-print-root" className="hidden print:block bg-white text-black p-2 font-mono text-center">
+            <div id="receipt-print-root" className="bg-white text-black p-2 font-mono text-center">
               {isViagemOrMesaOrEstufa ? (
                 renderUniversalComandaMarkup(directPrintMarkup, false)
               ) : onlyKitchen ? (
@@ -9381,7 +9381,7 @@ export default function AdminPanel({
           const unpaidEarnings = unpaidOrders.reduce((sum, o) => sum + o.deliveryFee, 0);
 
           return (
-            <div id="receipt-print-root" className="hidden print:block bg-white text-black p-2 font-mono text-left">
+            <div id="receipt-print-root" className="bg-white text-black p-2 font-mono text-left">
               {printSettings.showStoreHeader && (
                 <div className="text-center">
                   {printSettings.showLogo && <p className="text-center text-[22px] mb-0.5">🍕</p>}
@@ -9437,7 +9437,7 @@ export default function AdminPanel({
         } else if (selectedReceiptOrder) {
           const order = selectedReceiptOrder;
           return (
-            <div id="receipt-print-root" className="hidden print:block bg-white text-black p-2 font-mono text-center">
+            <div id="receipt-print-root" className="bg-white text-black p-2 font-mono text-center">
               {renderUniversalComandaMarkup({
                 orderNumber: order.orderNumber,
                 createdAt: order.createdAt,
