@@ -1972,7 +1972,8 @@ export default function AdminPanel({
                               {(() => {
                                 const grouped: { name: string; count: number }[] = [];
                                 flavorsArr.forEach((fl: any) => {
-                                  const name = (fl.name || fl).toUpperCase();
+                                  const rawName = typeof fl === "string" ? fl : (fl?.name || fl?.menuItem?.name || JSON.stringify(fl) || "SABOR");
+                                  const name = String(rawName).toUpperCase();
                                   const existing = grouped.find(g => g.name === name);
                                   if (existing) {
                                     existing.count += 1;
@@ -1984,10 +1985,7 @@ export default function AdminPanel({
                                 return grouped.map((g, fIdx) => {
                                   const fraction = isActualEstufa 
                                     ? `${g.count}/3`
-                                    : (it.isBuilderItem 
-                                        ? `${g.count}/${it.size === "30cm" ? 2 : 3}` 
-                                        : (g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`)
-                                      );
+                                    : (g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`);
                                   return (
                                     <div 
                                       key={fIdx} 

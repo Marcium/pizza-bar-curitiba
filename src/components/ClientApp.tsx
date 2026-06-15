@@ -726,7 +726,11 @@ export default function ClientApp({
     displayOrders.forEach(o => {
       o.items?.forEach(it => {
         it.flavors?.forEach(f => {
-          if (f.name) flavors.add(f.name);
+          if (f && typeof f === "object" && f.name) {
+            flavors.add(f.name);
+          } else if (typeof f === "string" && f) {
+            flavors.add(f);
+          }
         });
       });
     });
