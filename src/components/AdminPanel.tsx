@@ -1983,7 +1983,7 @@ export default function AdminPanel({
                                 const totalParts = flavorsArr.length || 1;
                                 return grouped.map((g, fIdx) => {
                                   const fraction = isActualEstufa 
-                                    ? "" 
+                                    ? (g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`)
                                     : (it.isBuilderItem 
                                         ? `${g.count}/${it.size === "30cm" ? 2 : 3}` 
                                         : (g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`)
@@ -8159,6 +8159,9 @@ export default function AdminPanel({
                       <label className="text-[10.5px] font-black uppercase text-slate-400 tracking-wider block font-mono">
                         Selecione os Sabores para a Estufa:
                       </label>
+                      <p className="text-[10px] text-amber-500 font-bold font-mono">
+                        Selecione até 3 fatias no total. Para remover uma fatia, clique no ✕ da respectiva fatia na lista à direita!
+                      </p>
 
                       {/* 14 Predefined standard flavors */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -8167,7 +8170,8 @@ export default function AdminPanel({
                           "PORTUGUESA", "BOLONHESA", "BRÓCOLIS", "4 QUEIJOS",
                           "MUSSARELA", "MARGUERITA", "PALMITO/MILHO", "ALHO", "DOCE"
                         ].map(flavor => {
-                          const isSelected = selectedEstufaFlavors.includes(flavor);
+                          const flavorCount = selectedEstufaFlavors.filter(f => f === flavor).length;
+                          const isSelected = flavorCount > 0;
                           return (
                             <button
                               key={flavor}
@@ -8176,11 +8180,11 @@ export default function AdminPanel({
                                 e.preventDefault();
                                 e.stopPropagation();
                                 playSound("click");
-                                if (isSelected) {
-                                  setSelectedEstufaFlavors(prev => prev.filter(f => f !== flavor));
-                                } else {
-                                  setSelectedEstufaFlavors(prev => [...prev, flavor]);
+                                if (selectedEstufaFlavors.length >= 3) {
+                                  alert("A pizza de reposição da estufa aceita no máximo 3 sabores (fatias)!");
+                                  return;
                                 }
+                                setSelectedEstufaFlavors(prev => [...prev, flavor]);
                               }}
                               className={`p-4 rounded-xl border text-center text-[12px] sm:text-[13px] font-black font-mono transition-all uppercase cursor-pointer ${
                                 isSelected
@@ -8188,7 +8192,7 @@ export default function AdminPanel({
                                   : "bg-yellow-400 text-slate-950 border-yellow-300 hover:bg-yellow-300"
                               }`}
                             >
-                              🍕 {flavor} {isSelected && "✓"}
+                              🍕 {flavor} {flavorCount > 0 ? `(${flavorCount}x)` : ""}
                             </button>
                           );
                         })}
@@ -8787,7 +8791,7 @@ export default function AdminPanel({
                         ) : (
                           <div className="space-y-1.5 max-h-[140px] overflow-y-auto scrollbar-thin">
                             {selectedEstufaFlavors.map((flavor, index) => (
-                              <div key={flavor} className="flex justify-between items-center bg-white border border-slate-200 p-2 rounded hover:shadow-xs transition">
+                              <div key={`${flavor}-${index}`} className="flex justify-between items-center bg-white border border-slate-200 p-2 rounded hover:shadow-xs transition">
                                 <span className="font-extrabold text-black uppercase text-xs font-sans">
                                   {index + 1}. {flavor}
                                 </span>
@@ -8795,7 +8799,7 @@ export default function AdminPanel({
                                   type="button"
                                   onClick={() => {
                                     playSound("click");
-                                    setSelectedEstufaFlavors(prev => prev.filter(f => f !== flavor));
+                                    setSelectedEstufaFlavors(prev => prev.filter((_, i) => i !== index));
                                   }}
                                   className="text-red-500 hover:text-red-700 hover:bg-red-50 text-[11px] font-black w-6 h-6 flex items-center justify-center rounded cursor-pointer border border-transparent hover:border-red-200"
                                 >
@@ -8829,40 +8833,40 @@ export default function AdminPanel({
 
                       {/* Legacy Details hidden to preserve active handlers */}
                       <div className="hidden">
-
-                      {/* Selected Flavors List */}
-                      <div className="space-y-2 py-1">
-                        <span className="text-xs font-black uppercase text-slate-900 block tracking-wider font-sans">
-                          🍕 Sabores Selecionados ({selectedEstufaFlavors.length}):
-                        </span>
-                        
-                        {selectedEstufaFlavors.length === 0 ? (
-                          <div className="text-center text-slate-400 py-10 border border-dashed border-slate-200 rounded text-xs italic font-sans animate-pulse">
-                            Sem sabores selecionados.
-                            <br />
-                            <span className="text-[11px] text-amber-600 mt-1 block font-bold leading-normal">Clique nos sabores à esquerda!</span>
-                          </div>
-                        ) : (
-                          <div className="space-y-1 max-h-[160px] overflow-y-auto pr-1">
-                            {selectedEstufaFlavors.map((flavor, index) => (
-                              <div key={flavor} className="flex justify-between items-center bg-slate-50 border border-slate-200 hover:border-slate-305 hover:border-slate-300 p-2 rounded text-xs transition duration-150">
-                                <span className="font-extrabold text-slate-900">
-                                  ⚡ {index + 1}. {flavor}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    playSound("click");
-                                    setSelectedEstufaFlavors(prev => prev.filter(f => f !== flavor));
-                                  }}
-                                  className="text-red-500 hover:text-red-700 text-[11px] font-black px-1.5 py-0.5 cursor-pointer rounded transition hover:bg-red-50"
-                                >
-                                  ✕
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        {/* Selected Flavors List */}
+                        <div className="space-y-2 py-1">
+                          <span className="text-xs font-black uppercase text-slate-900 block tracking-wider font-sans">
+                            🍕 Sabores Selecionados ({selectedEstufaFlavors.length}):
+                          </span>
+                          
+                          {selectedEstufaFlavors.length === 0 ? (
+                            <div className="text-center text-slate-400 py-10 border border-dashed border-slate-200 rounded text-xs italic font-sans animate-pulse">
+                              Sem sabores selecionados.
+                              <br />
+                              <span className="text-[11px] text-amber-600 mt-1 block font-bold leading-normal">Clique nos sabores à esquerda!</span>
+                            </div>
+                          ) : (
+                            <div className="space-y-1 max-h-[160px] overflow-y-auto pr-1">
+                              {selectedEstufaFlavors.map((flavor, index) => (
+                                <div key={`${flavor}-${index}`} className="flex justify-between items-center bg-slate-50 border border-slate-200 hover:border-slate-305 hover:border-slate-300 p-2 rounded text-xs transition duration-150">
+                                  <span className="font-extrabold text-slate-900">
+                                    ⚡ {index + 1}. {flavor}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      playSound("click");
+                                      setSelectedEstufaFlavors(prev => prev.filter((_, i) => i !== index));
+                                    }}
+                                    className="text-red-500 hover:text-red-700 text-[11px] font-black px-1.5 py-0.5 cursor-pointer rounded transition hover:bg-red-50"
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       {/* Observations banner */}
@@ -8885,8 +8889,6 @@ export default function AdminPanel({
                       <div className="border-t border-dashed border-slate-300 pt-3 text-center text-[9px] text-slate-400 select-none">
                         <p className="tracking-widest uppercase font-sans">VIA - PRODUÇÃO COZINHA</p>
                         <p className="tracking-widest">--------------------------------</p>
-                      </div>
-
                       </div>
 
                       {/* Estufa Actions Grid */}
