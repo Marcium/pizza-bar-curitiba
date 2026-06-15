@@ -317,8 +317,10 @@ export default function AdminPanel({
       } catch (err) {
         console.warn("Printing is not supported or blocked in this browser sandbox context:", err);
       }
-      setDirectPrintMarkup(null);
-    }, 650);
+      setTimeout(() => {
+        setDirectPrintMarkup(null);
+      }, 5000);
+    }, 1000);
   };
 
   // Helper function to detect Bematech printer capability on Windows, pre-format the receipt data, and print
@@ -1513,8 +1515,8 @@ export default function AdminPanel({
       } catch (err) {
         console.warn("Printing is not supported or blocked in this browser sandbox context:", err);
       }
-      setSelectedReceiptOrder(null);
-    }, 450);
+      // Keep selected order active on screen so print layout remains fully hydrated and the user doesn't lose focus
+    }, 1000);
   };
 
   // Check if an item is a pizza (used for unified printing)
@@ -8932,7 +8934,24 @@ export default function AdminPanel({
                             };
 
                             try {
-                              // Automatic printing has been removed in favor of manual print-on-demand to prevent sandbox errors.
+                              // Seamlessly trigger thermal receipt printout for Estufa production
+                              triggerDirectPrint({
+                                orderNumber: "ESTUFA",
+                                createdAt: new Date(),
+                                clientName: "REPOSIÇÃO DE ESTUFA",
+                                orderType: "estufa",
+                                items: [
+                                  {
+                                    type: "pizza_multi",
+                                    size: "40cm",
+                                    flavors: selectedEstufaFlavors.map(name => ({ name })),
+                                    selectedBorder: "Sem Borda",
+                                    quantity: 1,
+                                    price: 0,
+                                    observations: estufaObs || "REPOSIÇÃO DE ESTUFA"
+                                  }
+                                ]
+                              });
 
                               // Add user's order to the central cloud synced Firestore & Local DB
                               if (onCreateOrder) {
@@ -8956,7 +8975,7 @@ export default function AdminPanel({
                               : "bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/15"
                           }`}
                         >
-                          🔥 ENVIAR REPOSIÇÃO Á COZINHA
+                          🔥 ENVIAR E IMPRIMIR REPOSIÇÃO
                         </button>
 
                         <button
