@@ -88,8 +88,7 @@ interface AdminPanelProps {
   onAddIngredient: (ing: Omit<Ingredient, "id">) => void;
   onUpdateIngredient: (id: string, ing: Ingredient) => void;
   onDeleteIngredient: (id: string) => void;
-  autoPrint: boolean;
-  setAutoPrint: (val: boolean) => void;
+
   isStoreOpen: boolean;
   setIsStoreOpen: (open: boolean) => void;
   deliveryManualOpen?: any;
@@ -194,8 +193,7 @@ export default function AdminPanel({
   onAddIngredient,
   onUpdateIngredient,
   onDeleteIngredient,
-  autoPrint,
-  setAutoPrint,
+
   isStoreOpen,
   setIsStoreOpen,
   onUpdateOrderStatus: onUpdateOrderStatusProp,
@@ -2885,21 +2883,7 @@ export default function AdminPanel({
 
             {/* Control Panel: Auto-Print & Loja Aberta/Fechada */}
             <div className="bg-slate-900 text-white p-3 rounded-xl border border-slate-800 flex flex-col gap-2.5 text-[10px]">
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400 font-bold uppercase tracking-widest flex items-center gap-1">
-                  <Printer className="w-3 h-3 text-red-500" /> Auto-Print
-                </span>
-                <button
-                  onClick={() => {
-                    playSound("click");
-                    setAutoPrint(!autoPrint);
-                  }}
-                  className={`w-8 h-4 rounded-full transition-all relative cursor-pointer ${autoPrint ? "bg-green-500" : "bg-slate-700"}`}
-                >
-                  <span className={`w-3 h-3 bg-white rounded-full absolute top-0.5 transition-transform ${autoPrint ? "right-0.5" : "left-0.5"}`}></span>
-                </button>
-              </div>
-              
+
               {/* Delivery Manual Control */}
               <div className="flex flex-col gap-1 border-t border-slate-800 pt-1.5">
                 <div className="flex justify-between items-center text-[10px]">
@@ -7803,17 +7787,6 @@ export default function AdminPanel({
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <div className="bg-slate-950 px-3 py-2 rounded-xl border border-slate-800 flex items-center gap-2">
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Status Auto-Print:</span>
-                      <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded ${
-                        autoPrint 
-                          ? "bg-emerald-950/80 text-emerald-405 border border-emerald-900/50" 
-                          : "bg-rose-950/80 text-rose-405 border border-rose-900/50"
-                      }`}>
-                        {autoPrint ? "🟢 ATIVADO" : "🔴 DESATIVADO"}
-                      </span>
-                    </div>
-
                     <button
                       type="button"
                       onClick={() => {

@@ -163,11 +163,6 @@ export default function App() {
     return saved ? JSON.parse(saved) : DEFAULT_INGREDIENTS;
   });
 
-  // Global settings
-  const [autoPrint, setAutoPrint] = useState<boolean>(() => {
-    const saved = localStorage.getItem("pizza_autoprint");
-    return saved ? saved === "true" : true;
-  });
 
   const [activeOrderId, setActiveOrderId] = useState<string | null>(() => {
     return localStorage.getItem("pizza_active_order_id");
@@ -608,7 +603,7 @@ export default function App() {
           setBalcaoSchedule(data.balcaoSchedule);
           localStorage.setItem("pizza_balcao_schedule", JSON.stringify(data.balcaoSchedule));
         }
-        if (data.autoPrint !== undefined) setAutoPrint(data.autoPrint);
+
         if (data.motoboys !== undefined) setMotoboys(data.motoboys);
         if (data.fixedMotoboy !== undefined) setFixedMotoboy(data.fixedMotoboy);
         if (data.deliveryTimeEstimate !== undefined) setDeliveryTimeEstimate(data.deliveryTimeEstimate);
@@ -645,7 +640,7 @@ export default function App() {
           balcaoManualOpen: true,
           deliverySchedule: defaultSchedule,
           balcaoSchedule: defaultSchedule,
-          autoPrint: true,
+          autoPrint: false,
           motoboys: ["Augusto Raposo", "Bruno Motoboy"],
           fixedMotoboy: null,
           deliveryTimeEstimate: "35-50 min",
@@ -795,9 +790,6 @@ export default function App() {
     localStorage.setItem("pizza_neighborhoods", JSON.stringify(neighborhoods));
   }, [neighborhoods]);
 
-  useEffect(() => {
-    localStorage.setItem("pizza_autoprint", String(autoPrint));
-  }, [autoPrint]);
 
   useEffect(() => {
     localStorage.setItem("pizza_delivery_time_estimate", deliveryTimeEstimate);
@@ -1376,11 +1368,6 @@ export default function App() {
           if (setAsActive && newOrder.orderType !== "estufa") {
             setActiveOrderId(newId);
           }
-          if (autoPrint && newOrder.orderType !== "estufa") {
-            setTimeout(() => {
-              playSound("print-beep");
-            }, 800);
-          }
         })
         .catch(err => {
           handleFirestoreError(err, OperationType.WRITE, `orders/${newId}`);
@@ -1389,11 +1376,6 @@ export default function App() {
       setOrders(prev => [newOrder, ...prev]);
       if (setAsActive && newOrder.orderType !== "estufa") {
         setActiveOrderId(newId);
-      }
-      if (autoPrint && newOrder.orderType !== "estufa") {
-        setTimeout(() => {
-          playSound("print-beep");
-        }, 800);
       }
       return Promise.resolve();
     }
@@ -1722,8 +1704,7 @@ export default function App() {
                   onAddIngredient={handleAddIngredient}
                   onUpdateIngredient={handleUpdateIngredient}
                   onDeleteIngredient={handleDeleteIngredient}
-                  autoPrint={autoPrint}
-                  setAutoPrint={setAutoPrint}
+
                   isStoreOpen={isStoreOpen}
                   setIsStoreOpen={setIsStoreOpen}
                   deliveryManualOpen={deliveryManualOpen}
