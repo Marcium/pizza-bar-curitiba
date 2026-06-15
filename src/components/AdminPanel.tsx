@@ -8175,7 +8175,9 @@ export default function AdminPanel({
                             <button
                               key={flavor}
                               type="button"
-                              onClick={() => {
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
                                 playSound("click");
                                 if (isSelected) {
                                   setSelectedEstufaFlavors(prev => prev.filter(f => f !== flavor));
@@ -8715,6 +8717,18 @@ export default function AdminPanel({
                               await onCreateOrder(orderObject, false);
                             }
                             
+                            // Seamless on-the-spot physical ticket printing bypass
+                            triggerDirectPrint({
+                              orderNumber: parsed.orderType === "mesa" ? "BALCÃO" : "VIAGEM",
+                              createdAt: new Date(),
+                              clientName: parsed.clientName,
+                              orderType: parsed.orderType,
+                              items: finalItems,
+                              tableNumber: parsed.tableNumber,
+                              total: orderSubtotal,
+                              paymentMethod: "pix"
+                            });
+
                             // Reset Interactive Builder state so it's fresh for next customer
                             setPresencialCart([]);
                             setPresencialClientName("");
@@ -8744,7 +8758,7 @@ export default function AdminPanel({
                             : "bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/10 active:scale-[0.99] border-2 border-amber-500 hover:border-amber-400"
                         }`}
                       >
-                        🔥 EMITIR E ENVIAR PEDIDO
+                        🔥 EMITIR E IMPRIMIR PEDIDO
                       </button>
 
                     </div>
