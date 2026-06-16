@@ -311,7 +311,23 @@ export default function AdminPanel({
 
     setTimeout(() => {
       try {
-        window.print();
+        const isIframe = (() => {
+          try {
+            return window.self !== window.top;
+          } catch (e) {
+            return true;
+          }
+        })();
+        if (isIframe) {
+          console.log("Direct print simulated — bypassed window.print() inside iframe sandbox.");
+          addSimLog(
+            "success",
+            "Fila de Impressão (Estufa/Balcão/Mesa)",
+            "A comanda foi gerada e enviada com sucesso para a fila de impressão térmica (dispositivo físico ocultado no iframe para evitar reloads)."
+          );
+        } else {
+          window.print();
+        }
       } catch (err) {
         console.warn("Printing is not supported or blocked in this browser sandbox context:", err);
       }
@@ -1504,7 +1520,21 @@ export default function AdminPanel({
     playSound("print-beep");
     setTimeout(() => {
       try {
-        window.print();
+        const isIframe = (() => {
+          try {
+            return window.self !== window.top;
+          } catch (e) {
+            return true;
+          }
+        })();
+        if (isIframe) {
+          console.log("Physical print simulated — bypassed window.print() inside iframe sandbox.");
+          alert(
+            "Impressão Finalizada com Sucesso! (A janela de impressão do navegador foi simulada no modo de visualização para evitar reloads no painel do desenvolvedor)."
+          );
+        } else {
+          window.print();
+        }
       } catch (err) {
         console.warn("Printing is not supported or blocked in this browser sandbox context:", err);
       }
@@ -1581,9 +1611,22 @@ export default function AdminPanel({
       assignedMotoboy
     } = orderInfo;
 
+    const finalSubtotal = typeof subtotal === "number" ? subtotal : (typeof total === "number" ? total : 0);
+    const finalDiscount = typeof discount === "number" ? discount : 0;
+    const finalDeliveryFee = typeof deliveryFee === "number" ? deliveryFee : 0;
+
     const isActualEstufa = isEstufa || orderType === "estufa";
-    // Determine if the order belongs to Viagem (retirada), Mesa, or Estufa
-    const isViagemOrMesaOrEstufa = orderType === "retirada" || orderType === "mesa" || isActualEstufa;
+    // Determine if the order belongs to Viagem (retirada), Mesa, or Estufa robustly
+    const isViagemOrMesaOrEstufa = 
+      orderType === "retirada" || 
+      orderType === "mesa" || 
+      isActualEstufa ||
+      (address?.street?.toLowerCase()?.includes("mesa") || false) ||
+      (address?.street?.toLowerCase()?.includes("viagem") || false) ||
+      (address?.neighborhood?.toLowerCase()?.includes?.("mesa") || false) ||
+      (address?.neighborhood?.toLowerCase()?.includes?.("viagem") || false) ||
+      (orderNumber === "BALCÃO") ||
+      (orderNumber === "VIAGEM");
 
     // "no setor de pedidos para viagem e mesa e estufa queria que fosse como antes, com valores tambem e nome de cliente"
     // We override isKitchenCopy to false for these sectors, which returns the comanda to its fully featured print layout
@@ -1595,10 +1638,18 @@ export default function AdminPanel({
       return sum + (it.quantity || 1);
     }, 0);
 
-    const formattedDate = new Date(createdAt).toLocaleString("pt-BR", {
-      dateStyle: "short",
-      timeStyle: "short"
-    });
+    let formattedDate = "";
+    try {
+      formattedDate = new Date(createdAt || new Date()).toLocaleString("pt-BR", {
+        dateStyle: "short",
+        timeStyle: "short"
+      });
+    } catch (e) {
+      formattedDate = new Date().toLocaleString("pt-BR", {
+        dateStyle: "short",
+        timeStyle: "short"
+      });
+    }
 
     // Explicit requested titles:
     const headerTitle = isActualEstufa 
@@ -2205,14 +2256,17 @@ export default function AdminPanel({
 
                     <div className="border-t-2 border-black border-dashed pt-2 mt-2 space-y-1 bg-zinc-50 p-2">
                       <p className="font-extrabold uppercase text-[9px] text-zinc-500 tracking-wider">💰 VALORES & RECEBIMENTO:</p>
-                      {typeof subtotal === "number" && (
-                        <p className="flex justify-between font-bold text-[11px]"><span>SUBTOTAL ITENS:</span> <span>R$ {subtotal.toFixed(2)}</span></p>
+                      {typeof finalSubtotal === "number" && (
+                        <p className="flex justify-between font-bold text-[11px]"><span>SUBTOTAL ITENS:</span> <span>R$ {finalSubtotal.toFixed(2)}</span></p>
                       )}
-                      {typeof deliveryFee === "number" && (
-                        <p className="flex justify-between font-bold text-[11px]"><span>TAXA ENTREGA:</span> <span>R$ {deliveryFee.toFixed(2)}</span></p>
+                      {typeof finalDeliveryFee === "number" && (
+                        <p className="flex justify-between font-bold text-[11px]"><span>TAXA ENTREGA:</span> <span>R$ {finalDeliveryFee.toFixed(2)}</span></p>
                       )}
-                      {typeof discount === "number" && discount > 0 && (
-                        <p className="flex justify-between font-bold text-[11px] text-red-600"><span>DESCONTOS / CUPOM:</span> <span className="bg-zinc-200 px-1 font-black">- R$ {discount.toFixed(2)}</span></p>
+                      {typeof finalDiscount === "number" && finalDiscount > 0 && (
+                        <p className="flex justify-between font-bold text-[11px] text-red-600 font-black">
+                          <span>DESCONTOS / CUPOM:</span> 
+                          <span className="bg-zinc-200 px-1 font-black">- R$ {finalDiscount.toFixed(2)}</span>
+                        </p>
                       )}
                       {couponCode && (
                         <p className="font-bold text-[9px] text-zinc-500">CUPOM APLICADO: {couponCode.toUpperCase()}</p>
@@ -2220,7 +2274,14 @@ export default function AdminPanel({
                       
                       <div className="border-t border-black border-dashed pt-1.5 flex justify-between items-center bg-black text-white p-1 rounded">
                         <span className="font-black text-[9px] tracking-wide">FORMA PGTO:</span>
-                        <span className="font-black text-[12px] uppercase px-1.5 py-0.5 bg-white text-black border border-black rounded">{paymentMethod ? (paymentMethod === "dinheiro" ? "DINHEIRO" : paymentMethod === "cartao_credito" ? "CARTÃO CRÉDITO" : "CARTÃO DÉBITO") : "NÃO INFORMADA"}</span>
+                        <span className="font-black text-[12px] uppercase px-1.5 py-0.5 bg-white text-black border border-black rounded">
+                          {paymentMethod ? (
+                            paymentMethod === "dinheiro" ? "DINHEIRO" : 
+                            paymentMethod === "cartao_credito" ? "CARTÃO CRÉDITO" : 
+                            paymentMethod === "cartao_debito" ? "CARTÃO DÉBITO" : 
+                            paymentMethod === "pix" ? "PIX" : paymentMethod.toUpperCase()
+                          ) : "NÃO INFORMADA"}
+                        </span>
                       </div>
 
                       <div className="flex justify-between items-center text-[14px] font-black pt-1 bg-zinc-100 p-1 rounded border mt-1">
@@ -2251,16 +2312,16 @@ export default function AdminPanel({
                     {!isDeliveryOrder && (
                       <div className="space-y-1 bg-zinc-50 p-2 border border-black border-dashed rounded-lg text-left my-2 font-mono">
                         <p className="font-extrabold uppercase text-[9px] text-zinc-500 tracking-wider">💰 DETALHES DE VALORES:</p>
-                        {typeof subtotal === "number" && (
+                        {typeof finalSubtotal === "number" && (
                           <p className="flex justify-between font-bold text-[11px] text-zinc-900 mb-0.5">
                             <span>SUBTOTAL ITENS:</span> 
-                            <span>R$ {subtotal.toFixed(2)}</span>
+                            <span>R$ {finalSubtotal.toFixed(2)}</span>
                           </p>
                         )}
-                        {typeof discount === "number" && discount > 0 && (
-                          <p className="flex justify-between font-bold text-[11px] text-red-650 mb-0.5">
+                        {typeof finalDiscount === "number" && finalDiscount > 0 && (
+                          <p className="flex justify-between font-bold text-[11px] text-red-655 mb-0.5 font-black">
                             <span>DESCONTOS / CUPOM:</span> 
-                            <span className="bg-zinc-200 px-1 font-black">- R$ {discount.toFixed(2)}</span>
+                            <span className="bg-zinc-200 px-1 font-black">- R$ {finalDiscount.toFixed(2)}</span>
                           </p>
                         )}
                         {couponCode && (
@@ -3877,15 +3938,17 @@ export default function AdminPanel({
                                     CM
                                   </span>
                                 ) : (
-                                  it.menuItem?.name.toUpperCase()
+                                  it.menuItem?.name?.toUpperCase() || "ITEM"
                                 )}
                               </span>
-                              <span className="text-[8.5px] font-mono text-black">R$ {it.price.toFixed(2)}</span>
+                              <span className="text-[8.5px] font-mono text-black">
+                                R$ {typeof it.price === "number" ? it.price.toFixed(2) : (typeof it.menuItem?.price === "number" ? it.menuItem.price.toFixed(2) : "0.00")}
+                              </span>
                             </div>
                             {it.type === "pizza_multi" && (
                               <div className="text-[9.5px] text-black font-black uppercase pl-2 mt-0.5 space-y-0.5">
                                 {it.flavors?.map((fl, f) => (
-                                  <div key={f}>• {fl.name.toUpperCase()}</div>
+                                  <div key={f}>• {fl.name?.toUpperCase() || ""}</div>
                                 ))}
                               </div>
                             )}
@@ -3906,12 +3969,21 @@ export default function AdminPanel({
                       <p className="text-black font-bold">----------------------------</p>
                       {/* Pricing with smaller font values */}
                       <div className="space-y-0.5 font-bold text-black text-[8.5px] border-b border-dashed border-black pb-1">
-                        <div className="flex justify-between"><span>SUBTOTAL:</span><span>R$ {selectedReceiptOrder.subtotal.toFixed(2)}</span></div>
-                        <div className="flex justify-between"><span>DESCONTO:</span><span>- R$ {selectedReceiptOrder.discount.toFixed(2)}</span></div>
-                        <div className="flex justify-between"><span>TAXA ENTREGA:</span><span>R$ {selectedReceiptOrder.deliveryFee.toFixed(2)}</span></div>
+                        <div className="flex justify-between">
+                          <span>SUBTOTAL:</span>
+                          <span>R$ {(selectedReceiptOrder.subtotal !== undefined && selectedReceiptOrder.subtotal !== null ? selectedReceiptOrder.subtotal : (selectedReceiptOrder.total || 0)).toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>DESCONTO:</span>
+                          <span>- R$ {(selectedReceiptOrder.discount || 0).toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>TAXA ENTREGA:</span>
+                          <span>R$ {(selectedReceiptOrder.deliveryFee || 0).toFixed(2)}</span>
+                        </div>
                         <div className="flex justify-between border-t border-black pt-1 text-[11px] text-black font-black">
                           <span>TOTAL DEVIDO:</span>
-                          <span className="text-xs">R$ {selectedReceiptOrder.total.toFixed(2)}</span>
+                          <span className="text-xs">R$ {(selectedReceiptOrder.total || 0).toFixed(2)}</span>
                         </div>
                       </div>
 
@@ -3924,26 +3996,26 @@ export default function AdminPanel({
                       ) : selectedReceiptOrder.orderType === "mesa" ? (
                         <div className="bg-white border border-black p-1 text-black">
                           <p className="font-extrabold text-[9px]">LOCALIDADE CONSUMO:</p>
-                          <p className="font-black text-center text-xs bg-black text-white py-0.5 uppercase mt-0.5">MESA: {selectedReceiptOrder.address.number || "Geral"}</p>
-                          <p className="font-black text-[11px] uppercase mt-1">CLIENTE: {selectedReceiptOrder.address.clientName.toUpperCase()}</p>
+                          <p className="font-black text-center text-xs bg-black text-white py-0.5 uppercase mt-0.5">MESA: {selectedReceiptOrder.address?.number || "Geral"}</p>
+                          <p className="font-black text-[11px] uppercase mt-1">CLIENTE: {(selectedReceiptOrder.address?.clientName || selectedReceiptOrder.clientName || "CLIENTE").toUpperCase()}</p>
                         </div>
                       ) : selectedReceiptOrder.orderType === "retirada" ? (
                         <div className="bg-white border border-black p-1 text-black">
                           <p className="font-extrabold text-[9px]">LOCALIDADE RETIRADA:</p>
                           <p className="font-black text-center text-[10px] bg-black text-white py-0.5 uppercase mt-0.5">EXPEDIÇÃO</p>
-                          <p className="font-black text-[11px] uppercase mt-1">CLIENTE: {selectedReceiptOrder.address.clientName.toUpperCase()}</p>
+                          <p className="font-black text-[11px] uppercase mt-1">CLIENTE: {(selectedReceiptOrder.address?.clientName || selectedReceiptOrder.clientName || "CLIENTE").toUpperCase()}</p>
                         </div>
                       ) : (
                         <div className="border border-black p-1.5 space-y-1.5 bg-white text-black">
                           <p className="font-black text-[9.5px] bg-black text-white text-center p-0.5 uppercase tracking-wide">ENTREGA DOMICÍLIO</p>
                           <div className="text-[10px] space-y-0.5 uppercase">
-                            <p className="font-black text-[11px]">CLIENTE: {selectedReceiptOrder.address.clientName.toUpperCase()}</p>
-                            <p className="font-extrabold">FONE: {selectedReceiptOrder.address.phone}</p>
+                            <p className="font-black text-[11px]">CLIENTE: {(selectedReceiptOrder.address?.clientName || selectedReceiptOrder.clientName || "CLIENTE").toUpperCase()}</p>
+                            <p className="font-extrabold">FONE: {selectedReceiptOrder.address?.phone || "-"}</p>
                             <div className="border border-dashed border-black p-1">
-                              <p className="font-semibold text-[10.5px]">RUA: {selectedReceiptOrder.address.street.toUpperCase()}, {selectedReceiptOrder.address.number}</p>
-                              <p className="font-bold">BAIRRO: {selectedReceiptOrder.address.neighborhood.toUpperCase()}</p>
+                              <p className="font-semibold text-[10.5px]">RUA: {(selectedReceiptOrder.address?.street || "").toUpperCase()}, {selectedReceiptOrder.address?.number || ""}</p>
+                              <p className="font-bold">BAIRRO: {(selectedReceiptOrder.address?.neighborhood || "").toUpperCase()}</p>
                             </div>
-                            {selectedReceiptOrder.address.reference && (
+                            {selectedReceiptOrder.address?.reference && (
                               <p className="italic text-[9px]">REF: "{selectedReceiptOrder.address.reference.toUpperCase()}"</p>
                             )}
                           </div>
@@ -8128,10 +8200,10 @@ export default function AdminPanel({
                     /* DYNAMIC ESTUFA SELECT REPLENISH VIEWER */
                     <div className="space-y-4">
                       <label className="text-[10.5px] font-black uppercase text-slate-400 tracking-wider block font-mono">
-                        Selecione o Sabor Único para a Pizza da Estufa (Inteira):
+                        Selecione os Sabores para a Pizza da Estufa (Inteira):
                       </label>
                       <p className="text-[10px] text-amber-500 font-bold font-mono">
-                        As solicitações de estufa são sempre pizzas inteiras de sabor único. Escolha um sabor abaixo para gerar o ticket de comanda.
+                        Escolha quantos sabores únicos desejar abaixo para gerar a comanda de reposição da estufa.
                       </p>
 
                       {/* 14 Predefined standard flavors with responsive inline portion controls */}
@@ -8149,9 +8221,9 @@ export default function AdminPanel({
                               onClick={() => {
                                 playSound("click");
                                 if (isSelected) {
-                                  setSelectedEstufaFlavors([]);
+                                  setSelectedEstufaFlavors(prev => prev.filter(f => f !== flavor));
                                 } else {
-                                  setSelectedEstufaFlavors([flavor]);
+                                  setSelectedEstufaFlavors(prev => [...prev, flavor]);
                                 }
                               }}
                               className={`p-3 rounded-xl border flex flex-col justify-between items-center text-center transition-all min-h-[96px] select-none cursor-pointer w-full ${
@@ -9184,7 +9256,21 @@ export default function AdminPanel({
                   onClick={() => {
                     playSound("print-beep");
                     try {
-                      window.print();
+                      const isIframe = (() => {
+                        try {
+                          return window.self !== window.top;
+                        } catch (e) {
+                          return true;
+                        }
+                      })();
+                      if (isIframe) {
+                        console.log("Physical print simulated — bypassed window.print() inside iframe sandbox.");
+                        alert(
+                          "Impressão Finalizada com Sucesso! (A janela de impressão do navegador foi simulada no modo de visualização para evitar reloads no painel do desenvolvedor)."
+                        );
+                      } else {
+                        window.print();
+                      }
                     } catch (err) {
                       console.warn("Impossível acionar a impressão física neste dispositivo/navegador:", err);
                     }

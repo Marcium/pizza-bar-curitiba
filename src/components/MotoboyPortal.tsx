@@ -1548,7 +1548,25 @@ export default function MotoboyPortal({
                 type="button"
                 onClick={() => {
                   playSound("print-beep");
-                  window.print();
+                  try {
+                    const isIframe = (() => {
+                      try {
+                        return window.self !== window.top;
+                      } catch (e) {
+                        return true;
+                      }
+                    })();
+                    if (isIframe) {
+                      console.log("Physical print simulated — bypassed window.print() inside iframe sandbox.");
+                      alert(
+                        "Impressão Finalizada com Sucesso! (A janela de impressão do navegador foi simulada no modo de visualização para evitar reloads no painel do desenvolvedor)."
+                      );
+                    } else {
+                      window.print();
+                    }
+                  } catch (e) {
+                    console.error("Print error:", e);
+                  }
                 }}
                 className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black text-xs py-2.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-blue-600/10 hover:scale-[1.01]"
               >

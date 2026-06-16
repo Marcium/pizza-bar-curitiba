@@ -318,7 +318,7 @@ export default function App() {
   // Check if session is a restricted client (opened via exclusive client link - hides admin panel and motoboy features)
   const [isClientRestricted, setIsClientRestricted] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("admin") === "true") {
+    if (params.get("admin") === "true" || params.get("pdv") === "true") {
       localStorage.removeItem("pizza_client_restricted");
       localStorage.removeItem("pizza_motoboy_restricted");
       localStorage.removeItem("pizza_motoboy_active_name");
@@ -342,7 +342,7 @@ export default function App() {
   // Check if session is a restricted motoboy (opened via exclusive delivery link)
   const [isRestrictedMotoboy, setIsRestrictedMotoboy] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("admin") === "true") {
+    if (params.get("admin") === "true" || params.get("pdv") === "true") {
       localStorage.removeItem("pizza_motoboy_restricted");
       localStorage.removeItem("pizza_motoboy_active_name");
       return false;
