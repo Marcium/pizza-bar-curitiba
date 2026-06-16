@@ -645,6 +645,19 @@ export default function AdminPanel({
       };
     }
 
+    // "estufa" keyword
+    if (/\bestufa\b/i.test(cleanLower)) {
+      let finalClient = nameWithNoObs.replace(/\bestufa\b/gi, "").trim();
+      finalClient = finalClient.replace(/^[-,\s]+|[-,\s]+$/g, "").trim();
+      return {
+        clientName: finalClient || "REPOSIÇÃO DE ESTUFA",
+        orderType: "estufa" as const,
+        labelText: "ESTUFA",
+        tableNumber: undefined,
+        extractedObs: extractedObsList.join(", ")
+      };
+    }
+
     // "viagem" keyword
     if (/\bviagem\b/i.test(cleanLower)) {
       let finalClient = nameWithNoObs.replace(/\bviagem\b/gi, "").trim();
@@ -1616,17 +1629,33 @@ export default function AdminPanel({
     const finalDeliveryFee = typeof deliveryFee === "number" ? deliveryFee : 0;
 
     const isActualEstufa = isEstufa || orderType === "estufa";
-    // Determine if the order belongs to Viagem (retirada), Mesa, or Estufa robustly
+    const otClean = String(orderType || "").toLowerCase();
+    const nrClean = String(orderNumber || "").toLowerCase();
+    const nameClean = String(clientName || "").toLowerCase();
+
+    // Determine if the order belongs to Viagem (retirada), Mesa, or Estufa robustly, checking all clean indicators
     const isViagemOrMesaOrEstufa = 
-      orderType === "retirada" || 
-      orderType === "mesa" || 
+      otClean.includes("retirada") || 
+      otClean.includes("mesa") || 
+      otClean.includes("estufa") ||
+      otClean.includes("viagem") ||
+      otClean.includes("balcao") ||
       isActualEstufa ||
+      nrClean.includes("balcao") ||
+      nrClean.includes("viagem") ||
+      nrClean.includes("estufa") ||
+      nameClean.includes("mesa") ||
+      nameClean.includes("viagem") ||
+      nameClean.includes("estufa") ||
       (address?.street?.toLowerCase()?.includes("mesa") || false) ||
       (address?.street?.toLowerCase()?.includes("viagem") || false) ||
+      (address?.street?.toLowerCase()?.includes("estufa") || false) ||
       (address?.neighborhood?.toLowerCase()?.includes?.("mesa") || false) ||
       (address?.neighborhood?.toLowerCase()?.includes?.("viagem") || false) ||
-      (orderNumber === "BALCÃO") ||
-      (orderNumber === "VIAGEM");
+      (address?.neighborhood?.toLowerCase()?.includes?.("estufa") || false) ||
+      (address?.reference?.toLowerCase()?.includes?.("mesa") || false) ||
+      (address?.reference?.toLowerCase()?.includes?.("balcão") || false) ||
+      (address?.reference?.toLowerCase()?.includes?.("viagem") || false);
 
     // "no setor de pedidos para viagem e mesa e estufa queria que fosse como antes, com valores tambem e nome de cliente"
     // We override isKitchenCopy to false for these sectors, which returns the comanda to its fully featured print layout
@@ -8371,10 +8400,14 @@ export default function AdminPanel({
                                                 return copy;
                                               });
                                             } else {
-                                              const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
-                                              if (pizzaBuilderFlavors.length >= limit) {
-                                                alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores! Remova algum sabor no simulador antes de adicionar outro.`);
-                                                return;
+                                              const computedParsed = getParsedBalcaoData(presencialClientName);
+                                              const isEstufaOrder = computedParsed.orderType === "estufa";
+                                              if (!isEstufaOrder) {
+                                                const limit = pizzaBuilderSize === "30cm" ? 2 : 3;
+                                                if (pizzaBuilderFlavors.length >= limit) {
+                                                  alert(`A pizza de ${pizzaBuilderSize} aceita no máximo ${limit} sabores! Remova algum sabor no simulador antes de adicionar outro.`);
+                                                  return;
+                                                }
                                               }
                                               setPizzaBuilderFlavors(prev => [...prev, item.name]);
                                             }
