@@ -3184,7 +3184,7 @@ export default function AdminPanel({
                               const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
                               const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
                               if (isMes) {
-                                const tbl = order.address?.number && order.address?.number !== "N/A" ? `Mesa ${order.address.number}` : "Na Mesa";
+                                const tbl = order.address?.number && order.address?.number !== "N/A" ? `Mesa ${order.address?.number}` : "Na Mesa";
                                 return <span className="bg-teal-100 text-teal-850 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-teal-305 w-fit">Mesa {tbl}</span>;
                               }
                               if (isRet) {
@@ -3236,10 +3236,10 @@ export default function AdminPanel({
                         </div>
 
                         <div className="bg-slate-50 p-2 rounded text-[10px] text-slate-500 leading-tight mb-3">
-                          <p className="font-semibold text-slate-700"><strong>Cliente:</strong> {order.address?.clientName || order.clientName || "Não informado"}</p>
+                          <p className="font-semibold text-slate-700"><strong>Cliente:</strong> {order.address?.clientName || "Não informado"}</p>
                           <p className="font-semibold text-slate-705 text-slate-700"><strong>Endereço:</strong> {order.address?.street || "Balcão (Consumo Local)"}, {order.address?.number || ""}</p>
                           <p><strong>Bairro:</strong> {order.address?.neighborhood || ""}</p>
-                          {order.address?.reference && <p className="italic text-slate-400">Ref: {order.address.reference}</p>}
+                          {order.address?.reference && <p className="italic text-slate-400">Ref: {order.address?.reference}</p>}
                           <p className="mt-0.5 font-bold text-slate-600"><strong>Data/Hora:</strong> {order.createdAt ? new Date(order.createdAt).toLocaleString("pt-BR") : ""}</p>
                           <p className="mt-1 text-slate-900 border-t border-slate-100 pt-1 font-bold">Pgto: {order.paymentMethod?.toUpperCase() || "PIX"}</p>
                           {order.changeValue && <p className="text-red-600 font-bold">Troco p/ R$ {order.changeValue.toFixed(2)}</p>}
@@ -3326,7 +3326,7 @@ export default function AdminPanel({
                               const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
                               const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
                               if (isMes) {
-                                const tbl = order.address?.number && order.address?.number !== "N/A" ? `Mesa ${order.address.number}` : "Na Mesa";
+                                const tbl = order.address?.number && order.address?.number !== "N/A" ? `Mesa ${order.address?.number}` : "Na Mesa";
                                 return <span className="bg-teal-100 text-teal-850 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-teal-305 w-fit font-sans">🍽️ {tbl}</span>;
                               }
                               if (isRet) {
@@ -3378,7 +3378,7 @@ export default function AdminPanel({
                         </div>
 
                         <div className="bg-slate-50 p-1.5 rounded text-[10px] text-slate-500 mb-2 font-mono space-y-0.5">
-                          <p><strong>Cliente:</strong> {order.address?.clientName || order.clientName || "Não informado"}</p>
+                          <p><strong>Cliente:</strong> {order.address?.clientName || "Não informado"}</p>
                           <p><strong>Data/Hora:</strong> {order.createdAt ? new Date(order.createdAt).toLocaleString("pt-BR") : ""}</p>
                         </div>
 
@@ -3505,9 +3505,9 @@ export default function AdminPanel({
                         </div>
 
                         <div className="bg-slate-50 p-1.5 rounded text-[10px] text-slate-500 font-mono space-y-0.5">
-                          <p className="font-bold text-green-700">Rua: {order.address.street}, {order.address.number}</p>
-                          <p><strong>Bairro:</strong> {order.address.neighborhood}</p>
-                          <p><strong>Cliente:</strong> {order.address.clientName} ({order.address.phone})</p>
+                          <p className="font-bold text-green-700">Rua: {order.address?.street || "Balcão (Consumo Local)"}, {order.address?.number || ""}</p>
+                          <p><strong>Bairro:</strong> {order.address?.neighborhood || ""}</p>
+                          <p><strong>Cliente:</strong> {order.address?.clientName || "Não informado"} ({order.address?.phone || ""})</p>
                         </div>
 
                         {/* Motoboy Assignment details & GPS tracking status */}
@@ -3583,7 +3583,7 @@ export default function AdminPanel({
                                     nameTag = `Você (Loja) para ` + (msg.to === "motoboy" ? "Motoboy" : "Cliente");
                                     bubbleStyle = "bg-red-700 text-white animate-scale-in";
                                   } else if (isClient) {
-                                    nameTag = `Cliente [${order.address.clientName}] para ` + (msg.to === "motoboy" ? "Motoboy" : "Loja");
+                                    nameTag = `Cliente [${order.address?.clientName || "Não informado"}] para ` + (msg.to === "motoboy" ? "Motoboy" : "Loja");
                                     bubbleStyle = "bg-blue-950 text-blue-100 border border-blue-900 animate-scale-in";
                                   } else if (isMotoboy) {
                                     nameTag = `Motoboy [${order.assignedMotoboy || "Entregador"}] para ` + (msg.to === "client" ? "Cliente" : "Loja");
@@ -3842,9 +3842,9 @@ export default function AdminPanel({
                               </div>
                               
                               <div className="text-slate-500 space-y-0.5 leading-tight text-[10px]">
-                                <p><strong>Cliente:</strong> {order.address.clientName}</p>
-                                <p><strong>Bairro:</strong> {order.address.neighborhood}</p>
-                                <p><strong>Endereço:</strong> {order.address.street}, {order.address.number}</p>
+                                <p><strong>Cliente:</strong> {order.address?.clientName || "Não informado"}</p>
+                                <p><strong>Bairro:</strong> {order.address?.neighborhood || "N/A"}</p>
+                                <p><strong>Endereço:</strong> {order.address?.street || "Balcão (Consumo Local)"}, {order.address?.number || ""}</p>
                                 {order.assignedMotoboy && (
                                   <p className="text-slate-600 font-semibold flex items-center gap-1 mt-1 text-[9.5px]">
                                     Entregador: <span className="text-slate-800 font-black underline">{order.assignedMotoboy}</span>
@@ -3900,9 +3900,9 @@ export default function AdminPanel({
                               </div>
                               
                               <div className="text-slate-500 space-y-0.5 leading-tight text-[10px]">
-                                <p><strong>Cliente:</strong> {order.address.clientName}</p>
-                                <p><strong>Bairro:</strong> {order.address.neighborhood}</p>
-                                <p><strong>Endereço:</strong> {order.address.street}, {order.address.number}</p>
+                                <p><strong>Cliente:</strong> {order.address?.clientName || "Não informado"}</p>
+                                <p><strong>Bairro:</strong> {order.address?.neighborhood || "N/A"}</p>
+                                <p><strong>Endereço:</strong> {order.address?.street || "Balcão (Consumo Local)"}, {order.address?.number || ""}</p>
                                 {order.assignedMotoboy && (
                                   <p className="text-slate-600 font-semibold flex items-center gap-1 mt-1 text-[9.5px]">
                                     Entregador: <span className="text-slate-800 font-black underline">{order.assignedMotoboy}</span>
@@ -4176,12 +4176,12 @@ export default function AdminPanel({
                       orders.filter(o => o.status === "preparing" && o.orderType === "entrega" && !o.assignedMotoboy).map(order => (
                         <div key={order.id} className="bg-slate-900 border border-yellow-500/20 rounded-xl p-3 shadow space-y-2">
                           <div className="flex justify-between items-center font-bold font-mono text-xs text-yellow-400">
-                            <span>#{order.orderNumber} • {order.address.clientName}</span>
+                            <span>#{order.orderNumber} • {order.address?.clientName || order.clientName || "Não informado"}</span>
                             <span>R$ {order.total.toFixed(2)}</span>
                           </div>
                           
                           <div className="text-[10px] text-slate-350 space-y-1">
-                            <p><strong>Bairro:</strong> {order.address.neighborhood} • {order.address.street}, {order.address.number}</p>
+                            <p><strong>Bairro:</strong> {order.address?.neighborhood || "N/A"} • {order.address?.street || "Balcão (Consumo Local)"}, {order.address?.number || ""}</p>
                             <p><strong>Taxa de Repasse:</strong> <span className="text-emerald-400 font-extrabold text-[11px]">R$ {(order.deliveryFee || 0).toFixed(2)}</span></p>
                             <p><strong>Forma de Pgto:</strong> {order.paymentMethod === "dinheiro" ? " Dinheiro (em mãos)" : order.paymentMethod === "cartao_credito" ? "Cartão Crédito" : order.paymentMethod === "cartao_debito" ? "Cartão Débito" : "PIX"}</p>
                           </div>
@@ -4242,7 +4242,7 @@ export default function AdminPanel({
                             <div className="flex justify-between items-start font-mono border-b border-slate-800 pb-2">
                               <div>
                                 <span className="bg-slate-800 text-slate-200 px-1.5 py-0.5 rounded text-[9.5px]">#{order.orderNumber}</span>
-                                <h4 className="font-extrabold text-[11px] text-white mt-1 uppercase max-w-xs truncate">{order.address.clientName}</h4>
+                                <h4 className="font-extrabold text-[11px] text-white mt-1 uppercase max-w-xs truncate">{order.address?.clientName || order.clientName || "Não informado"}</h4>
                               </div>
                               <div className="text-right">
                                 <span className="text-[9.5px] uppercase font-sans font-black text-slate-500 block">PGTO</span>
@@ -4251,9 +4251,9 @@ export default function AdminPanel({
                             </div>
 
                             <div className="text-[10px] text-slate-300 space-y-1.5">
-                              <p><strong>Destinatário:</strong> {order.address.clientName} ({order.address.phone})</p>
-                              <p><strong>Endereço:</strong> {order.address.street}, {order.address.number}</p>
-                              <p><strong>Bairro / Referência:</strong> {order.address.neighborhood} {order.address.reference ? `(${order.address.reference})` : ""}</p>
+                              <p><strong>Destinatário:</strong> {order.address?.clientName || order.clientName || "Não informado"} ({order.address?.phone || ""})</p>
+                              <p><strong>Endereço:</strong> {order.address?.street || "Balcão (Consumo Local)"}, {order.address?.number || ""}</p>
+                              <p><strong>Bairro / Referência:</strong> {order.address?.neighborhood || "N/A"} {order.address?.reference ? `(${order.address?.reference})` : ""}</p>
                               <p className="flex items-center gap-1">
                                 <strong>pgto:</strong> 
                                 <span className="bg-slate-800 px-1.5 py-0.5 rounded text-[9px] uppercase font-black text-amber-400 font-mono">
@@ -6876,13 +6876,13 @@ export default function AdminPanel({
                             <tr key={order.id} className="hover:bg-slate-50/50 transition font-sans text-slate-700 text-xs">
                               <td className="px-4 py-3.5">
                                 <span className="font-mono font-black text-slate-800 block">#{order.id.slice(-4).toUpperCase()}</span>
-                                <span className="text-[10px] text-slate-500 block max-w-[120px] truncate font-bold">{order.address.clientName}</span>
+                                <span className="text-[10px] text-slate-500 block max-w-[120px] truncate font-bold">{order.address?.clientName || order.clientName || "Não informado"}</span>
                               </td>
                               <td className="px-4 py-3.5">
-                                <div className="max-w-[200px] truncate font-medium text-slate-800" title={`${order.address.street}, ${order.address.number}`}>
-                                  {order.address.street}, {order.address.number}
+                                <div className="max-w-[200px] truncate font-medium text-slate-800" title={`${order.address?.street || "Balcão (Consumo Local)"}, ${order.address?.number || ""}`}>
+                                  {order.address?.street || "Balcão (Consumo Local)"}{order.address?.number ? `, ${order.address.number}` : ""}
                                 </div>
-                                <span className="text-[9.5px] bg-slate-200 text-slate-700 px-1.5 py-0.2 rounded font-extrabold">{order.address.neighborhood}</span>
+                                <span className="text-[9.5px] bg-slate-200 text-slate-700 px-1.5 py-0.2 rounded font-extrabold">{order.address?.neighborhood || "N/A"}</span>
                               </td>
                               <td className="px-4 py-3.5 font-mono text-slate-800 font-bold">
                                 R$ {order.total.toFixed(2)}
@@ -6896,7 +6896,7 @@ export default function AdminPanel({
                                   const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
                                   const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
                                   if (isMes) {
-                                    const tableText = order.address?.number && order.address?.number !== "N/A" ? `Mesa ${order.address.number}` : "Na Mesa";
+                                    const tableText = order.address?.number && order.address?.number !== "N/A" ? `Mesa ${order.address?.number}` : "Na Mesa";
                                     return <span className="bg-teal-100 text-teal-800 text-[10px] font-extrabold px-2 py-1 rounded border border-teal-300 block text-center uppercase tracking-tight">🍽️ {tableText}</span>;
                                   }
                                   if (isRet) {
@@ -9272,7 +9272,7 @@ export default function AdminPanel({
                     <div key={order.id} className="flex justify-between text-gray-800 font-medium pb-1.5 border-b border-gray-100 last:border-0 last:pb-0">
                       <div>
                         <p className="font-bold text-black">Pedido #{order.orderNumber}</p>
-                        <p className="text-[9.5px] font-mono text-gray-600">{order.address.neighborhood}</p>
+                        <p className="text-[9.5px] font-mono text-gray-600">{order.address?.neighborhood || "N/A"}</p>
                       </div>
                       <span className="font-bold text-black whitespace-nowrap">R$ {order.deliveryFee.toFixed(2)}</span>
                     </div>
@@ -9536,7 +9536,7 @@ export default function AdminPanel({
                 {unpaidOrders.map(order => (
                   <div key={order.id} className="flex justify-between text-black font-bold py-0.5 border-b border-gray-100 last:border-0">
                     <div>
-                      <p>#{order.orderNumber} - {order.address.neighborhood.toUpperCase()}</p>
+                      <p>#{order.orderNumber} - {(order.address?.neighborhood || "CONG").toUpperCase()}</p>
                     </div>
                     <span className="font-extrabold whitespace-nowrap">R$ {order.deliveryFee.toFixed(2)}</span>
                   </div>
