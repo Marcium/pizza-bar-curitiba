@@ -157,6 +157,7 @@ interface AdminPanelProps {
   pizzaCategoryPrices?: any;
   onUpdatePizzaCategoryPrices?: (prices: any) => void;
   onUpdateOrderFields?: (orderId: string, fields: Partial<Order>) => void;
+  onBulkClearActiveOrders?: (action: "complete" | "cancel" | "delete") => Promise<void> | void;
   deliveryCircles: DeliveryCircle[];
   onUpdateDeliveryCircles: (circles: DeliveryCircle[]) => void;
   excludedNeighborhoods: string[];
@@ -222,6 +223,7 @@ export default function AdminPanel({
   fixedMotoboy,
   onSetFixedMotoboy,
   onCreateOrder,
+  onBulkClearActiveOrders,
   pdvOnly = false,
   deliveryTimeEstimate = "35-50 min",
   preparationTimeEstimate = "20 a 30 minutos",
@@ -295,6 +297,7 @@ export default function AdminPanel({
   const [pedidosSubTab, setPedidosSubTab] = useState<"esteira" | "historico" | "motoboys_fluxo">("esteira");
   const [selectedFluxoMotoboy, setSelectedFluxoMotoboy] = useState<string>("all");
   const [fluxoMotoboyQuickName, setFluxoMotoboyQuickName] = useState<string>("");
+  const [showClearEsteiraModal, setShowClearEsteiraModal] = useState(false);
   
   // Active Cardapio Subtab: "categorias" | "sabores" | "bordas" | "componentes"
   const [cardapioSubtab, setCardapioSubtab] = useState<"categorias" | "sabores" | "bordas" | "componentes">("sabores");
@@ -1497,10 +1500,10 @@ export default function AdminPanel({
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
     return {
-      pending: orders.filter(o => o.status === "pending" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem")),
-      preparing: orders.filter(o => o.status === "preparing" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem")),
+      pending: orders.filter(o => o.status === "pending" && ((o.orderType as string) === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as string) === "viagem")),
+      preparing: orders.filter(o => o.status === "preparing" && ((o.orderType as string) === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as string) === "viagem")),
       delivery: orders.filter(o => o.status === "delivery" && o.orderType === "entrega"),
-      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem"))
+      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && ((o.orderType as string) === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as string) === "viagem"))
     };
   }, [orders]);
 
@@ -3128,8 +3131,22 @@ export default function AdminPanel({
                     Fluxo dos Motoboys
                   </button>
                 </div>
-                <div className="text-[9.5px] text-slate-500 font-mono italic pr-2 font-bold flex items-center gap-1">
-                  <span>{pedidosSubTab === "esteira" ? "Fluxo de Entrega em Tempo Real" : pedidosSubTab === "historico" ? "Pedidos Concluídos / Arquivados" : "Painel de Entregas e Repasses de Motoboys"}</span>
+                <div className="flex items-center gap-3">
+                  {pedidosSubTab === "esteira" && (ordersByStatus.pending.length > 0 || ordersByStatus.preparing.length > 0 || ordersByStatus.delivery.length > 0) && (
+                    <button
+                      onClick={() => {
+                        playSound("click");
+                        setShowClearEsteiraModal(true);
+                      }}
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 text-[9.5px] font-extrabold uppercase tracking-widest bg-red-600 hover:bg-red-700 active:bg-red-800 text-white rounded-lg transition-all cursor-pointer shadow-md transform hover:scale-102 active:scale-98"
+                      title="Limpar toda a esteira de pedidos ativos de uma vez"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Limpar Esteira
+                    </button>
+                  )}
+                  <div className="text-[9.5px] text-slate-500 font-mono italic pr-2 font-bold flex items-center gap-1">
+                    <span>{pedidosSubTab === "esteira" ? "Fluxo de Entrega em Tempo Real" : pedidosSubTab === "historico" ? "Pedidos Concluídos / Arquivados" : "Painel de Entregas e Repasses de Motoboys"}</span>
+                  </div>
                 </div>
               </div>
 
@@ -9575,7 +9592,96 @@ export default function AdminPanel({
         return null;
       })()}
 
+      {/* Clean Clear Esteira Modal */}
+      {showClearEsteiraModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-xs animate-fade-in font-sans">
+          <div className="bg-slate-900 border border-slate-805 bg-slate-900 border-slate-800 rounded-3xl w-full max-w-md p-6 shadow-2xl animate-scale-in text-slate-100 space-y-6">
+            
+            {/* Header */}
+            <div className="flex items-center gap-3 border-b border-slate-800 pb-4">
+              <div className="w-10 h-10 rounded-xl bg-red-500/15 border border-red-500/20 text-red-500 flex items-center justify-center text-lg shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-black uppercase tracking-wider text-white col-span-1">Limpar Esteira</h3>
+                <p className="text-[10px] text-slate-400 font-medium mt-0.5">
+                  Selecione uma ação para os pedidos ativos:
+                </p>
+              </div>
+            </div>
 
+            {/* Content / Info */}
+            <div className="text-[11px] text-slate-350 leading-relaxed bg-slate-950/40 p-3 rounded-xl border border-slate-800">
+              <p className="font-semibold text-white mb-1.5">Pedidos Ativos Atuais: {ordersByStatus.pending.length + ordersByStatus.preparing.length + ordersByStatus.delivery.length}</p>
+              <p>A esteira de pedidos possui vendas em andamento ("Novos", "Na Produção" e "Roteados"). Escolha como prefere desocupar a esteira:</p>
+            </div>
+
+            {/* Actions Grid */}
+            <div className="space-y-2.5">
+              <button
+                onClick={async () => {
+                  playSound("click");
+                  await onBulkClearActiveOrders?.("complete");
+                  setShowClearEsteiraModal(false);
+                }}
+                className="w-full text-left p-3 rounded-xl border border-emerald-500/10 hover:border-emerald-500/20 hover:bg-emerald-500/5 transition flex items-center justify-between cursor-pointer group"
+              >
+                <div>
+                  <p className="text-xs font-bold text-emerald-400 group-hover:text-emerald-350">🏆 Marcar todos como Concluídos</p>
+                  <p className="text-[9.5px] text-slate-400 leading-normal">Arremata os pedidos ativos movendo para concluídos, faturando no relatório.</p>
+                </div>
+                <span className="text-emerald-400 text-xs font-bold font-mono">→</span>
+              </button>
+
+              <button
+                onClick={async () => {
+                  playSound("click");
+                  await onBulkClearActiveOrders?.("cancel");
+                  setShowClearEsteiraModal(false);
+                }}
+                className="w-full text-left p-3 rounded-xl border border-amber-500/10 hover:border-amber-500/20 hover:bg-amber-500/5 transition flex items-center justify-between cursor-pointer group"
+              >
+                <div>
+                  <p className="text-xs font-bold text-amber-400 group-hover:text-amber-350">🚫 Marcar todos como Cancelados</p>
+                  <p className="text-[9.5px] text-slate-400 leading-normal">Cancela e zera os pedidos ativos de uma vez sem apagar o histórico de cancelamento.</p>
+                </div>
+                <span className="text-amber-400 text-xs font-bold font-mono">→</span>
+              </button>
+
+              <button
+                onClick={async () => {
+                  playSound("click");
+                  if (window.confirm("ATENÇÃO PERIGO ⚠️\nEsta ação apagará permanentemente todos os pedidos ativos do banco de dados (Firestore) de forma irreversível. Isso é recomendado apenas para limpar simulações / testes.\n\nDeseja realmente excluir permanentemente?")) {
+                    await onBulkClearActiveOrders?.("delete");
+                    setShowClearEsteiraModal(false);
+                  }
+                }}
+                className="w-full text-left p-3 rounded-xl border border-red-500/10 hover:border-red-500/20 hover:bg-red-500/5 transition flex items-center justify-between cursor-pointer group"
+              >
+                <div>
+                  <p className="text-xs font-bold text-red-500 group-hover:text-red-400">💀 Excluir Permanentemente (Reset)</p>
+                  <p className="text-[9.5px] text-slate-400 leading-normal">Limpa e expurga os pedidos definitivamente do banco de dados.</p>
+                </div>
+                <span className="text-red-500 text-xs font-bold font-mono">→</span>
+              </button>
+            </div>
+
+            {/* Footer Close */}
+            <div className="flex justify-end pt-2 border-t border-slate-800">
+              <button
+                onClick={() => {
+                  playSound("click");
+                  setShowClearEsteiraModal(false);
+                }}
+                className="px-4 py-2 text-[10px] font-extrabold uppercase bg-slate-800 hover:bg-slate-750 text-slate-300 rounded-xl transition cursor-pointer"
+              >
+                Voltar
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
 
     </div>
   );

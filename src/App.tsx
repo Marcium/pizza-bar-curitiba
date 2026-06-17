@@ -26,7 +26,8 @@ import {
   setDoc, 
   onSnapshot, 
   deleteDoc, 
-  updateDoc
+  updateDoc,
+  writeBatch
 } from "firebase/firestore";
 import { 
   db, 
@@ -1344,6 +1345,52 @@ export default function App() {
     }
   };
 
+  const handleBulkClearActiveOrders = async (action: "complete" | "cancel" | "delete") => {
+    // Active orders are pending, preparing, delivery
+    const activeOrderIds = orders
+      .filter(o => o.status === "pending" || o.status === "preparing" || o.status === "delivery")
+      .map(o => o.id);
+    
+    if (activeOrderIds.length === 0) return;
+
+    if (isFirebaseReady) {
+      try {
+        const batch = writeBatch(db);
+        activeOrderIds.forEach(id => {
+          const orderRef = doc(db, "orders", id);
+          if (action === "delete") {
+            batch.delete(orderRef);
+          } else {
+            batch.update(orderRef, {
+              status: action === "complete" ? "completed" : "cancelled",
+              updatedAt: new Date().toISOString()
+            });
+          }
+        });
+        await batch.commit();
+      } catch (err: any) {
+        handleFirestoreError(err, OperationType.WRITE, `orders-bulk-${action}`);
+      }
+    } else {
+      setOrders(prev => {
+        if (action === "delete") {
+          return prev.filter(o => !activeOrderIds.includes(o.id));
+        } else {
+          return prev.map(o => {
+            if (activeOrderIds.includes(o.id)) {
+              return {
+                ...o,
+                status: action === "complete" ? "completed" : "cancelled",
+                updatedAt: new Date().toISOString()
+              };
+            }
+            return o;
+          });
+        }
+      });
+    }
+  };
+
   // Client creates order
   const handleCreateOrder = (
     orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed"> & { status?: OrderStatus },
@@ -1719,6 +1766,7 @@ export default function App() {
                   isBalcaoOpen={isBalcaoOpen}
                   onUpdateOrderStatus={handleUpdateOrderStatus}
                   onCancelOrder={handleCancelOrder}
+                  onBulkClearActiveOrders={handleBulkClearActiveOrders}
                   onCreateOrder={handleCreateOrder}
                   motoboys={motoboys}
                   onAddMotoboy={handleAddMotoboy}
