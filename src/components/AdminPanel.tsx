@@ -1497,10 +1497,10 @@ export default function AdminPanel({
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
     return {
-      pending: orders.filter(o => o.status === "pending" && o.orderType === "entrega"),
-      preparing: orders.filter(o => o.status === "preparing" && o.orderType === "entrega"),
+      pending: orders.filter(o => o.status === "pending" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem")),
+      preparing: orders.filter(o => o.status === "preparing" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem")),
       delivery: orders.filter(o => o.status === "delivery" && o.orderType === "entrega"),
-      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && o.orderType === "entrega")
+      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem"))
     };
   }, [orders]);
 
@@ -2672,14 +2672,17 @@ export default function AdminPanel({
               <button
                 onClick={() => {
                   playSound("click");
-                  window.open(window.location.origin + window.location.pathname + "?pdv=true", "_blank");
+                  setActiveTab("vendas_presenciais");
+                  setPresencialType("retirada");
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer text-slate-300 hover:bg-slate-800"
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
+                  activeTab === "vendas_presenciais" && presencialType === "retirada" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                }`}
               >
                 <span className="flex items-center gap-2">
                   <Store className="w-4 h-4 text-emerald-400" /> Balcão
                 </span>
-                <span className="text-[8.5px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-normal px-1 md:px-1.5 py-0.2 rounded-full font-mono scale-95 shrink-0 font-bold">NOVA ABA ↗</span>
+                <span className="text-[8.5px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-normal px-1 md:px-1.5 py-0.2 rounded-full font-mono scale-95 shrink-0 font-bold">PDV LOCAL</span>
               </button>
 
               <button
@@ -3216,12 +3219,12 @@ export default function AdminPanel({
                         </div>
 
                         <div className="bg-slate-50 p-2 rounded text-[10px] text-slate-500 leading-tight mb-3">
-                          <p className="font-semibold text-slate-700"><strong>Cliente:</strong> {order.address.clientName}</p>
-                          <p className="font-semibold text-slate-705 text-slate-700"><strong>Endereço:</strong> {order.address.street}, {order.address.number}</p>
-                          <p><strong>Bairro:</strong> {order.address.neighborhood}</p>
-                          {order.address.reference && <p className="italic text-slate-400">Ref: {order.address.reference}</p>}
+                          <p className="font-semibold text-slate-700"><strong>Cliente:</strong> {order.address?.clientName || order.clientName || "Não informado"}</p>
+                          <p className="font-semibold text-slate-705 text-slate-700"><strong>Endereço:</strong> {order.address?.street || "Balcão (Consumo Local)"}, {order.address?.number || ""}</p>
+                          <p><strong>Bairro:</strong> {order.address?.neighborhood || ""}</p>
+                          {order.address?.reference && <p className="italic text-slate-400">Ref: {order.address.reference}</p>}
                           <p className="mt-0.5 font-bold text-slate-600"><strong>Data/Hora:</strong> {order.createdAt ? new Date(order.createdAt).toLocaleString("pt-BR") : ""}</p>
-                          <p className="mt-1 text-slate-900 border-t border-slate-100 pt-1 font-bold">Pgto: {order.paymentMethod.toUpperCase()}</p>
+                          <p className="mt-1 text-slate-900 border-t border-slate-100 pt-1 font-bold">Pgto: {order.paymentMethod?.toUpperCase() || "PIX"}</p>
                           {order.changeValue && <p className="text-red-600 font-bold">Troco p/ R$ {order.changeValue.toFixed(2)}</p>}
                         </div>
 
@@ -3358,7 +3361,7 @@ export default function AdminPanel({
                         </div>
 
                         <div className="bg-slate-50 p-1.5 rounded text-[10px] text-slate-500 mb-2 font-mono space-y-0.5">
-                          <p><strong>Cliente:</strong> {order.address.clientName}</p>
+                          <p><strong>Cliente:</strong> {order.address?.clientName || order.clientName || "Não informado"}</p>
                           <p><strong>Data/Hora:</strong> {order.createdAt ? new Date(order.createdAt).toLocaleString("pt-BR") : ""}</p>
                         </div>
 
@@ -9455,7 +9458,12 @@ export default function AdminPanel({
       {(() => {
         if (directPrintMarkup) {
           const isActualEstufa = directPrintMarkup.isEstufa || directPrintMarkup.orderType === "estufa";
-          const isViagemOrMesaOrEstufa = directPrintMarkup.orderType === "retirada" || directPrintMarkup.orderType === "mesa" || isActualEstufa;
+          const otCleanPrint = (directPrintMarkup.orderType || "").toLowerCase().trim();
+          const isViagemOrMesaOrEstufa = 
+            otCleanPrint.includes("retirada") || 
+            otCleanPrint.includes("mesa") || 
+            otCleanPrint.includes("viagem") || 
+            isActualEstufa;
           const isDelivery = directPrintMarkup.orderType === "entrega" || directPrintMarkup.orderType === "delivery";
           const onlyKitchen = isDelivery && !!printSettings.noCommandPrintForMotoboy;
 
