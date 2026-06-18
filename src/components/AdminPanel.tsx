@@ -2424,10 +2424,14 @@ export default function AdminPanel({
 
                             {/* Valor unitário e subtotal para Pizzas */}
                             {!isActualEstufa && !isKitchenCopy && (
-                              <div className="text-right text-xs font-bold text-zinc-900 pr-5 pt-1 mt-1 border-t border-dotted border-zinc-200">
-                                <span>Valor unitário: R$ {(it.price || 0).toFixed(2)}</span>
+                              <div className="text-right pr-5 pt-1.5 mt-1 border-t border-dotted border-zinc-200">
+                                <span className="text-[13px] font-black text-black tracking-wide bg-yellow-100 border border-yellow-300 rounded-sm px-2 py-0.5 inline-block shadow-2xs select-none">
+                                  Valor unitário: R$ {(it.price || 0).toFixed(2)}
+                                </span>
                                 {it.quantity > 1 && (
-                                  <span className="block text-[10px] text-zinc-500 font-medium font-sans">Subtotal: R$ {((it.price || 0) * it.quantity).toFixed(2)}</span>
+                                  <span className="block text-[11px] text-zinc-700 font-extrabold font-sans mt-0.5">
+                                    Subtotal: R$ {((it.price || 0) * it.quantity).toFixed(2)}
+                                  </span>
                                 )}
                               </div>
                             )}
@@ -8490,32 +8494,6 @@ export default function AdminPanel({
                   {presencialType === "retirada" ? (
                     <div className="space-y-4 pt-1">
                       
-                      {/* Dynamic Prominent Yellow Total Highlight Block */}
-                      {(() => {
-                        const builderItemPrice = pizzaBuilderFlavors.length > 0 ? (
-                          calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize) + (() => {
-                            const b = borders.find(x => x.name === pizzaBuilderBorder);
-                            if (!b) return 0;
-                            return Number(pizzaBuilderSize === "30cm" 
-                              ? (b.price30cm !== undefined ? b.price30cm : b.price) 
-                              : (b.price40cm !== undefined ? b.price40cm : b.price));
-                          })()
-                        ) : 0;
-                        const leftCartTotal = presencialCart.reduce((sum, it) => sum + ((it.price || 0) * (it.quantity || 1)), 0);
-                        const leftTotal = leftCartTotal + builderItemPrice;
-
-                        return (
-                          <div className="bg-yellow-400 text-slate-950 p-3.5 rounded-xl border border-yellow-500 shadow-md flex flex-col sm:flex-row justify-between items-center gap-2 select-none">
-                            <span className="text-[10.5px] font-black uppercase tracking-wider font-mono">
-                              💰 VALOR DO PEDIDO:
-                            </span>
-                            <span className="text-xl font-black font-sans leading-none">
-                              R$ {leftTotal.toFixed(2)}
-                            </span>
-                          </div>
-                        );
-                      })()}
-
                       {/* Pizza Flavors Selection */}
                       <div className="space-y-2">
                         <div className="flex justify-between items-center text-[10.5px] font-black uppercase text-slate-400 font-mono tracking-wider mb-1">
