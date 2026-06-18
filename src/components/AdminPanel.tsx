@@ -2533,14 +2533,13 @@ export default function AdminPanel({
                 // Kitchen copy should NEVER display total as explicitly requested ("diminue... na via da cozinha, nao insira o valor")
                 if (typeof calculatedTotal !== "number" || isKitchenCopy) return null;
                 const isDeliveryOrder = orderType === "entrega" || orderType === "delivery";
-                const isYellowHighlight = isInteractiveBuilder || isHighlighted;
                 return (
                   <div 
                     key="totals" 
-                    className={`${isYellowHighlight ? "bg-yellow-400 border-4 border-black p-3.5 rounded-lg shadow-sm" : "border-t-2 border-b-2 border-black"} py-2 my-2 leading-tight space-y-1.5 text-center text-black`}
+                    className="border-t-2 border-b-2 border-black py-2.5 my-2 leading-tight space-y-1.5 text-center text-black font-mono w-full"
                   >
                     {/* For non-delivery orders (balcão, mesa, etc.), we display the subtotal, discounts and payment details here */}
-                    {!isDeliveryOrder && !isYellowHighlight && (
+                    {!isDeliveryOrder && (
                       <div className="space-y-1 bg-zinc-50/90 p-2 border border-black border-dashed rounded-lg text-left my-2 font-mono text-black">
                         <p className="font-extrabold uppercase text-[9px] text-zinc-500 tracking-wider">💰 DETALHES DE VALORES:</p>
                         {typeof finalSubtotal === "number" && (
@@ -2560,22 +2559,29 @@ export default function AdminPanel({
                         )}
                         <div className="border-t border-black border-dashed pt-1 flex justify-between items-center text-zinc-900 mt-1">
                           <span className="font-bold text-[10px]">PAGAMENTO:</span>
-                          <span className="font-black text-[11.5px] uppercase px-1.5 py-0.5 bg-black text-white rounded">
+                          <span className="font-black text-[11px] uppercase bg-black text-white px-1.5 py-0.5 rounded">
                             {paymentMethod ? (
                               paymentMethod === "dinheiro" ? "DINHEIRO" : 
-                              paymentMethod === "cartao_credito" ? "CARTÃO CRÉDITO" : 
-                              paymentMethod === "cartao_debito" ? "CARTÃO DÉBITO" : 
+                              paymentMethod === "cartao_credito" ? "CREDITO" : 
+                              paymentMethod === "cartao_debito" ? "DEBITO" : 
                               paymentMethod === "pix" ? "PIX" : paymentMethod.toUpperCase()
-                            ) : "NÃO INFORMADO"}
+                            ) : "PIX"}
                           </span>
                         </div>
                       </div>
                     )}
 
                     {changeValue && changeValue > 0 && (
-                      <p className="font-black" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>TROCO PARA R$ {changeValue.toFixed(2)} (REPASSAR: R$ {(changeValue - calculatedTotal).toFixed(2)})</p>
+                      <p className="font-black text-left pl-2 text-[12px]">💵 TROCO PARA R$ {changeValue.toFixed(2)}</p>
                     )}
-                    <p className="font-black" style={{ fontSize: `${(printSettings.titleFontSize || 20) * scale}px` }}>TOTAL COMANDA: R$ {calculatedTotal.toFixed(2)}</p>
+                    {changeValue && changeValue > 0 && (
+                      <p className="font-black text-left pl-2 text-[12px] bg-zinc-100 py-1 border border-black rounded">RETORNAR: R$ {(changeValue - calculatedTotal).toFixed(2)}</p>
+                    )}
+                    
+                    <div className="flex justify-between items-center bg-zinc-100 text-black px-2.5 py-2 border border-black rounded font-sans tracking-wide mt-1 select-none">
+                      <span className="font-bold text-[11px] uppercase">TOTAL DO PEDIDO:</span>
+                      <span className="font-black text-[16px]">R$ {calculatedTotal.toFixed(2)}</span>
+                    </div>
                   </div>
                 );
 
@@ -8787,7 +8793,7 @@ export default function AdminPanel({
                                   ? (b.price30cm !== undefined ? b.price30cm : b.price) 
                                   : (b.price40cm !== undefined ? b.price40cm : b.price));
                               })(),
-                              quantity: 1,
+                              quantity: pizzaBuilderQuantity,
                               price: calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize) + (() => {
                                 const b = borders.find(x => x.name === pizzaBuilderBorder);
                                 if (!b) return 0;
