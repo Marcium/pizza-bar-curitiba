@@ -871,6 +871,7 @@ export default function AdminPanel({
   const [balcaoOption, setBalcaoOption] = useState<"VIAGEM" | "MESA">("VIAGEM");
   const [presencialPaymentStatus, setPresencialPaymentStatus] = useState<"pago" | "pendente">("pendente");
   const [presencialPaymentMethod, setPresencialPaymentMethod] = useState<"dinheiro" | "cartao_credito" | "cartao_debito" | "pix">("pix");
+  const [lastPrintedPresencialOrder, setLastPrintedPresencialOrder] = useState<any | null>(null);
   
   const [liveDateTime, setLiveDateTime] = useState<Date>(new Date());
   useEffect(() => {
@@ -1810,9 +1811,17 @@ export default function AdminPanel({
       assignedMotoboy
     } = orderInfo;
 
-    const finalSubtotal = typeof subtotal === "number" ? subtotal : (typeof total === "number" ? total : 0);
     const finalDiscount = typeof discount === "number" ? discount : 0;
     const finalDeliveryFee = typeof deliveryFee === "number" ? deliveryFee : 0;
+
+    const computedTotalFromItems = (items || []).reduce((sum: number, it: any) => {
+      const p = typeof it.price === "number" ? it.price : (it.menuItem?.price || 0);
+      const q = typeof it.quantity === "number" ? it.quantity : 1;
+      return sum + (p * q);
+    }, 0);
+
+    const calculatedTotal = (typeof total === "number" && total > 0) ? total : Math.max(0, computedTotalFromItems + finalDeliveryFee - finalDiscount);
+    const finalSubtotal = typeof subtotal === "number" ? subtotal : computedTotalFromItems;
 
     const isActualEstufa = isEstufa || orderType === "estufa";
     const otClean = String(orderType || "").toLowerCase();
@@ -2516,16 +2525,17 @@ export default function AdminPanel({
 
               case 'totals':
                 // Kitchen copy should NEVER display total as explicitly requested ("diminue... na via da cozinha, nao insira o valor")
-                if (typeof total !== "number" || isKitchenCopy) return null;
+                if (typeof calculatedTotal !== "number" || isKitchenCopy) return null;
                 const isDeliveryOrder = orderType === "entrega" || orderType === "delivery";
+                const isYellowHighlight = isInteractiveBuilder || isHighlighted;
                 return (
                   <div 
                     key="totals" 
-                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-3 rounded" : "border-t-2 border-b-2 border-black"} py-2 my-2 leading-tight space-y-1.5 text-center`}
+                    className={`${isYellowHighlight ? "bg-yellow-400 border-4 border-black p-3.5 rounded-lg shadow-sm" : "border-t-2 border-b-2 border-black"} py-2 my-2 leading-tight space-y-1.5 text-center text-black`}
                   >
                     {/* For non-delivery orders (balcão, mesa, etc.), we display the subtotal, discounts and payment details here */}
                     {!isDeliveryOrder && (
-                      <div className="space-y-1 bg-zinc-50 p-2 border border-black border-dashed rounded-lg text-left my-2 font-mono">
+                      <div className="space-y-1 bg-zinc-50/90 p-2 border border-black border-dashed rounded-lg text-left my-2 font-mono text-black">
                         <p className="font-extrabold uppercase text-[9px] text-zinc-500 tracking-wider">💰 DETALHES DE VALORES:</p>
                         {typeof finalSubtotal === "number" && (
                           <p className="flex justify-between font-bold text-[11px] text-zinc-900 mb-0.5">
@@ -2557,9 +2567,9 @@ export default function AdminPanel({
                     )}
 
                     {changeValue && changeValue > 0 && (
-                      <p className="font-black" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>TROCO PARA R$ {changeValue.toFixed(2)} (REPASSAR: R$ {(changeValue - total).toFixed(2)})</p>
+                      <p className="font-black" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>TROCO PARA R$ {changeValue.toFixed(2)} (REPASSAR: R$ {(changeValue - calculatedTotal).toFixed(2)})</p>
                     )}
-                    <p className="font-black" style={{ fontSize: `${(printSettings.titleFontSize || 20) * scale}px` }}>TOTAL COMANDA: R$ {total.toFixed(2)}</p>
+                    <p className="font-black" style={{ fontSize: `${(printSettings.titleFontSize || 20) * scale}px` }}>TOTAL COMANDA: R$ {calculatedTotal.toFixed(2)}</p>
                   </div>
                 );
 
@@ -8480,6 +8490,32 @@ export default function AdminPanel({
                   {presencialType === "retirada" ? (
                     <div className="space-y-4 pt-1">
                       
+                      {/* Dynamic Prominent Yellow Total Highlight Block */}
+                      {(() => {
+                        const builderItemPrice = pizzaBuilderFlavors.length > 0 ? (
+                          calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize) + (() => {
+                            const b = borders.find(x => x.name === pizzaBuilderBorder);
+                            if (!b) return 0;
+                            return Number(pizzaBuilderSize === "30cm" 
+                              ? (b.price30cm !== undefined ? b.price30cm : b.price) 
+                              : (b.price40cm !== undefined ? b.price40cm : b.price));
+                          })()
+                        ) : 0;
+                        const leftCartTotal = presencialCart.reduce((sum, it) => sum + ((it.price || 0) * (it.quantity || 1)), 0);
+                        const leftTotal = leftCartTotal + builderItemPrice;
+
+                        return (
+                          <div className="bg-yellow-400 text-slate-950 p-3.5 rounded-xl border border-yellow-500 shadow-md flex flex-col sm:flex-row justify-between items-center gap-2 select-none">
+                            <span className="text-[10.5px] font-black uppercase tracking-wider font-mono">
+                              💰 VALOR DO PEDIDO:
+                            </span>
+                            <span className="text-xl font-black font-sans leading-none">
+                              R$ {leftTotal.toFixed(2)}
+                            </span>
+                          </div>
+                        );
+                      })()}
+
                       {/* Pizza Flavors Selection */}
                       <div className="space-y-2">
                         <div className="flex justify-between items-center text-[10.5px] font-black uppercase text-slate-400 font-mono tracking-wider mb-1">
@@ -8986,8 +9022,7 @@ export default function AdminPanel({
                               await onCreateOrder(orderObject, false);
                             }
                             
-                            // Seamless on-the-spot physical ticket printing bypass
-                            triggerDirectPrint({
+                            const directPrintObj = {
                               orderNumber: parsed.orderType === "mesa" ? "BALCÃO" : "VIAGEM",
                               createdAt: new Date(),
                               clientName: parsed.clientName,
@@ -8996,7 +9031,11 @@ export default function AdminPanel({
                               tableNumber: parsed.tableNumber,
                               total: orderSubtotal,
                               paymentMethod: "pix"
-                            });
+                            };
+
+                            // Seamless on-the-spot physical ticket printing bypass
+                            triggerDirectPrint(directPrintObj);
+                            setLastPrintedPresencialOrder(directPrintObj);
 
                             // Reset Interactive Builder state so it's fresh for next customer
                             setPresencialCart([]);
@@ -9029,6 +9068,20 @@ export default function AdminPanel({
                       >
                         🔥 EMITIR E IMPRIMIR PEDIDO
                       </button>
+
+                      {/* KEEP PRINT BUTTON ACTIVE FOR REPRINTING */}
+                      {lastPrintedPresencialOrder && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound("print-beep");
+                            triggerDirectPrint(lastPrintedPresencialOrder);
+                          }}
+                          className="w-full text-center py-3 bg-yellow-400 hover:bg-yellow-300 text-slate-900 border-2 border-slate-900 font-black uppercase tracking-wider text-[11px] rounded-xl transition duration-150 shadow-md active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          🖨️ REIMPRIMIR ÚLTIMA COMANDA EMITIDA ({lastPrintedPresencialOrder.clientName})
+                        </button>
+                      )}
 
                     </div>
 
