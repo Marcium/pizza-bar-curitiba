@@ -328,15 +328,34 @@ export default function AdminPanel({
             "Fila de Impressão (Estufa/Balcão/Mesa)",
             "A comanda foi gerada e enviada com sucesso para a fila de impressão térmica (dispositivo físico ocultado no iframe para evitar reloads)."
           );
+          setTimeout(() => {
+            setDirectPrintMarkup(null);
+          }, 3000);
         } else {
+          // Listen for print completion or cancellation
+          const handleAfterPrint = () => {
+            setDirectPrintMarkup(null);
+            window.removeEventListener("afterprint", handleAfterPrint);
+          };
+          window.addEventListener("afterprint", handleAfterPrint);
+
+          // Fallback timer (e.g. 40 seconds) in case afterprint is not supported or missed
+          setTimeout(() => {
+            setDirectPrintMarkup(current => {
+              if (current === orderInfo) {
+                window.removeEventListener("afterprint", handleAfterPrint);
+                return null;
+              }
+              return current;
+            });
+          }, 40000);
+
           window.print();
         }
       } catch (err) {
         console.warn("Printing is not supported or blocked in this browser sandbox context:", err);
-      }
-      setTimeout(() => {
         setDirectPrintMarkup(null);
-      }, 5000);
+      }
     }, 1000);
   };
 
@@ -1758,7 +1777,7 @@ export default function AdminPanel({
                 );
 
               case 'title':
-                return !isActualEstufa && (headerTitle || isKitchenCopy) && (
+                return (isActualEstufa || headerTitle || isKitchenCopy) && (
                   <div key="title" className="text-center my-2">
                     <p 
                       className="text-center font-black uppercase tracking-widest my-0 py-1 inline-block mx-auto"
@@ -3944,13 +3963,13 @@ export default function AdminPanel({
                         </div>
                       ) : selectedReceiptOrder.orderType === "mesa" ? (
                         <div className="bg-white p-1 border border-black border-dashed text-center mb-1">
-                          <p className="text-[10px] font-black tracking-widest text-black">MESA: {selectedReceiptOrder.address.number || "CONSUMO"}</p>
-                          <p className="text-[8px] font-black text-black mt-0.5">CLIENTE: {selectedReceiptOrder.address.clientName.toUpperCase()}</p>
+                          <p className="text-[10px] font-black tracking-widest text-black">MESA: {selectedReceiptOrder.address?.number || "CONSUMO"}</p>
+                          <p className="text-[8px] font-black text-black mt-0.5">CLIENTE: {(selectedReceiptOrder.address?.clientName || selectedReceiptOrder.clientName || "CONSUMO").toUpperCase()}</p>
                         </div>
                       ) : selectedReceiptOrder.orderType === "retirada" ? (
                         <div className="bg-white p-1 border border-black text-center mb-1">
                           <p className="text-[10px] font-black tracking-widest text-black">VIAGEM</p>
-                          <p className="text-[8px] font-black text-black mt-0.5">CLIENTE: {selectedReceiptOrder.address.clientName.toUpperCase()}</p>
+                          <p className="text-[8px] font-black text-black mt-0.5">CLIENTE: {(selectedReceiptOrder.address?.clientName || selectedReceiptOrder.clientName || "BALCÃO").toUpperCase()}</p>
                         </div>
                       ) : null}
 
@@ -4065,7 +4084,7 @@ export default function AdminPanel({
                               <p className="font-bold">BAIRRO: {(selectedReceiptOrder.address?.neighborhood || "").toUpperCase()}</p>
                             </div>
                             {selectedReceiptOrder.address?.reference && (
-                              <p className="italic text-[9px]">REF: "{selectedReceiptOrder.address.reference.toUpperCase()}"</p>
+                              <p className="italic text-[9px]">REF: "{selectedReceiptOrder.address?.reference.toUpperCase()}"</p>
                             )}
                           </div>
                         </div>
@@ -4486,7 +4505,7 @@ export default function AdminPanel({
                                 completedExt.map(o => (
                                   <div key={o.id} className="bg-slate-900 p-2 rounded border border-slate-850 text-[10.5px] flex items-center justify-between">
                                     <div>
-                                      <p className="font-bold text-slate-200">#{o.orderNumber} • Bairro: {o.address.neighborhood}</p>
+                                      <p className="font-bold text-slate-200">#{o.orderNumber} • Bairro: {o.address?.neighborhood || ""}</p>
                                       <p className="text-[9.5px] text-slate-500">{o.assignedMotoboy || "Motoboy"} • {o.paymentMethod === "dinheiro" ? "Dinheiro" : "Vias Digitais"}</p>
                                     </div>
                                     <div className="text-right">
@@ -8849,7 +8868,7 @@ export default function AdminPanel({
                             setActiveComplementBase(null);
 
                             setTimeout(() => {
-                              const matched = orders.find(o => o.orderType === parsed.orderType && o.address.clientName === parsed.clientName);
+                              const matched = orders.find(o => o.orderType === parsed.orderType && o.address?.clientName === parsed.clientName);
                               if (matched) {
                                 setSelectedReceiptOrder(matched);
                               } else {

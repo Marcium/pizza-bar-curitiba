@@ -954,7 +954,8 @@ export default function ClientApp({
 
   const clientCoords = useMemo(() => {
     if (!activeOrder) return null;
-    const n = activeOrder.address.neighborhood;
+    const n = activeOrder.address?.neighborhood;
+    if (!n) return NEIGHBORHOOD_COORDS["Centro"];
     return NEIGHBORHOOD_COORDS[n] || NEIGHBORHOOD_COORDS["Centro"];
   }, [activeOrder]);
 
@@ -1763,7 +1764,7 @@ export default function ClientApp({
                       if (isRet) {
                         return <span className="bg-amber-100 text-amber-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-amber-350 uppercase tracking-wider inline-flex items-center gap-1">🏪 Retirada no Balcão</span>;
                       } else if (isMes) {
-                        const tableText = activeOrder.address?.number && activeOrder.address?.number !== "N/A" ? `Mesa ${activeOrder.address.number}` : "Consumo Local";
+                        const tableText = activeOrder.address?.number && activeOrder.address?.number !== "N/A" ? `Mesa ${activeOrder.address?.number}` : "Consumo Local";
                         return <span className="bg-teal-100 text-teal-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-teal-350 uppercase tracking-wider inline-flex items-center gap-1">🍽️ {tableText}</span>;
                       } else {
                         return <span className="bg-blue-100 text-blue-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-blue-350 uppercase tracking-wider inline-flex items-center gap-1">🏍️ Entrega no Endereço</span>;
@@ -1893,7 +1894,7 @@ export default function ClientApp({
             )}
 
               <div className="flex justify-between items-center text-[9px] border-t border-white/20 pt-1.5 mt-2 font-sans">
-                <span>Origem/Bairro: {activeOrder.address.neighborhood}</span>
+                <span>Origem/Bairro: {activeOrder.address?.neighborhood || "Consumo Local"}</span>
                 {activeOrder.status === "completed" || activeOrder.status === "cancelled" ? (
                   <button
                     onClick={() => {
