@@ -2201,8 +2201,8 @@ export default function ClientApp({
             
             {/* Card de Pizza Meio a Meio removido conforme solicitado */}
 
-            {/* BANNER DE PIZZAS EM FATIA - CHARMOSO, CHIC E CHAMATIVO */}
-            {estufaTimeState.showMain && (
+            {/* BANNER DE PIZZAS EM FATIA - COMPLETAMENTE DESATIVADO CONFORME SOLICITAÇÃO DE EXCLUSÃO DO SETOR ESTUFA */}
+            {false && (
               <div className="max-w-md mx-auto w-full bg-gradient-to-br from-amber-500 via-orange-600 to-rose-600 rounded-2xl p-4 text-white shadow-xl relative overflow-hidden animate-fade-in border border-orange-400 flex flex-col gap-3 text-left">
                 {/* Decorative background glow circles for high premium style */}
                 <div className="absolute top-0 right-0 -mt-6 -mr-6 w-20 h-20 bg-white/10 rounded-full blur-xl pointer-events-none" />

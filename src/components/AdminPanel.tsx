@@ -8303,31 +8303,7 @@ export default function AdminPanel({
                     </div>
                   </div>
 
-                  {/* Compact Sector Toggles */}
-                  <div className="grid grid-cols-2 gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
-                    <button
-                      type="button"
-                      onClick={() => { playSound("click"); setPresencialType("retirada"); }}
-                      className={`py-2 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                        presencialType === "retirada"
-                          ? "bg-emerald-500 text-slate-950 shadow font-black"
-                          : "text-slate-400 hover:text-white"
-                      }`}
-                    >
-                      🏪 BALCÃO
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { playSound("click"); setPresencialType("estufa"); }}
-                      className={`py-2 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                        presencialType === "estufa"
-                          ? "bg-amber-500 text-slate-950 shadow font-black"
-                          : "text-slate-400 hover:text-white"
-                      }`}
-                    >
-                      🌡️ ESTUFA
-                    </button>
-                  </div>
+                  {/* Only Balcão mode available now - Sector toggles and Estufa button removed to simplify */}
 
                   {presencialType === "retirada" ? (
                     /* DYNAMIC BALCÃO SELECT VIEW */
