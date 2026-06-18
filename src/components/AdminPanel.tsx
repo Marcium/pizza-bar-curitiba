@@ -1500,10 +1500,10 @@ export default function AdminPanel({
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
     return {
-      pending: orders.filter(o => o.status === "pending" && ((o.orderType as string) === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as string) === "viagem")),
-      preparing: orders.filter(o => o.status === "preparing" && ((o.orderType as string) === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as string) === "viagem")),
+      pending: orders.filter(o => o.status === "pending" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as any) === "viagem")),
+      preparing: orders.filter(o => o.status === "preparing" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as any) === "viagem")),
       delivery: orders.filter(o => o.status === "delivery" && o.orderType === "entrega"),
-      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && ((o.orderType as string) === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as string) === "viagem"))
+      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as any) === "viagem"))
     };
   }, [orders]);
 
@@ -6880,7 +6880,7 @@ export default function AdminPanel({
                               </td>
                               <td className="px-4 py-3.5">
                                 <div className="max-w-[200px] truncate font-medium text-slate-800" title={`${order.address?.street || "Balcão (Consumo Local)"}, ${order.address?.number || ""}`}>
-                                  {order.address?.street || "Balcão (Consumo Local)"}{order.address?.number ? `, ${order.address.number}` : ""}
+                                  {order.address?.street || "Balcão (Consumo Local)"}{order.address?.number ? `, ${order.address?.number}` : ""}
                                 </div>
                                 <span className="text-[9.5px] bg-slate-200 text-slate-700 px-1.5 py-0.2 rounded font-extrabold">{order.address?.neighborhood || "N/A"}</span>
                               </td>

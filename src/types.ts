@@ -107,6 +107,7 @@ export interface Order {
   paymentMethod: PaymentMethod;
   changeValue?: number; // Change for cash payments
   orderType?: "entrega" | "retirada" | "mesa" | "estufa";
+  clientName?: string;
   paymentStatus?: "pago" | "pendente";
   address: Address;
   status: OrderStatus;
