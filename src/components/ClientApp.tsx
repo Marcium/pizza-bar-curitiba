@@ -453,10 +453,12 @@ export default function ClientApp({
         const priceValues = matchedFlavors.map(fl => {
           const type = fl.flavorType || "tradicional";
           if (size === "30cm") {
+            if (fl.price30cm && fl.price30cm > 0) return fl.price30cm;
             if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
             if (type === "especial") return pizzaCategoryPrices.especial30cm ?? 56.90;
             return pizzaCategoryPrices.tradicional30cm ?? 44.90;
           } else {
+            if (fl.price && fl.price > 0) return fl.price;
             if (type === "promocional") return pizzaCategoryPrices.promocional40cm ?? 44.90;
             if (type === "especial") return pizzaCategoryPrices.especial40cm ?? 69.90;
             return pizzaCategoryPrices.tradicional40cm ?? 49.90;
@@ -866,10 +868,12 @@ export default function ClientApp({
       if (!item) return 0;
       const type = item.flavorType || "tradicional";
       if (multiSize === "30cm") {
+        if (item.price30cm && item.price30cm > 0) return item.price30cm;
         if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
         if (type === "especial") return pizzaCategoryPrices.especial30cm ?? 56.90;
         return pizzaCategoryPrices.tradicional30cm ?? 44.90;
       } else { // 40cm
+        if (item.price && item.price > 0) return item.price;
         if (type === "promocional") return pizzaCategoryPrices.promocional40cm ?? 44.90;
         if (type === "especial") return pizzaCategoryPrices.especial40cm ?? 69.90;
         return pizzaCategoryPrices.tradicional40cm ?? 49.90;
@@ -3278,10 +3282,12 @@ export default function ClientApp({
                               R$ {(() => {
                                 const type = flavor.flavorType || "tradicional";
                                 if (multiSize === "30cm") {
+                                  if (flavor.price30cm && flavor.price30cm > 0) return flavor.price30cm.toFixed(2);
                                   if (type === "promocional") return (pizzaCategoryPrices.promocional30cm ?? 39.90).toFixed(2);
                                   if (type === "especial") return (pizzaCategoryPrices.especial30cm ?? 56.90).toFixed(2);
                                   return (pizzaCategoryPrices.tradicional30cm ?? 44.90).toFixed(2);
                                 } else {
+                                  if (flavor.price && flavor.price > 0) return flavor.price.toFixed(2);
                                   if (type === "promocional") return (pizzaCategoryPrices.promocional40cm ?? 44.90).toFixed(2);
                                   if (type === "especial") return (pizzaCategoryPrices.especial40cm ?? 69.90).toFixed(2);
                                   return (pizzaCategoryPrices.tradicional40cm ?? 49.90).toFixed(2);

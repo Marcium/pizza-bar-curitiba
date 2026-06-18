@@ -678,10 +678,12 @@ export default function AdminPanel({
     const flavorPrices = selectedFlavorItems.map(mi => {
       const type = mi.flavorType || "tradicional";
       if (size === "30cm") {
+        if (mi.price30cm && mi.price30cm > 0) return mi.price30cm;
         if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
         if (type === "especial") return pizzaCategoryPrices.especial30cm ?? 56.90;
         return pizzaCategoryPrices.tradicional30cm ?? 44.90;
       } else { // 40cm
+        if (mi.price && mi.price > 0) return mi.price;
         if (type === "promocional") return pizzaCategoryPrices.promocional40cm ?? 44.90;
         if (type === "especial") return pizzaCategoryPrices.especial40cm ?? 69.90;
         return pizzaCategoryPrices.tradicional40cm ?? 49.90;
@@ -2422,19 +2424,19 @@ export default function AdminPanel({
                               </div>
                             )}
 
-                            {/* Valor unitário e subtotal para Pizzas */}
-                            {!isActualEstufa && !isKitchenCopy && (
-                              <div className="text-right pr-5 pt-1.5 mt-1 border-t border-dotted border-zinc-200">
-                                <span className="text-[13px] font-black text-black tracking-wide bg-yellow-100 border border-yellow-300 rounded-sm px-2 py-0.5 inline-block shadow-2xs select-none">
-                                  Valor unitário: R$ {(it.price || 0).toFixed(2)}
-                                </span>
-                                {it.quantity > 1 && (
-                                  <span className="block text-[11px] text-zinc-700 font-extrabold font-sans mt-0.5">
-                                    Subtotal: R$ {((it.price || 0) * it.quantity).toFixed(2)}
-                                  </span>
-                                )}
-                              </div>
-                            )}
+                             {/* Valor unitário e subtotal para Pizzas */}
+                             {!isActualEstufa && !isKitchenCopy && (
+                               <div className="text-right pr-5 pt-2 mt-1.5 border-t border-dotted border-zinc-200">
+                                 <span className="text-[15px] sm:text-[16px] font-black text-slate-950 tracking-wider bg-yellow-300 border-2 border-slate-900 rounded-lg px-3.5 py-1.5 inline-block shadow-sm select-none uppercase">
+                                   Valor unitário: R$ {(it.price || 0).toFixed(2)}
+                                 </span>
+                                 {it.quantity > 1 && (
+                                   <span className="block text-[12px] sm:text-[13px] text-slate-900 font-black font-sans mt-1">
+                                     Subtotal ({it.quantity}x): R$ {((it.price || 0) * it.quantity).toFixed(2)}
+                                   </span>
+                                 )}
+                               </div>
+                             )}
                           </div>
                         );
                       })
@@ -2538,7 +2540,7 @@ export default function AdminPanel({
                     className={`${isYellowHighlight ? "bg-yellow-400 border-4 border-black p-3.5 rounded-lg shadow-sm" : "border-t-2 border-b-2 border-black"} py-2 my-2 leading-tight space-y-1.5 text-center text-black`}
                   >
                     {/* For non-delivery orders (balcão, mesa, etc.), we display the subtotal, discounts and payment details here */}
-                    {!isDeliveryOrder && (
+                    {!isDeliveryOrder && !isYellowHighlight && (
                       <div className="space-y-1 bg-zinc-50/90 p-2 border border-black border-dashed rounded-lg text-left my-2 font-mono text-black">
                         <p className="font-extrabold uppercase text-[9px] text-zinc-500 tracking-wider">💰 DETALHES DE VALORES:</p>
                         {typeof finalSubtotal === "number" && (
