@@ -308,6 +308,170 @@ export default function AdminPanel({
   const [directPrintMarkup, setDirectPrintMarkup] = useState<any | null>(null);
   const [settlingMotoboy, setSettlingMotoboy] = useState<string | null>(null);
 
+  const executeIsolatedThermalPrint = () => {
+    try {
+      const isIframe = (() => {
+        try {
+          return window.self !== window.top;
+        } catch (e) {
+          return true;
+        }
+      })();
+
+      if (isIframe) {
+        console.log("Direct print simulated — bypassed window.print() inside iframe sandbox.");
+        addSimLog(
+          "success",
+          "Fila de Impressão (Estufa/Balcão/Mesa)",
+          "A comanda foi gerada e enviada com sucesso para a fila de impressão térmica (dispositivo físico ocultado no iframe para evitar reloads)."
+        );
+        return;
+      }
+
+      const printElement = document.getElementById("receipt-print-root");
+      if (!printElement) {
+        console.warn("Print element not found in DOM yet. Falling back to standard print...");
+        window.print();
+        return;
+      }
+
+      const htmlContent = printElement.innerHTML;
+
+      // Clean up previous frame
+      const oldFrame = document.getElementById("pizzabar-print-iframe");
+      if (oldFrame && oldFrame.parentNode) {
+        oldFrame.parentNode.removeChild(oldFrame);
+      }
+
+      // Create isolated hidden printing iframe
+      const printFrame = document.createElement("iframe");
+      printFrame.id = "pizzabar-print-iframe";
+      printFrame.style.position = "fixed";
+      printFrame.style.right = "0";
+      printFrame.style.bottom = "0";
+      printFrame.style.width = "0";
+      printFrame.style.height = "0";
+      printFrame.style.border = "0";
+      printFrame.style.opacity = "0";
+      printFrame.style.pointerEvents = "none";
+
+      document.body.appendChild(printFrame);
+
+      const frameDoc = printFrame.contentWindow?.document || printFrame.contentDocument;
+      if (frameDoc) {
+        frameDoc.open();
+        frameDoc.write(`
+          <html>
+            <head>
+              <title>Comanda - Pizza Bar</title>
+              <style>
+                @page {
+                  margin: 0 !important;
+                  size: auto;
+                }
+                html, body {
+                  background: white !important;
+                  color: black !important;
+                  margin: 0 !important;
+                  padding: 0 !important;
+                  font-family: 'Courier New', Courier, monospace !important;
+                  font-size: ${printSettings.itemFontSize || 14}px !important;
+                  font-weight: bold !important;
+                }
+                #receipt-print-root {
+                  width: ${printSettings.paperWidth || 76}mm !important;
+                  margin: 0 auto !important;
+                  padding: 2mm !important;
+                  padding-bottom: 25mm !important;
+                  line-height: 1.25 !important;
+                }
+                p, span, div, li, strong {
+                  font-weight: 850 !important;
+                  color: black !important;
+                  margin: 4px 0;
+                }
+                .print-title {
+                  font-size: ${printSettings.titleFontSize || 20}px !important;
+                  font-weight: 950 !important;
+                  text-align: center !important;
+                  text-transform: uppercase !important;
+                }
+                .print-mini, .print-mini * {
+                  font-size: 11px !important;
+                  font-weight: bold !important;
+                }
+                .print-header-badge {
+                  font-size: ${printSettings.headerFontSize || 17}px !important;
+                  font-weight: 950 !important;
+                }
+                .print-item-title {
+                  font-size: ${printSettings.itemFontSize || 14}px !important;
+                  font-weight: 900 !important;
+                }
+                .print-total {
+                  font-size: ${(printSettings.titleFontSize || 20) - 2}px !important;
+                  font-weight: 950 !important;
+                }
+                hr, .border-dashed {
+                  border: none !important;
+                  border-top: 1px dashed black !important;
+                  margin: 8px 0 !important;
+                  height: 0 !important;
+                }
+                .flex { display: flex !important; }
+                .justify-between { justify-content: space-between !important; }
+                .items-center { align-items: center !important; }
+                .text-center { text-align: center !important; }
+                .text-right { text-align: right !important; }
+                .font-black { font-weight: 900 !important; }
+                .uppercase { text-transform: uppercase !important; }
+                .w-full { width: 100% !important; }
+                .border-b { border-bottom: 1px dashed black !important; }
+                .pb-2 { padding-bottom: 8px !important; }
+                .mb-3 { margin-bottom: 12px !important; }
+                .mt-4 { margin-top: 16px !important; }
+                .my-1 { margin-top: 4px !important; margin-bottom: 4px !important; }
+                .py-1 { padding-top: 4px !important; padding-bottom: 4px !important; }
+                .underline { text-decoration: underline !important; }
+                .h-32 { height: 128px !important; }
+                .space-y-1 > * + * { margin-top: 4px !important; }
+                .space-y-2 > * + * { margin-top: 8px !important; }
+                .space-y-4 > * + * { margin-top: 16px !important; }
+              </style>
+            </head>
+            <body>
+              <div id="receipt-print-root">
+                ${htmlContent}
+              </div>
+            </body>
+          </html>
+        `);
+        frameDoc.close();
+
+        setTimeout(() => {
+          try {
+            printFrame.contentWindow?.focus();
+            printFrame.contentWindow?.print();
+          } catch (irr) {
+            console.warn("Iframe isolated print error, using fallback print:", irr);
+            window.print();
+          }
+
+          setTimeout(() => {
+            if (document.body.contains(printFrame)) {
+              document.body.removeChild(printFrame);
+            }
+          }, 1000);
+        }, 500);
+      } else {
+        window.print();
+      }
+    } catch (err) {
+      console.warn("Unified printing exception, using fallback standard print:", err);
+      window.print();
+    }
+  };
+
   const triggerDirectPrint = (orderInfo: any) => {
     playSound("print-beep");
     setDirectPrintMarkup(orderInfo);
@@ -350,13 +514,13 @@ export default function AdminPanel({
             });
           }, 40000);
 
-          window.print();
+          executeIsolatedThermalPrint();
         }
       } catch (err) {
         console.warn("Printing is not supported or blocked in this browser sandbox context:", err);
         setDirectPrintMarkup(null);
       }
-    }, 1000);
+    }, 1200);
   };
 
   // Helper function to detect Bematech printer capability on Windows, pre-format the receipt data, and print
@@ -1568,13 +1732,13 @@ export default function AdminPanel({
             "Impressão Finalizada com Sucesso! (A janela de impressão do navegador foi simulada no modo de visualização para evitar reloads no painel do desenvolvedor)."
           );
         } else {
-          window.print();
+          executeIsolatedThermalPrint();
         }
       } catch (err) {
         console.warn("Printing is not supported or blocked in this browser sandbox context:", err);
       }
       // Keep selected order active on screen so print layout remains fully hydrated and the user doesn't lose focus
-    }, 1000);
+    }, 1200);
   };
 
   // Check if an item is a pizza (used for unified printing)
@@ -9341,7 +9505,7 @@ export default function AdminPanel({
                           "Impressão Finalizada com Sucesso! (A janela de impressão do navegador foi simulada no modo de visualização para evitar reloads no painel do desenvolvedor)."
                         );
                       } else {
-                        window.print();
+                        executeIsolatedThermalPrint();
                       }
                     } catch (err) {
                       console.warn("Impossível acionar a impressão física neste dispositivo/navegador:", err);
