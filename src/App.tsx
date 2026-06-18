@@ -31,7 +31,7 @@ import {
 } from "firebase/firestore";
 import { 
   db, 
-  isFirebaseReady, 
+  isFirebaseReady as isFirebaseReadyOriginal, 
   OperationType, 
   handleFirestoreError, 
   firebaseInitError, 
@@ -385,6 +385,33 @@ export default function App() {
 
   const [lastFirebaseError, setLastFirebaseError] = useState<string | null>(firebaseInitError);
 
+  const [localOnlyMode, setLocalOnlyMode] = useState<boolean>(() => {
+    return localStorage.getItem("pizza_contingency_local_only") === "true";
+  });
+
+  const isFirebaseReady = isFirebaseReadyOriginal && !localOnlyMode;
+
+  useEffect(() => {
+    if (lastFirebaseError) {
+      const lower = lastFirebaseError.toLowerCase();
+      if (
+        lower.includes("quota") ||
+        lower.includes("cota") ||
+        lower.includes("exceeded") ||
+        lower.includes("excedido") ||
+        lower.includes("limit") ||
+        lower.includes("unidades de leitura") ||
+        lower.includes("resource_exhausted")
+      ) {
+        if (!localOnlyMode) {
+          console.warn("Quota exceeded detected. Switching automatically to Local Contingency Mode.");
+          setLocalOnlyMode(true);
+          localStorage.setItem("pizza_contingency_local_only", "true");
+        }
+      }
+    }
+  }, [lastFirebaseError, localOnlyMode]);
+
   // Separated Password Authentication States
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
     return localStorage.getItem("pizza_admin_authenticated") === "true";
@@ -516,7 +543,7 @@ export default function App() {
 
   // Real-time Firestore synchronization and database auto-bootstrapping
   useEffect(() => {
-    if (!isFirebaseReady) return;
+    if (!isFirebaseReady || localOnlyMode) return;
 
     // Listen to menu categories
     const unsubCategories = onSnapshot(collection(db, "categories"), (snapshot) => {
@@ -743,7 +770,7 @@ export default function App() {
       unsubSettings();
       unsubOrders();
     };
-  }, []);
+  }, [isFirebaseReady, localOnlyMode]);
 
   // Save changes to localStorage on any state modification
   useEffect(() => {
@@ -1891,8 +1918,40 @@ export default function App() {
         <p>© 2026 Pizza Bar Curitiba - Site de Pedidos Online Integrado</p>
         
         {/* Connection Diagnostics Bar */}
-        <div className="flex flex-col items-center justify-center gap-1 my-2 text-[10px]">
-          {isFirebaseReady ? (
+        <div className="flex flex-col items-center justify-center gap-1.5 my-2 text-[10px] px-4">
+          {localOnlyMode ? (
+            <div className="bg-yellow-50 text-amber-900 border border-amber-300 px-4 py-3 rounded-2xl max-w-xl mx-auto space-y-1.5 text-left shadow-2xs">
+              <div className="flex items-center gap-2 font-black uppercase text-xs text-amber-700 font-sans">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse inline-block"></span>
+                🚀 MODO DE CONTINGÊNCIA LOCAL ATIVO
+              </div>
+              <p className="text-[10px] leading-relaxed font-sans text-amber-800">
+                Para evitar bloqueios por limite de requisições excedido no Firebase (Quota Excedida), o sistema ativou o <strong>Modo Local</strong>. Seus pedidos, cardápios e impressões térmicas de balcão continuam operando <strong>100% normalmente neste navegador</strong>!
+              </p>
+              {lastFirebaseError && (
+                <div className="text-[8.5px] bg-amber-100/30 p-1.5 rounded font-mono text-amber-950/80 mb-1 max-w-md break-all">
+                  Origem do erro: {lastFirebaseError}
+                </div>
+              )}
+              <div className="pt-1 flex items-center justify-start gap-2">
+                <span className="text-[9px] font-bold text-amber-600 bg-amber-100/50 px-1.5 py-0.5 rounded uppercase font-mono">
+                  Salvando em Cache
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    localStorage.removeItem("pizza_contingency_local_only");
+                    setLocalOnlyMode(false);
+                    setLastFirebaseError(null);
+                    window.location.reload();
+                  }}
+                  className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-[9px] px-2.5 py-1 rounded-md cursor-pointer transition shadow-2xs font-sans active:scale-[0.97]"
+                >
+                  🔄 Tentar Reestabelecer Sincronização em Nuvem (Firebase)
+                </button>
+              </div>
+            </div>
+          ) : isFirebaseReadyOriginal ? (
             <div className="flex flex-col items-center gap-1 bg-slate-900/5 dark:bg-slate-100/5 px-3 py-1.5 rounded-lg max-w-lg mx-auto border border-dashed border-slate-200">
               <div className="flex items-center gap-1.5 text-emerald-600 font-extrabold uppercase tracking-wide">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
