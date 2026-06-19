@@ -71,7 +71,7 @@ let MENU_ITEMS_REFERENCE_RAW = [
   { id: "p_lombo", name: "Lombo", type: "pizza", price: 42.50 },
   { id: "p_lombo_acebolado", name: "Lombo Acebolado", type: "pizza", price: 43.50 },
   { id: "p_lombo_catupiry", name: "LOMBO CATUPIRY", type: "pizza", price: 45.50 },
-  { id: "p_lombo_cheddar", name: "LOMBO CHEDDAR", type: "pizza", price: 45.50 },
+  { id: "p_lombo_cheddar", name: "CHEDDAR LOMBO", type: "pizza", price: 45.50 },
   { id: "p_marguerita", name: "Marguerita", type: "pizza", price: 38.00 },
   { id: "p_milho", name: "Milho", type: "pizza", price: 36.50 },
   { id: "p_mussacrante", name: "Mussacrante", type: "pizza", price: 45.00 },
@@ -88,7 +88,7 @@ let MENU_ITEMS_REFERENCE_RAW = [
   { id: "p_provolone", name: "Provolone", type: "pizza", price: 44.00 },
   { id: "p_sao_francisco", name: "Sao Francisco", type: "pizza", price: 45.90 },
   { id: "p_sensacao", name: "Sensação", type: "pizza", price: 42.90 },
-  { id: "p_strogonoff_carne", name: "Strogonoff Carne", type: "pizza", price: 48.00 },
+  { id: "p_strogonoff_carne", name: "STROGONOFF DE CARNE", type: "pizza", price: 48.00 },
   { id: "p_strogonoff_frango", name: "Strogonoff Frango", type: "pizza", price: 46.00 },
   { id: "p_trajano_reis", name: "Trajano Reis", type: "pizza", price: 46.90 },
   { id: "p_tudao", name: "Tudão", type: "pizza", price: 49.90 },
@@ -118,13 +118,14 @@ function formatPizzaNameBackend(rawName: string): string {
     return "CALABRESA CHEDDAR";
   }
 
-  // 3. LOMBO CHEDDAR
-  if (lower === "queijo cheddar lombo" || lower === "lombo cheddar" || lower.includes("cheddar lombo") || lower.includes("lombo cheddar") || lower.includes("lombo de cheddar")) {
-    return "LOMBO CHEDDAR";
+  // 3. CHEDDAR LOMBO
+  if (lower === "queijo cheddar lombo" || lower === "lombo cheddar" || lower === "cheddar lombo" || lower.includes("cheddar lombo") || lower.includes("lombo cheddar") || lower.includes("lombo de cheddar")) {
+    return "CHEDDAR LOMBO";
   }
 
   // 4. LOMBO CATUPIRY
   if (
+    (lower.includes("lombo") && (lower.includes("catupir") || lower.includes("catupira") || lower.includes("catupiria"))) ||
     lower === "catupiria lombo" || 
     lower === "catupiry lombo" || 
     lower === "lombo catupiria" || 
@@ -143,9 +144,11 @@ function formatPizzaNameBackend(rawName: string): string {
     lower === "piza bar" || 
     lower === "pizzabar" || 
     lower === "pizza bar" || 
+    lower === "bar de pizza" ||
     lower.includes("piza bar") || 
     lower.includes("pizzabar") || 
     lower.includes("pizza bar") ||
+    lower.includes("bar de pizza") ||
     lower === "pizzaria" ||
     lower.includes("pizzaria")
   ) {
@@ -165,6 +168,19 @@ function formatPizzaNameBackend(rawName: string): string {
   // 8. EXCLUIR CATUPIRIA
   if (lower === "catupiria") {
     return "CATUPIRY";
+  }
+
+  // 9. STROGONOFF DE CARNE
+  if (
+    lower === "carne strogonoff" ||
+    lower === "strogonoff carne" ||
+    lower === "strogonoff de carne" ||
+    lower.includes("carne strogonoff") ||
+    lower.includes("strogonoff carne") ||
+    lower.includes("strogonoff de carne") ||
+    (lower.includes("strogonoff") && !lower.includes("frango") && !lower.includes("chocolate") && !lower.includes("doce"))
+  ) {
+    return "STROGONOFF DE CARNE";
   }
 
   return name.normalize("NFD").toUpperCase();
@@ -261,7 +277,7 @@ function runFallbackParser(text: string) {
     else if (pNameNorm === "mussarela" && (normalized.includes("mussarela") || normalized.includes("mozarela") || normalized.includes("muzarela"))) matched = true;
     else if (pNameNorm === "lombo acebolado" && normalized.includes("lombo") && normalized.includes("cebola")) matched = true;
     else if (pNameNorm === "lombo catupiry" && normalized.includes("lombo") && normalized.includes("catu")) matched = true;
-    else if (pNameNorm === "lombo cheddar" && normalized.includes("lombo") && normalized.includes("cheddar")) matched = true;
+    else if (pNameNorm === "cheddar lombo" && normalized.includes("lombo") && normalized.includes("cheddar")) matched = true;
     else if (pNameNorm === "lombo" && normalized.includes("lombo") && !normalized.includes("cebola") && !normalized.includes("catu") && !normalized.includes("cheddar")) matched = true;
     else if (pNameNorm === "chocolate preto" && normalized.includes("chocolate preto")) matched = true;
     else if (pNameNorm === "chocolate branco" && normalized.includes("chocolate branco")) matched = true;
@@ -269,7 +285,7 @@ function runFallbackParser(text: string) {
     else if (pNameNorm === "portuguesa" && normalized.includes("portuguesa")) matched = true;
     else if (pNameNorm === "marguerita" && (normalized.includes("marguerita") || normalized.includes("margherita"))) matched = true;
     else if (pNameNorm === "alho" && normalized.includes("alho") && !normalized.includes("brocolis")) matched = true;
-    else if (pNameNorm === "strogonoff carne" && normalized.includes("strogonoff") && (normalized.includes("carne") || normalized.includes("boi"))) matched = true;
+    else if (pNameNorm === "strogonoff de carne" && normalized.includes("strogonoff") && (normalized.includes("carne") || normalized.includes("boi"))) matched = true;
     else if (pNameNorm === "strogonoff frango" && normalized.includes("strogonoff") && normalized.includes("frango")) matched = true;
     else if (pNameNorm.length > 3 && normalized.includes(pNameNorm)) matched = true;
 

@@ -61,15 +61,15 @@ const FLAVOR_GROUPS: Record<string, { base: string; variations: string[] }> = {
   },
   "Lombo": {
     base: "Lombo",
-    variations: ["Lombo", "Lombo Acebolado", "Lombo Catupiry", "Lombo Cheddar"]
+    variations: ["Lombo", "Lombo Acebolado", "Lombo Catupiry", "Cheddar Lombo"]
   },
   "Fraldinha": {
     base: "Fraldinha com Provolone",
     variations: ["Fraldinha com Provolone", "Fraldinha na Mostarda"]
   },
   "Strogonoff": {
-    base: "Strogonoff Carne",
-    variations: ["Strogonoff Carne", "Strogonoff Frango"]
+    base: "STROGONOFF DE CARNE",
+    variations: ["STROGONOFF DE CARNE", "Strogonoff Frango"]
   },
   "Chocolate": {
     base: "Chocolate Preto",
@@ -233,10 +233,10 @@ export default function AdminPanel({
   onUpdateEstimates,
   printSettings = {
     paperWidth: 76,
-    titleFontSize: 20,
-    headerFontSize: 17,
-    itemFontSize: 14,
-    subtotalFontSize: 13.5,
+    titleFontSize: 24,
+    headerFontSize: 20,
+    itemFontSize: 17,
+    subtotalFontSize: 16,
     showStoreHeader: true,
     storeName: "PIZZA BAR CURITIBA",
     storeAddress: "Trajano Reis, 289 • Curitiba",
@@ -800,9 +800,10 @@ export default function AdminPanel({
     };
     
     const flavorPrices = flavorNames.map(name => {
-      const cleanName = norm(name);
+      const formatted = formatPizzaName(name);
+      const cleanName = norm(formatted);
       const mi = menuItems.find(item => norm(item.name) === cleanName);
-      const originalName = mi ? mi.name : name;
+      const originalName = mi ? mi.name : formatted;
       
       const type = getFixedPizzaFlavorType(originalName);
       if (size === "30cm") {
@@ -7829,7 +7830,7 @@ export default function AdminPanel({
                         <input
                           type="range"
                           min="12"
-                          max="28"
+                          max="36"
                           value={printSettings.titleFontSize}
                           onChange={(e) => {
                             onUpdatePrintSettings({
@@ -7850,7 +7851,7 @@ export default function AdminPanel({
                         <input
                           type="range"
                           min="11"
-                          max="24"
+                          max="32"
                           value={printSettings.headerFontSize}
                           onChange={(e) => {
                             onUpdatePrintSettings({
@@ -7871,7 +7872,7 @@ export default function AdminPanel({
                         <input
                           type="range"
                           min="10"
-                          max="20"
+                          max="28"
                           value={printSettings.itemFontSize}
                           onChange={(e) => {
                             onUpdatePrintSettings({

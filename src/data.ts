@@ -348,7 +348,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
   },
   {
     id: "p_lombo_cheddar",
-    name: "LOMBO CHEDDAR",
+    name: "CHEDDAR LOMBO",
     description: "Lombo canadense curado magro fatiado com cobertura generosa de queijo cheddar picante cremoso.",
     price: 45.50,
     categoryId: "cat_salgada",
@@ -501,7 +501,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
   },
   {
     id: "p_strogonoff_carne",
-    name: "Strogonoff Carne",
+    name: "STROGONOFF DE CARNE",
     description: "Iscas macias de alcatra no molho cremoso rústico de strogonoff champignon cobertas com batata palha fina.",
     price: 48.00,
     categoryId: "cat_salgada",

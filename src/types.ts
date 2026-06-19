@@ -177,6 +177,7 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
     n.includes("frango e milho") ||
     n.includes("lombo catupiry") ||
     n.includes("lombo cheddar") ||
+    n.includes("cheddar lombo") ||
     n.includes("calabresa cheddar") ||
     n.includes("frango catupiry") ||
     n.includes("frango cheddar") ||
@@ -188,6 +189,7 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
     n.includes("milho") ||
     rawLower.includes("lombo catupiry") ||
     rawLower.includes("lombo cheddar") ||
+    rawLower.includes("cheddar lombo") ||
     rawLower.includes("calabresa cheddar") ||
     rawLower.includes("bacon crocante") ||
     rawLower.includes("bacom crocante")
@@ -267,13 +269,14 @@ export function formatPizzaName(rawName: string): string {
     return "CALABRESA CHEDDAR";
   }
 
-  // 3. LOMBO CHEDDAR
-  if (lower === "queijo cheddar lombo" || lower === "lombo cheddar" || lower.includes("cheddar lombo") || lower.includes("lombo cheddar") || lower.includes("lombo de cheddar")) {
-    return "LOMBO CHEDDAR";
+  // 3. CHEDDAR LOMBO
+  if (lower === "queijo cheddar lombo" || lower === "lombo cheddar" || lower === "cheddar lombo" || lower.includes("cheddar lombo") || lower.includes("lombo cheddar") || lower.includes("lombo de cheddar")) {
+    return "CHEDDAR LOMBO";
   }
 
   // 4. LOMBO CATUPIRY
   if (
+    (lower.includes("lombo") && (lower.includes("catupir") || lower.includes("catupira") || lower.includes("catupiria"))) ||
     lower === "catupiria lombo" || 
     lower === "catupiry lombo" || 
     lower === "lombo catupiria" || 
@@ -292,9 +295,11 @@ export function formatPizzaName(rawName: string): string {
     lower === "piza bar" || 
     lower === "pizzabar" || 
     lower === "pizza bar" || 
+    lower === "bar de pizza" ||
     lower.includes("piza bar") || 
     lower.includes("pizzabar") || 
     lower.includes("pizza bar") ||
+    lower.includes("bar de pizza") ||
     lower === "pizzaria" ||
     lower.includes("pizzaria")
   ) {
@@ -314,6 +319,19 @@ export function formatPizzaName(rawName: string): string {
   // 8. EXCLUIR CATUPIRIA (Mapear qualquer outra menção de catupiria para CATUPIRY)
   if (lower === "catupiria") {
     return "CATUPIRY";
+  }
+
+  // 9. STROGONOFF DE CARNE
+  if (
+    lower === "carne strogonoff" ||
+    lower === "strogonoff carne" ||
+    lower === "strogonoff de carne" ||
+    lower.includes("carne strogonoff") ||
+    lower.includes("strogonoff carne") ||
+    lower.includes("strogonoff de carne") ||
+    (lower.includes("strogonoff") && !lower.includes("frango") && !lower.includes("chocolate") && !lower.includes("doce"))
+  ) {
+    return "STROGONOFF DE CARNE";
   }
 
   return name.normalize("NFD").toUpperCase();
