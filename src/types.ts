@@ -180,9 +180,17 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
     n.includes("calabresa cheddar") ||
     n.includes("frango catupiry") ||
     n.includes("frango cheddar") ||
+    n.includes("bacon crocante") ||
+    n.includes("bacom crocante") ||
+    n.includes("crocante de bacon") ||
+    n.includes("crocante de bacom") ||
+    n.includes("brocolis") ||
+    n.includes("milho") ||
     rawLower.includes("lombo catupiry") ||
     rawLower.includes("lombo cheddar") ||
-    rawLower.includes("calabresa cheddar")
+    rawLower.includes("calabresa cheddar") ||
+    rawLower.includes("bacon crocante") ||
+    rawLower.includes("bacom crocante")
   ) {
     return "tradicional";
   }
@@ -208,8 +216,6 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
     n === "napolitana" ||
     n === "provolone" ||
     n === "bacon" ||
-    n === "bacon crocante" ||
-    n === "crocante de bacon" ||
     n === "lombo" ||
     n === "lombo acebolado" ||
     n === "presunto" ||
@@ -220,7 +226,7 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
   }
 
   // Clássicos promocionais salgados (azeitona e paulista saíram e agora são tradicionais!)
-  const classicPromo = ["alho", "marguerita", "milho", "mussarela"];
+  const classicPromo = ["alho", "marguerita", "mussarela"];
   if (classicPromo.some(p => n === p || n.includes(p))) {
     return "promocional";
   }

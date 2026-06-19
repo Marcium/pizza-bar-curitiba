@@ -391,10 +391,12 @@ export default function AdminPanel({
                   padding-bottom: 25mm !important;
                   line-height: 1.25 !important;
                 }
+                p, li {
+                  margin: 4px 0 !important;
+                }
                 p, span, div, li, strong {
                   font-weight: 850 !important;
                   color: black !important;
-                  margin: 4px 0;
                 }
                 .print-title {
                   font-size: ${printSettings.titleFontSize || 20}px !important;
@@ -418,18 +420,33 @@ export default function AdminPanel({
                   font-size: ${(printSettings.titleFontSize || 20) - 2}px !important;
                   font-weight: 950 !important;
                 }
-                hr, .border-dashed {
+                hr {
                   border: none !important;
                   border-top: 1px dashed black !important;
                   margin: 8px 0 !important;
                   height: 0 !important;
                 }
                 .flex { display: flex !important; }
-                .flex-col { flex-direction: column !important; }
+                .flex-col { flex-direction: column !important; display: block !important; }
                 .flex-row { flex-direction: row !important; }
                 .items-center { align-items: center !important; }
                 .justify-center { justify-content: center !important; }
-                .justify-between { justify-content: space-between !important; }
+                .justify-between {
+                  display: block !important;
+                }
+                .justify-between > *:first-child {
+                  float: left !important;
+                  display: inline-block !important;
+                }
+                .justify-between > *:last-child {
+                  float: right !important;
+                  display: inline-block !important;
+                }
+                .justify-between::after {
+                  content: "" !important;
+                  display: table !important;
+                  clear: both !important;
+                }
                 .inline-block { display: inline-block !important; }
                 .block { display: block !important; }
                 .hidden { display: none !important; }
