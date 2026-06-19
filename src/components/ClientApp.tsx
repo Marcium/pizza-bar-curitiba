@@ -34,7 +34,7 @@ import {
   MicOff,
   Send
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 

@@ -19,7 +19,7 @@ import {
   LogOut,
   Key
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle } from "./types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, formatPizzaName } from "./types";
 import { 
   collection, 
   doc, 
@@ -242,23 +242,27 @@ export default function App() {
 
   const resolvedMenuItems = React.useMemo(() => {
     return menuItems.map(item => {
-      if (!item.isAvailable) {
-        return { ...item, isAvailable: false };
+      let updatedItem = { ...item };
+      if (item.categoryId === "cat_salgada") {
+        updatedItem.name = formatPizzaName(item.name);
       }
-      if (item.ingredients && item.ingredients.length > 0) {
+      if (!updatedItem.isAvailable) {
+        return { ...updatedItem, isAvailable: false };
+      }
+      if (updatedItem.ingredients && updatedItem.ingredients.length > 0) {
         const inactiveIngs = ingredients.filter(ing => !ing.isAvailable).map(ing => ing.id);
-        const hasInactive = item.ingredients.some(id => inactiveIngs.includes(id));
+        const hasInactive = updatedItem.ingredients.some(id => inactiveIngs.includes(id));
         if (hasInactive) {
-          const pausedIngNames = ingredients.filter(ing => !ing.isAvailable && item.ingredients?.includes(ing.id)).map(ing => ing.name);
+          const pausedIngNames = ingredients.filter(ing => !ing.isAvailable && updatedItem.ingredients?.includes(ing.id)).map(ing => ing.name);
           return { 
-            ...item, 
+            ...updatedItem, 
             isAvailable: false, 
             pausedByIngredient: true,
             pausedIngredientsList: pausedIngNames 
           };
         }
       }
-      return item;
+      return updatedItem;
     });
   }, [menuItems, ingredients]);
 

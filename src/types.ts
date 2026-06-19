@@ -246,4 +246,61 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
   return "tradicional";
 }
 
+export function formatPizzaName(rawName: string): string {
+  if (!rawName) return "";
+  const name = rawName.trim().toUpperCase();
+  const lower = name.toLowerCase();
+
+  // 1. BACON CROCANTE
+  if (lower === "crocante de bacon" || lower === "bacon crocante" || lower.includes("crocante de bacon") || lower.includes("crocante bacon")) {
+    return "BACON CROCANTE";
+  }
+
+  // 2. CALABRESA CHEDDAR
+  if (lower === "queijo cheddar calabresa" || lower === "calabresa cheddar" || lower.includes("cheddar calabresa") || lower.includes("calabresa cheddar") || lower.includes("calabresa de cheddar")) {
+    return "CALABRESA CHEDDAR";
+  }
+
+  // 3. LOMBO CHEDDAR
+  if (lower === "queijo cheddar lombo" || lower === "lombo cheddar" || lower.includes("cheddar lombo") || lower.includes("lombo cheddar") || lower.includes("lombo de cheddar")) {
+    return "LOMBO CHEDDAR";
+  }
+
+  // 4. LOMBO CATUPIRY
+  if (
+    lower === "catupiria lombo" || 
+    lower === "catupiry lombo" || 
+    lower === "lombo catupiria" || 
+    lower === "lombo catupiry" || 
+    lower.includes("catupiria lombo") || 
+    lower.includes("lombo catupiry") || 
+    lower.includes("lombo catupiria") ||
+    lower.includes("lombo e catupiry")
+  ) {
+    return "LOMBO CATUPIRY";
+  }
+
+  // 5. PIZZA BAR
+  if (
+    lower === "piza bar" || 
+    lower === "pizzabar" || 
+    lower === "pizza bar" || 
+    lower.includes("piza bar") || 
+    lower.includes("pizzabar") || 
+    lower.includes("pizza bar") ||
+    lower === "pizzaria" ||
+    lower.includes("pizzaria")
+  ) {
+    return "PIZZA BAR";
+  }
+
+  // 6. CHOCONANA
+  if (lower === "choconana" || lower.includes("choconana")) {
+    return "CHOCONANA";
+  }
+
+  return name.normalize("NFD").toUpperCase();
+}
+
+
 

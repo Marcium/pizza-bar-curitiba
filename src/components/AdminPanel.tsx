@@ -36,7 +36,7 @@ import {
   MicOff,
   Send
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
@@ -2680,7 +2680,7 @@ export default function AdminPanel({
       if (existing) {
         onUpdateMenuItem(editingMenuItemId, {
           ...existing,
-          name: newItemName.trim(),
+          name: isPizza ? formatPizzaName(newItemName.trim()) : newItemName.trim(),
           description: newItemDescription.trim(),
           price: priceVal,
           categoryId: newItemCategoryId,
@@ -2695,7 +2695,7 @@ export default function AdminPanel({
       setEditingMenuItemId(null);
     } else {
       onAddMenuItem({
-        name: newItemName.trim(),
+        name: isPizza ? formatPizzaName(newItemName.trim()) : newItemName.trim(),
         description: newItemDescription.trim(),
         price: priceVal,
         categoryId: newItemCategoryId,

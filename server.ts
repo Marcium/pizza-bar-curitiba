@@ -81,7 +81,7 @@ let MENU_ITEMS_REFERENCE_RAW = [
   { id: "p_palmito", name: "Palmito", type: "pizza", price: 44.90 },
   { id: "p_pacoca", name: "Paçoca", type: "pizza", price: 39.50 },
   { id: "p_paulista", name: "Paulista", type: "pizza", price: 42.00 },
-  { id: "p_piza_bar", name: "PIZZABAR", type: "pizza", price: 46.50 },
+  { id: "p_piza_bar", name: "PIZZA BAR", type: "pizza", price: 46.50 },
   { id: "p_portuguesa", name: "Portuguesa", type: "pizza", price: 43.90 },
   { id: "p_presunto", name: "Presunto", type: "pizza", price: 38.00 },
   { id: "p_prestigio", name: "Prestigio", type: "pizza", price: 41.50 },
@@ -93,7 +93,7 @@ let MENU_ITEMS_REFERENCE_RAW = [
   { id: "p_trajano_reis", name: "Trajano Reis", type: "pizza", price: 46.90 },
   { id: "p_tudao", name: "Tudão", type: "pizza", price: 49.90 },
   { id: "p_vegetariana", name: "Vegetariana", type: "pizza", price: 44.00 },
-
+ 
   // Drinks / Bebidas
   { id: "d1", name: "Cerveja Heineken Long Neck 330ml", type: "bebida", price: 9.50 },
   { id: "d2", name: "Cerveja Brahma Duplo Malte Lata 350ml", type: "bebida", price: 6.90 },
@@ -103,12 +103,52 @@ let MENU_ITEMS_REFERENCE_RAW = [
   { id: "d6", name: "Suco uva integral Lata", type: "bebida", price: 7.00 }
 ];
 
+function formatPizzaNameBackend(rawName: string): string {
+  if (!rawName) return "";
+  const name = rawName.trim().toUpperCase();
+  const lower = name.toLowerCase();
+
+  if (lower === "crocante de bacon" || lower === "bacon crocante" || lower.includes("crocante de bacon")) {
+    return "BACON CROCANTE";
+  }
+  if (lower === "queijo cheddar calabresa" || lower === "calabresa cheddar" || lower.includes("cheddar calabresa") || lower.includes("calabresa cheddar")) {
+    return "CALABRESA CHEDDAR";
+  }
+  if (lower === "queijo cheddar lombo" || lower === "lombo cheddar" || lower.includes("cheddar lombo") || lower.includes("lombo cheddar")) {
+    return "LOMBO CHEDDAR";
+  }
+  if (
+    lower === "catupiria lombo" || 
+    lower === "catupiry lombo" || 
+    lower === "lombo catupiria" || 
+    lower === "lombo catupiry" || 
+    lower.includes("catupiria lombo") || 
+    lower.includes("lombo catupiry") || 
+    lower.includes("lombo catupiria")
+  ) {
+    return "LOMBO CATUPIRY";
+  }
+  if (
+    lower === "piza bar" || 
+    lower === "pizzabar" || 
+    lower === "pizza bar" || 
+    lower.includes("piza bar") || 
+    lower.includes("pizzabar") || 
+    lower.includes("pizza bar") ||
+    lower === "pizzaria" ||
+    lower.includes("pizzaria")
+  ) {
+    return "PIZZA BAR";
+  }
+  if (lower === "choconana" || lower.includes("choconana")) {
+    return "CHOCONANA";
+  }
+  return name.normalize("NFD");
+}
+
 const MENU_ITEMS_REFERENCE = MENU_ITEMS_REFERENCE_RAW.map(item => {
   if (item.type === "pizza") {
-    let name = item.name.toUpperCase();
-    if (name === "PIZA BAR" || name === "PIZZA BAR" || name === "PIZZARIA") {
-      name = "PIZZABAR";
-    }
+    const name = formatPizzaNameBackend(item.name);
     return { ...item, name };
   }
   return item;

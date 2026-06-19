@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Ingredient } from "./types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Ingredient, formatPizzaName } from "./types";
 
 export const DEFAULT_CATEGORIES: Category[] = [
   { id: "cat_salgada", name: "Pizzas Salgadas e Doces", type: "pizza", isAvailable: true },
@@ -602,10 +602,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
 
 export const DEFAULT_MENU_ITEMS: MenuItem[] = DEFAULT_MENU_ITEMS_RAW.map(item => {
   if (item.categoryId === "cat_salgada") {
-    let name = item.name.toUpperCase();
-    if (name === "PIZA BAR" || name === "PIZZA BAR" || name === "PIZZARIA" || name.includes("PIZA BAR")) {
-      name = "PIZZABAR";
-    }
+    const name = formatPizzaName(item.name);
     return { ...item, name };
   }
   return item;
