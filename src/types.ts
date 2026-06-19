@@ -148,13 +148,26 @@ export function isSweetPizzaName(name: string): boolean {
   const n = (name || "").trim().toLowerCase();
   const sweetKeywords = [
     "3 amores", "banana", "beijinho", "brigadeiro", "chocolate", 
-    "confete", "doce de leite", "paçoca", "pacoca", "prestígio", "prestigio", "sensação", "sensacao"
+    "confete", "doce de leite", "paçoca", "pacoca", "prestígio", "prestigio", "sensação", "sensacao", "choconana"
   ];
   return sweetKeywords.some(kw => n.includes(kw));
 }
 
 export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicional" | "especial" {
   const n = (name || "").trim().toLowerCase();
+
+  // Guardas específicos para sabores tradicionais que poderiam bater em regras de inclusão mais genéricas
+  if (
+    n.includes("frango milho") ||
+    n.includes("frango e milho") ||
+    n.includes("lombo catupiry") ||
+    n.includes("lombo cheddar") ||
+    n.includes("calabresa cheddar") ||
+    n.includes("frango catupiry") ||
+    n.includes("frango cheddar")
+  ) {
+    return "tradicional";
+  }
 
   // 1. Promocionais baseados em doces e sabores específicos:
   if (
@@ -164,18 +177,26 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
     n.includes("chocolate preto") ||
     n.includes("banana") ||
     n.includes("paçoca") ||
-    n.includes("pacoca")
+    n.includes("pacoca") ||
+    n.includes("choconana")
   ) {
     return "promocional";
   }
 
-  // Novos promocionais inseridos especificamente pelo usuário:
-  // Catupiry, Cheddar, Napolitana, Provolone, Frescor de verão
+  // Novos promocionais inseridos especificamente pelo usuário nas duas últimas mensagens:
+  // Catupiry, Cheddar, Napolitana, Provolone, Frescor de verão, bacon, lombo, lombo acebolado, presunto, calabresa acebolada
   if (
     n === "catupiry" ||
     n === "cheddar" ||
     n === "napolitana" ||
     n === "provolone" ||
+    n === "bacon" ||
+    n === "bacon crocante" ||
+    n === "crocante de bacon" ||
+    n === "lombo" ||
+    n === "lombo acebolado" ||
+    n === "presunto" ||
+    n === "calabresa acebolada" ||
     n.includes("frescor de verão") ||
     n.includes("frescor de verao")
   ) {
@@ -195,17 +216,16 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
   }
 
   // 2. Especiais:
+  // "sabor pizzaria nao existe, o correto é PIZZA BAR e o sabor é especial."
   const specials = [
-    "fraldinha", "strogonoff", "nachos", "tudão", "tudao", "piza bar", "sao francisco", "trajano reis"
+    "fraldinha", "strogonoff", "nachos", "tudão", "tudao", "piza bar", "pizza bar", "sao francisco", "trajano reis"
   ];
   if (specials.some(s => n.includes(s))) {
     return "especial";
   }
 
   // 3. Tradicionais (Default)
-  // Covers azeitona, paulista, presunto, frango com e sem acompanhamento, portuguesa,
-  // bacon com milho, calabresa cheddar ou com catupiry, lombo cheddar ou com catupiry,
-  // e todas as restantes doces (beijinho, brigadeiro, confete, doce de leite, prestígio, sensação, 3 amores, etc.)
+  // Covers: azeitona, paulista, frango milho, frango com e sem acompanhamento, lombo catupiry, lombo cheddar, calabresa cheddar, etc.
   return "tradicional";
 }
 

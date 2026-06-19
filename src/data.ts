@@ -69,7 +69,7 @@ export const DEFAULT_MENU_ITEMS: MenuItem[] = [
   },
   {
     id: "p_bacon_crocante",
-    name: "Bacon Crocante",
+    name: "BACON CROCANTE",
     description: "Muçarela de alta qualidade coberta por cubos generosos de bacon assados até ficarem perfeitamente dourados e crocantes.",
     price: 43.90,
     categoryId: "cat_salgada",
@@ -90,6 +90,15 @@ export const DEFAULT_MENU_ITEMS: MenuItem[] = [
     name: "Banana com Canela",
     description: "Base doce coberta com fatias finas de banana prata selecionada, açúcar refinado e canela em pó salpicada.",
     price: 39.00,
+    categoryId: "cat_salgada",
+    image: "https://images.unsplash.com/photo-1613564834361-9436948817d1?w=500&auto=format&fit=crop&q=80",
+    isAvailable: true,
+  },
+  {
+    id: "p_choconana",
+    name: "Choconana",
+    description: "Incrível combinação de chocolate ao leite cremoso coberto com deliciosas fatias de banana fresca.",
+    price: 39.90,
     categoryId: "cat_salgada",
     image: "https://images.unsplash.com/photo-1613564834361-9436948817d1?w=500&auto=format&fit=crop&q=80",
     isAvailable: true,
@@ -159,7 +168,7 @@ export const DEFAULT_MENU_ITEMS: MenuItem[] = [
   },
   {
     id: "p_calabresa_cheddar",
-    name: "Calabresa Cheddar",
+    name: "CALABRESA CHEDDAR",
     description: "Calabresa fatiada crocante temperada com deliciosa cobertura de cheddar de sabor marcante americano.",
     price: 44.50,
     categoryId: "cat_salgada",
@@ -330,7 +339,7 @@ export const DEFAULT_MENU_ITEMS: MenuItem[] = [
   },
   {
     id: "p_lombo_catupiry",
-    name: "Lombo Catupiry",
+    name: "LOMBO CATUPIRY",
     description: "Lombo canadense de primeiríssima qualidade fatiado, com requintada cobertura de queijo Catupiry original.",
     price: 45.50,
     categoryId: "cat_salgada",
@@ -339,7 +348,7 @@ export const DEFAULT_MENU_ITEMS: MenuItem[] = [
   },
   {
     id: "p_lombo_cheddar",
-    name: "Lombo Cheddar",
+    name: "LOMBO CHEDDAR",
     description: "Lombo canadense curado magro fatiado com cobertura generosa de queijo cheddar picante cremoso.",
     price: 45.50,
     categoryId: "cat_salgada",
@@ -429,7 +438,7 @@ export const DEFAULT_MENU_ITEMS: MenuItem[] = [
   },
   {
     id: "p_piza_bar",
-    name: "Piza Bar",
+    name: "Pizza Bar",
     description: "Exclusiva receita da casa: muçarela rústica, rúcula fresca desidratada e tomate seco premium.",
     price: 46.50,
     categoryId: "cat_salgada",

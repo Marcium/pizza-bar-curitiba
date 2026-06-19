@@ -419,24 +419,112 @@ export default function AdminPanel({
                   height: 0 !important;
                 }
                 .flex { display: flex !important; }
-                .justify-between { justify-content: space-between !important; }
+                .flex-col { flex-direction: column !important; }
+                .flex-row { flex-direction: row !important; }
                 .items-center { align-items: center !important; }
-                .text-center { text-align: center !important; }
-                .text-right { text-align: right !important; }
-                .font-black { font-weight: 900 !important; }
-                .uppercase { text-transform: uppercase !important; }
+                .justify-center { justify-content: center !important; }
+                .justify-between { justify-content: space-between !important; }
+                .inline-block { display: inline-block !important; }
+                .block { display: block !important; }
+                .hidden { display: none !important; }
+                
                 .w-full { width: 100% !important; }
-                .border-b { border-bottom: 1px dashed black !important; }
-                .pb-2 { padding-bottom: 8px !important; }
-                .mb-3 { margin-bottom: 12px !important; }
-                .mt-4 { margin-top: 16px !important; }
-                .my-1 { margin-top: 4px !important; margin-bottom: 4px !important; }
+                .w-fit { width: fit-content !important; }
+                .mx-auto { margin-left: auto !important; margin-right: auto !important; }
+                .w-10 { width: 40px !important; }
+                .h-10 { height: 40px !important; }
+                .w-16 { width: 64px !important; }
+                .h-16 { height: 64px !important; }
+                .rounded-full { border-radius: 9999px !important; }
+                .rounded-lg { border-radius: 8px !important; }
+                .rounded-md { border-radius: 6px !important; }
+                .rounded { border-radius: 4px !important; }
+                .border { border: 1px solid black !important; }
+                .border-2 { border: 2px solid black !important; }
+                .border-4 { border: 4px solid black !important; }
+                .border-t { border-top: 1px solid black !important; }
+                .border-b { border-bottom: 1px solid black !important; }
+                .border-t-2 { border-top: 2px solid black !important; }
+                .border-b-2 { border-bottom: 2px solid black !important; }
+                .border-dashed { border-style: dashed !important; }
+                .border-dotted { border-style: dotted !important; }
+                
+                .gap-1 { gap: 4px !important; }
+                .gap-1.5 { gap: 6px !important; }
+                .gap-2 { gap: 8px !important; }
+                .gap-2.5 { gap: 10px !important; }
+                .gap-3 { gap: 12px !important; }
+                .gap-3.5 { gap: 14px !important; }
+                
+                .p-1 { padding: 4px !important; }
+                .p-1.5 { padding: 6px !important; }
+                .p-2 { padding: 8px !important; }
+                .p-3 { padding: 12px !important; }
+                .p-3.5 { padding: 14px !important; }
+                .p-6 { padding: 24px !important; }
+                
+                .py-0.5 { padding-top: 2px !important; padding-bottom: 2px !important; }
                 .py-1 { padding-top: 4px !important; padding-bottom: 4px !important; }
+                .py-1.5 { padding-top: 6px !important; padding-bottom: 6px !important; }
+                .py-2 { padding-top: 8px !important; padding-bottom: 8px !important; }
+                .py-2.5 { padding-top: 10px !important; padding-bottom: 10px !important; }
+                .px-1.5 { padding-left: 6px !important; padding-right: 6px !important; }
+                .px-2 { padding-left: 8px !important; padding-right: 8px !important; }
+                .px-3 { padding-left: 12px !important; padding-right: 12px !important; }
+                .px-4 { padding-left: 16px !important; padding-right: 16px !important; }
+                
+                .mt-1 { margin-top: 4px !important; }
+                .mt-1.5 { margin-top: 6px !important; }
+                .mt-2 { margin-top: 8px !important; }
+                .mt-3 { margin-top: 12px !important; }
+                .mt-4 { margin-top: 16px !important; }
+                .mb-1 { margin-bottom: 4px !important; }
+                .mb-2 { margin-bottom: 8px !important; }
+                .mb-3 { margin-bottom: 12px !important; }
+                .my-1.5 { margin-top: 6px !important; margin-bottom: 6px !important; }
+                .my-2 { margin-top: 8px !important; margin-bottom: 8px !important; }
+                .my-3 { margin-top: 12px !important; margin-bottom: 12px !important; }
+                .my-3.5 { margin-top: 14px !important; margin-bottom: 14px !important; }
+                
+                .text-center { text-align: center !important; }
+                .text-left { text-align: left !important; }
+                .text-right { text-align: right !important; }
                 .underline { text-decoration: underline !important; }
-                .h-32 { height: 128px !important; }
+                .uppercase { text-transform: uppercase !important; }
+                .font-mono { font-family: 'Courier New', Courier, monospace !important; }
+                .font-sans { font-family: Arial, Helvetica, sans-serif !important; }
+                .italic { font-style: italic !important; }
+                .font-bold { font-weight: bold !important; }
+                .font-extrabold { font-weight: 800 !important; }
+                .font-black { font-weight: 900 !important; }
+                
+                .bg-black { background-color: black !important; color: white !important; }
+                .text-white { color: white !important; }
+                .bg-white { background-color: white !important; color: black !important; }
+                .bg-zinc-50 { background-color: #f9f9f9 !important; }
+                .bg-zinc-100 { background-color: #f4f4f5 !important; }
+                .bg-yellow-50 { background-color: #fefce8 !important; }
+                .bg-yellow-300 { background-color: #fde047 !important; border-color: black !important; color: black !important; }
+                .text-black { color: black !important; }
+                .text-zinc-500 { color: #71717a !important; }
+                .text-zinc-700 { color: #3f3f46 !important; }
+                .text-zinc-900 { color: #18181b !important; }
+                .text-zinc-950 { color: #09090b !important; }
+                
+                .relative { position: relative !important; }
+                .absolute { position: absolute !important; }
+                .top-2 { top: 8px !important; }
+                .right-4 { right: 16px !important; }
+                
                 .space-y-1 > * + * { margin-top: 4px !important; }
+                .space-y-1.5 > * + * { margin-top: 6px !important; }
                 .space-y-2 > * + * { margin-top: 8px !important; }
                 .space-y-4 > * + * { margin-top: 16px !important; }
+                
+                .shrink-0 { flex-shrink: 0 !important; }
+                .flex-grow { flex-grow: 1 !important; }
+                .min-w-0 { min-width: 0 !important; }
+                .break-words { overflow-wrap: break-word !important; word-break: break-all !important; }
               </style>
             </head>
             <body>
@@ -670,13 +758,13 @@ export default function AdminPanel({
   // Helper to calculate exact presencial/POS category-based pizza prices based on the average of selected flavors
   const calculatePresencialPizzaPrice = (flavorNames: string[], size: "30cm" | "40cm") => {
     if (flavorNames.length === 0) return 0;
-    const selectedFlavorItems = flavorNames.map(name => {
-      const cleanName = (name || "").trim().toLowerCase();
-      return menuItems.find(mi => (mi.name || "").trim().toLowerCase() === cleanName);
-    }).filter(Boolean) as any[];
     
-    const flavorPrices = selectedFlavorItems.map(mi => {
-      const type = getFixedPizzaFlavorType(mi.name);
+    const flavorPrices = flavorNames.map(name => {
+      const cleanName = (name || "").trim().toLowerCase();
+      const mi = menuItems.find(item => (item.name || "").trim().toLowerCase() === cleanName);
+      const originalName = mi ? mi.name : name;
+      
+      const type = getFixedPizzaFlavorType(originalName);
       if (size === "30cm") {
         // Ignoramos o preço individual para evitar dados corrompidos de sabores e forçar a média exata pela categoria configurada (promocional, especial ou tradicional)
         if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
