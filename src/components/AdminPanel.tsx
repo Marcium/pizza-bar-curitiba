@@ -36,7 +36,7 @@ import {
   MicOff,
   Send
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
@@ -676,7 +676,7 @@ export default function AdminPanel({
     }).filter(Boolean) as any[];
     
     const flavorPrices = selectedFlavorItems.map(mi => {
-      const type = mi.flavorType || "tradicional";
+      const type = getFixedPizzaFlavorType(mi.name);
       if (size === "30cm") {
         if (mi.price30cm && mi.price30cm > 0) return mi.price30cm;
         if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
@@ -4876,7 +4876,7 @@ export default function AdminPanel({
                               let balcao30 = 0;
                               let balcao40 = item.price;
                               if (isPizza) {
-                                const type = item.flavorType || "tradicional";
+                                const type = getFixedPizzaFlavorType(item.name);
                                 if (type === "promocional") {
                                   balcao30 = pizzaCategoryPrices.promocional30cm ?? 39.90;
                                   balcao40 = pizzaCategoryPrices.promocional40cm ?? 44.90;
@@ -4893,7 +4893,7 @@ export default function AdminPanel({
                               let delivery30 = item.deliveryPrice30cm || (item.price * 0.8);
                               let delivery40 = item.deliveryPrice || item.price;
                               if (isPizza) {
-                                const type = item.flavorType || "tradicional";
+                                const type = getFixedPizzaFlavorType(item.name);
                                 if (type === "promocional") {
                                   delivery30 = pizzaCategoryPrices.promocional30cm ?? 39.90;
                                   delivery40 = pizzaCategoryPrices.promocional40cm ?? 44.90;
@@ -4960,32 +4960,22 @@ export default function AdminPanel({
                                         </select>
 
                                         {isPizza ? (
-                                          <select
-                                            value={item.flavorType || "tradicional"}
-                                            onChange={(e) => {
-                                              const val = e.target.value as "promocional" | "tradicional" | "especial";
-                                              onUpdateMenuItem(item.id, {
-                                                ...item,
-                                                flavorType: val,
-                                                price30cm: val === "promocional" ? (pizzaCategoryPrices.promocional30cm ?? 39.90) : val === "especial" ? (pizzaCategoryPrices.especial30cm ?? 56.90) : (pizzaCategoryPrices.tradicional30cm ?? 44.90),
-                                                price: val === "promocional" ? (pizzaCategoryPrices.promocional40cm ?? 44.90) : val === "especial" ? (pizzaCategoryPrices.especial40cm ?? 69.90) : (pizzaCategoryPrices.tradicional40cm ?? 49.90),
-                                                deliveryPrice30cm: val === "promocional" ? (pizzaCategoryPrices.promocional30cm ?? 39.90) : val === "especial" ? (pizzaCategoryPrices.especial30cm ?? 56.90) : (pizzaCategoryPrices.tradicional30cm ?? 44.90),
-                                                deliveryPrice: val === "promocional" ? (pizzaCategoryPrices.promocional40cm ?? 44.90) : val === "especial" ? (pizzaCategoryPrices.especial40cm ?? 69.90) : (pizzaCategoryPrices.tradicional40cm ?? 49.90)
-                                              });
-                                              playSound("click");
-                                            }}
-                                            className={`px-1.5 py-0.5 text-[9px] font-black rounded cursor-pointer border tracking-wider uppercase outline-none ${
-                                              item.flavorType === "promocional"
-                                                ? "bg-amber-50 text-amber-600 border-amber-200"
-                                                : item.flavorType === "especial"
-                                                ? "bg-purple-50 text-purple-600 border-purple-200"
-                                                : "bg-teal-50 text-teal-600 border-teal-200"
-                                            }`}
-                                          >
-                                            <option value="promocional">PROMOCIONAL</option>
-                                            <option value="tradicional">TRADICIONAL</option>
-                                            <option value="especial">ESPECIAL</option>
-                                          </select>
+                                          (() => {
+                                            const fixedType = getFixedPizzaFlavorType(item.name);
+                                            return (
+                                              <span className={`px-1.5 py-0.5 text-[9px] font-black rounded border tracking-wider uppercase select-none ${
+                                                fixedType === "promocional"
+                                                  ? "bg-amber-50 text-amber-600 border-amber-200"
+                                                  : fixedType === "especial"
+                                                  ? "bg-purple-50 text-purple-600 border-purple-200"
+                                                  : fixedType === "doce"
+                                                  ? "bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200"
+                                                  : "bg-teal-50 text-teal-600 border-teal-200"
+                                              }`}>
+                                                Fixo: {fixedType}
+                                              </span>
+                                            );
+                                          })()
                                         ) : (
                                           <select
                                             value={item.categoryId}
@@ -8512,20 +8502,6 @@ export default function AdminPanel({
                         {(() => {
                           const excludedFlavorsList: string[] = [];
 
-                          const isSweetPizza = (item: any) => {
-                            const sweetIds = ["p_3_amores", "p_banana_canela", "p_beijinho", "p_brigadeiro", "p_chocolate_branco", "p_chocolate_preto", "p_confete", "p_doce_leite", "p_pacoca", "p_prestigio", "p_sensacao"];
-                            if (sweetIds.includes(item.id)) return true;
-                            const nameLower = (item.name || "").toLowerCase();
-                            const descLower = (item.description || "").toLowerCase();
-                            if (nameLower.includes("chocolate") || nameLower.includes("doce de leite") || nameLower.includes("beijinho") || nameLower.includes("brigadeiro") || nameLower.includes("banana com canela") || nameLower.includes("paçoca") || nameLower.includes("sensação") || nameLower.includes("prestígio") || nameLower.includes("confete") || nameLower.includes("sensacao")) {
-                              return true;
-                            }
-                            if (descLower.includes("base doce") || descLower.includes("massa doce") || descLower.includes("creme doce")) {
-                              return true;
-                            }
-                            return false;
-                          };
-
                           const candidateItems = menuItems
                             .filter(i => {
                               const cat = categories.find(c => c.id === i.categoryId);
@@ -8533,10 +8509,10 @@ export default function AdminPanel({
                             })
                             .filter(item => !excludedFlavorsList.includes(item.name));
 
-                          const promocionais = candidateItems.filter(i => !isSweetPizza(i) && i.flavorType === "promocional");
-                          const tradicionais = candidateItems.filter(i => !isSweetPizza(i) && (i.flavorType === "tradicional" || !i.flavorType));
-                          const especiais = candidateItems.filter(i => !isSweetPizza(i) && i.flavorType === "especial");
-                          const doces = candidateItems.filter(i => isSweetPizza(i));
+                          const promocionais = candidateItems.filter(i => getFixedPizzaFlavorType(i.name) === "promocional");
+                          const tradicionais = candidateItems.filter(i => getFixedPizzaFlavorType(i.name) === "tradicional");
+                          const especiais = candidateItems.filter(i => getFixedPizzaFlavorType(i.name) === "especial");
+                          const doces = candidateItems.filter(i => getFixedPizzaFlavorType(i.name) === "doce");
 
                           const sections = [
                             {

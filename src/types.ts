@@ -144,3 +144,36 @@ export interface DaySchedule {
 
 export type WeeklySchedule = Record<number, DaySchedule>;
 
+export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicional" | "especial" | "doce" {
+  const n = (name || "").trim().toLowerCase();
+
+  // 1. Doces
+  const sweetKeywords = [
+    "3 amores", "banana", "beijinho", "brigadeiro", "chocolate", 
+    "confete", "doce de leite", "paçoca", "pacoca", "prestígio", "prestigio", "sensação", "sensacao"
+  ];
+  if (sweetKeywords.some(kw => n.includes(kw))) {
+    return "doce";
+  }
+
+  // 2. Promocionais
+  const promoNames = [
+    "alho", "azeitona", "calabresa", "marguerita", "milho", "mussarela", "presunto", "paulista"
+  ];
+  if (promoNames.some(p => n === p || (n.includes(p) && !n.includes("acebolada") && !n.includes("cheddar") && !n.includes("brocolis") && !n.includes("bacom") && !n.includes("bacon")))) {
+    return "promocional";
+  }
+
+  // 3. Especiais (Higher end, premium ingredients)
+  const specialNames = [
+    "fraldinha", "strogonoff", "nachos", "tudão", "tudao", "largo da ordem", "mussacrante", "piza bar", "sao francisco", "trajano reis"
+  ];
+  if (specialNames.some(s => n.includes(s))) {
+    return "especial";
+  }
+
+  // 4. Tradicionais (Default)
+  return "tradicional";
+}
+
+

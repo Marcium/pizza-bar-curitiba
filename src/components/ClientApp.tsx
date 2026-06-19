@@ -34,7 +34,7 @@ import {
   MicOff,
   Send
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 
@@ -451,7 +451,7 @@ export default function ClientApp({
 
         // Price calculation
         const priceValues = matchedFlavors.map(fl => {
-          const type = fl.flavorType || "tradicional";
+          const type = getFixedPizzaFlavorType(fl.name);
           if (size === "30cm") {
             if (fl.price30cm && fl.price30cm > 0) return fl.price30cm;
             if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
@@ -866,7 +866,7 @@ export default function ClientApp({
     const priceValues = selectedFlavorIds.map(fid => {
       const item = menuItems.find(m => m.id === fid);
       if (!item) return 0;
-      const type = item.flavorType || "tradicional";
+      const type = getFixedPizzaFlavorType(item.name);
       if (multiSize === "30cm") {
         if (item.price30cm && item.price30cm > 0) return item.price30cm;
         if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
@@ -3230,7 +3230,7 @@ export default function ClientApp({
                             <div className="flex flex-col min-w-0 text-left">
                               <span className="truncate text-xs font-bold leading-tight text-slate-950">{flavor.name}</span>
                               <span className="text-[8px] font-black uppercase text-slate-400 leading-none">
-                                ⭐ {flavor.flavorType || "tradicional"} 
+                                ⭐ {getFixedPizzaFlavorType(flavor.name)} 
                                 {isSelected && ` • (${count}/${flavorMaxCount} fatias)`}
                               </span>
                             </div>
@@ -3280,7 +3280,7 @@ export default function ClientApp({
 
                             <span className="font-mono text-slate-700 font-extrabold text-[10px] shrink-0">
                               R$ {(() => {
-                                const type = flavor.flavorType || "tradicional";
+                                const type = getFixedPizzaFlavorType(flavor.name);
                                 if (multiSize === "30cm") {
                                   if (flavor.price30cm && flavor.price30cm > 0) return flavor.price30cm.toFixed(2);
                                   if (type === "promocional") return (pizzaCategoryPrices.promocional30cm ?? 39.90).toFixed(2);
