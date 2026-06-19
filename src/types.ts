@@ -144,35 +144,68 @@ export interface DaySchedule {
 
 export type WeeklySchedule = Record<number, DaySchedule>;
 
-export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicional" | "especial" | "doce" {
+export function isSweetPizzaName(name: string): boolean {
   const n = (name || "").trim().toLowerCase();
-
-  // 1. Doces
   const sweetKeywords = [
     "3 amores", "banana", "beijinho", "brigadeiro", "chocolate", 
     "confete", "doce de leite", "paçoca", "pacoca", "prestígio", "prestigio", "sensação", "sensacao"
   ];
-  if (sweetKeywords.some(kw => n.includes(kw))) {
-    return "doce";
-  }
+  return sweetKeywords.some(kw => n.includes(kw));
+}
 
-  // 2. Promocionais
-  const promoNames = [
-    "alho", "azeitona", "calabresa", "marguerita", "milho", "mussarela", "presunto", "paulista"
-  ];
-  if (promoNames.some(p => n === p || (n.includes(p) && !n.includes("acebolada") && !n.includes("cheddar") && !n.includes("brocolis") && !n.includes("bacom") && !n.includes("bacon")))) {
+export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicional" | "especial" {
+  const n = (name || "").trim().toLowerCase();
+
+  // 1. Promocionais baseados em doces e sabores específicos:
+  if (
+    n.includes("largo da ordem") ||
+    n.includes("mussacrante") ||
+    n.includes("chocolate branco") ||
+    n.includes("chocolate preto") ||
+    n.includes("banana") ||
+    n.includes("paçoca") ||
+    n.includes("pacoca")
+  ) {
     return "promocional";
   }
 
-  // 3. Especiais (Higher end, premium ingredients)
-  const specialNames = [
-    "fraldinha", "strogonoff", "nachos", "tudão", "tudao", "largo da ordem", "mussacrante", "piza bar", "sao francisco", "trajano reis"
+  // Novos promocionais inseridos especificamente pelo usuário:
+  // Catupiry, Cheddar, Napolitana, Provolone, Frescor de verão
+  if (
+    n === "catupiry" ||
+    n === "cheddar" ||
+    n === "napolitana" ||
+    n === "provolone" ||
+    n.includes("frescor de verão") ||
+    n.includes("frescor de verao")
+  ) {
+    return "promocional";
+  }
+
+  // Clássicos promocionais salgados (azeitona e paulista saíram e agora são tradicionais!)
+  const classicPromo = ["alho", "marguerita", "milho", "mussarela"];
+  if (classicPromo.some(p => n === p || n.includes(p))) {
+    return "promocional";
+  }
+
+  // Pure "calabresa" é promocional.
+  // Porém calabresa cheddar, calabresa com catupiry ou catubresa são tradicionais.
+  if (n === "calabresa") {
+    return "promocional";
+  }
+
+  // 2. Especiais:
+  const specials = [
+    "fraldinha", "strogonoff", "nachos", "tudão", "tudao", "piza bar", "sao francisco", "trajano reis"
   ];
-  if (specialNames.some(s => n.includes(s))) {
+  if (specials.some(s => n.includes(s))) {
     return "especial";
   }
 
-  // 4. Tradicionais (Default)
+  // 3. Tradicionais (Default)
+  // Covers azeitona, paulista, presunto, frango com e sem acompanhamento, portuguesa,
+  // bacon com milho, calabresa cheddar ou com catupiry, lombo cheddar ou com catupiry,
+  // e todas as restantes doces (beijinho, brigadeiro, confete, doce de leite, prestígio, sensação, 3 amores, etc.)
   return "tradicional";
 }
 

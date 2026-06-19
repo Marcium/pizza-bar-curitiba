@@ -36,7 +36,7 @@ import {
   MicOff,
   Send
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
@@ -678,12 +678,12 @@ export default function AdminPanel({
     const flavorPrices = selectedFlavorItems.map(mi => {
       const type = getFixedPizzaFlavorType(mi.name);
       if (size === "30cm") {
-        if (mi.price30cm && mi.price30cm > 0) return mi.price30cm;
+        // Ignoramos o preço individual para evitar dados corrompidos de sabores e forçar a média exata pela categoria configurada (promocional, especial ou tradicional)
         if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
         if (type === "especial") return pizzaCategoryPrices.especial30cm ?? 56.90;
         return pizzaCategoryPrices.tradicional30cm ?? 44.90;
       } else { // 40cm
-        if (mi.price && mi.price > 0) return mi.price;
+        // Ignoramos o preço individual pelo mesmo motivo
         if (type === "promocional") return pizzaCategoryPrices.promocional40cm ?? 44.90;
         if (type === "especial") return pizzaCategoryPrices.especial40cm ?? 69.90;
         return pizzaCategoryPrices.tradicional40cm ?? 49.90;
@@ -4968,11 +4968,11 @@ export default function AdminPanel({
                                                   ? "bg-amber-50 text-amber-600 border-amber-200"
                                                   : fixedType === "especial"
                                                   ? "bg-purple-50 text-purple-600 border-purple-200"
-                                                  : fixedType === "doce"
+                                                  : isSweetPizzaName(item.name)
                                                   ? "bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200"
                                                   : "bg-teal-50 text-teal-600 border-teal-200"
                                               }`}>
-                                                Fixo: {fixedType}
+                                                Fixo: {fixedType}{isSweetPizzaName(item.name) ? " (doce)" : ""}
                                               </span>
                                             );
                                           })()
@@ -8509,10 +8509,12 @@ export default function AdminPanel({
                             })
                             .filter(item => !excludedFlavorsList.includes(item.name));
 
-                          const promocionais = candidateItems.filter(i => getFixedPizzaFlavorType(i.name) === "promocional");
-                          const tradicionais = candidateItems.filter(i => getFixedPizzaFlavorType(i.name) === "tradicional");
-                          const especiais = candidateItems.filter(i => getFixedPizzaFlavorType(i.name) === "especial");
-                          const doces = candidateItems.filter(i => getFixedPizzaFlavorType(i.name) === "doce");
+                          const doces = candidateItems.filter(i => isSweetPizzaName(i.name));
+                          const nonSweetPizzas = candidateItems.filter(i => !isSweetPizzaName(i.name));
+
+                          const promocionais = nonSweetPizzas.filter(i => getFixedPizzaFlavorType(i.name) === "promocional");
+                          const especiais = nonSweetPizzas.filter(i => getFixedPizzaFlavorType(i.name) === "especial");
+                          const tradicionais = nonSweetPizzas.filter(i => getFixedPizzaFlavorType(i.name) === "tradicional");
 
                           const sections = [
                             {

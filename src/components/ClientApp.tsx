@@ -34,7 +34,7 @@ import {
   MicOff,
   Send
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName } from "../types";
 import { playSound } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 
@@ -453,12 +453,12 @@ export default function ClientApp({
         const priceValues = matchedFlavors.map(fl => {
           const type = getFixedPizzaFlavorType(fl.name);
           if (size === "30cm") {
-            if (fl.price30cm && fl.price30cm > 0) return fl.price30cm;
+            // Ignoramos fl.price30cm individual para pizzas para evitar dados corrompidos
             if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
             if (type === "especial") return pizzaCategoryPrices.especial30cm ?? 56.90;
             return pizzaCategoryPrices.tradicional30cm ?? 44.90;
           } else {
-            if (fl.price && fl.price > 0) return fl.price;
+            // Ignoramos fl.price individual para pizzas pelo mesmo motivo
             if (type === "promocional") return pizzaCategoryPrices.promocional40cm ?? 44.90;
             if (type === "especial") return pizzaCategoryPrices.especial40cm ?? 69.90;
             return pizzaCategoryPrices.tradicional40cm ?? 49.90;
@@ -868,12 +868,12 @@ export default function ClientApp({
       if (!item) return 0;
       const type = getFixedPizzaFlavorType(item.name);
       if (multiSize === "30cm") {
-        if (item.price30cm && item.price30cm > 0) return item.price30cm;
+        // Ignoramos item.price30cm individual para pizzas para evitar dados corrompidos
         if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
         if (type === "especial") return pizzaCategoryPrices.especial30cm ?? 56.90;
         return pizzaCategoryPrices.tradicional30cm ?? 44.90;
       } else { // 40cm
-        if (item.price && item.price > 0) return item.price;
+        // Ignoramos item.price individual para pizzas pelo mesmo motivo
         if (type === "promocional") return pizzaCategoryPrices.promocional40cm ?? 44.90;
         if (type === "especial") return pizzaCategoryPrices.especial40cm ?? 69.90;
         return pizzaCategoryPrices.tradicional40cm ?? 49.90;
@@ -3230,7 +3230,7 @@ export default function ClientApp({
                             <div className="flex flex-col min-w-0 text-left">
                               <span className="truncate text-xs font-bold leading-tight text-slate-950">{flavor.name}</span>
                               <span className="text-[8px] font-black uppercase text-slate-400 leading-none">
-                                ⭐ {getFixedPizzaFlavorType(flavor.name)} 
+                                ⭐ {getFixedPizzaFlavorType(flavor.name)}{isSweetPizzaName(flavor.name) ? " (doce)" : ""} 
                                 {isSelected && ` • (${count}/${flavorMaxCount} fatias)`}
                               </span>
                             </div>
@@ -3282,12 +3282,12 @@ export default function ClientApp({
                               R$ {(() => {
                                 const type = getFixedPizzaFlavorType(flavor.name);
                                 if (multiSize === "30cm") {
-                                  if (flavor.price30cm && flavor.price30cm > 0) return flavor.price30cm.toFixed(2);
+                                  // Ignoramos o preço individual nos cartões de sabores para ficarem sincronizados por categoria
                                   if (type === "promocional") return (pizzaCategoryPrices.promocional30cm ?? 39.90).toFixed(2);
                                   if (type === "especial") return (pizzaCategoryPrices.especial30cm ?? 56.90).toFixed(2);
                                   return (pizzaCategoryPrices.tradicional30cm ?? 44.90).toFixed(2);
                                 } else {
-                                  if (flavor.price && flavor.price > 0) return flavor.price.toFixed(2);
+                                  // Ignoramos o preço individual nos cartões de sabores para ficarem sincronizados por categoria
                                   if (type === "promocional") return (pizzaCategoryPrices.promocional40cm ?? 44.90).toFixed(2);
                                   if (type === "especial") return (pizzaCategoryPrices.especial40cm ?? 69.90).toFixed(2);
                                   return (pizzaCategoryPrices.tradicional40cm ?? 49.90).toFixed(2);
