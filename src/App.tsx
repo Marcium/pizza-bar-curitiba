@@ -1773,7 +1773,7 @@ export default function App() {
                 
                 <AdminPanel
                   categories={categories}
-                  menuItems={menuItems}
+                  menuItems={resolvedMenuItems}
                   borders={borders}
                   orders={orders}
                   coupons={coupons}

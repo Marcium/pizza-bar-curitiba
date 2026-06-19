@@ -108,15 +108,22 @@ function formatPizzaNameBackend(rawName: string): string {
   const name = rawName.trim().toUpperCase();
   const lower = name.toLowerCase();
 
-  if (lower === "crocante de bacon" || lower === "bacon crocante" || lower.includes("crocante de bacon")) {
+  // 1. BACON CROCANTE
+  if (lower === "crocante de bacon" || lower === "bacon crocante" || lower.includes("crocante de bacon") || lower.includes("crocante bacon")) {
     return "BACON CROCANTE";
   }
-  if (lower === "queijo cheddar calabresa" || lower === "calabresa cheddar" || lower.includes("cheddar calabresa") || lower.includes("calabresa cheddar")) {
+
+  // 2. CALABRESA CHEDDAR
+  if (lower === "queijo cheddar calabresa" || lower === "calabresa cheddar" || lower.includes("cheddar calabresa") || lower.includes("calabresa cheddar") || lower.includes("calabresa de cheddar") || lower.includes("calabresa cheddar")) {
     return "CALABRESA CHEDDAR";
   }
-  if (lower === "queijo cheddar lombo" || lower === "lombo cheddar" || lower.includes("cheddar lombo") || lower.includes("lombo cheddar")) {
+
+  // 3. LOMBO CHEDDAR
+  if (lower === "queijo cheddar lombo" || lower === "lombo cheddar" || lower.includes("cheddar lombo") || lower.includes("lombo cheddar") || lower.includes("lombo de cheddar")) {
     return "LOMBO CHEDDAR";
   }
+
+  // 4. LOMBO CATUPIRY
   if (
     lower === "catupiria lombo" || 
     lower === "catupiry lombo" || 
@@ -124,10 +131,14 @@ function formatPizzaNameBackend(rawName: string): string {
     lower === "lombo catupiry" || 
     lower.includes("catupiria lombo") || 
     lower.includes("lombo catupiry") || 
-    lower.includes("lombo catupiria")
+    lower.includes("lombo catupiria") ||
+    lower.includes("lombo e catupiry") ||
+    lower.includes("catupiria lombo")
   ) {
     return "LOMBO CATUPIRY";
   }
+
+  // 5. PIZZA BAR
   if (
     lower === "piza bar" || 
     lower === "pizzabar" || 
@@ -140,10 +151,23 @@ function formatPizzaNameBackend(rawName: string): string {
   ) {
     return "PIZZA BAR";
   }
+
+  // 6. CHOCONANA
   if (lower === "choconana" || lower.includes("choconana")) {
     return "CHOCONANA";
   }
-  return name.normalize("NFD");
+
+  // 7. CHOCOLATE BRANCO
+  if (lower === "branco de chocolate" || lower === "chocolate branco" || lower.includes("branco de chocolate") || lower.includes("chocolate branco") || lower.includes("branco chocolate")) {
+    return "CHOCOLATE BRANCO";
+  }
+
+  // 8. EXCLUIR CATUPIRIA
+  if (lower === "catupiria") {
+    return "CATUPIRY";
+  }
+
+  return name.normalize("NFD").toUpperCase();
 }
 
 const MENU_ITEMS_REFERENCE = MENU_ITEMS_REFERENCE_RAW.map(item => {

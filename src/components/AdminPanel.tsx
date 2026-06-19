@@ -2472,7 +2472,7 @@ export default function AdminPanel({
                     </div>
 
                     {address.reference && (
-                      <p className="italic border-t border-black border-dotted pt-1 mt-1 text-[11px] bg-yellow-50 p-1.5 border">
+                      <p className="italic border-t border-black border-dotted pt-1 mt-1 text-[11px] bg-zinc-50 p-1.5 border">
                         💡 REFERÊNCIA: <strong className="font-black text-[12px]">{address.reference.toUpperCase()}</strong>
                       </p>
                     )}
@@ -2593,7 +2593,7 @@ export default function AdminPanel({
         </div>
 
         {/* Generous blank space for physical tear-off/cutting on thermal printers */}
-        {!isViagemOrMesaOrEstufa && <div className="h-32 print:block hidden" />}
+        {!isActualEstufa && <div className="h-32 print:block hidden" />}
       </div>
     );
   };
@@ -9736,7 +9736,7 @@ export default function AdminPanel({
 
           return (
             <div id="receipt-print-root" className="bg-white text-black p-2 font-mono text-center">
-              {isViagemOrMesaOrEstufa ? (
+              {isActualEstufa ? (
                 renderUniversalComandaMarkup(directPrintMarkup, false)
               ) : onlyKitchen ? (
                 renderUniversalComandaMarkup(directPrintMarkup, true)

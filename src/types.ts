@@ -257,7 +257,7 @@ export function formatPizzaName(rawName: string): string {
   }
 
   // 2. CALABRESA CHEDDAR
-  if (lower === "queijo cheddar calabresa" || lower === "calabresa cheddar" || lower.includes("cheddar calabresa") || lower.includes("calabresa cheddar") || lower.includes("calabresa de cheddar")) {
+  if (lower === "queijo cheddar calabresa" || lower === "calabresa cheddar" || lower.includes("cheddar calabresa") || lower.includes("calabresa cheddar") || lower.includes("calabresa de cheddar") || lower.includes("calabresa cheddar")) {
     return "CALABRESA CHEDDAR";
   }
 
@@ -275,7 +275,8 @@ export function formatPizzaName(rawName: string): string {
     lower.includes("catupiria lombo") || 
     lower.includes("lombo catupiry") || 
     lower.includes("lombo catupiria") ||
-    lower.includes("lombo e catupiry")
+    lower.includes("lombo e catupiry") ||
+    lower.includes("catupiria lombo")
   ) {
     return "LOMBO CATUPIRY";
   }
@@ -297,6 +298,16 @@ export function formatPizzaName(rawName: string): string {
   // 6. CHOCONANA
   if (lower === "choconana" || lower.includes("choconana")) {
     return "CHOCONANA";
+  }
+
+  // 7. CHOCOLATE BRANCO
+  if (lower === "branco de chocolate" || lower === "chocolate branco" || lower.includes("branco de chocolate") || lower.includes("chocolate branco") || lower.includes("branco chocolate")) {
+    return "CHOCOLATE BRANCO";
+  }
+
+  // 8. EXCLUIR CATUPIRIA (Mapear qualquer outra menção de catupiria para CATUPIRY)
+  if (lower === "catupiria") {
+    return "CATUPIRY";
   }
 
   return name.normalize("NFD").toUpperCase();
