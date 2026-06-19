@@ -759,22 +759,37 @@ export default function AdminPanel({
   const calculatePresencialPizzaPrice = (flavorNames: string[], size: "30cm" | "40cm") => {
     if (flavorNames.length === 0) return 0;
     
+    // Normalize helping function to compare names with accents and case mismatch
+    const norm = (str: string) => {
+      return (str || "")
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/ç/g, "c")
+        .replace(/ã/g, "a")
+        .replace(/õ/g, "o")
+        .replace(/á/g, "a")
+        .replace(/é/g, "e")
+        .replace(/í/g, "i")
+        .replace(/ó/g, "o")
+        .replace(/ú/g, "u");
+    };
+    
     const flavorPrices = flavorNames.map(name => {
-      const cleanName = (name || "").trim().toLowerCase();
-      const mi = menuItems.find(item => (item.name || "").trim().toLowerCase() === cleanName);
+      const cleanName = norm(name);
+      const mi = menuItems.find(item => norm(item.name) === cleanName);
       const originalName = mi ? mi.name : name;
       
       const type = getFixedPizzaFlavorType(originalName);
       if (size === "30cm") {
-        // Ignoramos o preço individual para evitar dados corrompidos de sabores e forçar a média exata pela categoria configurada (promocional, especial ou tradicional)
-        if (type === "promocional") return pizzaCategoryPrices.promocional30cm ?? 39.90;
-        if (type === "especial") return pizzaCategoryPrices.especial30cm ?? 56.90;
-        return pizzaCategoryPrices.tradicional30cm ?? 44.90;
+        if (type === "promocional") return Number(pizzaCategoryPrices.promocional30cm ?? 39.90);
+        if (type === "especial") return Number(pizzaCategoryPrices.especial30cm ?? 56.90);
+        return Number(pizzaCategoryPrices.tradicional30cm ?? 44.90);
       } else { // 40cm
-        // Ignoramos o preço individual pelo mesmo motivo
-        if (type === "promocional") return pizzaCategoryPrices.promocional40cm ?? 44.90;
-        if (type === "especial") return pizzaCategoryPrices.especial40cm ?? 69.90;
-        return pizzaCategoryPrices.tradicional40cm ?? 49.90;
+        if (type === "promocional") return Number(pizzaCategoryPrices.promocional40cm ?? 44.90);
+        if (type === "especial") return Number(pizzaCategoryPrices.especial40cm ?? 69.90);
+        return Number(pizzaCategoryPrices.tradicional40cm ?? 49.90);
       }
     });
     
@@ -2221,117 +2236,22 @@ export default function AdminPanel({
                         const flavorsArr = it.flavors || (it.menuItem ? [it.menuItem] : []);
                         const numFlavors = flavorsArr.length;
 
-                        const is30 = it.size?.includes("30") || it.size === "30cm";
-                        const is40 = it.size?.includes("40") || it.size === "40cm" || !is30; // default 40 highlighted as requested
-
                         return (
-                          <div key={idx} className="space-y-2 py-2 border-b border-dashed border-zinc-350 last:border-0 text-center">
-                             {!isActualEstufa && (
-                              <div className="relative flex flex-row items-center justify-center gap-3.5 my-3.5 mx-auto w-fit">
-                                {/* Prominent bold pizza quantity beside size circle */}
-                                <div 
-                                  className="font-mono font-black text-black select-none shrink-0"
-                                  style={{
-                                    fontSize: `${32 * scale}px`,
-                                    fontWeight: 990,
-                                    marginRight: `${2 * scale}px`
-                                  }}
-                                >
-                                  {it.quantity}x
-                                </div>
+                          <div key={idx} className="py-2.5 border-b border-dashed border-zinc-300 last:border-0 text-left w-full mx-auto space-y-1">
+                            {/* Pizza Header row */}
+                            <div className="flex justify-between items-start w-full">
+                              <span className="font-extrabold uppercase text-zinc-950" style={{ fontSize: `${((printSettings.headerFontSize || 17) - 1.5) * scale}px` }}>
+                                {it.quantity}X PIZZA {it.size === "30cm" ? "30CM" : "40CM"}
+                              </span>
+                              {!isKitchenCopy && !isActualEstufa && (
+                                <span className="font-black text-zinc-950 font-mono text-sm leading-none pt-0.5">
+                                  R$ {((it.price || 0) * it.quantity).toFixed(2)}
+                                </span>
+                              )}
+                            </div>
 
-                                {isKitchenCopy && is40 ? (
-                                  // Solid black circle with white text for 40
-                                  <div 
-                                    className="rounded-full flex items-center justify-center font-mono font-black text-center select-none"
-                                    style={{
-                                      width: `${82 * scale}px`,
-                                      height: `${82 * scale}px`,
-                                      fontSize: `${28 * scale}px`,
-                                      backgroundColor: "black",
-                                      color: "white",
-                                      border: `${6 * scale}px solid black`
-                                    }}
-                                  >
-                                     40
-                                  </div>
-                                ) : (
-                                  // Regular border circle
-                                  <div 
-                                    className="rounded-full flex items-center justify-center font-mono select-none"
-                                    style={{
-                                      width: `${82 * scale}px`,
-                                      height: `${82 * scale}px`,
-                                      fontSize: `${24 * scale}px`,
-                                      fontWeight: 999,
-                                      borderStyle: "solid",
-                                      borderWidth: `${6 * scale}px`,
-                                      borderColor: "black",
-                                      color: "black",
-                                      backgroundColor: "transparent"
-                                    }}
-                                  >
-                                    {it.size === "30cm" ? "30cm" : "40cm"}
-                                  </div>
-                                )}
-
-                                {isInteractiveBuilder && !it.isBuilderItem && (
-                                  <div className="flex items-center gap-1 shrink-0 font-sans select-none ml-2 bg-zinc-50 border border-zinc-300 rounded p-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        playSound("click");
-                                        setPresencialCart(prev => {
-                                          const next = [...prev];
-                                          if (next[idx].quantity > 1) {
-                                            next[idx] = { ...next[idx], quantity: next[idx].quantity - 1 };
-                                          } else {
-                                            return prev.filter((_, i) => i !== idx);
-                                          }
-                                          return next;
-                                        });
-                                      }}
-                                      className="w-5.5 h-5.5 rounded-full bg-white hover:bg-slate-100 text-slate-800 flex items-center justify-center font-black text-xs cursor-pointer border border-zinc-350 shadow-sm"
-                                      title="Diminuir"
-                                    >
-                                      -
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        playSound("click");
-                                        setPresencialCart(prev => {
-                                          const next = [...prev];
-                                          next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
-                                          return next;
-                                        });
-                                      }}
-                                      className="w-5.5 h-5.5 rounded-full bg-white hover:bg-slate-100 text-slate-800 flex items-center justify-center font-black text-xs cursor-pointer border border-zinc-350 shadow-sm"
-                                      title="Aumentar"
-                                    >
-                                      +
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        if (window.confirm(`Deseja remover esta pizza de ${it.size} do pedido?`)) {
-                                          playSound("click");
-                                          setPresencialCart(prev => prev.filter((_, i) => i !== idx));
-                                        }
-                                      }}
-                                      className="w-5.5 h-5.5 rounded-full bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center font-black text-xs cursor-pointer border border-red-200 shadow-sm ml-0.5"
-                                      title="Remover Pizza"
-                                    >
-                                      ✕
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-
-                            {/* Flavors listed individually, NOT on the same line, with front fractional indicators */}
-                            {true && (
-                              <div className="space-y-1.5 my-1.5 w-full">
+                            {/* Pizza Flavors */}
+                            <div className="pl-4 space-y-1">
                               {(() => {
                                 const grouped: { name: string; count: number }[] = [];
                                 flavorsArr.forEach((fl: any) => {
@@ -2352,33 +2272,14 @@ export default function AdminPanel({
                                   return (
                                     <div 
                                       key={fIdx} 
-                                      className={`flex justify-between items-center gap-2.5 font-mono py-1 px-4 text-left w-full mx-auto ${isActualEstufa ? "text-black" : "text-zinc-950"}`}
-                                      style={{ 
-                                        fontSize: isActualEstufa 
-                                          ? `${24 * scale}px` 
-                                          : `${((printSettings.titleFontSize || 20) - 1.5) * scale}px`
-                                      }}
+                                      className="flex items-center justify-between text-left text-zinc-900 font-mono py-0.5"
+                                      style={{ fontSize: `${((printSettings.itemFontSize || 14) - 0.5) * scale}px` }}
                                     >
-                                      <div className="flex items-center gap-2.5 min-w-0 flex-grow">
-                                        {fraction && (
-                                          <span 
-                                            className="bg-zinc-100 border-2 border-black text-black px-1.5 py-0.5 rounded-md font-black text-center shrink-0 min-w-[36px] flex items-center justify-center shadow-sm"
-                                            style={{ 
-                                              fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px`,
-                                              lineHeight: "1.0"
-                                            }}
-                                          >
-                                            {fraction}
-                                          </span>
-                                        )}
-                                        <span className={`${isActualEstufa ? "font-black" : "font-extrabold"} uppercase tracking-wide leading-tight break-words flex-grow block`}>
-                                          {g.name}
-                                        </span>
-                                      </div>
-
-                                      {/* Interactive Adjustment triggers inside standard on-screen simulation comanda */}
+                                      <span>• [{fraction}] {g.name}</span>
+                                      
+                                      {/* Interactive buttons visible only on screen (print hidden) */}
                                       {isInteractiveBuilder && (
-                                        <div className="flex items-center gap-1.5 shrink-0 ml-2 font-sans select-none">
+                                        <div className="flex items-center gap-1 shrink-0 ml-2 font-sans select-none print:hidden">
                                           <button
                                             type="button"
                                             onClick={(e) => {
@@ -2397,7 +2298,6 @@ export default function AdminPanel({
                                                   return prev;
                                                 });
                                               } else {
-                                                // Item is inside presencialCart at index idx
                                                 setPresencialCart(prev => {
                                                   const next = [...prev];
                                                   if (!next[idx]) return prev;
@@ -2411,11 +2311,9 @@ export default function AdminPanel({
                                                       const nextFlavors = [...cartItem.flavors];
                                                       nextFlavors.splice(fIdx, 1);
                                                       if (nextFlavors.length === 0) {
-                                                        // If no flavors left, remove pizza completely
                                                         return prev.filter((_, i) => i !== idx);
                                                       } else {
                                                         cartItem.flavors = nextFlavors;
-                                                        // Recalculate price:
                                                         const flavorNames = nextFlavors.map((f: any) => typeof f === "string" ? f : f.name);
                                                         const basePrice = calculatePresencialPizzaPrice(flavorNames, cartItem.size);
                                                         const borderPrice = cartItem.selectedBorderPrice || 0;
@@ -2428,10 +2326,10 @@ export default function AdminPanel({
                                                 });
                                               }
                                             }}
-                                            className="w-10 h-7 rounded border border-red-400 bg-red-100 text-red-700 hover:bg-red-200 hover:text-red-800 font-black flex items-center justify-center cursor-pointer transition text-xs shadow-sm"
-                                            title="Remover 1 porção"
+                                            className="w-5 h-5 rounded border border-red-300 bg-red-50 text-red-650 hover:bg-red-100 flex items-center justify-center cursor-pointer text-[10px]"
+                                            title="Remover porção"
                                           >
-                                            -1
+                                            -
                                           </button>
                                           <button
                                             type="button"
@@ -2449,7 +2347,6 @@ export default function AdminPanel({
                                                 const originalName = pizzaBuilderFlavors.find(f => f.toUpperCase() === g.name.toUpperCase()) || g.name;
                                                 setPizzaBuilderFlavors(prev => [...prev, originalName]);
                                               } else {
-                                                // Item is inside presencialCart at index idx
                                                 setPresencialCart(prev => {
                                                   const next = [...prev];
                                                   if (!next[idx]) return prev;
@@ -2466,7 +2363,6 @@ export default function AdminPanel({
                                                     });
                                                     if (matchFl) {
                                                       cartItem.flavors = [...cartItem.flavors, matchFl];
-                                                      // Recalculate price:
                                                       const flavorNames = cartItem.flavors.map((f: any) => typeof f === "string" ? f : f.name);
                                                       const basePrice = calculatePresencialPizzaPrice(flavorNames, cartItem.size);
                                                       const borderPrice = cartItem.selectedBorderPrice || 0;
@@ -2478,10 +2374,10 @@ export default function AdminPanel({
                                                 });
                                               }
                                             }}
-                                            className="w-10 h-7 rounded border border-emerald-400 bg-emerald-100 text-emerald-700 hover:bg-emerald-200 hover:text-emerald-800 font-black flex items-center justify-center cursor-pointer transition text-xs shadow-sm"
-                                            title="Adicionar mais 1 porção"
+                                            className="w-5 h-5 rounded border border-emerald-300 bg-emerald-50 text-emerald-650 hover:bg-emerald-100 flex items-center justify-center cursor-pointer text-[10px]"
+                                            title="Adicionar porção"
                                           >
-                                            +1
+                                            +
                                           </button>
                                         </div>
                                       )}
@@ -2490,41 +2386,48 @@ export default function AdminPanel({
                                 });
                               })()}
                             </div>
-                            )}
 
-                            {/* Borda highlighted */}
+                            {/* Borda details left-aligned */}
                             {it.selectedBorder && it.selectedBorder !== "Sem Borda Recheada" && it.selectedBorder !== "Sem Borda" ? (
-                              <p className="font-black uppercase text-center text-zinc-900 border-2 border-black inline-block px-2 py-0.5 mt-1 bg-zinc-50 rounded" style={{ fontSize: `${(printSettings.itemFontSize || 14) * scale}px` }}>
-                                + BORDA: {it.selectedBorder.toUpperCase()}
+                              <p className="pl-4 font-black uppercase text-zinc-950 text-xs" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>
+                                + BORDA: {it.selectedBorder.toUpperCase()} {it.selectedBorderPrice > 0 && `(+ R$ ${it.selectedBorderPrice.toFixed(2)})`}
                               </p>
-                            ) : (
-                              isKitchenCopy && (
-                                <p className="font-bold text-zinc-500 uppercase text-center" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>
-                                  SEM BORDA
-                                </p>
-                              )
-                            )}
+                            ) : null}
 
                             {/* Observations */}
                             {it.observations && (
-                              <div className="border-2 border-black p-1.5 uppercase tracking-tight font-black mx-auto max-w-[310px] bg-zinc-50 leading-tight" style={{ fontSize: `${((printSettings.itemFontSize || 14) + 0.5) * scale}px` }}>
+                              <p className="pl-4 uppercase tracking-tight font-black text-red-700 italic text-[11px]" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>
                                 OBS: {it.observations.toUpperCase()}
+                              </p>
+                            )}
+
+                            {/* Optional single unit price reference */}
+                            {!isActualEstufa && !isKitchenCopy && (
+                              <div className="pl-4 text-[10.5px] text-zinc-550 font-medium">
+                                <span>Preço Unitário: R$ {(it.price || 0).toFixed(2)}</span>
+                                {it.quantity > 1 && (
+                                  <span className="ml-2 font-bold text-zinc-700">(R$ {((it.price || 0) * it.quantity).toFixed(2)} total)</span>
+                                )}
                               </div>
                             )}
 
-                             {/* Valor unitário e subtotal para Pizzas */}
-                             {!isActualEstufa && !isKitchenCopy && (
-                               <div className="text-right pr-5 pt-2 mt-1.5 border-t border-dotted border-zinc-200">
-                                 <span className="text-[15px] sm:text-[16px] font-black text-slate-950 tracking-wider bg-yellow-300 border-2 border-slate-900 rounded-lg px-3.5 py-1.5 inline-block shadow-sm select-none uppercase">
-                                   Valor unitário: R$ {(it.price || 0).toFixed(2)}
-                                 </span>
-                                 {it.quantity > 1 && (
-                                   <span className="block text-[12px] sm:text-[13px] text-slate-900 font-black font-sans mt-1">
-                                     Subtotal ({it.quantity}x): R$ {((it.price || 0) * it.quantity).toFixed(2)}
-                                   </span>
-                                 )}
-                               </div>
-                             )}
+                            {/* On-screen only full item removal triggers */}
+                            {isInteractiveBuilder && !it.isBuilderItem && (
+                              <div className="pl-4 pt-1 print:hidden">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (window.confirm(`Deseja remover esta pizza de ${it.size} do pedido?`)) {
+                                      playSound("click");
+                                      setPresencialCart(prev => prev.filter((_, i) => i !== idx));
+                                    }
+                                  }}
+                                  className="text-[10px] text-red-650 hover:underline font-black uppercase cursor-pointer"
+                                >
+                                  REMOVER PIZZA DO PEDIDO ✕
+                                </button>
+                              </div>
+                            )}
                           </div>
                         );
                       })

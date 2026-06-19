@@ -12,7 +12,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: "cat_suco", name: "Sucos em Lata", type: "bebida", isAvailable: true }
 ];
 
-export const DEFAULT_MENU_ITEMS: MenuItem[] = [
+const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
   {
     id: "p_3_amores",
     name: "3 Amores",
@@ -599,6 +599,17 @@ export const DEFAULT_MENU_ITEMS: MenuItem[] = [
     isAvailable: true,
   }
 ];
+
+export const DEFAULT_MENU_ITEMS: MenuItem[] = DEFAULT_MENU_ITEMS_RAW.map(item => {
+  if (item.categoryId === "cat_salgada") {
+    let name = item.name.toUpperCase();
+    if (name === "PIZA BAR" || name === "PIZZA BAR" || name === "PIZZARIA" || name.includes("PIZA BAR")) {
+      name = "PIZZABAR";
+    }
+    return { ...item, name };
+  }
+  return item;
+});
 
 export const DEFAULT_BORDERS: Border[] = [
   { id: "b0", name: "Sem Borda Recheada", price: 0.00, isAvailable: true, price30cm: 0.00, price40cm: 0.00 },

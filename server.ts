@@ -33,7 +33,7 @@ function getGeminiClient(): GoogleGenAI {
 }
 
 // Hardcoded reference items for Gemini to perform exact matching
-const MENU_ITEMS_REFERENCE = [
+let MENU_ITEMS_REFERENCE_RAW = [
   { id: "p_3_amores", name: "3 Amores", type: "pizza", price: 45.00 },
   { id: "p_4_queijos", name: "4 Queijos", type: "pizza", price: 46.50 },
   { id: "p_alho", name: "Alho", type: "pizza", price: 38.00 },
@@ -81,7 +81,7 @@ const MENU_ITEMS_REFERENCE = [
   { id: "p_palmito", name: "Palmito", type: "pizza", price: 44.90 },
   { id: "p_pacoca", name: "Paçoca", type: "pizza", price: 39.50 },
   { id: "p_paulista", name: "Paulista", type: "pizza", price: 42.00 },
-  { id: "p_piza_bar", name: "Pizza Bar", type: "pizza", price: 46.50 },
+  { id: "p_piza_bar", name: "PIZZABAR", type: "pizza", price: 46.50 },
   { id: "p_portuguesa", name: "Portuguesa", type: "pizza", price: 43.90 },
   { id: "p_presunto", name: "Presunto", type: "pizza", price: 38.00 },
   { id: "p_prestigio", name: "Prestigio", type: "pizza", price: 41.50 },
@@ -102,6 +102,17 @@ const MENU_ITEMS_REFERENCE = [
   { id: "d5", name: "Suco Del Valle Laranja Lata", type: "bebida", price: 6.50 },
   { id: "d6", name: "Suco uva integral Lata", type: "bebida", price: 7.00 }
 ];
+
+const MENU_ITEMS_REFERENCE = MENU_ITEMS_REFERENCE_RAW.map(item => {
+  if (item.type === "pizza") {
+    let name = item.name.toUpperCase();
+    if (name === "PIZA BAR" || name === "PIZZA BAR" || name === "PIZZARIA") {
+      name = "PIZZABAR";
+    }
+    return { ...item, name };
+  }
+  return item;
+});
 
 const BORDERS_REFERENCE = [
   { id: "b0", name: "Sem Borda Recheada", price: 0.0 },

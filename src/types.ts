@@ -154,7 +154,22 @@ export function isSweetPizzaName(name: string): boolean {
 }
 
 export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicional" | "especial" {
-  const n = (name || "").trim().toLowerCase();
+  // Normalize checking by lowering and removing accents/tildes robustly
+  const rawLower = (name || "").trim().toLowerCase();
+  const n = rawLower
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ç/g, "c")
+    .replace(/ã/g, "a")
+    .replace(/õ/g, "o")
+    .replace(/á/g, "a")
+    .replace(/é/g, "e")
+    .replace(/í/g, "i")
+    .replace(/ó/g, "o")
+    .replace(/ú/g, "u")
+    .replace(/â/g, "a")
+    .replace(/ê/g, "e")
+    .replace(/ô/g, "o");
 
   // Guardas específicos para sabores tradicionais que poderiam bater em regras de inclusão mais genéricas
   if (
@@ -164,7 +179,10 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
     n.includes("lombo cheddar") ||
     n.includes("calabresa cheddar") ||
     n.includes("frango catupiry") ||
-    n.includes("frango cheddar")
+    n.includes("frango cheddar") ||
+    rawLower.includes("lombo catupiry") ||
+    rawLower.includes("lombo cheddar") ||
+    rawLower.includes("calabresa cheddar")
   ) {
     return "tradicional";
   }
@@ -176,7 +194,6 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
     n.includes("chocolate branco") ||
     n.includes("chocolate preto") ||
     n.includes("banana") ||
-    n.includes("paçoca") ||
     n.includes("pacoca") ||
     n.includes("choconana")
   ) {
@@ -197,7 +214,6 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
     n === "lombo acebolado" ||
     n === "presunto" ||
     n === "calabresa acebolada" ||
-    n.includes("frescor de verão") ||
     n.includes("frescor de verao")
   ) {
     return "promocional";
@@ -217,8 +233,9 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
 
   // 2. Especiais:
   // "sabor pizzaria nao existe, o correto é PIZZA BAR e o sabor é especial."
+  // o correto é PIZZABAR ou PIZZA BAR.
   const specials = [
-    "fraldinha", "strogonoff", "nachos", "tudão", "tudao", "piza bar", "pizza bar", "sao francisco", "trajano reis"
+    "fraldinha", "strogonoff", "nachos", "tudoao", "tudao", "piza bar", "pizza bar", "pizzabar", "sao francisco", "trajano reis"
   ];
   if (specials.some(s => n.includes(s))) {
     return "especial";
