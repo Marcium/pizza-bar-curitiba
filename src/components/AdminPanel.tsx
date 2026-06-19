@@ -162,6 +162,9 @@ interface AdminPanelProps {
   onUpdateDeliveryCircles: (circles: DeliveryCircle[]) => void;
   excludedNeighborhoods: string[];
   onUpdateExcludedNeighborhoods: (exclusions: string[]) => void;
+  localOnlyMode?: boolean;
+  setLocalOnlyMode?: (val: boolean) => void;
+  lastFirebaseError?: string | null;
 }
 
 export interface ComandaBlock {
@@ -279,6 +282,9 @@ export default function AdminPanel({
   onUpdateDeliveryCircles = () => {},
   excludedNeighborhoods = [],
   onUpdateExcludedNeighborhoods = () => {},
+  localOnlyMode = false,
+  setLocalOnlyMode = () => {},
+  lastFirebaseError = null,
 }: AdminPanelProps) {
   
   // Active Management Tab: "pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao"
@@ -7174,6 +7180,83 @@ export default function AdminPanel({
                     <Clock className="text-emerald-400 w-6 h-6" /> Controle de Horários & Funcionamento
                   </h2>
                   <p className="text-xs text-slate-400 font-sans">Gerencie os horários de fechamento automático e ligue ou desligue as lojas individualmente.</p>
+                </div>
+              </div>
+
+              {/* CARD DE CONEXÃO AO BANCO E CONTINGÊNCIA */}
+              <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl text-slate-100 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                  <div>
+                    <h3 className="text-sm font-black text-emerald-400 uppercase tracking-wider flex items-center gap-2 font-mono">
+                      <Database className="text-emerald-400 w-4.5 h-4.5" /> BANCO DE DADOS EM NUVEM E CONTINGÊNCIA (FIREBASE)
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-1 font-sans">
+                      Monitore e force a sincronização ou alternância do sistema entre o servidor principal (Nuvem) e o Modo de Segurança Local.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {localOnlyMode ? (
+                      <span className="bg-amber-950 text-amber-300 border border-amber-600 font-mono text-[10px] uppercase font-extrabold px-3 py-1 rounded-full flex items-center gap-1.5 animate-pulse">
+                        <span className="w-2 h-2 rounded-full bg-amber-500"></span> Modo Contingência Ativo (Offline)
+                      </span>
+                    ) : (
+                      <span className="bg-emerald-950 text-emerald-300 border border-emerald-600 font-mono text-[10px] uppercase font-extrabold px-3 py-1 rounded-full flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Sincronização em Nuvem Ativa (Online)
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                  <div className="lg:col-span-8 space-y-2.5">
+                    <p className="text-xs text-slate-350 leading-relaxed font-sans">
+                      O <strong>Modo de Contingência Local</strong> é ativado automaticamente caso ocorram flutuações de conexão ou esgotamento de leitura/gravação temporária no Google Firebase (como erros de cota excedida). Esse sistema foi desenvolvido para que a pizzaria nunca pare de vender: os pedidos criados localmente, as comandas impressas no balcão e os faturamentos continuam operando 100% de maneira autônoma neste navegador.
+                    </p>
+                    <p className="text-xs text-emerald-400 font-medium font-sans leading-relaxed">
+                      💡 <strong>Billing Upgrade / Forma de Pagamento Regularizada:</strong> Se você já atualizou seu plano de faturamento no console do Google Cloud / Firebase e cadastrou um cartão válido, as restrições da sua cota já foram resolvidas pela Google. Clique no botão ao lado para desativar o modo de contingência e reconectar com segurança à Nuvem!
+                    </p>
+                    {lastFirebaseError && (
+                      <div className="text-[10px] bg-red-950/45 text-red-350 border border-red-900/60 p-2.5 rounded-xl font-mono break-all leading-tight">
+                        <strong>⚠️ Origem do último registro de erro reportado:</strong> {lastFirebaseError}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="lg:col-span-4 bg-slate-950 border border-slate-850 p-4.5 rounded-xl flex flex-col gap-3 justify-center">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono text-center">Controle de Conectividade</span>
+                    
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        if (localOnlyMode) {
+                          localStorage.removeItem("pizza_contingency_local_only");
+                          setLocalOnlyMode(false);
+                          alert("A Sincronização em Nuvem (Firebase) foi reativada com sucesso! O sistema está se conectando com o banco de dados online do Google e atualizando os pedidos.");
+                          window.location.reload();
+                        } else {
+                          localStorage.setItem("pizza_contingency_local_only", "true");
+                          setLocalOnlyMode(true);
+                          alert("Modo de Contingência Local Ativo manualmente! Seus pedidos serão salvos apenas no navegador até você desativá-lo.");
+                        }
+                      }}
+                      className={`w-full py-2.5 px-4 font-black uppercase text-xs rounded-xl tracking-wider transition cursor-pointer flex items-center justify-center gap-2 active:scale-[0.98] ${
+                        localOnlyMode
+                          ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-900/20"
+                          : "bg-amber-600 hover:bg-amber-700 text-white shadow-md shadow-amber-900/20"
+                      }`}
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      {localOnlyMode ? "🔌 FORÇAR CONEXÃO EM NUVEM" : "🔒 FORÇAR CONTINGÊNCIA LOCAL"}
+                    </button>
+
+                    <div className="text-[9px] text-slate-500 font-sans text-center leading-snug">
+                      {localOnlyMode 
+                        ? "Restabelecer consultas, sincronizar vendas presenciais e pedidos do delivery de volta para todos os dispositivos."
+                        : "Testar ou forçar o funcionamento offline local para simular interrupções de internet ou de infraestrutura externa."
+                      }
+                    </div>
+                  </div>
                 </div>
               </div>
 

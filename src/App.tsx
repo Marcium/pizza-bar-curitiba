@@ -1839,6 +1839,9 @@ export default function App() {
                   onUpdateDeliveryCircles={handleUpdateDeliveryCircles}
                   excludedNeighborhoods={excludedNeighborhoods}
                   onUpdateExcludedNeighborhoods={handleUpdateExcludedNeighborhoods}
+                  localOnlyMode={localOnlyMode}
+                  setLocalOnlyMode={setLocalOnlyMode}
+                  lastFirebaseError={lastFirebaseError}
                 />
               </>
             ) : (

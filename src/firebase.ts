@@ -115,6 +115,9 @@ export let onFirebaseError: ((err: string) => void) | null = null;
 
 export function registerFirebaseErrorListener(listener: (err: string) => void) {
   onFirebaseError = listener;
+  if (firebaseInitError) {
+    listener(firebaseInitError);
+  }
 }
 
 /**
