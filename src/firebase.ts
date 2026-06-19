@@ -62,6 +62,9 @@ try {
     signInAnonymously(auth).catch((err) => {
       console.warn("Unable to sign in anonymously to Firebase Auth:", err);
       firebaseInitError = `Auth Warning: ${err.message || err}`;
+      if (onFirebaseError) {
+        onFirebaseError(firebaseInitError);
+      }
     });
 
     // Validate the connection to Firestore as requested by guidelines
@@ -72,6 +75,9 @@ try {
         } else {
           console.error("Firestore connectivity warning:", error.message);
           firebaseInitError = `Connection Error: ${error.message}`;
+          if (onFirebaseError) {
+            onFirebaseError(firebaseInitError);
+          }
         }
       }
     });
