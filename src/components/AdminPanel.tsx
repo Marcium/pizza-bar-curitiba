@@ -2296,10 +2296,10 @@ export default function AdminPanel({
                                   return (
                                     <div 
                                       key={fIdx} 
-                                      className="flex items-center justify-between text-left text-zinc-900 font-mono py-0.5"
-                                      style={{ fontSize: `${((printSettings.itemFontSize || 14) - 0.5) * scale}px` }}
+                                      className="flex items-center justify-between text-left text-black font-sans py-1"
+                                      style={{ fontSize: `${((printSettings.itemFontSize || 14) + 2.5) * scale}px`, fontWeight: 900 }}
                                     >
-                                      <span>• [{fraction}] {g.name}</span>
+                                      <span className="font-black text-black uppercase tracking-wide">• [{fraction}] {g.name}</span>
                                       
                                       {/* Interactive buttons visible only on screen (print hidden) */}
                                       {isInteractiveBuilder && (
@@ -4215,9 +4215,9 @@ export default function AdminPanel({
                               </span>
                             </div>
                             {it.type === "pizza_multi" && (
-                              <div className="text-[9.5px] text-black font-black uppercase pl-2 mt-0.5 space-y-0.5">
+                              <div className="text-[12px] text-black font-black uppercase pl-2 mt-0.5 space-y-0.5 font-sans">
                                 {it.flavors?.map((fl, f) => (
-                                  <div key={f}>• {fl.name?.toUpperCase() || ""}</div>
+                                  <div key={f} className="font-black">• {fl.name?.toUpperCase() || ""}</div>
                                 ))}
                               </div>
                             )}
