@@ -2296,10 +2296,12 @@ export default function AdminPanel({
                                   return (
                                     <div 
                                       key={fIdx} 
-                                      className="flex items-center justify-between text-left text-black font-sans py-1"
-                                      style={{ fontSize: `${((printSettings.itemFontSize || 14) + 2.5) * scale}px`, fontWeight: 900 }}
+                                      className="flex items-center justify-between text-left text-black font-sans py-1.5 border-b border-black/10 last:border-0"
+                                      style={{ fontSize: `${((printSettings.itemFontSize || 14) + 6) * scale}px`, fontWeight: 999 }}
                                     >
-                                      <span className="font-black text-black uppercase tracking-wide">• [{fraction}] {g.name}</span>
+                                      <span className="font-sans text-black uppercase tracking-wide leading-tight">
+                                        <strong>• [ {fraction} ] {g.name}</strong>
+                                      </span>
                                       
                                       {/* Interactive buttons visible only on screen (print hidden) */}
                                       {isInteractiveBuilder && (
