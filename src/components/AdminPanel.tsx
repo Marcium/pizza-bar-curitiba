@@ -2047,29 +2047,29 @@ export default function AdminPanel({
                 return !isKitchenCopy && printSettings.showStoreHeader && (
                   <div 
                     key="logo" 
-                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-2 font-black " : ""}text-center mb-3 pb-2 border-b border-black border-dashed`}
+                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-4 font-black " : ""}text-center mb-6 pb-4 border-b border-black border-dashed`}
                   >
                     {printSettings.showLogo && !isActualEstufa && (
                       <img 
                         src={logoUrl} 
                         alt="Logo" 
-                        className="w-10 h-10 mx-auto mb-1 rounded-full object-contain shadow-sm text-center" 
+                        className="w-12 h-12 mx-auto mb-2 rounded-full object-contain shadow-sm text-center" 
                         referrerPolicy="no-referrer"
                       />
                     )}
                     {isActualEstufa ? (
-                      <div className="text-center py-2">
+                      <div className="text-center py-3">
                         <p className="font-sans font-black tracking-widest uppercase text-black" style={{ fontSize: `${38 * scale}px`, fontWeight: 999 }}>
                           ESTUFA
                         </p>
                       </div>
                     ) : (
                       <>
-                        <p className="font-mono font-black uppercase text-center" style={{ fontSize: `${(printSettings.titleFontSize || 20) * scale}px` }}>
+                        <p className="font-mono font-black uppercase text-center tracking-wider" style={{ fontSize: `${(printSettings.titleFontSize || 20) * scale}px` }}>
                           {printSettings.storeName || "PIZZA BAR"}
                         </p>
                         {printSettings.storeAddress && (
-                          <p className="font-mono text-center text-zinc-600 tracking-tight" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 3) * scale}px` }}>
+                          <p className="font-mono text-center text-zinc-650 tracking-tight mt-1.5" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 3) * scale}px` }}>
                             {printSettings.storeAddress}
                           </p>
                         )}
@@ -2080,19 +2080,19 @@ export default function AdminPanel({
 
               case 'title':
                 return (isActualEstufa || headerTitle || isKitchenCopy) && (
-                  <div key="title" className="text-center my-2">
+                  <div key="title" className="text-center my-4">
                     <p 
-                      className="text-center font-black uppercase tracking-widest my-0 py-1 inline-block mx-auto"
+                      className="text-center font-black uppercase tracking-widest my-0 py-2 inline-block mx-auto"
                       style={{
                         fontSize: `${(isActualEstufa ? 54 : (headerTitle === "DELIVERY" ? 22 : 44)) * scale}px`,
                         fontWeight: 999,
-                        lineHeight: "1.0",
+                        lineHeight: "1.1",
                         backgroundColor: (isActualEstufa || isKitchenCopy || isHighlighted) ? "black" : "transparent",
                         color: (isActualEstufa || isKitchenCopy || isHighlighted) ? "white" : "black",
-                        padding: (isActualEstufa || isKitchenCopy || isHighlighted) ? "6px 12px" : "0px",
+                        padding: (isActualEstufa || isKitchenCopy || isHighlighted) ? "8px 16px" : "4px 8px",
                         border: "4px solid black",
                         borderRadius: "4px",
-                        marginBottom: "8px"
+                        marginBottom: "12px"
                       }}
                     >
                       {isKitchenCopy ? "VIA COZINHA" : (isActualEstufa ? "🔥 ESTUFA 🔥" : headerTitle)}
@@ -2104,7 +2104,7 @@ export default function AdminPanel({
                 return (
                   <p 
                     key="date"
-                    className={`text-center font-bold mt-2 mb-2 font-mono ${isHighlighted ? "bg-black text-white px-2 py-1 inline-block border-2 border-black rounded" : ""}`} 
+                    className={`text-center font-bold mt-4 mb-4 font-mono leading-relaxed ${isHighlighted ? "bg-black text-white px-3 py-1.5 inline-block border-2 border-black rounded" : ""}`} 
                     style={{ fontSize: `${(printSettings.itemFontSize || 14) * scale}px` }}
                   >
                     {formattedDate}
@@ -2115,7 +2115,7 @@ export default function AdminPanel({
                 return (
                   <div 
                     key="order_info" 
-                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-3.5 my-3" : "border-t-2 border-b-2 border-black border-dashed"} text-center py-2.5 space-y-1.5 my-2 leading-tight`}
+                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-4.5 my-4.5" : "border-t-2 border-b-2 border-black border-dashed"} text-center py-4 space-y-2.5 my-4 leading-relaxed`}
                   >
                     {orderNumber !== "BALCÃO" && orderNumber !== "VIAGEM" && (
                       isActualEstufa ? (
@@ -2123,13 +2123,13 @@ export default function AdminPanel({
                           ESTUFA
                         </p>
                       ) : (
-                        <p className="font-black uppercase tracking-wider" style={{ fontSize: `${((printSettings.titleFontSize || 20) + 2) * scale}px` }}>
+                        <p className="font-black uppercase tracking-wider" style={{ fontSize: `${((printSettings.titleFontSize || 20) + 3) * scale}px` }}>
                           Nº: {orderNumber}
                         </p>
                       )
                     )}
                     {displayClientName.toUpperCase() !== "REPOSIÇÃO DE ESTUFA" && (
-                      <p className="font-extrabold uppercase" style={{ fontSize: `${(printSettings.headerFontSize || 17) * scale}px` }}>
+                      <p className="font-extrabold uppercase tracking-wide" style={{ fontSize: `${(printSettings.headerFontSize || 17) * scale}px` }}>
                         CLIENTE: {displayClientName.trim() === "" ? "Não informado" : displayClientName}
                       </p>
                     )}
@@ -2139,7 +2139,7 @@ export default function AdminPanel({
                       </p>
                     )}
                     {orderType === "mesa" && displayTableNumber && (
-                      <p className="font-black uppercase bg-black text-white px-3 py-1.5 inline-block mx-auto mt-1 rounded" style={{ fontSize: `${(printSettings.headerFontSize || 17) * scale}px` }}>
+                      <p className="font-black uppercase bg-black text-white px-4 py-2 inline-block mx-auto mt-1.5 rounded" style={{ fontSize: `${(printSettings.headerFontSize || 17) * scale}px` }}>
                         MESA: {displayTableNumber}
                       </p>
                     )}
@@ -2150,7 +2150,7 @@ export default function AdminPanel({
                 return (
                   <div 
                     key="items" 
-                    className={`${isHighlighted ? "border-4 border-black p-2 bg-zinc-50" : ""} space-y-4 my-3 text-center`}
+                    className={`${isHighlighted ? "border-4 border-black p-4 bg-zinc-50" : ""} space-y-6 my-5 text-center`}
                   >
                     {items.length === 0 ? (
                       <p className="text-zinc-400 text-sm italic py-4">Nenhum item selecionado</p>
@@ -2261,7 +2261,7 @@ export default function AdminPanel({
                         const numFlavors = flavorsArr.length;
 
                         return (
-                          <div key={idx} className="py-2.5 border-b border-dashed border-zinc-300 last:border-0 text-left w-full mx-auto space-y-1">
+                          <div key={idx} className="py-5 border-b border-dashed border-zinc-350 last:border-0 text-left w-full mx-auto space-y-3.5">
                             {/* Pizza Header row */}
                             <div className="flex justify-between items-start w-full">
                               <span className="font-extrabold uppercase text-zinc-950" style={{ fontSize: `${((printSettings.headerFontSize || 17) - 1.5) * scale}px` }}>
@@ -2275,7 +2275,7 @@ export default function AdminPanel({
                             </div>
 
                             {/* Pizza Flavors */}
-                            <div className="pl-4 space-y-1">
+                            <div className="pl-4 space-y-3">
                               {(() => {
                                 const grouped: { name: string; count: number }[] = [];
                                 flavorsArr.forEach((fl: any) => {
@@ -2296,10 +2296,10 @@ export default function AdminPanel({
                                   return (
                                     <div 
                                       key={fIdx} 
-                                      className="flex items-center justify-between text-left text-black font-sans py-1.5 border-b border-black/10 last:border-0"
+                                      className="flex items-center justify-between text-left text-black font-sans py-3.5 border-b border-black/15 last:border-0"
                                       style={{ fontSize: `${((printSettings.itemFontSize || 14) + 6) * scale}px`, fontWeight: 999 }}
                                     >
-                                      <span className="font-sans text-black uppercase tracking-wide leading-tight">
+                                      <span className="font-sans text-black uppercase tracking-widest leading-loose">
                                         <strong>• [ {fraction} ] {g.name}</strong>
                                       </span>
                                       
@@ -2465,7 +2465,7 @@ export default function AdminPanel({
                 return observations && (
                   <div 
                     key="observations" 
-                    className={`border-2 border-black p-2 text-center mt-3 font-black uppercase mx-auto max-w-[310px] bg-zinc-50 leading-tight ${isHighlighted ? "bg-black text-white border-dashed border-4 border-white" : ""}`} 
+                    className={`border-2 border-black p-4 text-center mt-6 font-black uppercase mx-auto max-w-[310px] bg-zinc-50 leading-relaxed ${isHighlighted ? "bg-black text-white border-dashed border-4 border-white" : ""}`} 
                     style={{ fontSize: `${((printSettings.itemFontSize || 14) + 0.5) * scale}px` }}
                   >
                     ⚠️ OBSERVAÇÃO GERAL:<br />
@@ -2477,7 +2477,7 @@ export default function AdminPanel({
                 return (orderType === "entrega" || orderType === "delivery") && address && !isKitchenCopy && (
                   <div 
                     key="address" 
-                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black text-black" : "border-4 border-black bg-white"} p-3 text-left my-2 font-mono leading-snug space-y-1.5`} 
+                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black text-black" : "border-4 border-black bg-white"} p-4 text-left my-4 font-mono leading-relaxed space-y-2.5`} 
                     style={{ fontSize: `${((printSettings.itemFontSize || 14) - 0.5) * scale}px` }}
                   >
                     <div className="border border-black border-dashed p-1.5 my-1 text-[12px] bg-zinc-100">
@@ -2553,11 +2553,11 @@ export default function AdminPanel({
                 return (
                   <div 
                     key="totals" 
-                    className="border-t-2 border-b-2 border-black py-2.5 my-2 leading-tight space-y-1.5 text-center text-black font-mono w-full"
+                    className="border-t-2 border-b-2 border-black py-4 my-5 leading-relaxed space-y-2.5 text-center text-black font-mono w-full"
                   >
                     {/* For non-delivery orders (balcão, mesa, etc.), we display the subtotal, discounts and payment details here */}
                     {!isDeliveryOrder && (
-                      <div className="space-y-1 bg-zinc-50/90 p-2 border border-black border-dashed rounded-lg text-left my-2 font-mono text-black">
+                      <div className="space-y-1.5 bg-zinc-50/90 p-3 border border-black border-dashed rounded-lg text-left my-3 font-mono text-black">
                         <p className="font-extrabold uppercase text-[9px] text-zinc-500 tracking-wider">💰 DETALHES DE VALORES:</p>
                         {typeof finalSubtotal === "number" && (
                           <p className="flex justify-between font-bold text-[11px] text-zinc-900 mb-0.5">
@@ -2574,7 +2574,7 @@ export default function AdminPanel({
                         {couponCode && (
                           <p className="font-bold text-[9px] text-zinc-500 mb-0.5">CUPOM APLICADO: {couponCode.toUpperCase()}</p>
                         )}
-                        <div className="border-t border-black border-dashed pt-1 flex justify-between items-center text-zinc-900 mt-1">
+                        <div className="border-t border-black border-dashed pt-1.5 flex justify-between items-center text-zinc-900 mt-1.5">
                           <span className="font-bold text-[10px]">PAGAMENTO:</span>
                           <span className="font-black text-[11px] uppercase bg-black text-white px-1.5 py-0.5 rounded">
                             {paymentMethod ? (
@@ -2592,10 +2592,10 @@ export default function AdminPanel({
                       <p className="font-black text-left pl-2 text-[12px]">💵 TROCO PARA R$ {changeValue.toFixed(2)}</p>
                     )}
                     {changeValue && changeValue > 0 && (
-                      <p className="font-black text-left pl-2 text-[12px] bg-zinc-100 py-1 border border-black rounded">RETORNAR: R$ {(changeValue - calculatedTotal).toFixed(2)}</p>
+                      <p className="font-black text-left pl-2 text-[12px] bg-zinc-100 py-1.5 border border-black rounded">RETORNAR: R$ {(changeValue - calculatedTotal).toFixed(2)}</p>
                     )}
                     
-                    <div className="flex justify-between items-center bg-zinc-100 text-black px-2.5 py-2 border border-black rounded font-sans tracking-wide mt-1 select-none">
+                    <div className="flex justify-between items-center bg-zinc-100 text-black px-2.5 py-3 border border-black rounded font-sans tracking-wide mt-1.5 select-none">
                       <span className="font-bold text-[11px] uppercase">TOTAL DO PEDIDO:</span>
                       <span className="font-black text-[16px]">R$ {calculatedTotal.toFixed(2)}</span>
                     </div>
@@ -2608,12 +2608,12 @@ export default function AdminPanel({
           })}
 
         {/* Decorative Ticket Cut line indicator */}
-        <div className="border-t-2 border-dashed border-zinc-350 pt-3 text-center text-zinc-500 font-extrabold select-none tracking-widest mt-4" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 3}px` }}>
+        <div className="border-t-2 border-dashed border-zinc-350 pt-5 text-center text-zinc-500 font-extrabold select-none tracking-widest mt-8" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 3}px` }}>
           {isKitchenCopy ? "--- VIA IMPRESSÃO COZINHA ---" : "--- FINAL DE IMPRESSÃO ---"}
         </div>
 
         {/* Generous blank space for physical tear-off/cutting on thermal printers */}
-        {!isActualEstufa && <div className="h-32 print:block hidden" />}
+        {!isActualEstufa && <div className="h-44 pb-12 print:block hidden" />}
       </div>
     );
   };

@@ -171,8 +171,18 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
     .replace(/ê/g, "e")
     .replace(/ô/g, "o");
 
-  // SE FOR DOCE -> É "promocional"!
+  // SE FOR DOCE (exceto Sensação e 3 Amores que são de valor tradicional) -> É "promocional"!
   if (isSweetPizzaName(rawLower)) {
+    if (
+      n.includes("sensacao") || 
+      n.includes("sensacao") || 
+      n.includes("3 amores") || 
+      rawLower.includes("sensacao") || 
+      rawLower.includes("sensacao") || 
+      rawLower.includes("3 amores")
+    ) {
+      return "tradicional";
+    }
     return "promocional";
   }
 
