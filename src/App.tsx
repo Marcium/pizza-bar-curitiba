@@ -564,7 +564,16 @@ export default function App() {
     const unsubMenuItems = onSnapshot(collection(db, "menuItems"), (snapshot) => {
       const data: MenuItem[] = [];
       snapshot.forEach((doc) => {
-        data.push(doc.data() as MenuItem);
+        const item = doc.data() as MenuItem;
+        if (item && item.name) {
+          const upper = item.name.toUpperCase().trim();
+          if (upper === "CATUPIRIA LOMBO") {
+            item.name = "LOMBO CATUPIRY";
+          } else if (upper.includes("CATUPIRIA LOMBO")) {
+            item.name = item.name.replace(/CATUPIRIA LOMBO/gi, "LOMBO CATUPIRY");
+          }
+        }
+        data.push(item);
       });
       setMenuItems(data);
     }, (error) => {

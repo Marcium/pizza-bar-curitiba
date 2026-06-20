@@ -465,7 +465,7 @@ export default function ClientApp({
           }
         });
         const avgBasePrice = priceValues.length > 0 
-          ? priceValues.reduce((sum, val) => sum + val, 0) / priceValues.length 
+          ? (priceValues.length === 1 ? priceValues[0] : priceValues.reduce((sum, val) => sum + val, 0) / 3)
           : (size === "30cm" ? 44.90 : 49.90);
         
         const finalPrice = avgBasePrice + borderPrice;
@@ -881,7 +881,7 @@ export default function ClientApp({
     });
 
     const averageBasePrice = priceValues.length > 0 
-      ? priceValues.reduce((sum, val) => sum + val, 0) / priceValues.length 
+      ? (priceValues.length === 1 ? priceValues[0] : priceValues.reduce((sum, val) => sum + val, 0) / 3)
       : 0;
     
     // Add stuffed border price if selected

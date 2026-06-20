@@ -818,8 +818,11 @@ export default function AdminPanel({
     });
     
     if (flavorPrices.length === 0) return 0;
-    const averagePrice = flavorPrices.reduce((sum, val) => sum + val, 0) / flavorPrices.length;
-    return averagePrice;
+    if (flavorPrices.length === 1) {
+      return flavorPrices[0];
+    }
+    const sum = flavorPrices.reduce((sum, val) => sum + val, 0);
+    return sum / 3;
   };
 
   // Helper to calculate real-time flavor/product popularity rankings based on non-cancelled orders
@@ -2261,7 +2264,7 @@ export default function AdminPanel({
                         const numFlavors = flavorsArr.length;
 
                         return (
-                          <div key={idx} className="py-5 border-b border-dashed border-zinc-350 last:border-0 text-left w-full mx-auto space-y-3.5">
+                          <div key={idx} className="print-pizza-item py-5 border-b border-dashed border-zinc-350 last:border-0 text-left w-full mx-auto space-y-3.5">
                             {/* Pizza Header row */}
                             <div className="flex justify-between items-start w-full">
                               <span className="font-extrabold uppercase text-zinc-950" style={{ fontSize: `${((printSettings.headerFontSize || 17) - 1.5) * scale}px` }}>
@@ -2296,7 +2299,7 @@ export default function AdminPanel({
                                   return (
                                     <div 
                                       key={fIdx} 
-                                      className="flex items-center justify-between text-left text-black font-sans py-3.5 border-b border-black/15 last:border-0"
+                                      className="print-flavor-item flex items-center justify-between text-left text-black font-sans py-3.5 border-b border-black/15 last:border-0"
                                       style={{ fontSize: `${((printSettings.itemFontSize || 14) + 6) * scale}px`, fontWeight: 999 }}
                                     >
                                       <span className="font-sans text-black uppercase tracking-widest leading-loose">
@@ -9737,6 +9740,26 @@ export default function AdminPanel({
           #receipt-print-root .print-mini {
             font-size: ${(printSettings.itemFontSize || 14) - 3}px !important;
             font-weight: normal !important;
+          }
+          #receipt-print-root .print-pizza-item {
+            padding-top: 20px !important;
+            padding-bottom: 25px !important;
+            margin-top: 10px !important;
+            margin-bottom: 15px !important;
+            border-bottom: 2.5px dashed black !important;
+            display: block !important;
+            width: 100% !important;
+          }
+          #receipt-print-root .print-flavor-item {
+            padding-top: 15px !important;
+            padding-bottom: 15px !important;
+            margin-top: 8px !important;
+            margin-bottom: 8px !important;
+            border-bottom: 2px solid rgba(0, 0, 0, 0.45) !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            width: 100% !important;
           }
         }
       `}} />
