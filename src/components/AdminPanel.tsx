@@ -818,11 +818,8 @@ export default function AdminPanel({
     });
     
     if (flavorPrices.length === 0) return 0;
-    if (flavorPrices.length === 1) {
-      return flavorPrices[0];
-    }
     const sum = flavorPrices.reduce((sum, val) => sum + val, 0);
-    return sum / 3;
+    return sum / flavorPrices.length;
   };
 
   // Helper to calculate real-time flavor/product popularity rankings based on non-cancelled orders
