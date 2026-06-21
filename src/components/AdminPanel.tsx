@@ -9758,13 +9758,18 @@ export default function AdminPanel({
             font-weight: normal !important;
           }
           #receipt-print-root .print-pizza-item {
-            padding-top: 30px !important;
-            padding-bottom: 45px !important;
-            margin-top: 25px !important;
-            margin-bottom: 30px !important;
-            border-bottom: 8px solid black !important;
+            padding-top: 25px !important;
+            padding-bottom: 35px !important;
+            margin-top: 15px !important;
+            margin-bottom: 20px !important;
+            border-left: 8px dotted black !important;
+            border-bottom: 6px dashed black !important;
+            border-top: none !important;
+            border-right: none !important;
             display: block !important;
             width: 100% !important;
+            padding-left: 25px !important;
+            box-sizing: border-box !important;
           }
           #receipt-print-root .print-pizza-flavors {
             display: block !important;
@@ -9816,19 +9821,19 @@ export default function AdminPanel({
             text-align: center !important;
           }
           #receipt-print-root .print-pizza-size-circle span .cm-unit {
-            font-size: 26px !important;
-            font-weight: 1000 !important;
-            display: block !important;
-            letter-spacing: 1px !important;
-            margin-top: -5px !important;
+            display: none !important;
           }
           #receipt-print-root .print-order-info {
-            border: 6px dashed black !important;
-            padding: 30px 20px !important;
-            margin: 35px 0 !important;
+            border-top: 5px dashed black !important;
+            border-left: 5px dashed black !important;
+            border-right: 5px dashed black !important;
+            border-bottom: 12px double black !important;
+            padding: 25px 20px !important;
+            margin: 30px 0 !important;
             text-align: center !important;
             display: block !important;
             background-color: transparent !important;
+            border-radius: 0px !important;
           }
           #receipt-print-root .print-order-info p {
             font-size: 36px !important;
@@ -9837,22 +9842,17 @@ export default function AdminPanel({
             line-height: 1.4 !important;
           }
           #receipt-print-root .print-totals-block {
-            padding-top: 30px !important;
-            padding-bottom: 30px !important;
-            margin-top: 40px !important;
-            margin-bottom: 40px !important;
-            border-top: 6px solid black !important;
-            border-bottom: 6px solid black !important;
+            border: none !important;
+            padding-top: 10px !important;
+            padding-bottom: 10px !important;
+            margin-top: 15px !important;
+            margin-bottom: 15px !important;
           }
           #receipt-print-root .print-final-total-box {
-            padding-top: 30px !important;
-            padding-bottom: 30px !important;
-            margin-top: 40px !important;
-            margin-bottom: 40px !important;
-            border-top: 6px solid black !important;
-            border-bottom: 6px solid black !important;
-            border-left: 6px solid black !important;
-            border-right: 6px solid black !important;
+            padding: 15px 25px !important;
+            margin: 20px 0 !important;
+            border: 4px solid black !important;
+            border-radius: 12px !important;
             background-color: white !important;
             color: black !important;
             display: flex !important;
@@ -9882,6 +9882,7 @@ export default function AdminPanel({
             text-transform: uppercase !important;
             line-height: 1.1 !important;
             text-align: center !important;
+            border-radius: 0px !important;
           }
           
           /* Centered Date */
@@ -9895,15 +9896,7 @@ export default function AdminPanel({
           
           /* Boxed Client Informative block exactly like the mockup */
           #receipt-print-root .print-order-info::after {
-            content: "====================================" !important;
-            display: block !important;
-            font-size: 32px !important;
-            font-weight: 1000 !important;
-            letter-spacing: -1px !important;
-            margin-top: 35px !important;
-            text-align: center !important;
-            color: black !important;
-            width: 100% !important;
+            display: none !important;
           }
           
           /* Pizza item header and container scaling */
@@ -9920,17 +9913,9 @@ export default function AdminPanel({
             align-items: center !important;
             text-align: center !important;
           }
-          #receipt-print-root .print-pizza-title {
-            font-size: 42px !important;
-            font-weight: 1000 !important;
-            text-align: center !important;
-            display: block !important;
-          }
+          #receipt-print-root .print-pizza-title,
           #receipt-print-root .print-pizza-price {
-            font-size: 32px !important;
-            font-weight: 1000 !important;
-            text-align: center !important;
-            display: block !important;
+            display: none !important;
           }
           
           /* Extra options and obs details scaling */

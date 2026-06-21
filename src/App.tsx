@@ -241,7 +241,7 @@ export default function App() {
   });
 
   const resolvedMenuItems = React.useMemo(() => {
-    return menuItems.map(item => {
+    const mapped = menuItems.map(item => {
       let updatedItem = { ...item };
       if (item.categoryId === "cat_salgada") {
         updatedItem.name = formatPizzaName(item.name);
@@ -264,6 +264,18 @@ export default function App() {
       }
       return updatedItem;
     });
+
+    const seenNames = new Set<string>();
+    const uniqueItems: MenuItem[] = [];
+    mapped.forEach(item => {
+      const normName = item.name.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const key = `${item.categoryId}_${normName}`;
+      if (!seenNames.has(key)) {
+        seenNames.add(key);
+        uniqueItems.push(item);
+      }
+    });
+    return uniqueItems;
   }, [menuItems, ingredients]);
 
   const [deliveryTimeEstimate, setDeliveryTimeEstimate] = useState<string>(() => {
