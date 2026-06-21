@@ -2275,7 +2275,7 @@ export default function AdminPanel({
                             </div>
 
                             {/* Pizza Flavors */}
-                            <div className="pl-4 space-y-3">
+                            <div className="print-pizza-flavors pl-4 space-y-3">
                               {(() => {
                                 const grouped: { name: string; count: number }[] = [];
                                 flavorsArr.forEach((fl: any) => {
@@ -9700,7 +9700,7 @@ export default function AdminPanel({
             width: ${printSettings.paperWidth || 76}mm !important;
             margin: 0 auto !important;
             padding: 2mm !important;
-            padding-bottom: 30mm !important;
+            padding-bottom: 2mm !important;
             font-family: 'Courier New', Courier, monospace !important;
             font-size: ${printSettings.itemFontSize || 14}px !important;
             line-height: 1.25 !important;
@@ -9739,24 +9739,30 @@ export default function AdminPanel({
             font-weight: normal !important;
           }
           #receipt-print-root .print-pizza-item {
-            padding-top: 20px !important;
-            padding-bottom: 25px !important;
-            margin-top: 10px !important;
-            margin-bottom: 15px !important;
+            padding-top: 25px !important;
+            padding-bottom: 35px !important;
+            margin-top: 15px !important;
+            margin-bottom: 20px !important;
             border-bottom: 2.5px dashed black !important;
             display: block !important;
             width: 100% !important;
           }
+          #receipt-print-root .print-pizza-flavors {
+            padding-left: 0px !important;
+            margin-left: 0px !important;
+          }
           #receipt-print-root .print-flavor-item {
-            padding-top: 15px !important;
-            padding-bottom: 15px !important;
-            margin-top: 8px !important;
-            margin-bottom: 8px !important;
-            border-bottom: 2px solid rgba(0, 0, 0, 0.45) !important;
+            padding-top: 25px !important;
+            padding-bottom: 25px !important;
+            margin-top: 12px !important;
+            margin-bottom: 12px !important;
+            border-bottom: 2.5px solid rgba(0, 0, 0, 0.7) !important;
             display: flex !important;
             align-items: center !important;
             justify-content: space-between !important;
             width: 100% !important;
+            padding-left: 0px !important;
+            margin-left: 0px !important;
           }
         }
       `}} />
@@ -9776,7 +9782,7 @@ export default function AdminPanel({
 
           return (
             <div id="receipt-print-root" className="bg-white text-black p-2 font-mono text-center">
-              {isActualEstufa ? (
+              {isActualEstufa || isViagemOrMesaOrEstufa ? (
                 renderUniversalComandaMarkup(directPrintMarkup, false)
               ) : onlyKitchen ? (
                 renderUniversalComandaMarkup(directPrintMarkup, true)
