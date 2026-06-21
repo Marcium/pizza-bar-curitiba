@@ -2115,7 +2115,7 @@ export default function AdminPanel({
                 return (
                   <div 
                     key="order_info" 
-                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-4.5 my-4.5" : "border-t-2 border-b-2 border-black border-dashed"} text-center py-4 space-y-2.5 my-4 leading-relaxed`}
+                    className={`print-order-info ${isHighlighted ? "bg-zinc-100 border-4 border-black p-4.5 my-4.5" : "border-t-2 border-b-2 border-black border-dashed"} text-center py-4 space-y-2.5 my-4 leading-relaxed`}
                   >
                     {orderNumber !== "BALCÃO" && orderNumber !== "VIAGEM" && (
                       isActualEstufa ? (
@@ -2531,7 +2531,7 @@ export default function AdminPanel({
                         </span>
                       </div>
 
-                      <div className="flex justify-between items-center text-[14px] font-black pt-1 bg-zinc-100 p-1 rounded border mt-1">
+                      <div className="print-final-total-box flex justify-between items-center text-[14px] font-black pt-1 bg-zinc-100 p-1 rounded border mt-1">
                         <span>A COBRAR:</span>
                         <span className="text-[16px] bg-red-650 text-red-600 font-extrabold">R$ {total ? total.toFixed(2) : "0.00"}</span>
                       </div>
@@ -2553,7 +2553,7 @@ export default function AdminPanel({
                 return (
                   <div 
                     key="totals" 
-                    className="border-t-2 border-b-2 border-black py-4 my-5 leading-relaxed space-y-2.5 text-center text-black font-mono w-full"
+                    className="print-totals-block border-t-2 border-b-2 border-black py-4 my-5 leading-relaxed space-y-2.5 text-center text-black font-mono w-full"
                   >
                     {/* For non-delivery orders (balcão, mesa, etc.), we display the subtotal, discounts and payment details here */}
                     {!isDeliveryOrder && (
@@ -2595,7 +2595,7 @@ export default function AdminPanel({
                       <p className="font-black text-left pl-2 text-[12px] bg-zinc-100 py-1.5 border border-black rounded">RETORNAR: R$ {(changeValue - calculatedTotal).toFixed(2)}</p>
                     )}
                     
-                    <div className="flex justify-between items-center bg-zinc-100 text-black px-2.5 py-3 border border-black rounded font-sans tracking-wide mt-1.5 select-none">
+                    <div className="print-final-total-box flex justify-between items-center bg-zinc-100 text-black px-2.5 py-3 border border-black rounded font-sans tracking-wide mt-1.5 select-none">
                       <span className="font-bold text-[11px] uppercase">TOTAL DO PEDIDO:</span>
                       <span className="font-black text-[16px]">R$ {calculatedTotal.toFixed(2)}</span>
                     </div>
@@ -2613,7 +2613,7 @@ export default function AdminPanel({
         </div>
 
         {/* Generous blank space for physical tear-off/cutting on thermal printers */}
-        {!isActualEstufa && <div className="h-44 pb-12 print:block hidden" />}
+        {!isActualEstufa && <div className="h-2 print:block hidden" />}
       </div>
     );
   };
@@ -9752,17 +9752,65 @@ export default function AdminPanel({
             margin-left: 0px !important;
           }
           #receipt-print-root .print-flavor-item {
-            padding-top: 25px !important;
-            padding-bottom: 25px !important;
-            margin-top: 12px !important;
-            margin-bottom: 12px !important;
-            border-bottom: 2.5px solid rgba(0, 0, 0, 0.7) !important;
+            padding-top: 50px !important;
+            padding-bottom: 50px !important;
+            margin-top: 20px !important;
+            margin-bottom: 20px !important;
+            border-bottom: 3px solid rgba(0, 0, 0, 0.8) !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            text-align: center !important;
+            width: 100% !important;
+            padding-left: 55px !important;
+            padding-right: 15px !important;
+          }
+          #receipt-print-root .print-flavor-item span,
+          #receipt-print-root .print-flavor-item strong {
+            letter-spacing: 0.05em !important;
+            font-size: 19px !important;
+            font-weight: 999 !important;
+            text-align: center !important;
+          }
+          #receipt-print-root .print-order-info {
+            padding-top: 45px !important;
+            padding-bottom: 45px !important;
+            margin-top: 25px !important;
+            margin-bottom: 25px !important;
+            border-top: 3.5px dashed black !important;
+            border-bottom: 3.5px dashed black !important;
+          }
+          #receipt-print-root .print-order-info p {
+            font-size: 19px !important;
+            font-weight: 999 !important;
+            letter-spacing: 0.02em !important;
+          }
+          #receipt-print-root .print-totals-block {
+            padding-top: 50px !important;
+            padding-bottom: 50px !important;
+            margin-top: 25px !important;
+            margin-bottom: 25px !important;
+            border-top: 4px solid black !important;
+            border-bottom: 4px solid black !important;
+          }
+          #receipt-print-root .print-final-total-box {
+            padding-top: 40px !important;
+            padding-bottom: 40px !important;
+            margin-top: 20px !important;
+            margin-bottom: 20px !important;
+            border: 4.5px solid black !important;
+            background-color: black !important;
+            color: white !important;
             display: flex !important;
             align-items: center !important;
             justify-content: space-between !important;
             width: 100% !important;
-            padding-left: 0px !important;
-            margin-left: 0px !important;
+            box-sizing: border-box !important;
+          }
+          #receipt-print-root .print-final-total-box span {
+            font-size: 25px !important;
+            font-weight: 999 !important;
+            color: white !important;
           }
         }
       `}} />
