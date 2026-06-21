@@ -2264,14 +2264,32 @@ export default function AdminPanel({
                           <div key={idx} className="print-pizza-item py-5 border-b border-dashed border-zinc-350 last:border-0 text-left w-full mx-auto space-y-3.5">
                             {/* Pizza Header row */}
                             <div className="flex justify-between items-start w-full">
-                              <span className="font-extrabold uppercase text-zinc-950" style={{ fontSize: `${((printSettings.headerFontSize || 17) - 1.5) * scale}px` }}>
-                                {it.quantity}X PIZZA {it.size === "30cm" ? "30CM" : "40CM"}
-                              </span>
-                              {!isKitchenCopy && !isActualEstufa && (
-                                <span className="font-black text-zinc-950 font-mono text-sm leading-none pt-0.5">
-                                  R$ {((it.price || 0) * it.quantity).toFixed(2)}
+                              <div className="flex flex-col space-y-1">
+                                <span className="font-extrabold uppercase text-zinc-950" style={{ fontSize: `${((printSettings.headerFontSize || 17) + 3) * scale}px`, fontWeight: 999 }}>
+                                  {it.quantity}X PIZZA
                                 </span>
-                              )}
+                                {!isKitchenCopy && !isActualEstufa && (
+                                  <span className="font-black text-zinc-950 font-mono text-base pt-0.5" style={{ fontSize: `${15 * scale}px` }}>
+                                    R$ {((it.price || 0) * it.quantity).toFixed(2)}
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Highlighted circle for Pizza size */}
+                              <div className="print-pizza-size-circle border-[6px] border-black rounded-full flex items-center justify-center font-black select-none shrink-0" style={{
+                                width: `${75 * scale}px`,
+                                height: `${75 * scale}px`,
+                                minWidth: `${75 * scale}px`,
+                                minHeight: `${75 * scale}px`,
+                                borderWidth: '6px',
+                                borderColor: 'black',
+                                borderRadius: '9999px',
+                              }}>
+                                <span className="font-sans text-black font-extrabold text-center block leading-none" style={{ fontSize: `${24 * scale}px`, fontWeight: 1000 }}>
+                                  {it.size === "30cm" ? "30" : "40"}
+                                  <span className="cm-unit block text-[8px] tracking-tighter" style={{ fontSize: `${9 * scale}px`, marginTop: '1px' }}>CM</span>
+                                </span>
+                              </div>
                             </div>
 
                             {/* Pizza Flavors */}
@@ -9759,19 +9777,46 @@ export default function AdminPanel({
             border-bottom: 3.5px solid rgba(0, 0, 0, 0.9) !important;
             display: flex !important;
             align-items: center !important;
-            justify-content: flex-end !important;
+            justify-content: flex-start !important;
             width: 100% !important;
             box-sizing: border-box !important;
-            padding-left: 10px !important;
-            padding-right: 45px !important;
+            padding-left: 15px !important;
+            padding-right: 15px !important;
           }
           #receipt-print-root .print-flavor-item span,
           #receipt-print-root .print-flavor-item strong {
             letter-spacing: 0.05em !important;
             font-size: 24px !important;
             font-weight: 999 !important;
-            text-align: right !important;
-            margin-left: auto !important;
+            text-align: left !important;
+            margin-left: 0 !important;
+          }
+          #receipt-print-root .print-pizza-size-circle {
+            border: 8px solid black !important;
+            border-radius: 9999px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            background-color: transparent !important;
+            width: 130px !important;
+            height: 130px !important;
+            min-width: 130px !important;
+            min-height: 130px !important;
+            box-sizing: border-box !important;
+          }
+          #receipt-print-root .print-pizza-size-circle span {
+            font-size: 42px !important;
+            font-weight: 1000 !important;
+            color: black !important;
+            line-height: 1 !important;
+            text-align: center !important;
+          }
+          #receipt-print-root .print-pizza-size-circle span .cm-unit {
+            font-size: 16px !important;
+            font-weight: 1000 !important;
+            display: block !important;
+            letter-spacing: 0px !important;
+            margin-top: 2px !important;
           }
           #receipt-print-root .print-order-info {
             padding-top: 150px !important;
