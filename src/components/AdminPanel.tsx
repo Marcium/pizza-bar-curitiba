@@ -9752,53 +9752,55 @@ export default function AdminPanel({
             margin-left: 0px !important;
           }
           #receipt-print-root .print-flavor-item {
-            padding-top: 50px !important;
-            padding-bottom: 50px !important;
-            margin-top: 20px !important;
-            margin-bottom: 20px !important;
-            border-bottom: 3px solid rgba(0, 0, 0, 0.8) !important;
+            padding-top: 150px !important;
+            padding-bottom: 150px !important;
+            margin-top: 40px !important;
+            margin-bottom: 40px !important;
+            border-bottom: 3.5px solid rgba(0, 0, 0, 0.9) !important;
             display: flex !important;
             align-items: center !important;
-            justify-content: center !important;
-            text-align: center !important;
+            justify-content: flex-end !important;
             width: 100% !important;
-            padding-left: 55px !important;
-            padding-right: 15px !important;
+            box-sizing: border-box !important;
+            padding-left: 10px !important;
+            padding-right: 45px !important;
           }
           #receipt-print-root .print-flavor-item span,
           #receipt-print-root .print-flavor-item strong {
             letter-spacing: 0.05em !important;
-            font-size: 19px !important;
+            font-size: 24px !important;
             font-weight: 999 !important;
-            text-align: center !important;
+            text-align: right !important;
+            margin-left: auto !important;
           }
           #receipt-print-root .print-order-info {
-            padding-top: 45px !important;
-            padding-bottom: 45px !important;
-            margin-top: 25px !important;
-            margin-bottom: 25px !important;
-            border-top: 3.5px dashed black !important;
-            border-bottom: 3.5px dashed black !important;
+            padding-top: 150px !important;
+            padding-bottom: 150px !important;
+            margin-top: 50px !important;
+            margin-bottom: 50px !important;
+            border-top: 5px dashed black !important;
+            border-bottom: 5px dashed black !important;
           }
           #receipt-print-root .print-order-info p {
-            font-size: 19px !important;
+            font-size: 26px !important;
             font-weight: 999 !important;
-            letter-spacing: 0.02em !important;
+            letter-spacing: 0.03em !important;
+            line-height: 1.4 !important;
           }
           #receipt-print-root .print-totals-block {
-            padding-top: 50px !important;
-            padding-bottom: 50px !important;
-            margin-top: 25px !important;
-            margin-bottom: 25px !important;
-            border-top: 4px solid black !important;
-            border-bottom: 4px solid black !important;
+            padding-top: 180px !important;
+            padding-bottom: 180px !important;
+            margin-top: 60px !important;
+            margin-bottom: 60px !important;
+            border-top: 6px solid black !important;
+            border-bottom: 6px solid black !important;
           }
           #receipt-print-root .print-final-total-box {
-            padding-top: 40px !important;
-            padding-bottom: 40px !important;
-            margin-top: 20px !important;
-            margin-bottom: 20px !important;
-            border: 4.5px solid black !important;
+            padding-top: 150px !important;
+            padding-bottom: 150px !important;
+            margin-top: 50px !important;
+            margin-bottom: 50px !important;
+            border: 8px solid black !important;
             background-color: black !important;
             color: white !important;
             display: flex !important;
@@ -9808,9 +9810,10 @@ export default function AdminPanel({
             box-sizing: border-box !important;
           }
           #receipt-print-root .print-final-total-box span {
-            font-size: 25px !important;
+            font-size: 38px !important;
             font-weight: 999 !important;
             color: white !important;
+            letter-spacing: 0.05em !important;
           }
         }
       `}} />
