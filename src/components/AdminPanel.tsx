@@ -381,7 +381,7 @@ export default function AdminPanel({
                   margin: 0 !important;
                   padding: 0 !important;
                   font-family: 'Courier New', Courier, monospace !important;
-                  font-size: ${printSettings.itemFontSize || 14}px !important;
+                  font-size: 14px !important;
                   font-weight: bold !important;
                 }
                 #receipt-print-root {
@@ -390,16 +390,18 @@ export default function AdminPanel({
                   padding: 2mm !important;
                   padding-bottom: 25mm !important;
                   line-height: 1.25 !important;
+                  background-color: white !important;
+                  color: black !important;
                 }
                 p, li {
                   margin: 4px 0 !important;
                 }
                 p, span, div, li, strong {
-                  font-weight: 850 !important;
+                  font-weight: bold !important;
                   color: black !important;
                 }
                 .print-title {
-                  font-size: ${printSettings.titleFontSize || 20}px !important;
+                  font-size: 20px !important;
                   font-weight: 950 !important;
                   text-align: center !important;
                   text-transform: uppercase !important;
@@ -409,15 +411,15 @@ export default function AdminPanel({
                   font-weight: bold !important;
                 }
                 .print-header-badge {
-                  font-size: ${printSettings.headerFontSize || 17}px !important;
+                  font-size: 17px !important;
                   font-weight: 950 !important;
                 }
                 .print-item-title {
-                  font-size: ${printSettings.itemFontSize || 14}px !important;
+                  font-size: 14px !important;
                   font-weight: 900 !important;
                 }
                 .print-total {
-                  font-size: ${(printSettings.titleFontSize || 20) - 2}px !important;
+                  font-size: 18px !important;
                   font-weight: 950 !important;
                 }
                 hr {
@@ -518,7 +520,7 @@ export default function AdminPanel({
                 .font-sans { font-family: Arial, Helvetica, sans-serif !important; }
                 .italic { font-style: italic !important; }
                 .font-bold { font-weight: bold !important; }
-                .font-extrabold { font-weight: 800 !important; }
+                .font-extrabold { font-weight: bold !important; }
                 .font-black { font-weight: 900 !important; }
                 
                 .bg-black { background-color: black !important; color: white !important; }
@@ -548,6 +550,184 @@ export default function AdminPanel({
                 .flex-grow { flex-grow: 1 !important; }
                 .min-w-0 { min-width: 0 !important; }
                 .break-words { overflow-wrap: break-word !important; word-break: break-all !important; }
+
+                /* SPECIFIC RECEIPT PHYSICAL PRINT LAYOUT RULES (MATCHES MOCKUP EXACTLY) */
+                #receipt-print-root .print-title-box {
+                  border: 4px solid black !important;
+                  background-color: transparent !important;
+                  color: black !important;
+                  font-family: 'Courier New', Courier, monospace !important;
+                  font-size: 32px !important;
+                  font-weight: 900 !important;
+                  letter-spacing: 2px !important;
+                  padding: 8px 24px !important;
+                  display: inline-block !important;
+                  margin: 15px auto !important;
+                  text-transform: uppercase !important;
+                  line-height: 1.1 !important;
+                  border-radius: 0px !important;
+                  text-align: center !important;
+                }
+
+                #receipt-print-root .print-date-text {
+                  font-family: 'Courier New', Courier, monospace !important;
+                  font-size: 14px !important;
+                  font-weight: 900 !important;
+                  text-align: center !important;
+                  margin: 10px 0 !important;
+                  display: block !important;
+                }
+
+                #receipt-print-root .print-order-info {
+                  border-top: 3px dashed black !important;
+                  border-left: 3px dashed black !important;
+                  border-right: 3px dashed black !important;
+                  border-bottom: 6px double black !important;
+                  padding: 10px 8px !important;
+                  margin: 15px 0 !important;
+                  text-align: center !important;
+                  display: block !important;
+                  background-color: transparent !important;
+                  border-radius: 0px !important;
+                  box-sizing: border-box !important;
+                }
+
+                #receipt-print-root .print-order-info p {
+                  font-family: 'Courier New', Courier, monospace !important;
+                  font-size: 16px !important;
+                  font-weight: 950 !important;
+                  letter-spacing: 0.02em !important;
+                  line-height: 1.3 !important;
+                  margin: 0 !important;
+                  text-transform: uppercase !important;
+                }
+
+                #receipt-print-root .print-pizza-item {
+                  border-left: 5px dotted black !important;
+                  border-bottom: 4px solid black !important;
+                  border-top: none !important;
+                  border-right: none !important;
+                  padding-top: 15px !important;
+                  padding-bottom: 20px !important;
+                  margin-top: 20px !important;
+                  margin-bottom: 20px !important;
+                  display: block !important;
+                  width: 100% !important;
+                  padding-left: 15px !important;
+                  box-sizing: border-box !important;
+                  text-align: left !important;
+                }
+
+                #receipt-print-root .print-pizza-header {
+                  display: flex !important;
+                  flex-direction: column !important;
+                  align-items: center !important;
+                  justify-content: center !important;
+                  text-align: center !important;
+                  width: 100% !important;
+                  gap: 8px !important;
+                  margin-bottom: 10px !important;
+                }
+
+                #receipt-print-root .print-pizza-title,
+                #receipt-print-root .print-pizza-price,
+                #receipt-print-root .print-item-unit-price {
+                  display: none !important;
+                }
+
+                #receipt-print-root .print-pizza-size-circle {
+                  border: 8px solid black !important;
+                  border-radius: 9999px !important;
+                  display: flex !important;
+                  align-items: center !important;
+                  justify-content: center !important;
+                  background-color: transparent !important;
+                  width: 130px !important;
+                  height: 75px !important;
+                  min-width: 130px !important;
+                  min-height: 75px !important;
+                  box-sizing: border-box !important;
+                  margin: 10px auto !important;
+                }
+
+                #receipt-print-root .print-pizza-size-circle span {
+                  font-family: Arial, Helvetica, sans-serif !important;
+                  font-size: 44px !important;
+                  font-weight: 900 !important;
+                  color: black !important;
+                  line-height: 1 !important;
+                  text-align: center !important;
+                }
+
+                #receipt-print-root .print-pizza-size-circle span .cm-unit {
+                  display: none !important;
+                }
+
+                #receipt-print-root .print-pizza-flavors {
+                  display: block !important;
+                  text-align: left !important;
+                  width: 100% !important;
+                  padding-left: 0px !important;
+                  margin: 15px 0 !important;
+                }
+
+                #receipt-print-root .print-flavor-item {
+                  display: block !important;
+                  text-align: left !important;
+                  padding-top: 5px !important;
+                  padding-bottom: 5px !important;
+                  border-bottom: none !important;
+                  width: 100% !important;
+                }
+
+                #receipt-print-root .print-flavor-item span,
+                #receipt-print-root .print-flavor-item strong {
+                  font-family: 'Courier New', Courier, monospace !important;
+                  font-size: 18px !important;
+                  font-weight: 950 !important;
+                  text-align: left !important;
+                  letter-spacing: 0.02em !important;
+                  color: black !important;
+                  display: inline-block !important;
+                  width: 100% !important;
+                }
+
+                #receipt-print-root .print-final-total-box {
+                  padding: 10px 15px !important;
+                  margin: 15px 0 !important;
+                  border: 3px solid black !important;
+                  border-radius: 8px !important;
+                  background-color: white !important;
+                  color: black !important;
+                  display: flex !important;
+                  align-items: center !important;
+                  justify-content: space-between !important;
+                  width: 100% !important;
+                  box-sizing: border-box !important;
+                }
+
+                #receipt-print-root .print-final-total-box span {
+                  font-family: 'Courier New', Courier, monospace !important;
+                  font-size: 16px !important;
+                  font-weight: 950 !important;
+                  color: black !important;
+                  letter-spacing: 0.01em !important;
+                }
+
+                #receipt-print-root .print-cut-line {
+                  border: 3px dashed black !important;
+                  padding: 10px 15px !important;
+                  margin: 20px auto 0 auto !important;
+                  font-size: 13px !important;
+                  font-weight: 950 !important;
+                  letter-spacing: 0.05em !important;
+                  color: black !important;
+                  text-align: center !important;
+                  display: inline-block !important;
+                  width: auto !important;
+                  font-family: 'Courier New', Courier, monospace !important;
+                  box-sizing: border-box !important;
+                }
               </style>
             </head>
             <body>
@@ -1812,11 +1992,15 @@ export default function AdminPanel({
 
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
+    const isLocalOrPresencial = (type: any) => {
+      const t = String(type || "").toLowerCase().trim();
+      return t === "entrega" || t === "delivery" || t === "retirada" || t === "mesa" || t === "viagem" || t === "balcao" || t === "balcão";
+    };
     return {
-      pending: orders.filter(o => o.status === "pending" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as any) === "viagem")),
-      preparing: orders.filter(o => o.status === "preparing" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as any) === "viagem")),
-      delivery: orders.filter(o => o.status === "delivery" && o.orderType === "entrega"),
-      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as any) === "viagem"))
+      pending: orders.filter(o => o.status === "pending" && isLocalOrPresencial(o.orderType)),
+      preparing: orders.filter(o => o.status === "preparing" && isLocalOrPresencial(o.orderType)),
+      delivery: orders.filter(o => o.status === "delivery" && (o.orderType as any === "entrega" || o.orderType as any === "delivery")),
+      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && isLocalOrPresencial(o.orderType))
     };
   }, [orders]);
 

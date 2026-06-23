@@ -575,15 +575,24 @@ export default function App() {
     // Listen to menu items
     const unsubMenuItems = onSnapshot(collection(db, "menuItems"), (snapshot) => {
       const data: MenuItem[] = [];
+      const seenNames = new Set<string>();
       snapshot.forEach((doc) => {
         const item = doc.data() as MenuItem;
         if (item && item.name) {
           const upper = item.name.toUpperCase().trim();
+          let finalName = item.name;
           if (upper === "CATUPIRIA LOMBO") {
-            item.name = "LOMBO CATUPIRY";
+            finalName = "LOMBO CATUPIRY";
           } else if (upper.includes("CATUPIRIA LOMBO")) {
-            item.name = item.name.replace(/CATUPIRIA LOMBO/gi, "LOMBO CATUPIRY");
+            finalName = item.name.replace(/CATUPIRIA LOMBO/gi, "LOMBO CATUPIRY");
           }
+          item.name = finalName;
+          
+          const cleanKey = finalName.toUpperCase().trim();
+          if (seenNames.has(cleanKey)) {
+            return; // skip duplicate entry
+          }
+          seenNames.add(cleanKey);
         }
         data.push(item);
       });
