@@ -205,17 +205,14 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
     n.includes("frango catupiry") ||
     n.includes("frango cheddar") ||
     n.includes("bacon crocante") ||
-    n.includes("bacom crocante") ||
     n.includes("crocante de bacon") ||
-    n.includes("crocante de bacom") ||
     n.includes("brocolis") ||
     n.includes("milho") ||
     rawLower.includes("lombo catupiry") ||
     rawLower.includes("lombo cheddar") ||
     rawLower.includes("cheddar lombo") ||
     rawLower.includes("calabresa cheddar") ||
-    rawLower.includes("bacon crocante") ||
-    rawLower.includes("bacom crocante")
+    rawLower.includes("bacon crocante")
   ) {
     return "tradicional";
   }
@@ -357,7 +354,10 @@ export function formatPizzaName(rawName: string): string {
     return "STROGONOFF DE CARNE";
   }
 
-  return name.normalize("NFD").toUpperCase();
+  let formatted = name.normalize("NFD").toUpperCase();
+  formatted = formatted.replace(/CATUPIRIA/g, "CATUPIRY");
+  formatted = formatted.replace(/BACOM/g, "BACON");
+  return formatted;
 }
 
 

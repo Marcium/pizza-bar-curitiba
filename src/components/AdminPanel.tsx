@@ -53,11 +53,11 @@ const FLAVOR_GROUPS: Record<string, { base: string; variations: string[] }> = {
   },
   "Bacon": {
     base: "Bacon",
-    variations: ["Bacon", "Bacon Cheddar e Catupiry", "Bacon Crocante", "Bacom Milho", "Mussacrante"]
+    variations: ["Bacon", "Bacon Cheddar e Catupiry", "Bacon Crocante", "Bacon Milho", "Mussacrante"]
   },
   "Brocolis": {
     base: "Brocolis Alho e Catupiry",
-    variations: ["Brocolis Alho e Catupiry", "Brocolis Bacom e Catupiry"]
+    variations: ["Brocolis Alho e Catupiry", "Brocolis Bacon e Catupiry"]
   },
   "Lombo": {
     base: "Lombo",

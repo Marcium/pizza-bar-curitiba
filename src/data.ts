@@ -78,7 +78,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
   },
   {
     id: "p_bacom_milho",
-    name: "Bacom Milho",
+    name: "Bacon Milho",
     description: "Deliciosa combinação de cubos de bacon dourados com milho verde macio e muçarela selecionada.",
     price: 41.90,
     categoryId: "cat_salgada",
@@ -141,7 +141,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
   },
   {
     id: "p_brocolis_bacom_catupiry",
-    name: "Brocolis Bacom e Catupiry",
+    name: "Brocolis Bacon e Catupiry",
     description: "Brócolis temperados ao dente, catupiry cremoso original e tiras de bacon crocante no topo.",
     price: 45.90,
     categoryId: "cat_salgada",
