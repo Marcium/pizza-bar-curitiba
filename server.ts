@@ -498,8 +498,40 @@ async function startWeb() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
+    
+    // Serve static files with proper Cache-Control headers:
+    // - HTML files are never cached (no-store) to ensure clients always get the newest index.html referencing the latest JS/CSS hashes
+    // - Hashed assets (JS, CSS, images, fonts) are cached for up to a year since their filenames contain content hashes
+    app.use(express.static(distPath, {
+      etag: true,
+      lastModified: true,
+      setHeaders: (res, filePath) => {
+        const lowerPath = filePath.toLowerCase();
+        if (lowerPath.endsWith(".html") || lowerPath.includes("index.html")) {
+          res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+          res.setHeader("Pragma", "no-cache");
+          res.setHeader("Expires", "0");
+        } else if (
+          lowerPath.endsWith(".js") ||
+          lowerPath.endsWith(".css") ||
+          lowerPath.endsWith(".png") ||
+          lowerPath.endsWith(".jpg") ||
+          lowerPath.endsWith(".jpeg") ||
+          lowerPath.endsWith(".webp") ||
+          lowerPath.endsWith(".svg") ||
+          lowerPath.endsWith(".woff") ||
+          lowerPath.endsWith(".woff2")
+        ) {
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        }
+      }
+    }));
+
+    // Fallback handler for Single Page Application routing - must never cache index.html
     app.get("*", (req, res) => {
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
       res.sendFile(path.join(distPath, "index.html"));
     });
   }
