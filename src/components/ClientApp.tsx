@@ -1070,6 +1070,176 @@ export default function ClientApp({
 
   const [tableNumber, setTableNumber] = useState("");
 
+  // 🌍 SISTEMA AUTOMÁTICO DE GEOLOCALIZAÇÃO E VALIDAÇÃO DE ENDEREÇO EM CURITIBA (ANTI-FRAUDE/ANTI-CHOPPING)
+  const processGeocodingResult = (result: any, enteredNumber: string) => {
+    const lat = parseFloat(result.lat);
+    const lon = parseFloat(result.lon);
+    
+    // Extraímos o bairro detectado pelo OSM (suburb, neighbourhood, quarter, etc.)
+    const detectedBairro = (
+      result.address?.suburb || 
+      result.address?.neighbourhood || 
+      result.address?.city_district || 
+      result.address?.quarter || 
+      ""
+    ).trim();
+
+    const RESTAURANT_LAT = -25.4265;
+    const RESTAURANT_LNG = -49.2745;
+    const R = 6371; // Raio da Terra em km
+    const dLat = (lat - RESTAURANT_LAT) * Math.PI / 180;
+    const dLon = (lon - RESTAURANT_LNG) * Math.PI / 180;
+    const a = 
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(RESTAURANT_LAT * Math.PI / 180) * Math.cos(lat * Math.PI / 180) * 
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const cVal = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const distanceKm = R * cVal;
+
+    // 1. Verificamos se o bairro está explicitamente excluído nas configurações do admin
+    const isExcludedByNeighborhoodName = excludedNeighborhoods.some(
+      nbh => nbh.trim().toLowerCase() === detectedBairro.toLowerCase()
+    );
+
+    if (isExcludedByNeighborhoodName) {
+      setAddressFeedback(`❌ Desculpe, não entregamos no bairro "${detectedBairro || 'solicitado'}". Região fora de cobertura.`);
+      setDetectedIsExcluded(true);
+      setSelectedNeighborhood("");
+      setCustomGeocodedFee(null);
+      setIsCalculatingDistance(false);
+      return;
+    }
+
+    // 2. Procuramos por correspondência de nome exata ou parcial nos bairros cadastrados
+    const normalizeName = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const cleanDetected = normalizeName(detectedBairro);
+    
+    let matchedNeighborhood = neighborhoods.find(n => {
+      const cleanName = normalizeName(n.name);
+      return cleanName === cleanDetected || cleanName.includes(cleanDetected) || cleanDetected.includes(cleanName);
+    });
+
+    // Fallback: se não achar correspondência direta de bairro, busca se no display_name completo do geocoder há o nome de algum bairro do admin
+    if (!matchedNeighborhood && result.display_name) {
+      const cleanDisplay = normalizeName(result.display_name);
+      matchedNeighborhood = neighborhoods.find(n => {
+        const cleanName = normalizeName(n.name);
+        return cleanDisplay.includes(cleanName);
+      });
+    }
+
+    // 3. Verificamos raios de entrega concêntricos (circles) cadastrados
+    const activeCircles = [...deliveryCircles]
+      .filter(c => c.isActive !== false)
+      .sort((aCircle, bCircle) => aCircle.maxDistanceKm - bCircle.maxDistanceKm);
+    const matchedCircle = activeCircles.find(c => distanceKm <= c.maxDistanceKm);
+
+    if (matchedNeighborhood && matchedNeighborhood.isActive !== false) {
+      setDetectedIsExcluded(false);
+      setDetectedDistance(distanceKm);
+      setCustomGeocodedFee(matchedNeighborhood.fee);
+      setSelectedNeighborhood(matchedNeighborhood.name);
+      localStorage.setItem("pizza_saved_neighborhood", matchedNeighborhood.name);
+      setAddressFeedback(`✅ Endereço validado! Bairro: ${matchedNeighborhood.name} • Taxa de entrega: ${matchedNeighborhood.fee === 0 ? "Grátis" : `R$ ${matchedNeighborhood.fee.toFixed(2)}`}`);
+    } else if (matchedCircle) {
+      setDetectedIsExcluded(false);
+      setDetectedDistance(distanceKm);
+      setCustomGeocodedFee(matchedCircle.fee);
+      const bName = detectedBairro || matchedCircle.name;
+      setSelectedNeighborhood(bName);
+      localStorage.setItem("pizza_saved_neighborhood", bName);
+      setAddressFeedback(`✅ Endereço validado! Bairro: ${bName} • Taxa: R$ ${matchedCircle.fee.toFixed(2)} (${distanceKm.toFixed(1)} km)`);
+    } else {
+      setAddressFeedback(`❌ Endereço fora da área de entrega! Distância de ${distanceKm.toFixed(1)} km excede nosso limite máximo de ${activeCircles[activeCircles.length - 1]?.maxDistanceKm || 10} km.`);
+      setDetectedIsExcluded(true);
+      setSelectedNeighborhood("");
+      setCustomGeocodedFee(null);
+    }
+    setIsCalculatingDistance(false);
+  };
+
+  const triggerAddressValidation = async (streetStr: string, numberStr: string) => {
+    const cleanSt = streetStr.trim();
+    const cleanNum = numberStr.trim();
+    if (!cleanSt || !cleanNum) {
+      setAddressFeedback("✍️ Digite a rua e o número para validar a entrega.");
+      setSelectedNeighborhood("");
+      setDetectedDistance(null);
+      setDetectedIsExcluded(false);
+      setCustomGeocodedFee(null);
+      return;
+    }
+
+    setIsCalculatingDistance(true);
+    setAddressFeedback("🔍 Verificando endereço no mapa de Curitiba...");
+    setDetectedIsExcluded(false);
+
+    try {
+      const query = `${cleanSt}, ${cleanNum}, Curitiba, PR, Brasil`;
+      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&addressdetails=1&limit=3`;
+      
+      const res = await fetch(url, {
+        headers: {
+          "Accept": "application/json",
+          "User-Agent": "PizzaApp-Delivery-Validator"
+        }
+      });
+      
+      if (!res.ok) {
+        throw new Error("Erro de geocodificação no servidor OSM");
+      }
+      
+      const data = await res.json();
+      if (!data || data.length === 0) {
+        // Fallback sutil sem número (só rua)
+        const fallbackUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cleanSt + ", Curitiba, PR, Brasil")}&format=json&addressdetails=1&limit=3`;
+        const fallbackRes = await fetch(fallbackUrl, {
+          headers: {
+            "Accept": "application/json",
+            "User-Agent": "PizzaApp-Delivery-Validator"
+          }
+        });
+        const fallbackData = await fallbackRes.json();
+        if (!fallbackData || fallbackData.length === 0) {
+          setAddressFeedback("❌ Rua não localizada em Curitiba! Verifique a ortografia.");
+          setDetectedIsExcluded(true);
+          setSelectedNeighborhood("");
+          setCustomGeocodedFee(null);
+          setIsCalculatingDistance(false);
+          return;
+        }
+        processGeocodingResult(fallbackData[0], cleanNum);
+      } else {
+        processGeocodingResult(data[0], cleanNum);
+      }
+    } catch (error) {
+      console.error("Erro na validação automática do endereço:", error);
+      // Fallback amigável se a rede estiver instável
+      setAddressFeedback("⚠️ Conexão de rede lenta. Selecione seu bairro na lista de fallback.");
+      setIsCalculatingDistance(false);
+    }
+  };
+
+  // Efeito reativo para validar o endereço digitado com debounce de 1500ms
+  useEffect(() => {
+    if (orderType !== "entrega") return;
+    const cleanSt = street.trim();
+    const cleanNum = number.trim();
+    if (!cleanSt || !cleanNum) {
+      setAddressFeedback("✍️ Digite a rua e o número para validar a entrega.");
+      setSelectedNeighborhood("");
+      setCustomGeocodedFee(null);
+      setDetectedIsExcluded(false);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      triggerAddressValidation(cleanSt, cleanNum);
+    }, 1500);
+
+    return () => clearTimeout(timer);
+  }, [street, number, orderType]);
+
   // Customer registration and inline warning diagnostics
   const [saveUserDataOnOrder, setSaveUserDataOnOrder] = useState(() => localStorage.getItem("pizza_auto_save_profile") !== "false");
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -1152,8 +1322,9 @@ export default function ClientApp({
   const deliveryFee = useMemo(() => {
     if (orderType === "retirada" || orderType === "mesa") return 0;
     if (selectedNeighborhood === "Retirada no Balcão") return 0;
+    if (customGeocodedFee !== null) return customGeocodedFee;
     return neighborhoodFeeObj ? neighborhoodFeeObj.fee : 0;
-  }, [neighborhoodFeeObj, selectedNeighborhood, orderType]);
+  }, [neighborhoodFeeObj, selectedNeighborhood, orderType, customGeocodedFee]);
 
   const activeCoupon = useMemo(() => {
     if (!couponSuccess) return null;
@@ -1431,9 +1602,14 @@ export default function ClientApp({
     }
 
     if (orderType === "entrega") {
+      if (detectedIsExcluded) {
+        playSound("error");
+        alert("Desculpe, o endereço inserido está fora da nossa área de entrega! Não é possível enviar o pedido.");
+        return;
+      }
       if (!selectedNeighborhood) {
         playSound("error");
-        alert("Por favor selecione o Bairro.");
+        alert("Por favor insira um endereço válido para entrega.");
         return;
       }
       if (!street.trim() || !number.trim()) {
@@ -2820,68 +2996,100 @@ export default function ClientApp({
 
               {/* Form Delivery - SHOW ONLY FOR ENTREGA */}
               {orderType === "entrega" && (
-                <div className="bg-white p-3 rounded-xl border border-slate-100 space-y-2.5 text-left">
+                <div className="bg-white p-3 rounded-xl border border-slate-100 space-y-3 text-left">
                   <h4 className="font-bold text-red-600 text-[11px] border-b border-red-50 pb-1 flex items-center gap-0.5"><MapPin className="w-3.5 h-3.5" /> Endereço de Destino</h4>
 
-                  <div>
-                    <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Escolha seu Bairro</label>
-                    <select
-                      required
-                      value={selectedNeighborhood}
-                      onChange={(e) => {
-                        playSound("click");
-                        setSelectedNeighborhood(e.target.value);
-                      }}
-                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1.5 text-xs outline-none"
-                    >
-                      <option value="">Selecione o Bairro...</option>
-                      {neighborhoods.filter(n => n.isActive !== false).map(feeObj => (
-                        <option key={feeObj.name} value={feeObj.name}>
-                          {feeObj.name} — {feeObj.fee === 0 ? "Grátis" : `R$ ${feeObj.fee.toFixed(2)}`} {feeObj.deliveryTime ? `• ⏱️ ${feeObj.deliveryTime}` : ""} {feeObj.distanceKm ? ` • 📍 ${feeObj.distanceKm} km` : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {selectedNeighborhood !== "Retirada no Balcão" && selectedNeighborhood !== "" && (
-                    <>
-                      <div className="grid grid-cols-3 gap-2">
-                        <div className="col-span-2">
-                          <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Rua / Logradouro</label>
-                          <input 
-                            type="text" 
-                            required
-                            placeholder="Ex: Av. Sete de Setembro"
-                            value={street}
-                            onChange={(e) => setStreet(e.target.value)}
-                            className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Número</label>
-                          <input 
-                            type="text" 
-                            required
-                            placeholder="Ex: 405"
-                            value={number}
-                            onChange={(e) => setNumber(e.target.value)}
-                            className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Ponto de Referência / Complemento</label>
+                  <div className="space-y-3">
+                    {/* 1. RUA E NÚMERO PRIMEIRO (CONFORME REQUISITO: VALIDAR RUA PRIMEIRO) */}
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="col-span-2">
+                        <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Rua / Logradouro</label>
                         <input 
                           type="text" 
-                          placeholder="Ex: Próximo ao supermercado, Ap. 302"
-                          value={reference}
-                          onChange={(e) => setReference(e.target.value)}
-                          className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs"
+                          required
+                          placeholder="Ex: Av. Sete de Setembro"
+                          value={street}
+                          onChange={(e) => {
+                            setStreet(e.target.value);
+                            localStorage.setItem("pizza_saved_street", e.target.value);
+                          }}
+                          className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none focus:border-red-400 font-medium"
                         />
                       </div>
-                    </>
-                  )}
+                      <div>
+                        <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Número</label>
+                        <input 
+                          type="text" 
+                          required
+                          placeholder="Ex: 405"
+                          value={number}
+                          onChange={(e) => {
+                            setNumber(e.target.value);
+                            localStorage.setItem("pizza_saved_number", e.target.value);
+                          }}
+                          className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none focus:border-red-400 font-medium"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 2. COMPLEMENTO */}
+                    <div>
+                      <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Ponto de Referência / Complemento</label>
+                      <input 
+                        type="text" 
+                        placeholder="Ex: Próximo ao supermercado, Ap. 302"
+                        value={reference}
+                        onChange={(e) => {
+                          setReference(e.target.value);
+                          localStorage.setItem("pizza_saved_reference", e.target.value);
+                        }}
+                        className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none focus:border-red-400"
+                      />
+                    </div>
+
+                    {/* 3. BOTÃO DE VALIDAÇÃO DE APOIO */}
+                    <div className="flex gap-2 items-center justify-between">
+                      <button
+                        type="button"
+                        disabled={isCalculatingDistance || !street.trim() || !number.trim()}
+                        onClick={() => triggerAddressValidation(street, number)}
+                        className="bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-extrabold text-[10px] px-2.5 py-1 rounded transition cursor-pointer"
+                      >
+                        {isCalculatingDistance ? "Validando..." : "Validar Endereço"}
+                      </button>
+                      <span className="text-[8px] text-slate-400 font-medium font-mono">Validação Automática Segura</span>
+                    </div>
+
+                    {/* 4. FEEDBACK VISUAL EM TEMPO REAL */}
+                    {addressFeedback && (
+                      <div className={`p-2.5 rounded-lg border text-[10px] leading-relaxed font-bold ${
+                        addressFeedback.includes("✅") 
+                          ? "bg-emerald-50 border-emerald-200 text-emerald-800" 
+                          : addressFeedback.includes("❌") 
+                            ? "bg-rose-50 border-rose-200 text-rose-800 animate-pulse" 
+                            : "bg-amber-50 border-amber-200 text-amber-850"
+                      }`}>
+                        {addressFeedback}
+                      </div>
+                    )}
+
+                    {/* 5. BAIRRO DETERMINADO AUTOMATICAMENTE (BLOQUEADO CONTRA ALTERAÇÕES MANUAIS FRUSTRADAS) */}
+                    <div>
+                      <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Bairro de Entrega Atribuído</label>
+                      {selectedNeighborhood ? (
+                        <div className="w-full bg-slate-100 text-slate-800 border border-slate-300 rounded px-2.5 py-1.5 text-xs font-bold flex justify-between items-center shadow-xs">
+                          <span className="flex items-center gap-1">📍 Bairro: <strong className="text-slate-900 uppercase font-extrabold">{selectedNeighborhood}</strong></span>
+                          <span className="text-red-700 bg-red-50 border border-red-100 px-1.5 py-0.5 rounded text-[10px] font-extrabold">
+                            Taxa: {deliveryFee === 0 ? "Grátis" : `R$ ${deliveryFee.toFixed(2)}`}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="w-full bg-slate-50 text-slate-400 border border-slate-200 border-dashed rounded px-2.5 py-2.5 text-[10px] font-medium text-center leading-relaxed">
+                          Aguardando validação do endereço acima...
+                        </div>
+                      )}
+                    </div>
+                  </div>
 
                   {selectedNeighborhood === "Retirada no Balcão" && (
                     <div className="p-2 bg-yellow-50 text-yellow-850 rounded text-[10.5px]">
@@ -3622,63 +3830,94 @@ export default function ClientApp({
                   <MapPin className="w-3.5 h-3.5" /> Endereço de Entrega Padrão
                 </h4>
 
-                <div className="space-y-2.5">
-                  <div>
-                    <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Bairro Habitual</label>
-                    <select
-                      value={selectedNeighborhood}
-                      onChange={(e) => {
-                        playSound("click");
-                        setSelectedNeighborhood(e.target.value);
-                      }}
-                      className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none"
-                    >
-                      <option value="">Selecione o Bairro...</option>
-                      {neighborhoods.filter(n => n.isActive !== false).map(feeObj => (
-                        <option key={feeObj.name} value={feeObj.name}>
-                          {feeObj.name} — {feeObj.fee === 0 ? "Grátis" : `R$ ${feeObj.fee.toFixed(2)}`} {feeObj.deliveryTime ? `• ⏱️ ${feeObj.deliveryTime}` : ""} {feeObj.distanceKm ? ` • 📍 ${feeObj.distanceKm} km` : ""}
-                        </option>
-                      ))}
-                    </select>
+                <div className="space-y-3">
+                  {/* 1. RUA E NÚMERO FIRST */}
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="col-span-2">
+                      <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Rua / Logradouro</label>
+                      <input 
+                        type="text"
+                        placeholder="Ex: Av. Sete de Setembro"
+                        value={street}
+                        onChange={(e) => {
+                          setStreet(e.target.value);
+                          localStorage.setItem("pizza_saved_street", e.target.value);
+                        }}
+                        className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-red-400 font-medium"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Número</label>
+                      <input 
+                        type="text"
+                        placeholder="Ex: 405"
+                        value={number}
+                        onChange={(e) => {
+                          setNumber(e.target.value);
+                          localStorage.setItem("pizza_saved_number", e.target.value);
+                        }}
+                        className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-red-400 font-medium"
+                      />
+                    </div>
                   </div>
 
-                  {selectedNeighborhood !== "Retirada no Balcão" && selectedNeighborhood !== "" && (
-                    <>
-                      <div className="grid grid-cols-3 gap-2">
-                        <div className="col-span-2">
-                          <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Rua / Logradouro</label>
-                          <input 
-                            type="text"
-                            placeholder="Ex: Av. Sete de Setembro"
-                            value={street}
-                            onChange={(e) => setStreet(e.target.value)}
-                            className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-red-400"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Número</label>
-                          <input 
-                            type="text"
-                            placeholder="Ex: 405"
-                            value={number}
-                            onChange={(e) => setNumber(e.target.value)}
-                            className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-red-400"
-                          />
-                        </div>
-                      </div>
+                  {/* 2. COMPLEMENTO */}
+                  <div>
+                    <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Complemento / Ponto de Referência</label>
+                    <input 
+                      type="text"
+                      placeholder="Ex: Ap. 302, Próximo ao mercado"
+                      value={reference}
+                      onChange={(e) => {
+                        setReference(e.target.value);
+                        localStorage.setItem("pizza_saved_reference", e.target.value);
+                      }}
+                      className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-red-400"
+                    />
+                  </div>
 
-                      <div>
-                        <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Complemento / Ponto de Referência</label>
-                        <input 
-                          type="text"
-                          placeholder="Ex: Ap. 302, Próximo ao mercado"
-                          value={reference}
-                          onChange={(e) => setReference(e.target.value)}
-                          className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-red-400"
-                        />
-                      </div>
-                    </>
+                  {/* 3. BOTOES & STATUS */}
+                  <div className="flex gap-2 items-center justify-between">
+                    <button
+                      type="button"
+                      disabled={isCalculatingDistance || !street.trim() || !number.trim()}
+                      onClick={() => triggerAddressValidation(street, number)}
+                      className="bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-extrabold text-[10px] px-2.5 py-1.5 rounded-xl transition cursor-pointer"
+                    >
+                      {isCalculatingDistance ? "Validando..." : "Validar Endereço"}
+                    </button>
+                    <span className="text-[8px] text-slate-400 font-mono">Segurança e Precisão</span>
+                  </div>
+
+                  {/* 4. FEEDBACK VISUAL */}
+                  {addressFeedback && (
+                    <div className={`p-2 rounded-xl border text-[10.5px] leading-relaxed font-bold ${
+                      addressFeedback.includes("✅") 
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-800" 
+                        : addressFeedback.includes("❌") 
+                          ? "bg-rose-50 border-rose-200 text-rose-800 animate-pulse" 
+                          : "bg-amber-50 border-amber-200 text-amber-850"
+                    }`}>
+                      {addressFeedback}
+                    </div>
                   )}
+
+                  {/* 5. BAIRRO DETERMINADO */}
+                  <div>
+                    <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Bairro Habitual Definido</label>
+                    {selectedNeighborhood ? (
+                      <div className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold flex justify-between items-center shadow-xs">
+                        <span className="flex items-center gap-1 text-slate-700">📍 Bairro: <strong className="text-slate-900 uppercase font-black">{selectedNeighborhood}</strong></span>
+                        <span className="text-red-700 bg-red-50 border border-red-100 px-1.5 py-0.5 rounded text-[10px] font-bold">
+                          Taxa: {deliveryFee === 0 ? "Grátis" : `R$ ${deliveryFee.toFixed(2)}`}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="w-full bg-slate-100 text-slate-400 border border-slate-200 border-dashed rounded-xl px-3 py-2 text-[10px] font-medium text-center">
+                        Digite rua e número acima para obter seu bairro...
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
