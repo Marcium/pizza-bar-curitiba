@@ -453,20 +453,20 @@ export default function ClientApp({
         const priceValues = matchedFlavors.map(fl => {
           const type = getFixedPizzaFlavorType(fl.name);
           if (size === "30cm") {
-            // Valores fixos do cardápio do cliente (esquece taxas adicionais)
-            if (type === "promocional") return 49.90;
-            if (type === "especial") return 58.90;
-            return 54.90;
-          } else {
-            // Valores fixos do cardápio do cliente de 40cm
+            // Valores fixos definitivos do cardápio do cliente de 30cm
             if (type === "promocional") return 41.90;
-            if (type === "especial") return 73.90;
+            if (type === "especial") return 58.90;
             return 46.90;
+          } else {
+            // Valores fixos definitivos do cardápio do cliente de 40cm
+            if (type === "promocional") return 49.90;
+            if (type === "especial") return 73.90;
+            return 54.90;
           }
         });
         const avgBasePrice = priceValues.length > 0 
           ? priceValues.reduce((sum, val) => sum + val, 0) / priceValues.length
-          : (size === "30cm" ? 54.90 : 46.90);
+          : (size === "30cm" ? 46.90 : 54.90);
         
         const finalPrice = avgBasePrice + borderPrice;
         
@@ -805,7 +805,7 @@ export default function ClientApp({
         id: "pizza_custom_30cm",
         name: "Pizza 30 cm (Até 2 Sabores)",
         description: "Monte sua pizza média de 30 centímetros. Permite escolher até 2 sabores diferenciados de nossa seleção (salgados e doces) com borda opcional.",
-        price: 49.90, // preço inicial fixo promocional 30cm
+        price: 41.90, // preço inicial fixo promocional 30cm
         categoryId: "cat_salgada",
         image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80",
         isAvailable: true,
@@ -817,7 +817,7 @@ export default function ClientApp({
         id: "pizza_custom_40cm",
         name: "Pizza 40 cm (Até 3 Sabores)",
         description: "Monte sua pizza gigante de 40 centímetros. Permite escolher até 3 sabores diferenciados de nossa seleção (salgados e doces) com borda opcional.",
-        price: 41.90, // preço inicial fixo promocional 40cm
+        price: 49.90, // preço inicial fixo promocional 40cm
         categoryId: "cat_salgada",
         image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&auto=format&fit=crop&q=80",
         isAvailable: true,
@@ -869,13 +869,13 @@ export default function ClientApp({
       if (!item) return 0;
       const type = getFixedPizzaFlavorType(item.name);
       if (multiSize === "30cm") {
-        if (type === "promocional") return 49.90;
-        if (type === "especial") return 58.90;
-        return 54.90;
-      } else { // 40cm
         if (type === "promocional") return 41.90;
-        if (type === "especial") return 73.90;
+        if (type === "especial") return 58.90;
         return 46.90;
+      } else { // 40cm
+        if (type === "promocional") return 49.90;
+        if (type === "especial") return 73.90;
+        return 54.90;
       }
     });
 
@@ -3281,13 +3281,13 @@ export default function ClientApp({
                               R$ {(() => {
                                 const type = getFixedPizzaFlavorType(flavor.name);
                                 if (multiSize === "30cm") {
-                                  if (type === "promocional") return (49.90).toFixed(2);
-                                  if (type === "especial") return (58.90).toFixed(2);
-                                  return (54.90).toFixed(2);
-                                } else {
                                   if (type === "promocional") return (41.90).toFixed(2);
-                                  if (type === "especial") return (73.90).toFixed(2);
+                                  if (type === "especial") return (58.90).toFixed(2);
                                   return (46.90).toFixed(2);
+                                } else {
+                                  if (type === "promocional") return (49.90).toFixed(2);
+                                  if (type === "especial") return (73.90).toFixed(2);
+                                  return (54.90).toFixed(2);
                                 }
                               })()}
                             </span>
