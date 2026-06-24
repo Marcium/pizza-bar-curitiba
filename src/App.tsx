@@ -298,6 +298,7 @@ export default function App() {
       showStoreHeader: true,
       storeName: "PIZZA BAR CURITIBA",
       storeAddress: "Trajano Reis, 289 • Curitiba",
+      storeWhatsApp: "41991234567",
       showLogo: true,
       showItemFlavorsConcat: true,
       showItemObservations: true,
@@ -495,7 +496,7 @@ export default function App() {
   // 🔄 SISTEMA AUTOMÁTICO DE CACHE-BUSTER E CONTROLE DE VERSÃO
   // Evita que o cliente fique preso em versões antigas do app ou com preços desatualizados no LocalStorage
   useEffect(() => {
-    const APP_CODE_VERSION = "v15_realtime_sync_forced"; 
+    const APP_CODE_VERSION = "v16_contingency_fallback_fixed"; 
     const storedVersion = localStorage.getItem("pizza_app_version");
     if (storedVersion !== APP_CODE_VERSION) {
       console.log("Nova versão detectada! Limpando cache do LocalStorage e recarregando para garantir preços corretos...");
@@ -507,6 +508,7 @@ export default function App() {
       localStorage.removeItem("pizza_borders_v2");
       localStorage.removeItem("pizza_ingredients");
       localStorage.removeItem("pizza_neighborhoods");
+      localStorage.removeItem("pizza_contingency_local_only");
       
       // Gravamos a nova versão ativa
       localStorage.setItem("pizza_app_version", APP_CODE_VERSION);
@@ -812,6 +814,7 @@ export default function App() {
             showStoreHeader: true,
             storeName: "PIZZA BAR CURITIBA",
             storeAddress: "Trajano Reis, 289 • Curitiba",
+            storeWhatsApp: "41991234567",
             showLogo: true,
             showItemFlavorsConcat: true,
             showItemObservations: true,
@@ -2014,6 +2017,8 @@ export default function App() {
             pizzaCategoryPrices={pizzaCategoryPrices}
             deliveryCircles={deliveryCircles}
             excludedNeighborhoods={excludedNeighborhoods}
+            printSettings={printSettings}
+            localOnlyMode={localOnlyMode}
           />
         </div>
       )}

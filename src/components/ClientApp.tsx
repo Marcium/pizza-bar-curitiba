@@ -309,6 +309,8 @@ interface ClientAppProps {
   pizzaCategoryPrices?: any;
   deliveryCircles?: DeliveryCircle[];
   excludedNeighborhoods?: string[];
+  printSettings?: any;
+  localOnlyMode?: boolean;
 }
 
 export default function ClientApp({
@@ -355,7 +357,9 @@ export default function ClientApp({
     especial40cm: 69.90
   },
   deliveryCircles = [],
-  excludedNeighborhoods = []
+  excludedNeighborhoods = [],
+  printSettings,
+  localOnlyMode = false
 }: ClientAppProps) {
   
   // Navigation: "browse" | "cart" | "checkout"
@@ -1595,6 +1599,90 @@ export default function ClientApp({
     setCouponSuccess(`Cupom ${found.code} aplicado com sucesso!`);
   };
 
+  const handleSendWhatsAppContingency = () => {
+    if (cart.length === 0) {
+      alert("Seu carrinho está vazio!");
+      return;
+    }
+    if (!clientName.trim() || !phone.trim()) {
+      alert("Por favor informe pelo menos o seu Nome e Celular antes de enviar.");
+      return;
+    }
+
+    const combinedCoupons = [
+      couponSuccess ? appliedCouponCode.toUpperCase() : null,
+      ...selectedAccumulatedCoupons
+    ].filter(Boolean).join(" + ");
+
+    const formattedNum = (val: number) => "R$ " + val.toFixed(2);
+
+    let text = `🍕 *NOVO PEDIDO (CONTINGÊNCIA)* 🍕\n\n`;
+    text += `👤 *Cliente:* ${clientName.trim()}\n`;
+    text += `📞 *Celular:* ${phone.trim()}\n`;
+    text += `📦 *Modalidade:* ${orderType === "entrega" ? "🚚 Delivery" : orderType === "retirada" ? "🛍️ Retirada" : "🍽️ Consumo na Mesa"}\n`;
+
+    if (orderType === "entrega") {
+      text += `📍 *Endereço:* ${street.trim()}, ${number.trim()}\n`;
+      if (selectedNeighborhood) text += `🏘️ *Bairro:* ${selectedNeighborhood}\n`;
+      if (reference.trim()) text += `📌 *Referência:* ${reference.trim()}\n`;
+    } else if (orderType === "mesa") {
+      text += `🪑 *Mesa:* ${tableNumber.trim()}\n`;
+    }
+
+    text += `\n🛒 *ITENS DO PEDIDO:*\n`;
+    cart.forEach((item, idx) => {
+      text += `*${idx + 1}.* `;
+      if (item.quantity > 1) {
+        text += `${item.quantity}x `;
+      }
+      
+      if (item.flavors && item.flavors.length > 0) {
+        const sizeLabel = item.size === "30cm" ? "Média (30cm)" : "Gigante (40cm)";
+        text += `Pizza ${sizeLabel} (${item.flavors.map(f => f.name).join(" / ")})`;
+        if (item.border) {
+          text += `\n   ↳ Borda: *${item.border.name}* (+R$ ${item.border.price.toFixed(2)})`;
+        }
+      } else {
+        text += `${item.name}`;
+      }
+      
+      if (item.observation?.trim()) {
+        text += `\n   ↳ Obs: _"${item.observation.trim()}"_`;
+      }
+      text += `\n   Valor: *${formattedNum(item.totalPrice)}*\n\n`;
+    });
+
+    text += `💰 *Subtotal:* ${formattedNum(cartSubtotal)}\n`;
+    if (orderType === "entrega") {
+      text += `🛵 *Taxa de Entrega:* ${formattedNum(deliveryFee)}\n`;
+    }
+    if (couponDiscount > 0) {
+      text += `🏷️ *Desconto:* -${formattedNum(couponDiscount)}\n`;
+      text += `🎟️ *Cupom:* ${combinedCoupons}\n`;
+    }
+    text += `⭐ *TOTAL DO PEDIDO:* *${formattedNum(cartTotal)}*\n\n`;
+
+    const paymentLabel = orderType === "entrega"
+      ? (paymentMethod === "dinheiro" ? "💵 Dinheiro" : paymentMethod === "cartao_debito" ? "💳 Cartão de Débito" : paymentMethod === "cartao_credito" ? "💳 Cartão de Crédito" : "📱 Pix")
+      : "💵 Pagamento na Retirada / Balcão";
+
+    text += `💳 *Forma de Pagamento:* ${paymentLabel}\n`;
+    
+    if (orderType === "entrega" && paymentMethod === "dinheiro" && cashChangeText.trim()) {
+      const changeNum = parseFloat(cashChangeText.replace(",", "."));
+      if (!isNaN(changeNum)) {
+        text += `💵 *Troco para:* ${formattedNum(changeNum)} (Troco: ${formattedNum(changeNum - cartTotal)})\n`;
+      }
+    }
+
+    text += `\n⚠️ *Aviso de Contingência:* Tentei enviar este pedido pelo site, mas houve uma falha de conexão/cota com o servidor do banco de dados do Google. Por favor, confirme o recebimento e o tempo estimado de produção por aqui! Obrigado!`;
+
+    const cleanPhone = (printSettings?.storeWhatsApp || "41991234567").replace(/\D/g, "");
+    const whatsappUrl = `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(text)}`;
+    
+    window.open(whatsappUrl, "_blank");
+  };
+
   // Submit delivery form
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -2180,7 +2268,7 @@ export default function ClientApp({
                       Como o seu pedido já foi finalizado ou cancelado, o chat interno do aplicativo não funciona mais. Caso precise de qualquer suporte adicional, fale conosco agora mesmo pelo nosso WhatsApp!
                       <div className="mt-2 text-center">
                         <a 
-                          href="https://wa.me/5511999999999" 
+                          href={`https://wa.me/55${(printSettings?.storeWhatsApp || "41991234567").replace(/\D/g, "")}`} 
                           target="_blank" 
                           referrerPolicy="no-referrer"
                           className="inline-block bg-green-600 hover:bg-green-700 text-white font-extrabold rounded px-3 py-1.5 text-[10px] uppercase tracking-wider transition cursor-pointer"
@@ -2262,7 +2350,7 @@ export default function ClientApp({
                       Sua entrega já foi confirmada como concluída ou encerrada. Por segurança, o chat direto com o entregador foi finalizado. Qualquer dúvida adicional deve ser tratada exclusivamente através do nosso WhatsApp!
                       <div className="mt-2 text-center">
                         <a 
-                          href="https://wa.me/5511999999999" 
+                          href={`https://wa.me/55${(printSettings?.storeWhatsApp || "41991234567").replace(/\D/g, "")}`} 
                           target="_blank" 
                           referrerPolicy="no-referrer"
                           className="inline-block bg-green-600 hover:bg-green-700 text-white font-extrabold rounded px-3 py-1.5 text-[10px] uppercase tracking-wider transition cursor-pointer"
@@ -3225,18 +3313,42 @@ export default function ClientApp({
                       : "Pague no balcão ao finalizar sua refeição maravilhosa na casa!"}
                 </p>
 
+                {localOnlyMode && (
+                  <div className="bg-amber-950/85 border border-amber-500/40 text-amber-200 p-3 rounded-xl text-[10.5px] leading-normal font-sans space-y-1 my-2 text-left">
+                    <p className="font-extrabold text-amber-400 uppercase tracking-tight flex items-center gap-1">
+                      ⚠️ MODO DE CONTINGÊNCIA ATIVO
+                    </p>
+                    <p>O sistema automático de banco de dados online da pizzaria está operando localmente no momento devido a limites temporários de cota da nuvem do Google. <strong>Para garantir o recebimento imediato e sem atrasos do seu pedido, envie pelo WhatsApp no botão abaixo!</strong></p>
+                  </div>
+                )}
+
                 {((orderType === "entrega" && isDeliveryOpen) || ((orderType === "retirada" || orderType === "mesa") && isBalcaoOpen)) ? (
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className={`w-full text-white font-extrabold text-xs py-3 rounded-xl shadow-lg mt-3 transition duration-200 uppercase letter tracking-wider cursor-pointer ${
-                      isSubmitting
-                        ? "bg-slate-500 cursor-not-allowed opacity-80"
-                        : "bg-green-600 hover:bg-green-700"
-                    }`}
-                  >
-                    {isSubmitting ? "⏳ Enviando..." : "🚀 ENVIAR PEDIDO E AGUARDAR CONFIRMAÇÃO"}
-                  </button>
+                  <div className="space-y-2 mt-3">
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className={`w-full text-white font-extrabold text-xs py-3 rounded-xl shadow-lg transition duration-200 uppercase letter tracking-wider cursor-pointer ${
+                        isSubmitting
+                          ? "bg-slate-500 cursor-not-allowed opacity-80"
+                          : "bg-green-600 hover:bg-green-700"
+                      }`}
+                    >
+                      {isSubmitting ? "⏳ Enviando..." : "🚀 ENVIAR PEDIDO E AGUARDAR CONFIRMAÇÃO"}
+                    </button>
+
+                    {(localOnlyMode || clientErrorBanner) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          handleSendWhatsAppContingency();
+                        }}
+                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-3 rounded-xl shadow-lg transition duration-200 uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer border border-emerald-500/30"
+                      >
+                        <span className="text-sm">💬</span> ENVIAR PEDIDO DIRETAMENTE VIA WHATSAPP
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   <div className="bg-red-950/80 border border-red-500/40 text-red-100 p-3 rounded-xl text-center text-xs mt-3 leading-normal font-sans">
                     <strong>⚠️ ENVIO IMPOSSIBILITADO ({orderType === "entrega" ? "DELIVERY FECHADO" : "BALCÃO FECHADO"})</strong><br/>

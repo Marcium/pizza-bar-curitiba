@@ -39,6 +39,7 @@ let db: any = null;
 let auth: any = null;
 let isFirebaseReady = false;
 let firebaseInitError: string | null = null;
+let dbId: string | null = null;
 
 // Safe initialization to prevent crashing with default placeholder config
 try {
@@ -47,12 +48,11 @@ try {
     
     // Attempt initialization. If a custom database fails, we log it and can fallback if needed.
     try {
-      const dbId = (firebaseConfig as any).firestoreDatabaseId;
+      dbId = (firebaseConfig as any).firestoreDatabaseId;
       db = dbId ? getFirestore(app, dbId) : getFirestore(app);
     } catch (dbErr: any) {
       console.error("Failed to initialize custom database, falling back to default database:", dbErr);
       db = getFirestore(app);
-      firebaseInitError = `DB Warning: ${dbErr.message || dbErr}`;
     }
 
     auth = getAuth(app);
@@ -61,26 +61,76 @@ try {
     // Standard silent anonymous sign-in so security rules work seamlessly if necessary
     signInAnonymously(auth).catch((err) => {
       console.warn("Unable to sign in anonymously to Firebase Auth:", err);
-      firebaseInitError = `Auth Warning: ${err.message || err}`;
-      if (onFirebaseError) {
-        onFirebaseError(firebaseInitError);
-      }
     });
 
-    // Validate the connection to Firestore as requested by guidelines
-    getDocFromServer(doc(db, 'test', 'connection')).catch((error) => {
-      if (error instanceof Error) {
-        if (error.message.includes('the client is offline')) {
-          console.warn("Firebase is offline. Please check your project status.");
+    // Validate connection with automatic fallback to standard database if custom database ID does not exist in production
+    const validateAndSetDb = async () => {
+      try {
+        await getDocFromServer(doc(db, 'test', 'connection'));
+        console.log("Successfully connected to Firestore database.");
+      } catch (error: any) {
+        const errorMsg = error?.message || String(error);
+        
+        // If the error is a security rule block, the connection is 100% working
+        if (
+          errorMsg.includes("permission-denied") || 
+          errorMsg.includes("permissions") || 
+          errorMsg.includes("Permission denied") ||
+          errorMsg.includes("insufficient")
+        ) {
+          console.log("Connected to Firestore (read test blocked by security rules, which is normal and secure).");
+          return;
+        }
+
+        // If the database does not exist or is invalid on their production project, fallback to default
+        if (dbId && (
+          errorMsg.includes("not-found") || 
+          errorMsg.includes("not found") || 
+          errorMsg.includes("database") || 
+          errorMsg.includes("Database") || 
+          errorMsg.includes("invalid") || 
+          errorMsg.includes("ID")
+        )) {
+          console.warn(`Custom database '${dbId}' not found. Falling back to default database...`);
+          try {
+            db = getFirestore(app);
+            await getDocFromServer(doc(db, 'test', 'connection'));
+            console.log("Connected to default '(default)' Firestore database.");
+          } catch (fallbackError: any) {
+            const fallbackMsg = fallbackError?.message || String(fallbackError);
+            if (
+              fallbackMsg.includes("permission-denied") || 
+              fallbackMsg.includes("permissions") || 
+              fallbackMsg.includes("Permission denied") ||
+              fallbackMsg.includes("insufficient")
+            ) {
+              console.log("Connected to default Firestore (read test blocked by security rules, which is normal and secure).");
+              return;
+            }
+            if (fallbackMsg.includes('the client is offline')) {
+              console.warn("Firebase is offline. Operating in fallback offline mode.");
+            } else {
+              firebaseInitError = `Connection Error: ${fallbackMsg}`;
+              if (onFirebaseError) {
+                onFirebaseError(firebaseInitError);
+              }
+            }
+          }
         } else {
-          console.error("Firestore connectivity warning:", error.message);
-          firebaseInitError = `Connection Error: ${error.message}`;
-          if (onFirebaseError) {
-            onFirebaseError(firebaseInitError);
+          if (errorMsg.includes('the client is offline')) {
+            console.warn("Firebase is offline. Operating in fallback offline mode.");
+          } else {
+            console.error("Firestore connectivity warning:", errorMsg);
+            firebaseInitError = `Connection Error: ${errorMsg}`;
+            if (onFirebaseError) {
+              onFirebaseError(firebaseInitError);
+            }
           }
         }
       }
-    });
+    };
+
+    validateAndSetDb();
   } else {
     console.info("Firebase integration: Awaiting real credentials. Operating in Offline fallback.");
     firebaseInitError = "Offline: Config is PLACEHOLDER";
