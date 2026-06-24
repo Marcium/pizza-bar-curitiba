@@ -1300,7 +1300,7 @@ export default function AdminPanel({
       let isExcluded = false;
       let regionName = "Nenhuma";
 
-      const RESTAURANT_CENTER = { lat: -25.4284, lng: -49.2736 };
+      const RESTAURANT_CENTER = { lat: -25.426115, lng: -49.274154 };
       const R = 6371;
       const dLat = ((chosenAddress.lat - RESTAURANT_CENTER.lat) * Math.PI) / 180;
       const dLon = ((chosenAddress.lng - RESTAURANT_CENTER.lng) * Math.PI) / 180;

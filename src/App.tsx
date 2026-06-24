@@ -745,14 +745,26 @@ export default function App() {
         if (data.pizzaCategoryPrices !== undefined) {
           setPizzaCategoryPrices(data.pizzaCategoryPrices);
           localStorage.setItem("pizza_category_prices", JSON.stringify(data.pizzaCategoryPrices));
+        } else {
+          setDoc(doc(db, "systemSettings", "global"), {
+            pizzaCategoryPrices: pizzaCategoryPrices
+          }, { merge: true }).catch(err => console.error("Error syncing default category prices:", err));
         }
         if (data.deliveryCircles !== undefined) {
           setDeliveryCircles(data.deliveryCircles);
           localStorage.setItem("pizza_delivery_circles", JSON.stringify(data.deliveryCircles));
+        } else {
+          setDoc(doc(db, "systemSettings", "global"), {
+            deliveryCircles: deliveryCircles
+          }, { merge: true }).catch(err => console.error("Error syncing default delivery circles:", err));
         }
         if (data.excludedNeighborhoods !== undefined) {
           setExcludedNeighborhoods(data.excludedNeighborhoods);
           localStorage.setItem("pizza_excluded_neighborhoods", JSON.stringify(data.excludedNeighborhoods));
+        } else {
+          setDoc(doc(db, "systemSettings", "global"), {
+            excludedNeighborhoods: excludedNeighborhoods
+          }, { merge: true }).catch(err => console.error("Error syncing default exclusions:", err));
         }
       } else {
         // Bootstrap settings if not present
@@ -1089,9 +1101,9 @@ export default function App() {
   const handleUpdatePizzaCategoryPrices = (newPrices: any) => {
     setPizzaCategoryPrices(newPrices);
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         pizzaCategoryPrices: newPrices
-      }).catch(err => console.error("Error updating pizza category prices in Firestore:", err));
+      }, { merge: true }).catch(err => console.error("Error updating pizza category prices in Firestore:", err));
     }
   };
 
@@ -1099,9 +1111,9 @@ export default function App() {
     setDeliveryCircles(circles);
     localStorage.setItem("pizza_delivery_circles", JSON.stringify(circles));
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         deliveryCircles: circles
-      }).catch(err => console.error("Error updating deliveryCircles in Firestore:", err));
+      }, { merge: true }).catch(err => console.error("Error updating deliveryCircles in Firestore:", err));
     }
   };
 
@@ -1109,9 +1121,9 @@ export default function App() {
     setExcludedNeighborhoods(nbhs);
     localStorage.setItem("pizza_excluded_neighborhoods", JSON.stringify(nbhs));
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         excludedNeighborhoods: nbhs
-      }).catch(err => console.error("Error updating excludedNeighborhoods in Firestore:", err));
+      }, { merge: true }).catch(err => console.error("Error updating excludedNeighborhoods in Firestore:", err));
     }
   };
   

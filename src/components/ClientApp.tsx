@@ -937,7 +937,7 @@ export default function ClientApp({
   const [clientChatTab, setClientChatTab] = useState<"admin" | "motoboy">("admin");
 
   // Curitiba - Pizza Bar Coordinates
-  const RESTAURANT_COORDS = { lat: -25.4265, lng: -49.2745 };
+  const RESTAURANT_COORDS = { lat: -25.426115, lng: -49.274154 };
 
   // Simulated coordinates of neighborhoods in Curitiba
   const NEIGHBORHOOD_COORDS: Record<string, { lat: number, lng: number }> = {
@@ -1090,8 +1090,8 @@ export default function ClientApp({
       detectedBairro = userBairroHint.trim();
     }
 
-    const RESTAURANT_LAT = -25.4265;
-    const RESTAURANT_LNG = -49.2745;
+    const RESTAURANT_LAT = -25.426115;
+    const RESTAURANT_LNG = -49.274154;
     const R = 6371; // Raio da Terra em km
     const dLat = (lat - RESTAURANT_LAT) * Math.PI / 180;
     const dLon = (lon - RESTAURANT_LNG) * Math.PI / 180;
