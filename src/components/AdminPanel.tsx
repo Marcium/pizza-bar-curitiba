@@ -5088,14 +5088,14 @@ export default function AdminPanel({
                               if (isPizza) {
                                 const type = getFixedPizzaFlavorType(item.name);
                                 if (type === "promocional") {
-                                  delivery30 = (pizzaCategoryPrices.promocional30cm ?? 39.90) + 10.00;
-                                  delivery40 = (pizzaCategoryPrices.promocional40cm ?? 44.90) + 10.00;
+                                  delivery30 = 49.90;
+                                  delivery40 = 41.90;
                                 } else if (type === "especial") {
-                                  delivery30 = (pizzaCategoryPrices.especial30cm ?? 56.90) + 17.00;
-                                  delivery40 = (pizzaCategoryPrices.especial40cm ?? 69.90) + 17.00;
+                                  delivery30 = 58.90;
+                                  delivery40 = 73.90;
                                 } else {
-                                  delivery30 = (pizzaCategoryPrices.tradicional30cm ?? 44.90) + 10.00;
-                                  delivery40 = (pizzaCategoryPrices.tradicional40cm ?? 49.90) + 10.00;
+                                  delivery30 = 54.90;
+                                  delivery40 = 46.90;
                                 }
                               }
 

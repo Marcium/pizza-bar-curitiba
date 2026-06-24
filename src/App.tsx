@@ -27,7 +27,8 @@ import {
   onSnapshot, 
   deleteDoc, 
   updateDoc,
-  writeBatch
+  writeBatch,
+  getDoc
 } from "firebase/firestore";
 import { 
   db, 
@@ -490,6 +491,65 @@ export default function App() {
       setLastFirebaseError(err);
     });
   }, []);
+
+  // 🔄 SISTEMA AUTOMÁTICO DE CACHE-BUSTER E CONTROLE DE VERSÃO
+  // Evita que o cliente fique preso em versões antigas do app ou com preços desatualizados no LocalStorage
+  useEffect(() => {
+    const APP_CODE_VERSION = "v15_realtime_sync_forced"; 
+    const storedVersion = localStorage.getItem("pizza_app_version");
+    if (storedVersion !== APP_CODE_VERSION) {
+      console.log("Nova versão detectada! Limpando cache do LocalStorage e recarregando para garantir preços corretos...");
+      
+      // Removemos dados estruturais que podem estar desatualizados, permitindo que o Firestore recarregue tudo limpo
+      localStorage.removeItem("pizza_menu_items_v2");
+      localStorage.removeItem("pizza_category_prices");
+      localStorage.removeItem("pizza_categories");
+      localStorage.removeItem("pizza_borders_v2");
+      localStorage.removeItem("pizza_ingredients");
+      localStorage.removeItem("pizza_neighborhoods");
+      
+      // Gravamos a nova versão ativa
+      localStorage.setItem("pizza_app_version", APP_CODE_VERSION);
+      
+      // Força a recarga completa da página limpando cache do navegador para carregar o novo bundle de JavaScript
+      window.location.reload();
+    }
+  }, []);
+
+  // 📱 SINCRO-WAKEUP: Re-conecta e re-sincroniza dados com o Firestore instantaneamente
+  // sempre que o cliente volta para a aba do navegador (evita congelamentos de segundo plano em celulares)
+  useEffect(() => {
+    const handleWakeUp = () => {
+      console.log("Aba retomou foco/visibilidade. Sincronizando preços e disponibilidade em tempo real...");
+      if (isFirebaseReady) {
+        // Força uma leitura direta do Firestore para garantir que o cliente pegue as alterações mais recentes
+        getDoc(doc(db, "systemSettings", "global")).then((snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            if (data.pizzaCategoryPrices !== undefined) {
+              setPizzaCategoryPrices(data.pizzaCategoryPrices);
+              localStorage.setItem("pizza_category_prices", JSON.stringify(data.pizzaCategoryPrices));
+            }
+            if (data.deliveryManualOpen !== undefined) setDeliveryManualOpen(data.deliveryManualOpen);
+            if (data.balcaoManualOpen !== undefined) setBalcaoManualOpen(data.balcaoManualOpen);
+          }
+        }).catch(err => {
+          console.warn("Erro sutil ao re-sincronizar após wakeup (Firestore tentará novamente em segundo plano):", err);
+        });
+      }
+    };
+
+    window.addEventListener("focus", handleWakeUp);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        handleWakeUp();
+      }
+    });
+
+    return () => {
+      window.removeEventListener("focus", handleWakeUp);
+    };
+  }, [isFirebaseReady]);
 
   // Dynamically sync URL query variables on browser URL changes to handle restricted portals beautifully
   useEffect(() => {
