@@ -1056,6 +1056,7 @@ export default function ClientApp({
   const [number, setNumber] = useState(() => localStorage.getItem("pizza_saved_number") || "");
   const [reference, setReference] = useState(() => localStorage.getItem("pizza_saved_reference") || "");
   const [selectedNeighborhood, setSelectedNeighborhood] = useState(() => localStorage.getItem("pizza_saved_neighborhood") || "");
+  const [neighborhoodInput, setNeighborhoodInput] = useState(() => localStorage.getItem("pizza_saved_neighborhoodInput") || "");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("dinheiro");
   const [cashChangeText, setCashChangeText] = useState("");
   const [orderType, setOrderType] = useState<"entrega" | "retirada" | "mesa">("entrega");
@@ -1071,18 +1072,23 @@ export default function ClientApp({
   const [tableNumber, setTableNumber] = useState("");
 
   // 🌍 SISTEMA AUTOMÁTICO DE GEOLOCALIZAÇÃO E VALIDAÇÃO DE ENDEREÇO EM CURITIBA (ANTI-FRAUDE/ANTI-CHOPPING)
-  const processGeocodingResult = (result: any, enteredNumber: string) => {
+  const processGeocodingResult = (result: any, enteredNumber: string, userBairroHint: string = "") => {
     const lat = parseFloat(result.lat);
     const lon = parseFloat(result.lon);
     
     // Extraímos o bairro detectado pelo OSM (suburb, neighbourhood, quarter, etc.)
-    const detectedBairro = (
+    let detectedBairro = (
       result.address?.suburb || 
       result.address?.neighbourhood || 
       result.address?.city_district || 
       result.address?.quarter || 
       ""
     ).trim();
+
+    // Fallback inteligente: se o OpenStreetMap não devolver bairro, mas o usuário preencheu o bairro habitual/estimado, usamos este
+    if (!detectedBairro && userBairroHint.trim()) {
+      detectedBairro = userBairroHint.trim();
+    }
 
     const RESTAURANT_LAT = -25.4265;
     const RESTAURANT_LNG = -49.2745;
@@ -1158,9 +1164,10 @@ export default function ClientApp({
     setIsCalculatingDistance(false);
   };
 
-  const triggerAddressValidation = async (streetStr: string, numberStr: string) => {
+  const triggerAddressValidation = async (streetStr: string, numberStr: string, nbhStr: string = "") => {
     const cleanSt = streetStr.trim();
     const cleanNum = numberStr.trim();
+    const cleanNbh = nbhStr.trim();
     if (!cleanSt || !cleanNum) {
       setAddressFeedback("✍️ Digite a rua e o número para validar a entrega.");
       setSelectedNeighborhood("");
@@ -1175,7 +1182,9 @@ export default function ClientApp({
     setDetectedIsExcluded(false);
 
     try {
-      const query = `${cleanSt}, ${cleanNum}, Curitiba, PR, Brasil`;
+      // Se tiver Bairro inserido pelo usuário, concatenamos na busca para guiar o geocodificador com precisão cirúrgica
+      const queryPart = cleanNbh ? `${cleanSt}, ${cleanNum} - ${cleanNbh}` : `${cleanSt}, ${cleanNum}`;
+      const query = `${queryPart}, Curitiba, PR, Brasil`;
       const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&addressdetails=1&limit=3`;
       
       const res = await fetch(url, {
@@ -1191,8 +1200,9 @@ export default function ClientApp({
       
       const data = await res.json();
       if (!data || data.length === 0) {
-        // Fallback sutil sem número (só rua)
-        const fallbackUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(cleanSt + ", Curitiba, PR, Brasil")}&format=json&addressdetails=1&limit=3`;
+        // Fallback sutil sem número (só rua e bairro se houver)
+        const fallbackQueryPart = cleanNbh ? `${cleanSt} - ${cleanNbh}` : cleanSt;
+        const fallbackUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(fallbackQueryPart + ", Curitiba, PR, Brasil")}&format=json&addressdetails=1&limit=3`;
         const fallbackRes = await fetch(fallbackUrl, {
           headers: {
             "Accept": "application/json",
@@ -1208,9 +1218,9 @@ export default function ClientApp({
           setIsCalculatingDistance(false);
           return;
         }
-        processGeocodingResult(fallbackData[0], cleanNum);
+        processGeocodingResult(fallbackData[0], cleanNum, cleanNbh);
       } else {
-        processGeocodingResult(data[0], cleanNum);
+        processGeocodingResult(data[0], cleanNum, cleanNbh);
       }
     } catch (error) {
       console.error("Erro na validação automática do endereço:", error);
@@ -1225,6 +1235,7 @@ export default function ClientApp({
     if (orderType !== "entrega") return;
     const cleanSt = street.trim();
     const cleanNum = number.trim();
+    const cleanNbh = neighborhoodInput.trim();
     if (!cleanSt || !cleanNum) {
       setAddressFeedback("✍️ Digite a rua e o número para validar a entrega.");
       setSelectedNeighborhood("");
@@ -1234,11 +1245,11 @@ export default function ClientApp({
     }
 
     const timer = setTimeout(() => {
-      triggerAddressValidation(cleanSt, cleanNum);
+      triggerAddressValidation(cleanSt, cleanNum, cleanNbh);
     }, 1500);
 
     return () => clearTimeout(timer);
-  }, [street, number, orderType]);
+  }, [street, number, neighborhoodInput, orderType]);
 
   // Customer registration and inline warning diagnostics
   const [saveUserDataOnOrder, setSaveUserDataOnOrder] = useState(() => localStorage.getItem("pizza_auto_save_profile") !== "false");
@@ -3032,7 +3043,22 @@ export default function ClientApp({
                       </div>
                     </div>
 
-                    {/* 2. COMPLEMENTO */}
+                    {/* 2. BAIRRO DE REFERENCIA (OPCIONAL - CONFORME REQUISITO PARA BUSCA PRECISA) */}
+                    <div>
+                      <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Bairro do Endereço (Ajuda a achar no mapa)</label>
+                      <input 
+                        type="text" 
+                        placeholder="Ex: Bairro Alto, Portão, Centro..."
+                        value={neighborhoodInput}
+                        onChange={(e) => {
+                          setNeighborhoodInput(e.target.value);
+                          localStorage.setItem("pizza_saved_neighborhoodInput", e.target.value);
+                        }}
+                        className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1.5 text-xs outline-none focus:border-red-400 font-medium placeholder-slate-400"
+                      />
+                    </div>
+
+                    {/* 3. COMPLEMENTO */}
                     <div>
                       <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Ponto de Referência / Complemento</label>
                       <input 
@@ -3047,12 +3073,12 @@ export default function ClientApp({
                       />
                     </div>
 
-                    {/* 3. BOTÃO DE VALIDAÇÃO DE APOIO */}
+                    {/* 4. BOTÃO DE VALIDAÇÃO DE APOIO */}
                     <div className="flex gap-2 items-center justify-between">
                       <button
                         type="button"
                         disabled={isCalculatingDistance || !street.trim() || !number.trim()}
-                        onClick={() => triggerAddressValidation(street, number)}
+                        onClick={() => triggerAddressValidation(street, number, neighborhoodInput)}
                         className="bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-extrabold text-[10px] px-2.5 py-1 rounded transition cursor-pointer"
                       >
                         {isCalculatingDistance ? "Validando..." : "Validar Endereço"}
@@ -3861,7 +3887,22 @@ export default function ClientApp({
                     </div>
                   </div>
 
-                  {/* 2. COMPLEMENTO */}
+                  {/* 2. BAIRRO DE REFERENCIA (OPCIONAL - BUSCA PRECISA) */}
+                  <div>
+                    <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Bairro do Endereço (Ajuda a achar no mapa)</label>
+                    <input 
+                      type="text"
+                      placeholder="Ex: Bairro Alto, Portão, Centro..."
+                      value={neighborhoodInput}
+                      onChange={(e) => {
+                        setNeighborhoodInput(e.target.value);
+                        localStorage.setItem("pizza_saved_neighborhoodInput", e.target.value);
+                      }}
+                      className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-red-400 font-medium placeholder-slate-400"
+                    />
+                  </div>
+
+                  {/* 3. COMPLEMENTO */}
                   <div>
                     <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Complemento / Ponto de Referência</label>
                     <input 
@@ -3876,12 +3917,12 @@ export default function ClientApp({
                     />
                   </div>
 
-                  {/* 3. BOTOES & STATUS */}
+                  {/* 4. BOTOES & STATUS */}
                   <div className="flex gap-2 items-center justify-between">
                     <button
                       type="button"
                       disabled={isCalculatingDistance || !street.trim() || !number.trim()}
-                      onClick={() => triggerAddressValidation(street, number)}
+                      onClick={() => triggerAddressValidation(street, number, neighborhoodInput)}
                       className="bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-extrabold text-[10px] px-2.5 py-1.5 rounded-xl transition cursor-pointer"
                     >
                       {isCalculatingDistance ? "Validando..." : "Validar Endereço"}
@@ -3889,7 +3930,7 @@ export default function ClientApp({
                     <span className="text-[8px] text-slate-400 font-mono">Segurança e Precisão</span>
                   </div>
 
-                  {/* 4. FEEDBACK VISUAL */}
+                  {/* 5. FEEDBACK VISUAL */}
                   {addressFeedback && (
                     <div className={`p-2 rounded-xl border text-[10.5px] leading-relaxed font-bold ${
                       addressFeedback.includes("✅") 
@@ -3902,7 +3943,7 @@ export default function ClientApp({
                     </div>
                   )}
 
-                  {/* 5. BAIRRO DETERMINADO */}
+                  {/* 6. BAIRRO DETERMINADO */}
                   <div>
                     <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Bairro Habitual Definido</label>
                     {selectedNeighborhood ? (
@@ -3914,7 +3955,7 @@ export default function ClientApp({
                       </div>
                     ) : (
                       <div className="w-full bg-slate-100 text-slate-400 border border-slate-200 border-dashed rounded-xl px-3 py-2 text-[10px] font-medium text-center">
-                        Digite rua e número acima para obter seu bairro...
+                        Digite rua, número e bairro acima para validar...
                       </div>
                     )}
                   </div>
@@ -3943,11 +3984,12 @@ export default function ClientApp({
                   type="button"
                   onClick={() => {
                     playSound("new-order");
-                    // Save values manually right now
+                    // Salvar valores de contato e endereço no localStorage de forma limpa
                     localStorage.setItem("pizza_saved_clientName", clientName.trim());
                     localStorage.setItem("pizza_saved_phone", phone.trim());
                     localStorage.setItem("pizza_saved_street", selectedNeighborhood === "Retirada no Balcão" ? "" : street.trim());
                     localStorage.setItem("pizza_saved_number", selectedNeighborhood === "Retirada no Balcão" ? "" : number.trim());
+                    localStorage.setItem("pizza_saved_neighborhoodInput", selectedNeighborhood === "Retirada no Balcão" ? "" : neighborhoodInput.trim());
                     localStorage.setItem("pizza_saved_neighborhood", selectedNeighborhood);
                     localStorage.setItem("pizza_saved_reference", reference.trim());
                     localStorage.setItem("pizza_auto_save_profile", "true");
