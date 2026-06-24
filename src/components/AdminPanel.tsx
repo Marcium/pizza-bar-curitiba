@@ -2757,36 +2757,10 @@ export default function AdminPanel({
                     key="totals" 
                     className="print-totals-block border-t-2 border-b-2 border-black py-4 my-5 leading-relaxed space-y-2.5 text-center text-black font-mono w-full"
                   >
-                    {/* For non-delivery orders (balcão, mesa, etc.), we display the subtotal, discounts and payment details here */}
+                    {/* For non-delivery orders (balcão, mesa, etc.), we leave a blank dashed box for notes as requested */}
                     {!isDeliveryOrder && (
-                      <div className="space-y-1.5 bg-zinc-50/90 p-3 border border-black border-dashed rounded-lg text-left my-3 font-mono text-black">
-                        <p className="font-extrabold uppercase text-[9px] text-zinc-500 tracking-wider">💰 DETALHES DE VALORES:</p>
-                        {typeof finalSubtotal === "number" && (
-                          <p className="flex justify-between font-bold text-[11px] text-zinc-900 mb-0.5">
-                            <span>SUBTOTAL ITENS:</span> 
-                            <span>R$ {finalSubtotal.toFixed(2)}</span>
-                          </p>
-                        )}
-                        {typeof finalDiscount === "number" && finalDiscount > 0 && (
-                          <p className="flex justify-between font-bold text-[11px] text-red-655 mb-0.5 font-black">
-                            <span>DESCONTOS / CUPOM:</span> 
-                            <span className="bg-zinc-200 px-1 font-black">- R$ {finalDiscount.toFixed(2)}</span>
-                          </p>
-                        )}
-                        {couponCode && (
-                          <p className="font-bold text-[9px] text-zinc-500 mb-0.5">CUPOM APLICADO: {couponCode.toUpperCase()}</p>
-                        )}
-                        <div className="border-t border-black border-dashed pt-1.5 flex justify-between items-center text-zinc-900 mt-1.5">
-                          <span className="font-bold text-[10px]">PAGAMENTO:</span>
-                          <span className="font-black text-[11px] uppercase bg-black text-white px-1.5 py-0.5 rounded">
-                            {paymentMethod ? (
-                              paymentMethod === "dinheiro" ? "DINHEIRO" : 
-                              paymentMethod === "cartao_credito" ? "CREDITO" : 
-                              paymentMethod === "cartao_debito" ? "DEBITO" : 
-                              paymentMethod === "pix" ? "PIX" : paymentMethod.toUpperCase()
-                            ) : "PIX"}
-                          </span>
-                        </div>
+                      <div className="h-16 bg-white border border-black border-dashed rounded-lg my-3 w-full">
+                        {/* Campo em branco para anotação manual */}
                       </div>
                     )}
 
