@@ -618,47 +618,11 @@ export const DEFAULT_BORDERS: Border[] = [
 
 export const DEFAULT_COUPONS: Coupon[] = [
   {
-    code: "QUEROPIZZA",
-    discountType: "percentage",
-    value: 10,
-    isActive: true,
-    description: "10% de desconto no valor total dos itens"
-  },
-  {
-    code: "DESCONTO15",
-    discountType: "fixed",
-    value: 15.00,
-    minOrderValue: 60.00,
-    isActive: true,
-    description: "R$ 15,00 desc em compras acima de R$ 60,00"
-  },
-  {
     code: "TAXALIVRE",
     discountType: "free_delivery",
     value: 0,
     isActive: true,
     description: "Entrega grátis em qualquer parte da cidade"
-  },
-  {
-    code: "VALE050",
-    discountType: "fixed",
-    value: 0.50,
-    isActive: true,
-    description: "Cupom Acumulável de R$ 0,50"
-  },
-  {
-    code: "VALE100",
-    discountType: "fixed",
-    value: 1.00,
-    isActive: true,
-    description: "Cupom Acumulável de R$ 1,00"
-  },
-  {
-    code: "VALE200",
-    discountType: "fixed",
-    value: 2.00,
-    isActive: true,
-    description: "Cupom Acumulável de R$ 2,00"
   }
 ];
 
