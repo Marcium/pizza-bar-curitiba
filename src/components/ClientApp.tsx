@@ -781,7 +781,7 @@ export default function ClientApp({
 
   // Active items list based on categories
   const filteredMenuItems = useMemo(() => {
-    // 1. Formulate the combos list
+    // 1. Formulate the combos list from items created in the Admin Panel
     const comboOptions: any[] = [];
     const isCombosSelected = selectedCategoryId === "all" || selectedCategoryId === "cat_combos";
     const hasComboSearchMatch = searchTerm.trim() === "" || 
@@ -791,31 +791,33 @@ export default function ClientApp({
                                  "refri".includes(searchTerm.toLowerCase()) ||
                                  "bebida".includes(searchTerm.toLowerCase());
 
-    if (isCombosSelected && hasComboSearchMatch) {
-      comboOptions.push({
-        id: "combo_casal_30cm",
-        name: "🥤🍕 Combo Casal (Pizza 30cm + Refri)",
-        description: "1 Pizza Média de 30cm (Até 2 sabores de sua escolha) + 1 Refrigerante Lata ou Guaraná de 1L incluso no combo!",
-        price: 49.90,
-        categoryId: "cat_combos",
-        image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80",
-        isAvailable: true,
-        isComboMarker: true,
-        comboType: "casal",
-        targetSize: "30cm"
-      });
+    const comboItems = menuItems.filter(item => {
+      const cat = categories.find(c => c.id === item.categoryId);
+      if (!cat || !cat.isAvailable) return false;
+      return (
+        cat.id === "cat_combos" ||
+        cat.name.toLowerCase().includes("combo") ||
+        cat.name.toLowerCase().includes("promo")
+      );
+    });
 
-      comboOptions.push({
-        id: "combo_familia_40cm",
-        name: "🥤🍕 Combo Família (Pizza 40cm + Refri 2L)",
-        description: "1 Pizza Grande de 40cm (Até 2 sabores de sua escolha) + 1 Refrigerante de 2L (Coca-Cola, Guaraná Antarctica ou Fanta Laranja) incluso!",
-        price: 59.90,
-        categoryId: "cat_combos",
-        image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&auto=format&fit=crop&q=80",
-        isAvailable: true,
-        isComboMarker: true,
-        comboType: "familia",
-        targetSize: "40cm"
+    if (isCombosSelected && hasComboSearchMatch) {
+      comboItems.forEach(item => {
+        const lowerName = item.name.toLowerCase();
+        const lowerDesc = item.description.toLowerCase();
+        const is40 = lowerName.includes("40") || lowerName.includes("familia") || lowerName.includes("família") || lowerName.includes("grande") ||
+                     lowerDesc.includes("40") || lowerDesc.includes("familia") || lowerDesc.includes("família") || lowerDesc.includes("grande");
+        
+        const targetSize = is40 ? "40cm" : "30cm";
+        const comboType = is40 ? "familia" : "casal";
+
+        comboOptions.push({
+          ...item,
+          isComboMarker: true,
+          comboType,
+          targetSize,
+          price: item.deliveryPrice !== undefined && item.deliveryPrice > 0 ? item.deliveryPrice : item.price
+        });
       });
     }
 
@@ -824,11 +826,15 @@ export default function ClientApp({
       return comboOptions;
     }
 
-    // 2. Get all active drinks (since pizzas are handled as custom builders now)
+    // 2. Get all active drinks (excluding combos and pizzas)
     const nonPizzaItems = menuItems.filter(item => {
       const cat = categories.find(c => c.id === item.categoryId);
       if (!cat || !cat.isAvailable) return false;
-      return cat.type !== "pizza"; // Only non-pizza items (beverages, etc)
+      
+      const isComboCat = cat.id === "cat_combos" || 
+                          cat.name.toLowerCase().includes("combo") || 
+                          cat.name.toLowerCase().includes("promo");
+      return cat.type !== "pizza" && !isComboCat;
     });
 
     // Match search term for drinks

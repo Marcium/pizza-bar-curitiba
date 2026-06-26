@@ -2745,7 +2745,7 @@ export default function AdminPanel({
                       </div>
 
                       <div className="print-final-total-box flex justify-between items-center text-[14px] font-black pt-1 bg-zinc-100 p-1 rounded border mt-1">
-                        <span>A COBRAR:</span>
+                        <span>COBRAR:</span>
                         <span className="text-[16px] bg-red-650 text-red-600 font-extrabold">R$ {total ? total.toFixed(2) : "0.00"}</span>
                       </div>
 
@@ -5450,7 +5450,7 @@ export default function AdminPanel({
                                         placeholder="Ex: 44.90"
                                         value={newItemDeliveryPrice30cm}
                                         onChange={(e) => setNewItemDeliveryPrice30cm(e.target.value)}
-                                        className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2 py-1 outline-none font-mono font-bold"
+                                        className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2 py-1 outline-none font-bold"
                                       />
                                     </div>
                                     <div>
@@ -5460,7 +5460,7 @@ export default function AdminPanel({
                                         placeholder="Ex: 52.90"
                                         value={newItemDeliveryPrice}
                                         onChange={(e) => setNewItemDeliveryPrice(e.target.value)}
-                                        className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2 py-1 outline-none font-mono font-bold"
+                                        className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2 py-1 outline-none font-bold"
                                       />
                                     </div>
                                   </div>
@@ -5480,7 +5480,7 @@ export default function AdminPanel({
                                       placeholder="Ex: 6.50"
                                       value={newItemPrice}
                                       onChange={(e) => setNewItemPrice(e.target.value)}
-                                      className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-mono font-bold"
+                                      className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold"
                                     />
                                   </div>
                                   <div>
@@ -5490,7 +5490,7 @@ export default function AdminPanel({
                                       placeholder="Ex: 7.50"
                                       value={newItemDeliveryPrice}
                                       onChange={(e) => setNewItemDeliveryPrice(e.target.value)}
-                                      className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-mono font-bold"
+                                      className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold"
                                     />
                                   </div>
                                 </div>
@@ -5507,7 +5507,7 @@ export default function AdminPanel({
                             placeholder="Link https://..."
                             value={newItemImage}
                             onChange={(e) => setNewItemImage(e.target.value)}
-                            className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-mono text-[10px]"
+                            className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none text-[10px]"
                           />
                         </div>
 
