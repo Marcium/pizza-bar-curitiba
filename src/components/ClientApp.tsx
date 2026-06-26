@@ -709,7 +709,11 @@ export default function ClientApp({
 
   // Pizzas/Beverages items that are currently active
   const availableCategories = useMemo(() => {
-    return categories.filter(c => c.isAvailable);
+    const list = categories.filter(c => c.isAvailable);
+    return [
+      { id: "cat_combos", name: "🔥 COMBOS E PROMOS", type: "combo", isAvailable: true },
+      ...list
+    ];
   }, [categories]);
 
   // Real-time Estufa/Counter Slice monitor for the beautiful customer banner
@@ -777,7 +781,50 @@ export default function ClientApp({
 
   // Active items list based on categories
   const filteredMenuItems = useMemo(() => {
-    // 1. Get all active drinks (since pizzas are handled as custom builders now)
+    // 1. Formulate the combos list
+    const comboOptions: any[] = [];
+    const isCombosSelected = selectedCategoryId === "all" || selectedCategoryId === "cat_combos";
+    const hasComboSearchMatch = searchTerm.trim() === "" || 
+                                 "combo".includes(searchTerm.toLowerCase()) || 
+                                 "promos".includes(searchTerm.toLowerCase()) || 
+                                 "refrigerante".includes(searchTerm.toLowerCase()) ||
+                                 "refri".includes(searchTerm.toLowerCase()) ||
+                                 "bebida".includes(searchTerm.toLowerCase());
+
+    if (isCombosSelected && hasComboSearchMatch) {
+      comboOptions.push({
+        id: "combo_casal_30cm",
+        name: "🥤🍕 Combo Casal (Pizza 30cm + Refri)",
+        description: "1 Pizza Média de 30cm (Até 2 sabores de sua escolha) + 1 Refrigerante Lata ou Guaraná de 1L incluso no combo!",
+        price: 49.90,
+        categoryId: "cat_combos",
+        image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80",
+        isAvailable: true,
+        isComboMarker: true,
+        comboType: "casal",
+        targetSize: "30cm"
+      });
+
+      comboOptions.push({
+        id: "combo_familia_40cm",
+        name: "🥤🍕 Combo Família (Pizza 40cm + Refri 2L)",
+        description: "1 Pizza Grande de 40cm (Até 2 sabores de sua escolha) + 1 Refrigerante de 2L (Coca-Cola, Guaraná Antarctica ou Fanta Laranja) incluso!",
+        price: 59.90,
+        categoryId: "cat_combos",
+        image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&auto=format&fit=crop&q=80",
+        isAvailable: true,
+        isComboMarker: true,
+        comboType: "familia",
+        targetSize: "40cm"
+      });
+    }
+
+    // If only combos is explicitly selected, return only combos!
+    if (selectedCategoryId === "cat_combos") {
+      return comboOptions;
+    }
+
+    // 2. Get all active drinks (since pizzas are handled as custom builders now)
     const nonPizzaItems = menuItems.filter(item => {
       const cat = categories.find(c => c.id === item.categoryId);
       if (!cat || !cat.isAvailable) return false;
@@ -792,7 +839,7 @@ export default function ClientApp({
       return matchSearch && matchCategory;
     });
 
-    // 2. Formulate the customizable pizza options if matching
+    // 3. Formulate the customizable pizza options if matching
     const pizzaOptions: any[] = [];
     const isPizzaSelected = selectedCategoryId === "all" || selectedCategoryId === "cat_salgada";
     
@@ -830,8 +877,8 @@ export default function ClientApp({
       });
     }
 
-    // Return custom pizza items first (if any) followed by drinks
-    return [...pizzaOptions, ...matchedDrinks];
+    // Return combos, then custom pizza items, then drinks
+    return [...comboOptions, ...pizzaOptions, ...matchedDrinks];
   }, [menuItems, searchTerm, selectedCategoryId, availableCategories, categories]);
 
   // Separate Pizzas for the multi-flavor builder tool
@@ -854,6 +901,17 @@ export default function ClientApp({
   const [selectedBorderId, setSelectedBorderId] = useState("b0"); // Default code for no border
   const [multiObservations, setMultiObservations] = useState("");
   const [multiQty, setMultiQty] = useState(1);
+
+  // -------------------------------------------------------------
+  // ADVANCED COMBO BUILDER STATES & COMPUTATIONS
+  // -------------------------------------------------------------
+  const [comboModalOpen, setComboModalOpen] = useState(false);
+  const [selectedCombo, setSelectedCombo] = useState<any | null>(null);
+  const [comboSelectedFlavorIds, setComboSelectedFlavorIds] = useState<string[]>([]);
+  const [comboSelectedBorderId, setComboSelectedBorderId] = useState("b0");
+  const [comboSelectedDrink, setComboSelectedDrink] = useState("");
+  const [comboObservations, setComboObservations] = useState("");
+  const [comboQty, setComboQty] = useState(1);
 
   // Filter available borders (exclude paused ones)
   const activeBorders = useMemo(() => {
@@ -1349,7 +1407,14 @@ export default function ClientApp({
   const couponDiscount = useMemo(() => {
     let baseDiscount = 0;
     if (activeCoupon) {
-      if (!activeCoupon.minOrderValue || cartSubtotal >= activeCoupon.minOrderValue) {
+      let minVal = activeCoupon.minOrderValue || 0;
+      if (activeCoupon.value === 15 && activeCoupon.discountType !== "percentage") {
+        minVal = Math.max(minVal, 60.00);
+      }
+      if (activeCoupon.code.toUpperCase().includes("15")) {
+        minVal = Math.max(minVal, 60.00);
+      }
+      if (cartSubtotal >= minVal) {
         if (activeCoupon.discountType === "free_delivery") {
           baseDiscount += deliveryFee;
         } else if (activeCoupon.discountType === "percentage") {
@@ -1386,6 +1451,17 @@ export default function ClientApp({
   const handleQuickAddSingle = (item: any) => {
     playSound("click");
     
+    if (item.isComboMarker) {
+      setSelectedCombo(item);
+      setComboSelectedFlavorIds([]);
+      setComboSelectedBorderId("b0");
+      setComboSelectedDrink(item.comboType === "casal" ? "Coca-Cola Lata" : "Coca-Cola 2L");
+      setComboObservations("");
+      setComboQty(1);
+      setComboModalOpen(true);
+      return;
+    }
+
     if (item.isCustomPizzaMarker) {
       setMultiSize(item.targetSize);
       setSelectedFlavorIds([]);
@@ -1540,6 +1616,12 @@ export default function ClientApp({
     const formattedFlavorsText = getFormattedFlavorsList(chosenFlavors);
     const nameRepresentation = `Pizza Personalizada ${multiSize} - ${formattedFlavorsText}`;
 
+    const borderPrice = borderObj 
+      ? (multiSize === "30cm" 
+          ? (borderObj.price30cm !== undefined ? borderObj.price30cm : borderObj.price) 
+          : (borderObj.price40cm !== undefined ? borderObj.price40cm : borderObj.price))
+      : 0;
+
     const newCartItem: OrderItem = {
       id: "multi_" + Date.now().toString() + Math.random().toString(36).substring(2, 6),
       type: "pizza_multi",
@@ -1547,12 +1629,8 @@ export default function ClientApp({
       flavors: chosenFlavors,
       quantity: multiQty,
       selectedBorder: borderObj ? borderObj.name : "Sem Borda Recheada",
-      selectedBorderPrice: borderObj 
-        ? (multiSize === "30cm" 
-            ? (borderObj.price30cm !== undefined ? borderObj.price30cm : borderObj.price) 
-            : (borderObj.price40cm !== undefined ? borderObj.price40cm : borderObj.price))
-        : 0,
-      price: computedMultiPizzaUnitPrice,
+      selectedBorderPrice: borderPrice,
+      price: computedMultiPizzaUnitPrice + borderPrice,
       observations: multiObservations.trim() !== "" ? multiObservations.trim() : undefined
     };
 
@@ -1566,6 +1644,60 @@ export default function ClientApp({
     setMultiQty(1);
 
     alert("Sua Pizza especial montada sob medida foi adicionada ao carrinho!");
+  };
+
+  const handleSaveComboToCart = () => {
+    if (!selectedCombo) return;
+
+    if (comboSelectedFlavorIds.length === 0) {
+      playSound("error");
+      alert("Por favor, selecione pelo menos 1 sabor para a pizza do seu combo.");
+      return;
+    }
+
+    const chosenFlavors = comboSelectedFlavorIds.map(fid => 
+      menuItems.find(item => item.id === fid)
+    ).filter(Boolean) as MenuItem[];
+
+    const borderObj = activeBorders.find(b => b.id === comboSelectedBorderId);
+    
+    const size = selectedCombo.targetSize as "30cm" | "40cm";
+    const borderPrice = borderObj 
+      ? (size === "30cm" 
+          ? (borderObj.price30cm !== undefined ? borderObj.price30cm : borderObj.price) 
+          : (borderObj.price40cm !== undefined ? borderObj.price40cm : borderObj.price))
+      : 0;
+
+    const baseComboPrice = selectedCombo.price;
+    const finalComboPrice = baseComboPrice + borderPrice;
+    
+    const newCartItem: OrderItem = {
+      id: "combo_" + Date.now().toString() + Math.random().toString(36).substring(2, 6),
+      type: "combo",
+      comboName: selectedCombo.name,
+      size: size,
+      flavors: chosenFlavors,
+      selectedDrink: comboSelectedDrink,
+      quantity: comboQty,
+      selectedBorder: borderObj ? borderObj.name : "Sem Borda Recheada",
+      selectedBorderPrice: borderPrice,
+      price: finalComboPrice,
+      observations: comboObservations.trim() !== "" ? comboObservations.trim() : undefined
+    };
+
+    setCart(prev => [...prev, newCartItem]);
+    setComboModalOpen(false);
+
+    // Reset
+    setSelectedCombo(null);
+    setComboSelectedFlavorIds([]);
+    setComboSelectedBorderId("b0");
+    setComboSelectedDrink("");
+    setComboObservations("");
+    setComboQty(1);
+
+    playSound("status-change");
+    alert(`O ${selectedCombo.name} foi adicionado ao seu carrinho! 🍕🥤`);
   };
 
   // Apply Coupon code
@@ -1591,8 +1723,16 @@ export default function ClientApp({
       return;
     }
 
-    if (found.minOrderValue && cartSubtotal < found.minOrderValue) {
-      setCouponError(`Este cupom requer um valor mínimo de compra de R$ ${found.minOrderValue.toFixed(2)}.`);
+    let minRequired = found.minOrderValue || 0;
+    if (found.value === 15 && found.discountType !== "percentage") {
+      minRequired = Math.max(minRequired, 60.00);
+    }
+    if (found.code.toUpperCase().includes("15")) {
+      minRequired = Math.max(minRequired, 60.00);
+    }
+
+    if (minRequired > 0 && cartSubtotal < minRequired) {
+      setCouponError(`Este cupom requer um valor mínimo de compra de R$ ${minRequired.toFixed(2)}.`);
       return;
     }
 
@@ -1602,6 +1742,10 @@ export default function ClientApp({
   const handleSendWhatsAppContingency = () => {
     if (cart.length === 0) {
       alert("Seu carrinho está vazio!");
+      return;
+    }
+    if (cartSubtotal < 35.00) {
+      alert("O valor mínimo do pedido é de R$ 35,00 (sem contar a taxa de entrega). Adicione mais itens para prosseguir!");
       return;
     }
     if (!clientName.trim() || !phone.trim()) {
@@ -1636,20 +1780,25 @@ export default function ClientApp({
         text += `${item.quantity}x `;
       }
       
-      if (item.flavors && item.flavors.length > 0) {
+      if (item.type === "combo") {
+        text += `*${item.comboName}*\n`;
+        text += `   ↳ Pizza: ${item.size === "30cm" ? "Média (30cm)" : "Gigante (40cm)"} (${item.flavors?.map(f => f.name).join(" / ")})`;
+        text += `\n   ↳ Bebida: *${item.selectedDrink}*`;
+      } else if (item.flavors && item.flavors.length > 0) {
         const sizeLabel = item.size === "30cm" ? "Média (30cm)" : "Gigante (40cm)";
         text += `Pizza ${sizeLabel} (${item.flavors.map(f => f.name).join(" / ")})`;
-        if (item.border) {
-          text += `\n   ↳ Borda: *${item.border.name}* (+R$ ${item.border.price.toFixed(2)})`;
-        }
       } else {
-        text += `${item.name}`;
+        text += `${item.menuItem?.name || item.name || ""}`;
+      }
+
+      if (item.selectedBorder && item.selectedBorder !== "Sem Borda Recheada") {
+        text += `\n   ↳ Borda: *${item.selectedBorder}* (+R$ ${(item.selectedBorderPrice || 0).toFixed(2)})`;
       }
       
-      if (item.observation?.trim()) {
-        text += `\n   ↳ Obs: _"${item.observation.trim()}"_`;
+      if (item.observations?.trim() || item.observation?.trim()) {
+        text += `\n   ↳ Obs: _"${(item.observations || item.observation || "").trim()}"_`;
       }
-      text += `\n   Valor: *${formattedNum(item.totalPrice)}*\n\n`;
+      text += `\n   Valor: *${formattedNum(item.price * item.quantity)}*\n\n`;
     });
 
     text += `💰 *Subtotal:* ${formattedNum(cartSubtotal)}\n`;
@@ -1691,6 +1840,12 @@ export default function ClientApp({
     if (cart.length === 0) {
       playSound("error");
       alert("Seu carrinho está vazio!");
+      return;
+    }
+
+    if (cartSubtotal < 35.00) {
+      playSound("error");
+      alert("O valor mínimo do pedido na pizzaria é de R$ 35,00 (sem contar a taxa de entrega). Adicione mais itens para prosseguir!");
       return;
     }
 
@@ -1876,12 +2031,15 @@ export default function ClientApp({
 
         {/* Dynamic header fast info bar */}
         <div className="max-w-4xl mx-auto bg-black/15 p-2.5 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between text-xs mt-3 gap-2">
-          <div className="flex flex-wrap items-center gap-2 font-medium text-yellow-100">
-            <span>⭐ 4.9 • 📍 Av. Trajano Reis 289</span>
-            <span className="hidden sm:inline text-white/35">•</span>
-            <span className="text-white">Entrega: <strong className="text-yellow-300 font-extrabold">{deliveryTimeEstimate}</strong></span>
-            <span className="hidden sm:inline text-white/35">•</span>
-            <span className="text-white">Retirada: <strong className="text-yellow-300 font-extrabold">{preparationTimeEstimate}</strong></span>
+          <div className="flex flex-col gap-1 text-left">
+            <div className="flex flex-wrap items-center gap-2 font-medium text-yellow-100">
+              <span>⭐ 4.9 • 📍 Av. Trajano Reis 289</span>
+              <span className="hidden sm:inline text-white/35">•</span>
+              <span className="text-white">Entrega: <strong className="text-yellow-300 font-extrabold">{deliveryTimeEstimate}</strong></span>
+              <span className="hidden sm:inline text-white/35">•</span>
+              <span className="text-white">Retirada: <strong className="text-yellow-300 font-extrabold">{preparationTimeEstimate}</strong></span>
+            </div>
+            <p className="text-[9.5px] text-yellow-300/80 font-medium">⚠️ Plataforma em fase de testes: as estimativas de tempo podem variar e não ser 100% precisas.</p>
           </div>
           
           <div className="flex flex-col sm:items-end gap-1.5 self-start sm:self-auto">
@@ -2050,9 +2208,14 @@ export default function ClientApp({
                     })()}
                   </div>
                 </div>
-                <span className="text-[10px] bg-black/20 px-1.5 py-0.5 rounded font-mono">
-                  {routeStats ? `Tempo Estimado (GPS): ~${routeStats.timeRemainingMin} min` : deliveryTimeEstimate}
-                </span>
+                <div className="flex flex-col items-end text-right">
+                  <span className="text-[10px] bg-black/20 px-1.5 py-0.5 rounded font-mono">
+                    {routeStats ? `Tempo Estimado (GPS): ~${routeStats.timeRemainingMin} min` : deliveryTimeEstimate}
+                  </span>
+                  <p className="text-[8.5px] text-yellow-200/70 font-semibold max-w-[140px] leading-tight mt-1">
+                    *Plataforma em testes, estimativas podem não ser 100% precisas.
+                  </p>
+                </div>
               </div>
 
               <p className="text-[10.5px] font-bold text-yellow-50 flex items-center gap-1 font-sans">
@@ -2680,7 +2843,14 @@ export default function ClientApp({
                     <div key={item.id} className="bg-white p-2.5 rounded-xl border border-slate-100 shadow-xs">
                       <div className="flex justify-between items-start">
                         <div className="min-w-0 flex-grow">
-                          {item.type === "simple" ? (
+                          {item.type === "combo" ? (
+                            <div>
+                              <h4 className="font-bold text-xs text-amber-600 leading-tight">{item.comboName}</h4>
+                              <p className="text-[10px] text-slate-500 font-sans italic leading-tight">
+                                Pizza {item.size === "30cm" ? "Média 30cm" : "Família 40cm"} ({item.flavors?.map(f => f.name).join(" / ")}) + {item.selectedDrink}
+                              </p>
+                            </div>
+                          ) : item.type === "simple" ? (
                             <div>
                               <h4 className="font-bold text-xs text-slate-900 leading-tight">{item.menuItem?.name}</h4>
                               <p className="text-[9.5px] text-slate-400 font-mono">Item Individual</p>
@@ -2777,7 +2947,15 @@ export default function ClientApp({
 
                   {isStoreOpen ? (
                     <button 
-                      onClick={() => { playSound("click"); setView("checkout"); }}
+                      onClick={() => { 
+                        if (cartSubtotal < 35.00) {
+                          playSound("error");
+                          alert("O valor mínimo do pedido na pizzaria é de R$ 35,00 (sem contar a taxa de entrega). Adicione mais itens para prosseguir!");
+                          return;
+                        }
+                        playSound("click"); 
+                        setView("checkout"); 
+                      }}
                       className="w-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold py-2.5 rounded-lg mt-3 uppercase tracking-wider flex items-center justify-center gap-1 cursor-pointer"
                     >
                       CONFIRMAR DETALHES DO PEDIDO... <ChevronRight className="w-3.5 h-3.5" />
@@ -3561,6 +3739,216 @@ export default function ClientApp({
                 className="bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-extrabold text-[11px] py-2 px-4 rounded-xl shadow transition duration-200 uppercase cursor-pointer"
               >
                 🛒 Adicionar ao Carrinho
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+
+      {/* ========================================================
+          DYNAMIC COMBO BUILDER MODAL
+          ======================================================== */}
+      {comboModalOpen && selectedCombo && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50 animate-fade-in text-slate-800">
+          <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-scale-in">
+            
+            {/* Header banner with golden/amber gradient for Combos */}
+            <div className="bg-gradient-to-r from-amber-500 to-orange-600 text-white p-3 flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="w-4.5 h-4.5 text-yellow-300 animate-pulse" />
+                <h3 className="font-extrabold text-xs uppercase text-white leading-none">Configurar Seu Combo</h3>
+              </div>
+              <button 
+                onClick={() => { playSound("click"); setComboModalOpen(false); }}
+                className="bg-black/20 hover:bg-black/35 rounded-full p-1 text-white transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body flow scrolling */}
+            <div className="flex-grow p-3 overflow-y-auto space-y-3.5 text-xs text-slate-700">
+              
+              {/* Info section */}
+              <div className="bg-amber-50 border border-amber-100 p-2.5 rounded-xl text-[10.5px] text-amber-900 leading-tight">
+                <span className="font-bold">✨ Incluso neste Combo:</span>
+                <p className="mt-1">1 Pizza {selectedCombo.targetSize === "30cm" ? "Média (30cm)" : "Gigante (40cm)"} com até 2 sabores de sua escolha + 1 Refrigerante gelado!</p>
+              </div>
+
+              {/* Step 1: Sabores check selections */}
+              <div className="space-y-1.5">
+                <div className="flex justify-between items-baseline">
+                  <span className="text-[10px] uppercase font-black text-slate-400">Passo 1: Selecione os Sabores da Pizza</span>
+                  <span className="text-[9.5px] font-black text-amber-600 uppercase">
+                    ({comboSelectedFlavorIds.length}/2 Fatias)
+                  </span>
+                </div>
+
+                <p className="text-[10px] text-slate-400 font-medium">Selecione até 2 sabores. Se escolher 1 sabor, a pizza será inteira deste sabor. Se escolher 2 sabores, será metade/metade.</p>
+
+                <div className="space-y-1 max-h-[160px] overflow-y-auto border border-slate-100 p-1.5 rounded-xl bg-slate-50">
+                  {availablePizzaFlavors.map(flavor => {
+                    const count = comboSelectedFlavorIds.filter(fid => fid === flavor.id).length;
+                    const isSelected = count > 0;
+                    
+                    return (
+                      <div 
+                        key={`combo-flavor-${flavor.id}`}
+                        onClick={() => {
+                          playSound("click");
+                          setComboSelectedFlavorIds(prev => {
+                            const currentCount = prev.filter(fid => fid === flavor.id).length;
+                            if (currentCount > 0) {
+                              // Is already selected, remove all fatias of this flavor
+                              return prev.filter(fid => fid !== flavor.id);
+                            } else {
+                              // If already at 2 fatias max limit, prevent adding
+                              if (prev.length >= 2) {
+                                alert("Você já selecionou os 2 sabores da pizza para o seu combo! Remova um para adicionar outro.");
+                                return prev;
+                              }
+                              return [...prev, flavor.id];
+                            }
+                          });
+                        }}
+                        className={`flex items-center justify-between p-1.5 rounded-lg border transition cursor-pointer select-none ${
+                          isSelected 
+                            ? "bg-amber-50/60 border-amber-300 text-amber-950 font-medium" 
+                            : "bg-white border-slate-100 hover:bg-slate-100/50 text-slate-700"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <input 
+                            type="checkbox"
+                            checked={isSelected}
+                            readOnly
+                            className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-3.5 h-3.5"
+                          />
+                          <div className="flex flex-col min-w-0 text-left">
+                            <span className="truncate text-xs font-bold leading-tight text-slate-950">{flavor.name}</span>
+                            <span className="text-[8px] font-black uppercase text-slate-400 leading-none">
+                              ⭐ {getFixedPizzaFlavorType(flavor.name)}{isSweetPizzaName(flavor.name) ? " (doce)" : ""} 
+                              {isSelected && ` • (${count === 1 && comboSelectedFlavorIds.length === 1 ? "Inteira" : "Meia"})`}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                          {isSelected && comboSelectedFlavorIds.length === 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSound("click");
+                                setComboSelectedFlavorIds(prev => [...prev, flavor.id]);
+                              }}
+                              className="bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-[8px] px-2 py-0.5 rounded uppercase cursor-pointer"
+                            >
+                              Fazer Meia / Meia
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Step 2: Drink Options */}
+              <div className="space-y-1.5">
+                <span className="text-[10px] uppercase font-black text-slate-400">Passo 2: Escolha o Refrigerante Incluso</span>
+                
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(selectedCombo.comboType === "casal" 
+                    ? ["Coca-Cola Lata", "Guaraná Antarctica Lata", "Fanta Laranja Lata", "Guaraná Antarctica 1L"]
+                    : ["Coca-Cola 2L", "Guaraná Antarctica 2L", "Fanta Laranja 2L"]
+                  ).map(drinkOpt => (
+                    <button
+                      key={drinkOpt}
+                      type="button"
+                      onClick={() => { playSound("click"); setComboSelectedDrink(drinkOpt); }}
+                      className={`p-2 rounded-xl border text-center transition cursor-pointer text-[11px] font-bold ${
+                        comboSelectedDrink === drinkOpt 
+                          ? "bg-amber-50 border-amber-500 text-amber-900" 
+                          : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
+                      }`}
+                    >
+                      🥤 {drinkOpt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Step 3: Borda Recheada */}
+              <div className="space-y-1.5">
+                <span className="text-[10px] uppercase font-black text-slate-400">Passo 3: Borda Recheada (Opcional)</span>
+                
+                <div className="grid grid-cols-3 gap-1">
+                  {activeBorders.map(b => {
+                    const price = selectedCombo.targetSize === "30cm" 
+                      ? (b.price30cm !== undefined ? b.price30cm : b.price) 
+                      : (b.price40cm !== undefined ? b.price40cm : b.price);
+                    const isSelected = comboSelectedBorderId === b.id;
+                    
+                    return (
+                      <button
+                        key={`combo-border-${b.id}`}
+                        type="button"
+                        onClick={() => { playSound("click"); setComboSelectedBorderId(b.id); }}
+                        className={`p-1.5 rounded-lg border text-center transition cursor-pointer flex flex-col justify-between h-[52px] ${
+                          isSelected ? "bg-amber-50 border-amber-500 text-amber-900 font-extrabold" : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
+                        }`}
+                      >
+                        <p className="text-[9px] font-bold truncate w-full">{b.name}</p>
+                        <span className="text-[8px] font-mono font-black text-amber-600">
+                          {price === 0 ? "Grátis" : `+R$ ${price.toFixed(2)}`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Step 4: Observações */}
+              <div className="space-y-1">
+                <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Observações especiais</label>
+                <input
+                  type="text"
+                  placeholder="Sem cebola, bem assada..."
+                  value={comboObservations}
+                  onChange={(e) => setComboObservations(e.target.value)}
+                  className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1.5"
+                />
+              </div>
+
+            </div>
+
+            {/* Modal footer calculated cost */}
+            <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between shrink-0">
+              <div>
+                <span className="text-[9px] uppercase text-slate-400 font-bold block">Preço do Combo</span>
+                <span className="font-mono text-base font-black text-amber-600">
+                  R$ {(() => {
+                    const borderObj = activeBorders.find(b => b.id === comboSelectedBorderId);
+                    const size = selectedCombo.targetSize;
+                    const borderPrice = borderObj 
+                      ? (size === "30cm" 
+                          ? (borderObj.price30cm !== undefined ? borderObj.price30cm : borderObj.price) 
+                          : (borderObj.price40cm !== undefined ? borderObj.price40cm : borderObj.price))
+                      : 0;
+                    return (selectedCombo.price + borderPrice).toFixed(2);
+                  })()}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSaveComboToCart}
+                disabled={comboSelectedFlavorIds.length === 0}
+                className="bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-extrabold text-[11px] py-2 px-4 rounded-xl shadow transition duration-200 uppercase cursor-pointer"
+              >
+                🛒 Confirmar Combo
               </button>
             </div>
 

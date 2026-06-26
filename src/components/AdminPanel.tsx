@@ -2825,15 +2825,23 @@ export default function AdminPanel({
     const catObj = categories.find(c => c.id === newItemCategoryId);
     const isPizza = catObj?.type === "pizza" || (catObj?.name || "").toLowerCase().includes("pizza");
 
-    if (!newItemName.trim() || !newItemCategoryId || (!isPizza && !newItemPrice)) {
+    if (!newItemName.trim() || !newItemCategoryId) {
       playSound("error");
-      alert("Por favor preencha Nome e Categoria.");
+      alert("Por favor preencha o Nome e a Categoria.");
+      return;
+    }
+
+    if (!isPizza && !newItemPrice.trim()) {
+      playSound("error");
+      alert("Por favor, preencha o Preço Balcão (R$) para esta bebida/item.");
       return;
     }
 
     let priceVal = 0;
     if (!isPizza) {
-      const parsedPrice = parseFloat(newItemPrice.replace(",", "."));
+      // Robust price parsing that strips R$, $, spaces and normalizes commas to dots
+      const cleanedPriceStr = (newItemPrice || "").replace(/[^\d.,]/g, "").replace(",", ".");
+      const parsedPrice = parseFloat(cleanedPriceStr);
       if (isNaN(parsedPrice) || parsedPrice <= 0) {
         playSound("error");
         alert("Insira um preço de Balcão válido maior do que zero.");
@@ -2861,12 +2869,14 @@ export default function AdminPanel({
       }
     }
 
-    let deliveryPriceNum = parseFloat(newItemDeliveryPrice.replace(",", "."));
+    const cleanedDeliveryPriceStr = (newItemDeliveryPrice || "").replace(/[^\d.,]/g, "").replace(",", ".");
+    let deliveryPriceNum = parseFloat(cleanedDeliveryPriceStr);
     if (isNaN(deliveryPriceNum) || deliveryPriceNum <= 0) {
       deliveryPriceNum = priceVal; // fallback to balcão
     }
 
-    let deliveryPrice30cmNum = parseFloat(newItemDeliveryPrice30cm.replace(",", "."));
+    const cleanedDeliveryPrice30cmStr = (newItemDeliveryPrice30cm || "").replace(/[^\d.,]/g, "").replace(",", ".");
+    let deliveryPrice30cmNum = parseFloat(cleanedDeliveryPrice30cmStr);
     if (isNaN(deliveryPrice30cmNum) || deliveryPrice30cmNum <= 0) {
       if (isPizza) {
         if (calculatedFlavorType === "promocional") {
@@ -5030,7 +5040,7 @@ export default function AdminPanel({
                                 return typeStr === "pizza" || catName.includes("pizza");
                               }
                               if (cardapioFilter === "refri") {
-                                return catName.includes("refri") || item.name.toLowerCase().includes("coca") || item.name.toLowerCase().includes("guaraná") || item.name.toLowerCase().includes("pepsi") || item.name.toLowerCase().includes("fanta") || item.name.toLowerCase().includes("lata");
+                                return typeStr === "bebida" || catName.includes("bebida") || catName.includes("refri") || item.name.toLowerCase().includes("coca") || item.name.toLowerCase().includes("guaraná") || item.name.toLowerCase().includes("pepsi") || item.name.toLowerCase().includes("fanta") || item.name.toLowerCase().includes("lata") || item.name.toLowerCase().includes("refri") || item.name.toLowerCase().includes("refrigerante");
                               }
                               if (cardapioFilter === "suco") {
                                 return catName.includes("suco") || item.name.toLowerCase().includes("suco");
@@ -5061,7 +5071,7 @@ export default function AdminPanel({
                                 return typeStr === "pizza" || catName.includes("pizza");
                               }
                               if (cardapioFilter === "refri") {
-                                return catName.includes("refri") || item.name.toLowerCase().includes("coca") || item.name.toLowerCase().includes("guaraná") || item.name.toLowerCase().includes("pepsi") || item.name.toLowerCase().includes("fanta") || item.name.toLowerCase().includes("lata");
+                                return typeStr === "bebida" || catName.includes("bebida") || catName.includes("refri") || item.name.toLowerCase().includes("coca") || item.name.toLowerCase().includes("guaraná") || item.name.toLowerCase().includes("pepsi") || item.name.toLowerCase().includes("fanta") || item.name.toLowerCase().includes("lata") || item.name.toLowerCase().includes("refri") || item.name.toLowerCase().includes("refrigerante");
                               }
                               if (cardapioFilter === "suco") {
                                 return catName.includes("suco") || item.name.toLowerCase().includes("suco");

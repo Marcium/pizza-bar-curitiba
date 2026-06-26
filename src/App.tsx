@@ -1134,22 +1134,22 @@ export default function App() {
   const handleAddCategory = (newCat: Omit<Category, "id">) => {
     const id = "cat_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
     const catDoc = { ...newCat, id };
+    setCategories(prev => [...prev, catDoc]);
     if (isFirebaseReady) {
       setDoc(doc(db, "categories", id), catDoc).catch(err => handleFirestoreError(err, OperationType.WRITE, `categories/${id}`));
-    } else {
-      setCategories(prev => [...prev, catDoc]);
     }
   };
 
   const handleUpdateCategory = (id: string, updatedCat: Category) => {
+    setCategories(prev => prev.map(c => c.id === id ? updatedCat : c));
     if (isFirebaseReady) {
       setDoc(doc(db, "categories", id), updatedCat).catch(err => handleFirestoreError(err, OperationType.WRITE, `categories/${id}`));
-    } else {
-      setCategories(prev => prev.map(c => c.id === id ? updatedCat : c));
     }
   };
 
   const handleDeleteCategory = (id: string) => {
+    setCategories(prev => prev.filter(c => c.id !== id));
+    setMenuItems(prev => prev.filter(item => item.categoryId !== id));
     if (isFirebaseReady) {
       deleteDoc(doc(db, "categories", id))
         .then(() => {
@@ -1158,9 +1158,6 @@ export default function App() {
           });
         })
         .catch(err => handleFirestoreError(err, OperationType.DELETE, `categories/${id}`));
-    } else {
-      setCategories(prev => prev.filter(c => c.id !== id));
-      setMenuItems(prev => prev.filter(item => item.categoryId !== id));
     }
   };
 
@@ -1168,26 +1165,23 @@ export default function App() {
   const handleAddMenuItem = (newItem: Omit<MenuItem, "id">) => {
     const id = "p_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
     const itemDoc = { ...newItem, id };
+    setMenuItems(prev => [...prev, itemDoc]);
     if (isFirebaseReady) {
       setDoc(doc(db, "menuItems", id), itemDoc).catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
-    } else {
-      setMenuItems(prev => [...prev, itemDoc]);
     }
   };
 
   const handleUpdateMenuItem = (id: string, updatedItem: MenuItem) => {
+    setMenuItems(prev => prev.map(item => item.id === id ? updatedItem : item));
     if (isFirebaseReady) {
       setDoc(doc(db, "menuItems", id), updatedItem).catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
-    } else {
-      setMenuItems(prev => prev.map(item => item.id === id ? updatedItem : item));
     }
   };
 
   const handleDeleteMenuItem = (id: string) => {
+    setMenuItems(prev => prev.filter(item => item.id !== id));
     if (isFirebaseReady) {
       deleteDoc(doc(db, "menuItems", id)).catch(err => handleFirestoreError(err, OperationType.DELETE, `menuItems/${id}`));
-    } else {
-      setMenuItems(prev => prev.filter(item => item.id !== id));
     }
   };
 
@@ -1247,21 +1241,19 @@ export default function App() {
 
   // Coupon actions
   const handleAddCoupon = (newCoupon: Coupon) => {
+    setCoupons(prev => {
+      const filtered = prev.filter(c => c.code !== newCoupon.code);
+      return [...filtered, newCoupon];
+    });
     if (isFirebaseReady) {
       setDoc(doc(db, "coupons", newCoupon.code), newCoupon).catch(err => handleFirestoreError(err, OperationType.WRITE, `coupons/${newCoupon.code}`));
-    } else {
-      setCoupons(prev => {
-        const filtered = prev.filter(c => c.code !== newCoupon.code);
-        return [...filtered, newCoupon];
-      });
     }
   };
 
   const handleDeleteCoupon = (code: string) => {
+    setCoupons(prev => prev.filter(c => c.code !== code));
     if (isFirebaseReady) {
       deleteDoc(doc(db, "coupons", code)).catch(err => handleFirestoreError(err, OperationType.DELETE, `coupons/${code}`));
-    } else {
-      setCoupons(prev => prev.filter(c => c.code !== code));
     }
   };
 

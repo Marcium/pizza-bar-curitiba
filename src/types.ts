@@ -66,15 +66,17 @@ export interface DeliveryCircle {
 
 export interface OrderItem {
   id: string;
-  type: "simple" | "pizza_multi";
+  type: "simple" | "pizza_multi" | "combo";
   menuItem?: MenuItem;                 // Defined if type is 'simple'
-  size?: "30cm" | "40cm";              // Defined if type is 'pizza_multi'
-  flavors?: MenuItem[];                // Selected flavors for multi-pizza
+  size?: "30cm" | "40cm";              // Defined if type is 'pizza_multi' or 'combo'
+  flavors?: MenuItem[];                // Selected flavors for multi-pizza or combo pizza
   quantity: number;
   selectedBorder?: string;             // Stuffed border name
   selectedBorderPrice?: number;        // Stuffed border price
   price: number;                       // Computed single item final price
   observations?: string;
+  comboName?: string;                  // Name of the combo
+  selectedDrink?: string;              // Selected soda/drink in combo
 }
 
 export interface Coupon {
