@@ -829,13 +829,17 @@ export default function ClientApp({
         
         sizes.forEach(size => {
           const comboType = size === "40cm" ? "familia" : "casal";
+          const resolvedPrice = size === "30cm"
+            ? (item.deliveryPrice30cm !== undefined && item.deliveryPrice30cm > 0 ? item.deliveryPrice30cm : (item.price30cm || item.price))
+            : (item.deliveryPrice !== undefined && item.deliveryPrice > 0 ? item.deliveryPrice : item.price);
+          
           comboOptions.push({
             ...item,
             id: sizes.length > 1 ? `${item.id}_${size}` : item.id,
             isComboMarker: true,
             comboType,
             targetSize: size,
-            price: item.deliveryPrice !== undefined && item.deliveryPrice > 0 ? item.deliveryPrice : item.price
+            price: resolvedPrice
           });
         });
       });

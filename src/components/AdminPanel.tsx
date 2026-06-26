@@ -945,6 +945,7 @@ export default function AdminPanel({
   const [newItemName, setNewItemName] = useState("");
   const [newItemDescription, setNewItemDescription] = useState("");
   const [newItemPrice, setNewItemPrice] = useState("");
+  const [newItemPrice30cm, setNewItemPrice30cm] = useState("");
   const [newItemCategoryId, setNewItemCategoryId] = useState("");
   const [newItemImage, setNewItemImage] = useState("");
   const [editingMenuItemId, setEditingMenuItemId] = useState<string | null>(null);
@@ -1900,6 +1901,15 @@ export default function AdminPanel({
   // Other single menu item states
   const [nonPizzaSelectedId, setNonPizzaSelectedId] = useState("");
   const [nonPizzaQuantity, setNonPizzaQuantity] = useState<number>(1);
+
+  // PDV Combo Builder States
+  const [pdvActiveCombo, setPdvActiveCombo] = useState<MenuItem | null>(null);
+  const [pdvComboSize, setPdvComboSize] = useState<"30cm" | "40cm" | "">("");
+  const [pdvComboFlavors, setPdvComboFlavors] = useState<string[]>([]);
+  const [pdvComboBorder, setPdvComboBorder] = useState("Sem Borda Recheada");
+  const [pdvComboDrink, setPdvComboDrink] = useState("");
+  const [pdvComboObs, setPdvComboObs] = useState("");
+  const [pdvComboQty, setPdvComboQty] = useState<number>(1);
   
   // Estufa specific state
   const [estufaFlavorsList, setEstufaFlavorsList] = useState<string[]>([
@@ -2348,7 +2358,13 @@ export default function AdminPanel({
 
                         if (!checkPizza) {
                           // Non-pizza item representation - compact size requested!
-                          const name = it.type === "simple" ? (it.menuItem?.name || "Bebida/Extra") : "Item Extra";
+                          let name = "";
+                          if (it.type === "combo") {
+                            const flavorList = (it.flavors || []).join(" e ");
+                            name = `${it.menuItem?.name || "Combo"} (${it.targetSize}) - Pizza: ${flavorList || "Metade/Metade"} c/ ${it.border || "S/ Borda"} - Refri: ${it.drink || "S/ Refri"}`;
+                          } else {
+                            name = it.type === "simple" ? (it.menuItem?.name || "Bebida/Extra") : "Item Extra";
+                          }
                           
                           // If it's cooking copy, build a thick bold border-filled block
                           if (isKitchenCopy) {
@@ -2856,20 +2872,32 @@ export default function AdminPanel({
 
     const imageUrl = newItemImage.trim() !== "" ? newItemImage.trim() : "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80";
 
+    const isCombo = catObj?.id === "cat_combos" || 
+                    (catObj?.name || "").toLowerCase().includes("combo") || 
+                    (catObj?.name || "").toLowerCase().includes("promo");
+
     // Set pizza pricing defaults or custom values
     let calculatedFlavorType: "tradicional" | "promocional" | "especial" = "tradicional";
-    let price30cmNum: number | undefined = undefined;
+    
+    const cleanedPrice30cmStr = (newItemPrice30cm || "").replace(/[^\d.,]/g, "").replace(",", ".");
+    let price30cmNum: number | undefined = parseFloat(cleanedPrice30cmStr);
+    if (isNaN(price30cmNum) || price30cmNum <= 0) {
+      price30cmNum = undefined;
+    }
+
     if (isPizza) {
       calculatedFlavorType = (newItemFlavorType || "tradicional") as any;
-      if (calculatedFlavorType === "promocional") {
-        priceVal = pizzaCategoryPrices.promocional40cm ?? 44.90;
-        price30cmNum = pizzaCategoryPrices.promocional30cm ?? 39.90;
-      } else if (calculatedFlavorType === "especial") {
-        priceVal = pizzaCategoryPrices.especial40cm ?? 69.90;
-        price30cmNum = pizzaCategoryPrices.especial30cm ?? 56.90;
-      } else {
-        priceVal = pizzaCategoryPrices.tradicional40cm ?? 49.90;
-        price30cmNum = pizzaCategoryPrices.tradicional30cm ?? 44.90;
+      if (price30cmNum === undefined) {
+        if (calculatedFlavorType === "promocional") {
+          priceVal = pizzaCategoryPrices.promocional40cm ?? 44.90;
+          price30cmNum = pizzaCategoryPrices.promocional30cm ?? 39.90;
+        } else if (calculatedFlavorType === "especial") {
+          priceVal = pizzaCategoryPrices.especial40cm ?? 69.90;
+          price30cmNum = pizzaCategoryPrices.especial30cm ?? 56.90;
+        } else {
+          priceVal = pizzaCategoryPrices.tradicional40cm ?? 49.90;
+          price30cmNum = pizzaCategoryPrices.tradicional30cm ?? 44.90;
+        }
       }
     }
 
@@ -2890,6 +2918,8 @@ export default function AdminPanel({
         } else {
           deliveryPrice30cmNum = pizzaCategoryPrices.tradicional30cm ?? 44.90;
         }
+      } else if (isCombo) {
+        deliveryPrice30cmNum = price30cmNum || priceVal;
       } else {
         deliveryPrice30cmNum = priceVal;
       }
@@ -2907,9 +2937,9 @@ export default function AdminPanel({
           categoryId: newItemCategoryId,
           image: imageUrl,
           flavorType: isPizza ? calculatedFlavorType : undefined,
-          price30cm: isPizza ? (existing.price30cm || price30cmNum) : undefined,
+          price30cm: isPizza ? (existing.price30cm || price30cmNum) : (isCombo ? price30cmNum : undefined),
           deliveryPrice: deliveryPriceNum,
-          deliveryPrice30cm: isPizza ? deliveryPrice30cmNum : undefined,
+          deliveryPrice30cm: (isPizza || isCombo) ? deliveryPrice30cmNum : undefined,
           ingredients: isPizza ? selectedNewItemIngredients : undefined,
           allowedFlavorCategories: newItemAllowedFlavorCategories,
           allowedSizes: newItemComboSizes,
@@ -2927,9 +2957,9 @@ export default function AdminPanel({
         image: imageUrl,
         isAvailable: true,
         flavorType: isPizza ? calculatedFlavorType : undefined,
-        price30cm: isPizza ? price30cmNum : undefined,
+        price30cm: isPizza ? price30cmNum : (isCombo ? price30cmNum : undefined),
         deliveryPrice: deliveryPriceNum,
-        deliveryPrice30cm: isPizza ? deliveryPrice30cmNum : undefined,
+        deliveryPrice30cm: (isPizza || isCombo) ? deliveryPrice30cmNum : undefined,
         ingredients: isPizza ? selectedNewItemIngredients : undefined,
         allowedFlavorCategories: newItemAllowedFlavorCategories,
         allowedSizes: newItemComboSizes,
@@ -2942,6 +2972,7 @@ export default function AdminPanel({
     setNewItemName("");
     setNewItemDescription("");
     setNewItemPrice("");
+    setNewItemPrice30cm("");
     setNewItemImage("");
     setNewItemCategoryId("");
     setNewItemFlavorType("");
@@ -2960,6 +2991,7 @@ export default function AdminPanel({
     setNewItemName(item.name);
     setNewItemDescription(item.description);
     setNewItemPrice(item.price.toString());
+    setNewItemPrice30cm(item.price30cm ? item.price30cm.toString() : "");
     setNewItemCategoryId(item.categoryId);
     setNewItemImage(item.image);
     setNewItemFlavorType(item.flavorType || "");
@@ -5505,30 +5537,83 @@ export default function AdminPanel({
 
                             return (
                               <div className="space-y-3 border-t border-slate-200 pt-2.5">
-                                <div className="grid grid-cols-2 gap-2">
-                                  <div>
-                                    <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Preço Balcão (R$)</label>
-                                    <input
-                                      type="text"
-                                      required={!isPizza}
-                                      placeholder="Ex: 6.50"
-                                      value={newItemPrice}
-                                      onChange={(e) => setNewItemPrice(e.target.value)}
-                                      className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold"
-                                    />
+                                {isCombo ? (
+                                  <div className="space-y-2">
+                                    <div className="grid grid-cols-2 gap-2">
+                                      <div>
+                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">💰 Balcão 30cm (R$)</label>
+                                        <input
+                                          type="text"
+                                          placeholder="Ex: 54.90"
+                                          value={newItemPrice30cm}
+                                          onChange={(e) => setNewItemPrice30cm(e.target.value)}
+                                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold text-emerald-600"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">💰 Balcão 40cm (R$)</label>
+                                        <input
+                                          type="text"
+                                          required={!isPizza}
+                                          placeholder="Ex: 64.90"
+                                          value={newItemPrice}
+                                          onChange={(e) => setNewItemPrice(e.target.value)}
+                                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold text-emerald-600"
+                                        />
+                                      </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                      <div>
+                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">🌐 Delivery 30cm (R$)</label>
+                                        <input
+                                          type="text"
+                                          placeholder="Ex: 59.90"
+                                          value={newItemDeliveryPrice30cm}
+                                          onChange={(e) => setNewItemDeliveryPrice30cm(e.target.value)}
+                                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold text-blue-600"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">🌐 Delivery 40cm (R$)</label>
+                                        <input
+                                          type="text"
+                                          placeholder="Ex: 69.90"
+                                          value={newItemDeliveryPrice}
+                                          onChange={(e) => setNewItemDeliveryPrice(e.target.value)}
+                                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold text-blue-600"
+                                        />
+                                      </div>
+                                    </div>
+                                    <p className="text-[9px] text-slate-400 leading-snug">Valores diferenciados por tamanho para venda presencial (Balcão) e no site (Delivery).</p>
                                   </div>
+                                ) : (
                                   <div>
-                                    <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Preço Delivery (R$)</label>
-                                    <input
-                                      type="text"
-                                      placeholder="Ex: 7.50"
-                                      value={newItemDeliveryPrice}
-                                      onChange={(e) => setNewItemDeliveryPrice(e.target.value)}
-                                      className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold"
-                                    />
+                                    <div className="grid grid-cols-2 gap-2">
+                                      <div>
+                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Preço Balcão (R$)</label>
+                                        <input
+                                          type="text"
+                                          required={!isPizza}
+                                          placeholder="Ex: 6.50"
+                                          value={newItemPrice}
+                                          onChange={(e) => setNewItemPrice(e.target.value)}
+                                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Preço Delivery (R$)</label>
+                                        <input
+                                          type="text"
+                                          placeholder="Ex: 7.50"
+                                          value={newItemDeliveryPrice}
+                                          onChange={(e) => setNewItemDeliveryPrice(e.target.value)}
+                                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold"
+                                        />
+                                      </div>
+                                    </div>
+                                    <p className="text-[9px] text-slate-400 leading-snug">Preço Balcão é para consumo presencial/viagem da pág Admin. Preço Delivery é exibido e faturado na pág externa do cliente.</p>
                                   </div>
-                                </div>
-                                <p className="text-[9px] text-slate-400 leading-snug">Preço Balcão é para consumo presencial/viagem da pág Admin. Preço Delivery é exibido e faturado na pág externa do cliente.</p>
+                                )}
 
                                 {isCombo && (
                                   <div className="bg-red-50/50 border border-red-100 p-2.5 rounded-lg space-y-3 text-[10.5px]">
@@ -9179,6 +9264,26 @@ export default function AdminPanel({
                                 const item = menuItems.find(mi => mi.id === nonPizzaSelectedId);
                                 if (!item) return;
 
+                                const cat = categories.find(c => c.id === item.categoryId);
+                                const isItemCombo = cat && (cat.id === "cat_combos" || cat.name.toLowerCase().includes("combo") || cat.name.toLowerCase().includes("promo"));
+
+                                if (isItemCombo) {
+                                  setPdvActiveCombo(item);
+                                  const sizes = item.allowedSizes && item.allowedSizes.length > 0 ? item.allowedSizes : ["40cm"];
+                                  setPdvComboSize(sizes[0] as any);
+                                  setPdvComboFlavors([]);
+                                  setPdvComboBorder("Sem Borda Recheada");
+                                  const drinks = (item.includedSodas || [])
+                                    .map((id: string) => menuItems.find(i => i.id === id))
+                                    .filter(Boolean)
+                                    .map((i: any) => i.name);
+                                  setPdvComboDrink(drinks.length > 0 ? drinks[0] : "Coca-Cola Lata");
+                                  setPdvComboObs("");
+                                  setPdvComboQty(nonPizzaQuantity);
+                                  setNonPizzaSelectedId("");
+                                  return;
+                                }
+
                                 const newItem = {
                                   type: "simple",
                                   menuItem: item,
@@ -9867,6 +9972,304 @@ export default function AdminPanel({
                 </div>
               )}
               
+              {/* INTERACTIVE COMBO BUILDER MODAL (PDV) */}
+              {pdvActiveCombo && (() => {
+                const sizes = pdvActiveCombo.allowedSizes && pdvActiveCombo.allowedSizes.length > 0 ? pdvActiveCombo.allowedSizes : ["40cm"];
+                
+                // Fetch eligible flavors based on category filter
+                const eligibleFlavors = menuItems.filter(item => {
+                  const cat = categories.find(c => c.id === item.categoryId);
+                  if (!cat) return false;
+                  const isPizzaCat = cat.type === "pizza" || cat.name.toLowerCase().includes("pizza") || cat.name.toLowerCase().includes("salgada") || cat.name.toLowerCase().includes("doce");
+                  if (!isPizzaCat) return false;
+                  
+                  const fType = item.flavorType || "tradicional";
+                  const allowedCats = pdvActiveCombo.allowedFlavorCategories || ["promocional", "tradicional", "especial"];
+                  return allowedCats.includes(fType);
+                });
+
+                // Fetch eligible sodas / drinks
+                const eligibleSodas = (pdvActiveCombo.includedSodas && pdvActiveCombo.includedSodas.length > 0)
+                  ? menuItems.filter(i => pdvActiveCombo.includedSodas!.includes(i.id))
+                  : menuItems.filter(i => {
+                      const cat = categories.find(c => c.id === i.categoryId);
+                      return cat && (cat.type === "bebida" || cat.name.toLowerCase().includes("bebida") || cat.name.toLowerCase().includes("refri") || cat.name.toLowerCase().includes("suco"));
+                    });
+
+                // Calculate current price
+                const basePrice = pdvComboSize === "30cm"
+                  ? (pdvActiveCombo.price30cm !== undefined ? pdvActiveCombo.price30cm : pdvActiveCombo.price)
+                  : pdvActiveCombo.price;
+                
+                const borderItem = borders.find(b => b.name === pdvComboBorder);
+                const borderPrice = borderItem 
+                  ? (pdvComboSize === "30cm" 
+                      ? (borderItem.price30cm !== undefined ? borderItem.price30cm : borderItem.price) 
+                      : (borderItem.price40cm !== undefined ? borderItem.price40cm : borderItem.price))
+                  : 0;
+
+                const currentPrice = (basePrice + borderPrice) * pdvComboQty;
+
+                const handleConfirmPdvCombo = () => {
+                  if (pdvComboFlavors.length === 0) {
+                    alert("Por favor, selecione pelo menos um sabor de pizza!");
+                    return;
+                  }
+
+                  const cartItem = {
+                    type: "combo",
+                    menuItem: pdvActiveCombo,
+                    quantity: pdvComboQty,
+                    price: basePrice + borderPrice,
+                    flavors: pdvComboFlavors,
+                    border: pdvComboBorder,
+                    drink: pdvComboDrink,
+                    observations: pdvComboObs,
+                    targetSize: pdvComboSize || "40cm"
+                  };
+
+                  setPresencialCart(prev => [...prev, cartItem]);
+                  
+                  // Reset combo states and close modal
+                  setPdvActiveCombo(null);
+                  setPdvComboFlavors([]);
+                  setPdvComboBorder("Sem Borda Recheada");
+                  setPdvComboDrink("");
+                  setPdvComboObs("");
+                  setPdvComboQty(1);
+                  playSound("status-change");
+                };
+
+                return (
+                  <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center z-50 p-4 font-sans animate-fade-in">
+                    <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] shadow-2xl animate-scale-up">
+                      
+                      {/* Modal Header */}
+                      <div className="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950">
+                        <div>
+                          <h3 className="text-xs font-black uppercase text-amber-400 tracking-wider">🛠️ CONFIGURAR COMBO</h3>
+                          <p className="text-[10px] text-slate-400 font-bold uppercase">{pdvActiveCombo.name}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPdvActiveCombo(null)}
+                          className="text-slate-400 hover:text-white hover:bg-slate-850 p-1.5 rounded-lg cursor-pointer text-sm"
+                        >
+                          ✕
+                        </button>
+                      </div>
+
+                      {/* Modal Body */}
+                      <div className="p-4 overflow-y-auto space-y-4 text-xs text-slate-300">
+                        
+                        {/* Size Selection */}
+                        {sizes.length > 1 ? (
+                          <div className="space-y-1.5">
+                            <span className="font-bold text-slate-300 block text-[10.5px] uppercase tracking-wide">🍕 Tamanho do Combo:</span>
+                            <div className="flex gap-2.5">
+                              {sizes.map(size => {
+                                const isSelected = pdvComboSize === size;
+                                return (
+                                  <button
+                                    key={size}
+                                    type="button"
+                                    onClick={() => {
+                                      playSound("click");
+                                      setPdvComboSize(size as any);
+                                    }}
+                                    className={`flex-grow py-2 px-3 border rounded-xl font-extrabold uppercase transition text-xs cursor-pointer ${
+                                      isSelected 
+                                        ? "bg-amber-600 border-amber-500 text-white font-black" 
+                                        : "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                                    }`}
+                                  >
+                                    {size === "30cm" ? "Casal (30cm)" : "Família (40cm)"}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="bg-slate-950/50 border border-slate-850 p-2.5 rounded-xl">
+                            <span className="font-bold text-slate-400 block text-[10px] uppercase">Tamanho único:</span>
+                            <p className="font-black text-white text-xs uppercase">{pdvComboSize === "30cm" ? "Casal (30cm)" : "Família (40cm)"}</p>
+                          </div>
+                        )}
+
+                        {/* Pizza Flavor Selectors */}
+                        <div className="space-y-3 bg-slate-950/40 border border-slate-800/80 p-3 rounded-xl">
+                          <span className="font-bold text-slate-200 block text-[10.5px] uppercase tracking-wide">🍕 Sabores da Pizza (Máx. 2):</span>
+                          
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {/* Flavor 1 */}
+                            <div className="space-y-1">
+                              <label className="text-[10px] text-slate-400 uppercase font-bold block">Sabor Metade 1 *</label>
+                              <select
+                                value={pdvComboFlavors[0] || ""}
+                                onChange={(e) => {
+                                  playSound("click");
+                                  const val = e.target.value;
+                                  const newFlavors = [...pdvComboFlavors];
+                                  newFlavors[0] = val;
+                                  setPdvComboFlavors(newFlavors.filter(Boolean));
+                                }}
+                                className="w-full bg-slate-950 border border-slate-800 text-white text-xs p-2 rounded-lg outline-none focus:border-amber-500 font-bold uppercase"
+                              >
+                                <option value="">-- Escolha o sabor --</option>
+                                {eligibleFlavors.map(f => (
+                                  <option key={f.id} value={f.name}>{f.name.toUpperCase()}</option>
+                                ))}
+                              </select>
+                            </div>
+
+                            {/* Flavor 2 */}
+                            <div className="space-y-1">
+                              <label className="text-[10px] text-slate-400 uppercase font-bold block">Sabor Metade 2 (Opcional)</label>
+                              <select
+                                value={pdvComboFlavors[1] || ""}
+                                onChange={(e) => {
+                                  playSound("click");
+                                  const val = e.target.value;
+                                  const newFlavors = [...pdvComboFlavors];
+                                  if (val) {
+                                    newFlavors[1] = val;
+                                  } else {
+                                    newFlavors.splice(1, 1);
+                                  }
+                                  setPdvComboFlavors(newFlavors.filter(Boolean));
+                                }}
+                                className="w-full bg-slate-950 border border-slate-800 text-white text-xs p-2 rounded-lg outline-none focus:border-amber-500 font-bold uppercase"
+                              >
+                                <option value="">-- Inteira (Sem 2º sabor) --</option>
+                                {eligibleFlavors.map(f => (
+                                  <option key={f.id} value={f.name}>{f.name.toUpperCase()}</option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Border Selection */}
+                        <div className="space-y-1.5">
+                          <span className="font-bold text-slate-300 block text-[10.5px] uppercase tracking-wide">🧀 Borda Recheada:</span>
+                          <select
+                            value={pdvComboBorder}
+                            onChange={(e) => {
+                              playSound("click");
+                              setPdvComboBorder(e.target.value);
+                            }}
+                            className="w-full bg-slate-950 border border-slate-800 text-white text-xs p-2 rounded-lg outline-none focus:border-amber-500 font-bold uppercase"
+                          >
+                            <option value="Sem Borda Recheada">SEM BORDA RECHEADA</option>
+                            {borders.map(b => {
+                              const borderP = pdvComboSize === "30cm" 
+                                ? (b.price30cm !== undefined ? b.price30cm : b.price) 
+                                : (b.price40cm !== undefined ? b.price40cm : b.price);
+                              return (
+                                <option key={b.id} value={b.name}>
+                                  {b.name.toUpperCase()} (+ R$ {borderP.toFixed(2)})
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </div>
+
+                        {/* Beverage Selection */}
+                        <div className="space-y-1.5">
+                          <span className="font-bold text-slate-300 block text-[10.5px] uppercase tracking-wide">🥤 Bebida do Combo:</span>
+                          <select
+                            value={pdvComboDrink}
+                            onChange={(e) => {
+                              playSound("click");
+                              setPdvComboDrink(e.target.value);
+                            }}
+                            className="w-full bg-slate-950 border border-slate-800 text-white text-xs p-2 rounded-lg outline-none focus:border-amber-500 font-bold uppercase"
+                          >
+                            {eligibleSodas.map(s => (
+                              <option key={s.id} value={s.name}>{s.name.toUpperCase()}</option>
+                            ))}
+                            {eligibleSodas.length === 0 && (
+                              <option value="Coca-Cola 2L">COCA-COLA 2L</option>
+                            )}
+                          </select>
+                        </div>
+
+                        {/* Custom Observations */}
+                        <div className="space-y-1.5">
+                          <span className="font-bold text-slate-300 block text-[10.5px] uppercase tracking-wide">✏️ Observações:</span>
+                          <input
+                            type="text"
+                            placeholder="Ex: sem cebola, refrigerante gelado"
+                            value={pdvComboObs}
+                            onChange={(e) => setPdvComboObs(e.target.value)}
+                            className="w-full bg-slate-950 border border-slate-800 text-white text-xs p-2 rounded-lg outline-none focus:border-amber-500"
+                          />
+                        </div>
+
+                        {/* Quantity Spinner */}
+                        <div className="flex items-center justify-between bg-slate-950/40 p-3 rounded-xl border border-slate-800/60">
+                          <div>
+                            <span className="font-bold text-slate-300 block text-[10.5px] uppercase font-sans">Quantidade do Combo:</span>
+                            <p className="text-[10px] text-slate-500 font-sans">Adicione múltiplas unidades se desejar</p>
+                          </div>
+                          
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSound("click");
+                                setPdvComboQty(q => Math.max(1, q - 1));
+                              }}
+                              className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-black text-sm flex items-center justify-center cursor-pointer"
+                            >
+                              -
+                            </button>
+                            <span className="w-8 text-center font-mono font-black text-sm text-white">{pdvComboQty}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSound("click");
+                                setPdvComboQty(q => q + 1);
+                              }}
+                              className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-black text-sm flex items-center justify-center cursor-pointer"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+
+                      </div>
+
+                      {/* Modal Footer */}
+                      <div className="p-4 border-t border-slate-800 flex justify-between items-center bg-slate-950">
+                        <div>
+                          <span className="text-[9px] text-slate-500 block font-bold uppercase tracking-wide">Valor Total do Combo:</span>
+                          <span className="text-lg font-black text-emerald-400">R$ {currentPrice.toFixed(2)}</span>
+                        </div>
+                        
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPdvActiveCombo(null)}
+                            className="px-3 py-2 bg-slate-800 hover:bg-slate-750 text-slate-300 hover:text-white font-bold rounded-xl text-xs transition cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleConfirmPdvCombo}
+                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold uppercase rounded-xl text-xs transition shadow-lg shadow-emerald-600/10 cursor-pointer active:scale-95 animate-pulse"
+                          >
+                            Adicionar ao Pedido 🛒
+                          </button>
+                        </div>
+                      </div>
+
+                    </div>
+                  </div>
+                );
+              })()}
+
             </div>
           )}
 

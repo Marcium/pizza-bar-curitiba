@@ -626,9 +626,24 @@ export default function App() {
     // Listen to menu categories
     const unsubCategories = onSnapshot(collection(db, "categories"), (snapshot) => {
       const data: Category[] = [];
+      let hasCombos = false;
       snapshot.forEach((doc) => {
-        data.push(doc.data() as Category);
+        const cat = doc.data() as Category;
+        data.push(cat);
+        if (cat.id === "cat_combos" || cat.name.toLowerCase().includes("combo") || cat.name.toLowerCase().includes("promo")) {
+          hasCombos = true;
+        }
       });
+      if (!hasCombos) {
+        const defaultCombosCat: Category = {
+          id: "cat_combos",
+          name: "🔥 COMBOS E PROMOS",
+          type: "outros",
+          isAvailable: true
+        };
+        setDoc(doc(db, "categories", "cat_combos"), defaultCombosCat)
+          .catch(err => console.error("Error auto-creating cat_combos in Firestore:", err));
+      }
       setCategories(data);
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, "categories");
