@@ -29,6 +29,10 @@ export interface MenuItem {
   deliveryPrice?: number;
   deliveryPrice30cm?: number;
   ingredients?: string[]; // References Ingredient.id
+  allowedFlavorCategories?: string[];
+  allowedSizes?: string[];
+  includedSodas?: string[];
+  availableDays?: string[];
 }
 
 export interface Border {

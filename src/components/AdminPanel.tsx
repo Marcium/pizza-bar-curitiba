@@ -957,6 +957,10 @@ export default function AdminPanel({
   const [newItemFlavorType, setNewItemFlavorType] = useState<"tradicional" | "promocional" | "especial" | "">("");
   const [newItemDeliveryPrice, setNewItemDeliveryPrice] = useState("");
   const [newItemDeliveryPrice30cm, setNewItemDeliveryPrice30cm] = useState("");
+  const [newItemAllowedFlavorCategories, setNewItemAllowedFlavorCategories] = useState<string[]>(["promocional", "tradicional", "especial"]);
+  const [newItemComboSizes, setNewItemComboSizes] = useState<string[]>(["30cm", "40cm"]);
+  const [newItemIncludedSodas, setNewItemIncludedSodas] = useState<string[]>([]);
+  const [newItemAvailableDays, setNewItemAvailableDays] = useState<string[]>(["seg", "ter", "qua", "qui", "sex", "sab", "dom"]);
 
   // Helper to calculate exact presencial/POS category-based pizza prices based on the average of selected flavors
   const calculatePresencialPizzaPrice = (flavorNames: string[], size: "30cm" | "40cm") => {
@@ -2906,7 +2910,11 @@ export default function AdminPanel({
           price30cm: isPizza ? (existing.price30cm || price30cmNum) : undefined,
           deliveryPrice: deliveryPriceNum,
           deliveryPrice30cm: isPizza ? deliveryPrice30cmNum : undefined,
-          ingredients: isPizza ? selectedNewItemIngredients : undefined
+          ingredients: isPizza ? selectedNewItemIngredients : undefined,
+          allowedFlavorCategories: newItemAllowedFlavorCategories,
+          allowedSizes: newItemComboSizes,
+          includedSodas: newItemIncludedSodas,
+          availableDays: newItemAvailableDays
         });
       }
       setEditingMenuItemId(null);
@@ -2922,7 +2930,11 @@ export default function AdminPanel({
         price30cm: isPizza ? price30cmNum : undefined,
         deliveryPrice: deliveryPriceNum,
         deliveryPrice30cm: isPizza ? deliveryPrice30cmNum : undefined,
-        ingredients: isPizza ? selectedNewItemIngredients : undefined
+        ingredients: isPizza ? selectedNewItemIngredients : undefined,
+        allowedFlavorCategories: newItemAllowedFlavorCategories,
+        allowedSizes: newItemComboSizes,
+        includedSodas: newItemIncludedSodas,
+        availableDays: newItemAvailableDays
       });
     }
 
@@ -2936,6 +2948,10 @@ export default function AdminPanel({
     setNewItemDeliveryPrice("");
     setNewItemDeliveryPrice30cm("");
     setSelectedNewItemIngredients([]);
+    setNewItemAllowedFlavorCategories(["promocional", "tradicional", "especial"]);
+    setNewItemComboSizes(["30cm", "40cm"]);
+    setNewItemIncludedSodas([]);
+    setNewItemAvailableDays(["seg", "ter", "qua", "qui", "sex", "sab", "dom"]);
     playSound("status-change");
   };
 
@@ -2950,6 +2966,10 @@ export default function AdminPanel({
     setNewItemDeliveryPrice(item.deliveryPrice ? item.deliveryPrice.toString() : "");
     setNewItemDeliveryPrice30cm(item.deliveryPrice30cm ? item.deliveryPrice30cm.toString() : "");
     setSelectedNewItemIngredients(item.ingredients || []);
+    setNewItemAllowedFlavorCategories(item.allowedFlavorCategories || ["promocional", "tradicional", "especial"]);
+    setNewItemComboSizes(item.allowedSizes || ["30cm", "40cm"]);
+    setNewItemIncludedSodas(item.includedSodas || []);
+    setNewItemAvailableDays(item.availableDays || ["seg", "ter", "qua", "qui", "sex", "sab", "dom"]);
     playSound("click");
   };
 
@@ -2964,6 +2984,10 @@ export default function AdminPanel({
     setNewItemDeliveryPrice("");
     setNewItemDeliveryPrice30cm("");
     setSelectedNewItemIngredients([]);
+    setNewItemAllowedFlavorCategories(["promocional", "tradicional", "especial"]);
+    setNewItemComboSizes(["30cm", "40cm"]);
+    setNewItemIncludedSodas([]);
+    setNewItemAvailableDays(["seg", "ter", "qua", "qui", "sex", "sab", "dom"]);
     playSound("click");
   };
 
@@ -5469,8 +5493,18 @@ export default function AdminPanel({
                               </div>
                             );
                           } else {
+                            const isCombo = catObj?.id === "cat_combos" || 
+                                            (catObj?.name || "").toLowerCase().includes("combo") || 
+                                            (catObj?.name || "").toLowerCase().includes("promo");
+                            
+                            // Get all active beverages/drinks to select for includedSodas
+                            const registeredBeverages = menuItems.filter(item => {
+                              const cat = categories.find(c => c.id === item.categoryId);
+                              return cat && (cat.type === "bebida" || cat.name.toLowerCase().includes("bebida") || cat.name.toLowerCase().includes("refri") || cat.name.toLowerCase().includes("suco"));
+                            });
+
                             return (
-                              <div className="space-y-2.5 border-t border-slate-200 pt-2.5">
+                              <div className="space-y-3 border-t border-slate-200 pt-2.5">
                                 <div className="grid grid-cols-2 gap-2">
                                   <div>
                                     <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Preço Balcão (R$)</label>
@@ -5495,6 +5529,141 @@ export default function AdminPanel({
                                   </div>
                                 </div>
                                 <p className="text-[9px] text-slate-400 leading-snug">Preço Balcão é para consumo presencial/viagem da pág Admin. Preço Delivery é exibido e faturado na pág externa do cliente.</p>
+
+                                {isCombo && (
+                                  <div className="bg-red-50/50 border border-red-100 p-2.5 rounded-lg space-y-3 text-[10.5px]">
+                                    <p className="font-extrabold text-[11px] text-red-950 uppercase tracking-wide">⚙️ Configurações Adicionais do Combo</p>
+                                    
+                                    {/* Types of flavors allowed */}
+                                    <div className="space-y-1">
+                                      <span className="font-bold text-slate-700 block">🍕 Sabores de Pizza Permitidos:</span>
+                                      <div className="flex flex-wrap gap-2.5">
+                                        {[
+                                          { id: "promocional", label: "Promocionais" },
+                                          { id: "tradicional", label: "Tradicionais" },
+                                          { id: "especial", label: "Especiais" }
+                                        ].map(type => {
+                                          const isChecked = newItemAllowedFlavorCategories.includes(type.id);
+                                          return (
+                                            <label key={type.id} className="flex items-center gap-1 cursor-pointer select-none">
+                                              <input
+                                                type="checkbox"
+                                                checked={isChecked}
+                                                onChange={(e) => {
+                                                  playSound("click");
+                                                  if (e.target.checked) {
+                                                    setNewItemAllowedFlavorCategories([...newItemAllowedFlavorCategories, type.id]);
+                                                  } else {
+                                                    setNewItemAllowedFlavorCategories(newItemAllowedFlavorCategories.filter(t => t !== type.id));
+                                                  }
+                                                }}
+                                                className="rounded text-red-600 focus:ring-red-555 border-slate-300 w-3.5 h-3.5"
+                                              />
+                                              <span className="font-medium text-slate-700 text-[10px]">{type.label}</span>
+                                            </label>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+
+                                    {/* Pizza sizes allowed */}
+                                    <div className="space-y-1">
+                                      <span className="font-bold text-slate-700 block">📏 Tamanhos de Pizza Permitidos:</span>
+                                      <div className="flex gap-4">
+                                        {["30cm", "40cm"].map(size => {
+                                          const isChecked = newItemComboSizes.includes(size);
+                                          return (
+                                            <label key={size} className="flex items-center gap-1 cursor-pointer select-none">
+                                              <input
+                                                type="checkbox"
+                                                checked={isChecked}
+                                                onChange={(e) => {
+                                                  playSound("click");
+                                                  if (e.target.checked) {
+                                                    setNewItemComboSizes([...newItemComboSizes, size]);
+                                                  } else {
+                                                    setNewItemComboSizes(newItemComboSizes.filter(s => s !== size));
+                                                  }
+                                                }}
+                                                className="rounded text-red-600 focus:ring-red-555 border-slate-300 w-3.5 h-3.5"
+                                              />
+                                              <span className="font-medium text-slate-700 text-[10px]">{size}</span>
+                                            </label>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+
+                                    {/* Available days of the week */}
+                                    <div className="space-y-1">
+                                      <span className="font-bold text-slate-700 block">📅 Dias da Semana no Cardápio:</span>
+                                      <div className="grid grid-cols-4 gap-1.5">
+                                        {[
+                                          { id: "seg", label: "Seg" },
+                                          { id: "ter", label: "Ter" },
+                                          { id: "qua", label: "Qua" },
+                                          { id: "qui", label: "Qui" },
+                                          { id: "sex", label: "Sex" },
+                                          { id: "sab", label: "Sáb" },
+                                          { id: "dom", label: "Dom" }
+                                        ].map(day => {
+                                          const isChecked = newItemAvailableDays.includes(day.id);
+                                          return (
+                                            <label key={day.id} className="flex items-center gap-1 cursor-pointer select-none">
+                                              <input
+                                                type="checkbox"
+                                                checked={isChecked}
+                                                onChange={(e) => {
+                                                  playSound("click");
+                                                  if (e.target.checked) {
+                                                    setNewItemAvailableDays([...newItemAvailableDays, day.id]);
+                                                  } else {
+                                                    setNewItemAvailableDays(newItemAvailableDays.filter(d => d !== day.id));
+                                                  }
+                                                }}
+                                                className="rounded text-red-600 focus:ring-red-555 border-slate-300 w-3 h-3"
+                                              />
+                                              <span className="text-[10px] font-medium text-slate-700">{day.label}</span>
+                                            </label>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+
+                                    {/* Sabor/Tipo de refrigerante / bebida inclusa */}
+                                    <div className="space-y-1.5 border-t border-red-100 pt-2">
+                                      <span className="font-bold text-slate-700 block flex items-center gap-1">🥤 Bebidas Inclusas Escolhíveis:</span>
+                                      {registeredBeverages.length === 0 ? (
+                                        <p className="text-[9px] text-slate-400 italic">Nenhuma bebida cadastrada no sistema.</p>
+                                      ) : (
+                                        <div className="grid grid-cols-1 gap-1 max-h-[110px] overflow-y-auto border border-red-100/50 bg-white p-1.5 rounded pr-1">
+                                          {registeredBeverages.map(bev => {
+                                            const isChecked = newItemIncludedSodas.includes(bev.id);
+                                            return (
+                                              <label key={bev.id} className="flex items-center gap-1.5 cursor-pointer select-none py-0.5 border-b border-slate-50 last:border-0">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={isChecked}
+                                                  onChange={(e) => {
+                                                    playSound("click");
+                                                    if (e.target.checked) {
+                                                      setNewItemIncludedSodas([...newItemIncludedSodas, bev.id]);
+                                                    } else {
+                                                      setNewItemIncludedSodas(newItemIncludedSodas.filter(id => id !== bev.id));
+                                                    }
+                                                  }}
+                                                  className="rounded text-red-600 focus:ring-red-555 border-slate-300 w-3.5 h-3.5"
+                                                />
+                                                <span className="text-[9px] text-slate-700 font-bold truncate">{bev.name}</span>
+                                              </label>
+                                            );
+                                          })}
+                                        </div>
+                                      )}
+                                      <p className="text-[9px] text-slate-400 leading-snug">Selecione quais das bebidas cadastradas o cliente poderá escolher ao comprar este combo.</p>
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                             );
                           }

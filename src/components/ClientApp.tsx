@@ -710,11 +710,19 @@ export default function ClientApp({
   // Pizzas/Beverages items that are currently active
   const availableCategories = useMemo(() => {
     const list = categories.filter(c => c.isAvailable);
-    return [
-      { id: "cat_combos", name: "🔥 COMBOS E PROMOS", type: "combo", isAvailable: true },
-      ...list
-    ];
-  }, [categories]);
+    const hasAnyCombo = menuItems.some(item => {
+      const cat = categories.find(c => c.id === item.categoryId);
+      return cat && (cat.id === "cat_combos" || cat.name.toLowerCase().includes("combo") || cat.name.toLowerCase().includes("promo"));
+    });
+
+    if (hasAnyCombo) {
+      return [
+        { id: "cat_combos", name: "🔥 COMBOS E PROMOS", type: "combo", isAvailable: true },
+        ...list
+      ];
+    }
+    return list;
+  }, [categories, menuItems]);
 
   // Real-time Estufa/Counter Slice monitor for the beautiful customer banner
   const estufaActiveOrders = useMemo(() => {
@@ -791,32 +799,44 @@ export default function ClientApp({
                                  "refri".includes(searchTerm.toLowerCase()) ||
                                  "bebida".includes(searchTerm.toLowerCase());
 
+    const daysMap = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
+    const todayDay = daysMap[new Date().getDay()];
+
     const comboItems = menuItems.filter(item => {
       const cat = categories.find(c => c.id === item.categoryId);
       if (!cat || !cat.isAvailable) return false;
-      return (
-        cat.id === "cat_combos" ||
-        cat.name.toLowerCase().includes("combo") ||
-        cat.name.toLowerCase().includes("promo")
-      );
+      const isComboCat = cat.id === "cat_combos" ||
+                          cat.name.toLowerCase().includes("combo") ||
+                          cat.name.toLowerCase().includes("promo");
+      if (!isComboCat) return false;
+
+      // Filter by scheduled day
+      if (item.availableDays && item.availableDays.length > 0) {
+        if (!item.availableDays.includes(todayDay)) {
+          return false;
+        }
+      }
+      return true;
     });
 
     if (isCombosSelected && hasComboSearchMatch) {
       comboItems.forEach(item => {
         const lowerName = item.name.toLowerCase();
         const lowerDesc = item.description.toLowerCase();
-        const is40 = lowerName.includes("40") || lowerName.includes("familia") || lowerName.includes("família") || lowerName.includes("grande") ||
-                     lowerDesc.includes("40") || lowerDesc.includes("familia") || lowerDesc.includes("família") || lowerDesc.includes("grande");
         
-        const targetSize = is40 ? "40cm" : "30cm";
-        const comboType = is40 ? "familia" : "casal";
-
-        comboOptions.push({
-          ...item,
-          isComboMarker: true,
-          comboType,
-          targetSize,
-          price: item.deliveryPrice !== undefined && item.deliveryPrice > 0 ? item.deliveryPrice : item.price
+        // Support one or multiple sizes for the combo item
+        const sizes = item.allowedSizes && item.allowedSizes.length > 0 ? item.allowedSizes : ["40cm"];
+        
+        sizes.forEach(size => {
+          const comboType = size === "40cm" ? "familia" : "casal";
+          comboOptions.push({
+            ...item,
+            id: sizes.length > 1 ? `${item.id}_${size}` : item.id,
+            isComboMarker: true,
+            comboType,
+            targetSize: size,
+            price: item.deliveryPrice !== undefined && item.deliveryPrice > 0 ? item.deliveryPrice : item.price
+          });
         });
       });
     }
@@ -1461,7 +1481,14 @@ export default function ClientApp({
       setSelectedCombo(item);
       setComboSelectedFlavorIds([]);
       setComboSelectedBorderId("b0");
-      setComboSelectedDrink(item.comboType === "casal" ? "Coca-Cola Lata" : "Coca-Cola 2L");
+      
+      const drinks = (item.includedSodas || [])
+        .map((id: string) => menuItems.find(i => i.id === id))
+        .filter(Boolean)
+        .map((i: any) => i.name);
+      
+      const defaultDrink = drinks.length > 0 ? drinks[0] : (item.comboType === "casal" ? "Coca-Cola Lata" : "Coca-Cola 2L");
+      setComboSelectedDrink(defaultDrink);
       setComboObservations("");
       setComboQty(1);
       setComboModalOpen(true);
@@ -3795,7 +3822,13 @@ export default function ClientApp({
                 <p className="text-[10px] text-slate-400 font-medium">Selecione até 2 sabores. Se escolher 1 sabor, a pizza será inteira deste sabor. Se escolher 2 sabores, será metade/metade.</p>
 
                 <div className="space-y-1 max-h-[160px] overflow-y-auto border border-slate-100 p-1.5 rounded-xl bg-slate-50">
-                  {availablePizzaFlavors.map(flavor => {
+                  {(() => {
+                    const allowedTypes = selectedCombo.allowedFlavorCategories || ["promocional", "tradicional", "especial"];
+                    return availablePizzaFlavors.filter(flavor => {
+                      const type = (flavor.flavorType || getFixedPizzaFlavorType(flavor.name) || "tradicional").toLowerCase().trim();
+                      return allowedTypes.includes(type);
+                    });
+                  })().map(flavor => {
                     const count = comboSelectedFlavorIds.filter(fid => fid === flavor.id).length;
                     const isSelected = count > 0;
                     
@@ -3835,7 +3868,7 @@ export default function ClientApp({
                           <div className="flex flex-col min-w-0 text-left">
                             <span className="truncate text-xs font-bold leading-tight text-slate-950">{flavor.name}</span>
                             <span className="text-[8px] font-black uppercase text-slate-400 leading-none">
-                              ⭐ {getFixedPizzaFlavorType(flavor.name)}{isSweetPizzaName(flavor.name) ? " (doce)" : ""} 
+                              ⭐ {(flavor.flavorType || getFixedPizzaFlavorType(flavor.name) || "tradicional")}{isSweetPizzaName(flavor.name) ? " (doce)" : ""} 
                               {isSelected && ` • (${count === 1 && comboSelectedFlavorIds.length === 1 ? "Inteira" : "Meia"})`}
                             </span>
                           </div>
@@ -3866,10 +3899,18 @@ export default function ClientApp({
                 <span className="text-[10px] uppercase font-black text-slate-400">Passo 2: Escolha o Refrigerante Incluso</span>
                 
                 <div className="grid grid-cols-2 gap-1.5">
-                  {(selectedCombo.comboType === "casal" 
-                    ? ["Coca-Cola Lata", "Guaraná Antarctica Lata", "Fanta Laranja Lata", "Guaraná Antarctica 1L"]
-                    : ["Coca-Cola 2L", "Guaraná Antarctica 2L", "Fanta Laranja 2L"]
-                  ).map(drinkOpt => (
+                  {(() => {
+                    const drinks = (selectedCombo.includedSodas || [])
+                      .map((id: string) => menuItems.find(i => i.id === id))
+                      .filter(Boolean)
+                      .map((i: any) => i.name);
+                    
+                    return drinks.length > 0 
+                      ? drinks 
+                      : (selectedCombo.comboType === "casal" 
+                          ? ["Coca-Cola Lata", "Guaraná Antarctica Lata", "Fanta Laranja Lata", "Guaraná Antarctica 1L"]
+                          : ["Coca-Cola 2L", "Guaraná Antarctica 2L", "Fanta Laranja 2L"]);
+                  })().map(drinkOpt => (
                     <button
                       key={drinkOpt}
                       type="button"
