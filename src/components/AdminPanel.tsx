@@ -2703,7 +2703,18 @@ export default function AdminPanel({
                       <p className="font-black text-[12px] text-zinc-700 bg-zinc-100 p-1 rounded border">👤 MOTOBOY DESIGNADO: {assignedMotoboy.toUpperCase()}</p>
                     )}
 
-                    <div className="border-t-2 border-black border-dashed pt-2 mt-2 space-y-1 bg-zinc-50 p-2">
+                    <div className="border-t-2 border-black border-dashed pt-2 mt-2 space-y-1 bg-zinc-50 p-2 relative">
+                      {/* Big highlighted symbol for Dinheiro ($) or Cartão (C) */}
+                      {paymentMethod === "dinheiro" && (
+                        <div className="absolute right-12 top-1/2 -translate-y-1/2 text-red-600 print:text-black font-black font-sans select-none pointer-events-none" style={{ fontSize: '110px', fontWeight: 999, lineHeight: 1, zIndex: 10 }}>
+                          $
+                        </div>
+                      )}
+                      {(paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao"))) && (
+                        <div className="absolute right-12 top-1/2 -translate-y-1/2 text-red-600 print:text-black font-black font-sans select-none pointer-events-none flex items-center justify-center rounded-full border-[8px] border-red-600 print:border-black" style={{ width: '85px', height: '85px', fontSize: '54px', fontWeight: 999, lineHeight: 1, zIndex: 10 }}>
+                          C
+                        </div>
+                      )}
                       <p className="font-extrabold uppercase text-[9px] text-zinc-500 tracking-wider">💰 VALORES & RECEBIMENTO:</p>
                       {typeof finalSubtotal === "number" && (
                         <p className="flex justify-between font-bold text-[11px]"><span>SUBTOTAL ITENS:</span> <span>R$ {finalSubtotal.toFixed(2)}</span></p>
