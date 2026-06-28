@@ -952,7 +952,7 @@ export default function AdminPanel({
 
   // Filters for Catalog (Sabores / Produtos) list
   const [cardapioSearch, setCardapioSearch] = useState("");
-  const [cardapioFilter, setCardapioFilter] = useState<"all" | "pizza" | "refri" | "suco" | "cerveja">("all");
+  const [cardapioFilter, setCardapioFilter] = useState<"all" | "pizza" | "refri" | "suco" | "cerveja" | "combos">("all");
 
   // New catalog item fields
   const [newItemFlavorType, setNewItemFlavorType] = useState<"tradicional" | "promocional" | "especial" | "">("");
@@ -5059,6 +5059,7 @@ export default function AdminPanel({
                           {[
                             { id: "all", label: "TUDO" },
                             { id: "pizza", label: "Pizzas 🍕" },
+                            { id: "combos", label: "Combos & Promos 🎁" },
                             { id: "refri", label: "Refri 🥤" },
                             { id: "suco", label: "Sucos 🧃" },
                             { id: "cerveja", label: "Cerveja 🍺" }
@@ -5095,6 +5096,9 @@ export default function AdminPanel({
                               if (cardapioFilter === "pizza") {
                                 return typeStr === "pizza" || catName.includes("pizza");
                               }
+                              if (cardapioFilter === "combos") {
+                                return cat && (cat.id === "cat_combos" || catName.includes("combo") || catName.includes("promo"));
+                              }
                               if (cardapioFilter === "refri") {
                                 return typeStr === "bebida" || catName.includes("bebida") || catName.includes("refri") || item.name.toLowerCase().includes("coca") || item.name.toLowerCase().includes("guaraná") || item.name.toLowerCase().includes("pepsi") || item.name.toLowerCase().includes("fanta") || item.name.toLowerCase().includes("lata") || item.name.toLowerCase().includes("refri") || item.name.toLowerCase().includes("refrigerante");
                               }
@@ -5125,6 +5129,9 @@ export default function AdminPanel({
 
                               if (cardapioFilter === "pizza") {
                                 return typeStr === "pizza" || catName.includes("pizza");
+                              }
+                              if (cardapioFilter === "combos") {
+                                return cat && (cat.id === "cat_combos" || catName.includes("combo") || catName.includes("promo"));
                               }
                               if (cardapioFilter === "refri") {
                                 return typeStr === "bebida" || catName.includes("bebida") || catName.includes("refri") || item.name.toLowerCase().includes("coca") || item.name.toLowerCase().includes("guaraná") || item.name.toLowerCase().includes("pepsi") || item.name.toLowerCase().includes("fanta") || item.name.toLowerCase().includes("lata") || item.name.toLowerCase().includes("refri") || item.name.toLowerCase().includes("refrigerante");
@@ -5532,7 +5539,36 @@ export default function AdminPanel({
                             // Get all active beverages/drinks to select for includedSodas
                             const registeredBeverages = menuItems.filter(item => {
                               const cat = categories.find(c => c.id === item.categoryId);
-                              return cat && (cat.type === "bebida" || cat.name.toLowerCase().includes("bebida") || cat.name.toLowerCase().includes("refri") || cat.name.toLowerCase().includes("suco"));
+                              if (!cat) return false;
+                              const catName = cat.name.toLowerCase();
+                              const itemName = item.name.toLowerCase();
+                              const typeStr = cat.type || "";
+                              
+                              return (
+                                typeStr === "bebida" ||
+                                catName.includes("bebida") ||
+                                catName.includes("refri") ||
+                                catName.includes("suco") ||
+                                catName.includes("cerveja") ||
+                                catName.includes("cini") ||
+                                catName.includes("refrigerante") ||
+                                catName.includes("lata") ||
+                                itemName.includes("coca") ||
+                                itemName.includes("guaraná") ||
+                                itemName.includes("guarana") ||
+                                itemName.includes("pepsi") ||
+                                itemName.includes("fanta") ||
+                                itemName.includes("lata") ||
+                                itemName.includes("refri") ||
+                                itemName.includes("refrigerante") ||
+                                itemName.includes("cini") ||
+                                itemName.includes("suco") ||
+                                itemName.includes("bebida") ||
+                                itemName.includes("água") ||
+                                itemName.includes("agua") ||
+                                itemName.includes("cerveja") ||
+                                itemName.includes("gengibirra")
+                              );
                             });
 
                             return (
@@ -9238,7 +9274,11 @@ export default function AdminPanel({
                             {menuItems
                               .filter(i => {
                                 const cat = categories.find(c => c.id === i.categoryId);
-                                return cat && cat.type !== "pizza" && !cat.name.toLowerCase().includes("pizza");
+                                if (!cat) return false;
+                                const isCombo = cat.id === "cat_combos" || 
+                                                cat.name.toLowerCase().includes("combo") || 
+                                                cat.name.toLowerCase().includes("promo");
+                                return isCombo || (cat.type !== "pizza" && !cat.name.toLowerCase().includes("pizza"));
                               })
                               .map(item => (
                                 <option key={item.id} value={item.id}>
@@ -9993,7 +10033,35 @@ export default function AdminPanel({
                   ? menuItems.filter(i => pdvActiveCombo.includedSodas!.includes(i.id))
                   : menuItems.filter(i => {
                       const cat = categories.find(c => c.id === i.categoryId);
-                      return cat && (cat.type === "bebida" || cat.name.toLowerCase().includes("bebida") || cat.name.toLowerCase().includes("refri") || cat.name.toLowerCase().includes("suco"));
+                      if (!cat) return false;
+                      const catName = cat.name.toLowerCase();
+                      const itemName = i.name.toLowerCase();
+                      const typeStr = cat.type || "";
+                      return (
+                        typeStr === "bebida" ||
+                        catName.includes("bebida") ||
+                        catName.includes("refri") ||
+                        catName.includes("suco") ||
+                        catName.includes("cerveja") ||
+                        catName.includes("cini") ||
+                        catName.includes("refrigerante") ||
+                        catName.includes("lata") ||
+                        itemName.includes("coca") ||
+                        itemName.includes("guaraná") ||
+                        itemName.includes("guarana") ||
+                        itemName.includes("pepsi") ||
+                        itemName.includes("fanta") ||
+                        itemName.includes("lata") ||
+                        itemName.includes("refri") ||
+                        itemName.includes("refrigerante") ||
+                        itemName.includes("cini") ||
+                        itemName.includes("suco") ||
+                        itemName.includes("bebida") ||
+                        itemName.includes("água") ||
+                        itemName.includes("agua") ||
+                        itemName.includes("cerveja") ||
+                        itemName.includes("gengibirra")
+                      );
                     });
 
                 // Calculate current price

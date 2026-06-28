@@ -791,7 +791,9 @@ export default function ClientApp({
   const filteredMenuItems = useMemo(() => {
     // 1. Formulate the combos list from items created in the Admin Panel
     const comboOptions: any[] = [];
-    const isCombosSelected = selectedCategoryId === "all" || selectedCategoryId === "cat_combos";
+    const selectedCat = categories.find(c => c.id === selectedCategoryId);
+    const isSelectedCatCombo = selectedCat && (selectedCat.id === "cat_combos" || selectedCat.name.toLowerCase().includes("combo") || selectedCat.name.toLowerCase().includes("promo"));
+    const isCombosSelected = selectedCategoryId === "all" || selectedCategoryId === "cat_combos" || isSelectedCatCombo;
     const hasComboSearchMatch = searchTerm.trim() === "" || 
                                  "combo".includes(searchTerm.toLowerCase()) || 
                                  "promos".includes(searchTerm.toLowerCase()) || 
@@ -809,6 +811,11 @@ export default function ClientApp({
                           cat.name.toLowerCase().includes("combo") ||
                           cat.name.toLowerCase().includes("promo");
       if (!isComboCat) return false;
+
+      // If a specific category is selected, make sure item belongs to it
+      if (selectedCategoryId !== "all" && selectedCategoryId !== "cat_combos" && item.categoryId !== selectedCategoryId) {
+        return false;
+      }
 
       // Filter by scheduled day
       if (item.availableDays && item.availableDays.length > 0) {
@@ -846,7 +853,7 @@ export default function ClientApp({
     }
 
     // If only combos is explicitly selected, return only combos!
-    if (selectedCategoryId === "cat_combos") {
+    if (selectedCategoryId === "cat_combos" || isSelectedCatCombo) {
       return comboOptions;
     }
 
