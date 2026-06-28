@@ -6,7 +6,9 @@
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Ingredient, formatPizzaName } from "./types";
 
 export const DEFAULT_CATEGORIES: Category[] = [
-  { id: "cat_salgada", name: "Pizzas Salgadas e Doces", type: "pizza", isAvailable: true },
+  { id: "cat_salgada", name: "Pizzas Salgadas", type: "pizza", isAvailable: true },
+  { id: "cat_doce", name: "Pizzas Doces", type: "pizza", isAvailable: true },
+  { id: "cat_combos", name: "🔥 COMBOS E PROMOS", type: "outros", isAvailable: true },
   { id: "cat_cerveja", name: "Cervejas", type: "bebida", isAvailable: true },
   { id: "cat_refri", name: "Refrigerantes", type: "bebida", isAvailable: true },
   { id: "cat_suco", name: "Sucos em Lata", type: "bebida", isAvailable: true }
@@ -14,11 +16,23 @@ export const DEFAULT_CATEGORIES: Category[] = [
 
 const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
   {
+    id: "combo_pizza_refri_2l",
+    name: "Combo Pizza Grande + Refrigerante 2L",
+    description: "Escolha qualquer pizza de 40cm (até 3 sabores) e ganhe um Refrigerante de 2 Litros para acompanhar.",
+    price: 59.90,
+    categoryId: "cat_combos",
+    image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80",
+    isAvailable: true,
+    allowedSizes: ["40cm"],
+    includedSodas: ["d3"],
+    allowedFlavorCategories: ["cat_salgada", "cat_doce"]
+  },
+  {
     id: "p_2_amores",
     name: "2 Amores",
     description: "Deliciosa combinação de chocolate preto e chocolate branco de alta qualidade.",
     price: 39.50,
-    categoryId: "cat_salgada",
+    categoryId: "cat_doce",
     image: "https://images.unsplash.com/photo-1613564834361-9436948817d1?w=500&auto=format&fit=crop&q=80",
     isAvailable: true,
   },
@@ -27,7 +41,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
     name: "3 Amores",
     description: "Cobertura tripla de chocolate preto premium, chocolate branco belga e generosas colheres de doce de leite cremoso cozido.",
     price: 45.00,
-    categoryId: "cat_salgada",
+    categoryId: "cat_doce",
     image: "https://images.unsplash.com/photo-1613564834361-9436948817d1?w=500&auto=format&fit=crop&q=80",
     isAvailable: true,
   },
@@ -504,7 +518,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
     name: "Sensação",
     description: "Ganache quente de chocolate ao leite com morango fatiado fresco coroado por calda de morango.",
     price: 42.90,
-    categoryId: "cat_salgada",
+    categoryId: "cat_doce",
     image: "https://images.unsplash.com/photo-1613564834361-9436948817d1?w=500&auto=format&fit=crop&q=80",
     isAvailable: true,
   },
@@ -610,7 +624,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
 ];
 
 export const DEFAULT_MENU_ITEMS: MenuItem[] = DEFAULT_MENU_ITEMS_RAW.map(item => {
-  if (item.categoryId === "cat_salgada") {
+  if (item.categoryId === "cat_salgada" || item.categoryId === "cat_doce") {
     const name = formatPizzaName(item.name);
     return { ...item, name };
   }

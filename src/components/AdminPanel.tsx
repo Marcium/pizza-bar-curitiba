@@ -5144,6 +5144,7 @@ export default function AdminPanel({
                               }
                               return true;
                             })
+                            .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
                             .map(item => {
                               const cat = categories.find(c => c.id === item.categoryId);
                               const catName = cat?.name || "N/D";
@@ -9112,12 +9113,12 @@ export default function AdminPanel({
                             })
                             .filter(item => !excludedFlavorsList.includes(item.name));
 
-                          const doces = candidateItems.filter(i => isSweetPizzaName(i.name));
+                          const doces = candidateItems.filter(i => isSweetPizzaName(i.name)).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
                           const nonSweetPizzas = candidateItems.filter(i => !isSweetPizzaName(i.name));
 
-                          const promocionais = nonSweetPizzas.filter(i => getFixedPizzaFlavorType(i.name) === "promocional");
-                          const especiais = nonSweetPizzas.filter(i => getFixedPizzaFlavorType(i.name) === "especial");
-                          const tradicionais = nonSweetPizzas.filter(i => getFixedPizzaFlavorType(i.name) === "tradicional");
+                          const promocionais = nonSweetPizzas.filter(i => getFixedPizzaFlavorType(i.name) === "promocional").sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+                          const especiais = nonSweetPizzas.filter(i => getFixedPizzaFlavorType(i.name) === "especial").sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+                          const tradicionais = nonSweetPizzas.filter(i => getFixedPizzaFlavorType(i.name) === "tradicional").sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 
                           const sections = [
                             {

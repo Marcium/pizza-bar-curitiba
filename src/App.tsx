@@ -106,22 +106,16 @@ export default function App() {
     const saved = localStorage.getItem("pizza_categories");
     const parsed = saved ? JSON.parse(saved) : DEFAULT_CATEGORIES;
     return parsed.map((c: any) => {
-      if (c.id === "cat_salgada" || c.name === "Pizzas Salgadas") {
-        return { ...c, name: "Pizzas Salgadas e Doces" };
+      if (c.id === "cat_salgada" && c.name !== "Pizzas Salgadas") {
+        return { ...c, name: "Pizzas Salgadas" };
       }
       return c;
-    }).filter((c: any) => c.id !== "cat_doce");
+    });
   });
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => {
     const saved = localStorage.getItem("pizza_menu_items_v2");
-    const parsed = saved ? JSON.parse(saved) : DEFAULT_MENU_ITEMS;
-    return parsed.map((item: any) => {
-      if (item.categoryId === "cat_doce") {
-        return { ...item, categoryId: "cat_salgada" };
-      }
-      return item;
-    });
+    return saved ? JSON.parse(saved) : DEFAULT_MENU_ITEMS;
   });
 
   const [borders, setBorders] = useState<Border[]>(() => {
@@ -565,10 +559,16 @@ export default function App() {
             name: "2 Amores",
             description: "Deliciosa combinação de chocolate preto e chocolate branco de alta qualidade.",
             price: 39.50,
-            categoryId: "cat_salgada",
+            categoryId: "cat_doce",
             image: "https://images.unsplash.com/photo-1613564834361-9436948817d1?w=500&auto=format&fit=crop&q=80",
             isAvailable: true,
           }).catch(err => console.error("Error setting p_2_amores:", err));
+        } else {
+          const item = snap.data();
+          if (item.categoryId !== "cat_doce") {
+            setDoc(p_2_amores_ref, { ...item, categoryId: "cat_doce" }, { merge: true })
+              .catch(err => console.error("Error updating category of p_2_amores:", err));
+          }
         }
       }).catch(err => console.error("Error checking p_2_amores:", err));
 
@@ -603,14 +603,14 @@ export default function App() {
             name: "Sensação",
             description: "Ganache quente de chocolate ao leite com morango fatiado fresco coroado por calda de morango.",
             price: 42.90,
-            categoryId: "cat_salgada",
+            categoryId: "cat_doce",
             image: "https://images.unsplash.com/photo-1613564834361-9436948817d1?w=500&auto=format&fit=crop&q=80",
             isAvailable: true,
           }).catch(err => console.error("Error setting p_sensacao:", err));
         } else {
           const item = snap.data();
-          if (!item.isAvailable || item.categoryId !== "cat_salgada") {
-            setDoc(p_sensacao_ref, { ...item, isAvailable: true, categoryId: "cat_salgada" }, { merge: true })
+          if (!item.isAvailable || item.categoryId !== "cat_doce") {
+            setDoc(p_sensacao_ref, { ...item, isAvailable: true, categoryId: "cat_doce" }, { merge: true })
               .catch(err => console.error("Error updating p_sensacao:", err));
           }
         }
@@ -909,15 +909,10 @@ export default function App() {
         }).catch(err => console.error("Error bootstrapping systemSettings:", err));
 
         // Bootstrap other collections only once during original setup
-        DEFAULT_CATEGORIES.filter((c: any) => c.id !== "cat_doce").forEach((cat) => {
+        DEFAULT_CATEGORIES.forEach((cat) => {
           setDoc(doc(db, "categories", cat.id), cat).catch(err => console.error("Error bootstrapping default categories:", err));
         });
-        DEFAULT_MENU_ITEMS.map((item: any) => {
-          if (item.categoryId === "cat_doce") {
-            return { ...item, categoryId: "cat_salgada" };
-          }
-          return item;
-        }).forEach((item) => {
+        DEFAULT_MENU_ITEMS.forEach((item) => {
           setDoc(doc(db, "menuItems", item.id), item).catch(err => console.error("Error bootstrapping default menuItems:", err));
         });
         DEFAULT_BORDERS.forEach((border) => {

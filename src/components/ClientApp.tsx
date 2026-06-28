@@ -441,7 +441,7 @@ export default function ClientApp({
         
         // If no matched flavors, fallback to first available pizza
         if (matchedFlavors.length === 0) {
-          const pizzaItem = menuItems.find(m => m.categoryId === "cat_salgada");
+          const pizzaItem = menuItems.find(m => m.categoryId === "cat_salgada" || m.categoryId === "cat_doce");
           if (pizzaItem) matchedFlavors.push(pizzaItem);
         }
         
@@ -878,7 +878,7 @@ export default function ClientApp({
 
     // 3. Formulate the customizable pizza options if matching
     const pizzaOptions: any[] = [];
-    const isPizzaSelected = selectedCategoryId === "all" || selectedCategoryId === "cat_salgada";
+    const isPizzaSelected = selectedCategoryId === "all" || selectedCategoryId === "cat_salgada" || selectedCategoryId === "cat_doce";
     
     // Check if search matches "pizza", sizes or custom keywords
     const hasSearchMatch = searchTerm.trim() === "" || 
@@ -886,7 +886,9 @@ export default function ClientApp({
                            "30".includes(searchTerm.toLowerCase()) || 
                            "40".includes(searchTerm.toLowerCase()) ||
                            "sabor".includes(searchTerm.toLowerCase()) ||
-                           "salgada".includes(searchTerm.toLowerCase());
+                           "salgada".includes(searchTerm.toLowerCase()) ||
+                           "doce".includes(searchTerm.toLowerCase()) ||
+                           "doces".includes(searchTerm.toLowerCase());
 
     if (isPizzaSelected && hasSearchMatch) {
       pizzaOptions.push({
@@ -924,7 +926,7 @@ export default function ClientApp({
       const cat = categories.find(c => c.id === item.categoryId);
       const isPizzaCat = cat && (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza"));
       return isPizzaCat && item.isAvailable;
-    });
+    }).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   }, [menuItems, categories]);
 
   // -------------------------------------------------------------
