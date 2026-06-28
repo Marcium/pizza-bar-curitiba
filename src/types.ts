@@ -153,7 +153,7 @@ export type WeeklySchedule = Record<number, DaySchedule>;
 export function isSweetPizzaName(name: string): boolean {
   const n = (name || "").trim().toLowerCase();
   const sweetKeywords = [
-    "3 amores", "banana", "beijinho", "brigadeiro", "chocolate", 
+    "3 amores", "2 amores", "dois amores", "dois-amores", "banana", "beijinho", "brigadeiro", "chocolate", 
     "confete", "doce de leite", "paçoca", "pacoca", "prestígio", "prestigio", "sensação", "sensacao", "choconana"
   ];
   return sweetKeywords.some(kw => n.includes(kw));
@@ -295,9 +295,9 @@ export function formatPizzaName(rawName: string): string {
     return "CALABRESA CHEDDAR";
   }
 
-  // 3. CHEDDAR LOMBO
+  // 3. LOMBO CHEDDAR
   if (lower === "queijo cheddar lombo" || lower === "lombo cheddar" || lower === "cheddar lombo" || lower.includes("cheddar lombo") || lower.includes("lombo cheddar") || lower.includes("lombo de cheddar")) {
-    return "CHEDDAR LOMBO";
+    return "LOMBO CHEDDAR";
   }
 
   // 4. LOMBO CATUPIRY

@@ -61,7 +61,7 @@ const FLAVOR_GROUPS: Record<string, { base: string; variations: string[] }> = {
   },
   "Lombo": {
     base: "Lombo",
-    variations: ["Lombo", "Lombo Acebolado", "Lombo Catupiry", "Cheddar Lombo"]
+    variations: ["Lombo", "Lombo Acebolado", "Lombo Catupiry", "Lombo Cheddar"]
   },
   "Fraldinha": {
     base: "Fraldinha com Provolone",

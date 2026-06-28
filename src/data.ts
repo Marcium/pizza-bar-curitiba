@@ -14,6 +14,15 @@ export const DEFAULT_CATEGORIES: Category[] = [
 
 const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
   {
+    id: "p_2_amores",
+    name: "2 Amores",
+    description: "Deliciosa combinação de chocolate preto e chocolate branco de alta qualidade.",
+    price: 39.50,
+    categoryId: "cat_salgada",
+    image: "https://images.unsplash.com/photo-1613564834361-9436948817d1?w=500&auto=format&fit=crop&q=80",
+    isAvailable: true,
+  },
+  {
     id: "p_3_amores",
     name: "3 Amores",
     description: "Cobertura tripla de chocolate preto premium, chocolate branco belga e generosas colheres de doce de leite cremoso cozido.",
@@ -348,7 +357,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
   },
   {
     id: "p_lombo_cheddar",
-    name: "CHEDDAR LOMBO",
+    name: "LOMBO CHEDDAR",
     description: "Lombo canadense curado magro fatiado com cobertura generosa de queijo cheddar picante cremoso.",
     price: 45.50,
     categoryId: "cat_salgada",

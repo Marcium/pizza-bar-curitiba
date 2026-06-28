@@ -34,6 +34,7 @@ function getGeminiClient(): GoogleGenAI {
 
 // Hardcoded reference items for Gemini to perform exact matching
 let MENU_ITEMS_REFERENCE_RAW = [
+  { id: "p_2_amores", name: "2 Amores", type: "pizza", price: 39.50 },
   { id: "p_3_amores", name: "3 Amores", type: "pizza", price: 45.00 },
   { id: "p_4_queijos", name: "4 Queijos", type: "pizza", price: 46.50 },
   { id: "p_alho", name: "Alho", type: "pizza", price: 38.00 },
@@ -71,7 +72,7 @@ let MENU_ITEMS_REFERENCE_RAW = [
   { id: "p_lombo", name: "Lombo", type: "pizza", price: 42.50 },
   { id: "p_lombo_acebolado", name: "Lombo Acebolado", type: "pizza", price: 43.50 },
   { id: "p_lombo_catupiry", name: "LOMBO CATUPIRY", type: "pizza", price: 45.50 },
-  { id: "p_lombo_cheddar", name: "CHEDDAR LOMBO", type: "pizza", price: 45.50 },
+  { id: "p_lombo_cheddar", name: "LOMBO CHEDDAR", type: "pizza", price: 45.50 },
   { id: "p_marguerita", name: "Marguerita", type: "pizza", price: 38.00 },
   { id: "p_milho", name: "Milho", type: "pizza", price: 36.50 },
   { id: "p_mussacrante", name: "Mussacrante", type: "pizza", price: 45.00 },
@@ -118,9 +119,9 @@ function formatPizzaNameBackend(rawName: string): string {
     return "CALABRESA CHEDDAR";
   }
 
-  // 3. CHEDDAR LOMBO
+  // 3. LOMBO CHEDDAR
   if (lower === "queijo cheddar lombo" || lower === "lombo cheddar" || lower === "cheddar lombo" || lower.includes("cheddar lombo") || lower.includes("lombo cheddar") || lower.includes("lombo de cheddar")) {
-    return "CHEDDAR LOMBO";
+    return "LOMBO CHEDDAR";
   }
 
   // 4. LOMBO CATUPIRY
@@ -266,7 +267,8 @@ function runFallbackParser(text: string) {
     
     // We do some smart mappings for common short names
     let matched = false;
-    if (pNameNorm === "3 amores" && normalized.includes("3 amores")) matched = true;
+    if (pNameNorm === "2 amores" && (normalized.includes("2 amores") || normalized.includes("dois amores"))) matched = true;
+    else if (pNameNorm === "3 amores" && normalized.includes("3 amores")) matched = true;
     else if (pNameNorm === "4 queijos" && (normalized.includes("4 queijos") || normalized.includes("quatro queijos"))) matched = true;
     else if (pNameNorm === "calabresa" && normalized.includes("calabresa") && !normalized.includes("calabresa acebolada") && !normalized.includes("calabresa cheddar")) matched = true;
     else if (pNameNorm === "calabresa acebolada" && (normalized.includes("calabresa acebolada") || (normalized.includes("calabresa") && normalized.includes("cebola")))) matched = true;
@@ -277,7 +279,7 @@ function runFallbackParser(text: string) {
     else if (pNameNorm === "mussarela" && (normalized.includes("mussarela") || normalized.includes("mozarela") || normalized.includes("muzarela"))) matched = true;
     else if (pNameNorm === "lombo acebolado" && normalized.includes("lombo") && normalized.includes("cebola")) matched = true;
     else if (pNameNorm === "lombo catupiry" && normalized.includes("lombo") && normalized.includes("catu")) matched = true;
-    else if (pNameNorm === "cheddar lombo" && normalized.includes("lombo") && normalized.includes("cheddar")) matched = true;
+    else if (pNameNorm === "lombo cheddar" && normalized.includes("lombo") && normalized.includes("cheddar")) matched = true;
     else if (pNameNorm === "lombo" && normalized.includes("lombo") && !normalized.includes("cebola") && !normalized.includes("catu") && !normalized.includes("cheddar")) matched = true;
     else if (pNameNorm === "chocolate preto" && normalized.includes("chocolate preto")) matched = true;
     else if (pNameNorm === "chocolate branco" && normalized.includes("chocolate branco")) matched = true;
