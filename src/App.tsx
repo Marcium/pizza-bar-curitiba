@@ -19,7 +19,7 @@ import {
   LogOut,
   Key
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, formatPizzaName } from "./types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, formatPizzaName, isSweetPizzaName } from "./types";
 import { 
   collection, 
   doc, 
@@ -691,8 +691,8 @@ export default function App() {
     const unsubMenuItems = onSnapshot(collection(db, "menuItems"), (snapshot) => {
       const data: MenuItem[] = [];
       const seenNames = new Set<string>();
-      snapshot.forEach((doc) => {
-        const item = doc.data() as MenuItem;
+      snapshot.forEach((snapDoc) => {
+        const item = snapDoc.data() as MenuItem;
         if (item && item.name) {
           const upper = item.name.toUpperCase().trim();
           let finalName = item.name;
@@ -710,6 +710,13 @@ export default function App() {
             return; // skip duplicate entry
           }
           seenNames.add(cleanKey);
+
+          // Auto-categorize sweet pizzas to cat_doce exclusively
+          if (isSweetPizzaName(finalName) && item.categoryId !== "cat_doce") {
+            item.categoryId = "cat_doce";
+            updateDoc(snapDoc.ref, { categoryId: "cat_doce" })
+              .catch(err => console.error("Error auto-updating sweet pizza category in Firestore:", err));
+          }
         }
         data.push(item);
       });

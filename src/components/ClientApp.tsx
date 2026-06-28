@@ -1490,24 +1490,6 @@ export default function ClientApp({
   const handleQuickAddSingle = (item: any) => {
     playSound("click");
     
-    if (item.isComboMarker) {
-      setSelectedCombo(item);
-      setComboSelectedFlavorIds([]);
-      setComboSelectedBorderId("b0");
-      
-      const drinks = (item.includedSodas || [])
-        .map((id: string) => menuItems.find(i => i.id === id))
-        .filter(Boolean)
-        .map((i: any) => i.name);
-      
-      const defaultDrink = drinks.length > 0 ? drinks[0] : (item.comboType === "casal" ? "Coca-Cola Lata" : "Coca-Cola 2L");
-      setComboSelectedDrink(defaultDrink);
-      setComboObservations("");
-      setComboQty(1);
-      setComboModalOpen(true);
-      return;
-    }
-
     if (item.isCustomPizzaMarker) {
       setMultiSize(item.targetSize);
       setSelectedFlavorIds([]);
