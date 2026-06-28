@@ -550,71 +550,44 @@ export default function App() {
   // Sincroniza sabores solicitados e correções de nomes no banco Firestore de forma automática e transparente
   useEffect(() => {
     if (isFirebaseReady) {
-      // 1. Garantir que o sabor "2 Amores" exista no banco de dados
-      const p_2_amores_ref = doc(db, "menuItems", "p_2_amores");
-      getDoc(p_2_amores_ref).then((snap) => {
-        if (!snap.exists()) {
-          setDoc(p_2_amores_ref, {
-            id: "p_2_amores",
-            name: "2 Amores",
-            description: "Deliciosa combinação de chocolate preto e chocolate branco de alta qualidade.",
-            price: 39.50,
-            categoryId: "cat_doce",
-            image: "https://images.unsplash.com/photo-1613564834361-9436948817d1?w=500&auto=format&fit=crop&q=80",
-            isAvailable: true,
-          }).catch(err => console.error("Error setting p_2_amores:", err));
-        } else {
-          const item = snap.data();
-          if (item.categoryId !== "cat_doce") {
-            setDoc(p_2_amores_ref, { ...item, categoryId: "cat_doce" }, { merge: true })
-              .catch(err => console.error("Error updating category of p_2_amores:", err));
+      // 1. Sincronizar categorias padrão e garantir que estejam no Firestore
+      DEFAULT_CATEGORIES.forEach((cat) => {
+        const catRef = doc(db, "categories", cat.id);
+        getDoc(catRef).then((snap) => {
+          if (!snap.exists()) {
+            setDoc(catRef, cat).catch(err => console.error(`Error bootstrapping category ${cat.id}:`, err));
+          } else {
+            const currentCat = snap.data();
+            if (currentCat.name !== cat.name || currentCat.type !== cat.type) {
+              setDoc(catRef, cat, { merge: true }).catch(err => console.error(`Error updating category ${cat.id}:`, err));
+            }
           }
-        }
-      }).catch(err => console.error("Error checking p_2_amores:", err));
+        }).catch(err => console.error(`Error checking category ${cat.id}:`, err));
+      });
 
-      // 2. Garantir que "p_lombo_cheddar" esteja nomeado como "LOMBO CHEDDAR"
-      const p_lombo_cheddar_ref = doc(db, "menuItems", "p_lombo_cheddar");
-      getDoc(p_lombo_cheddar_ref).then((snap) => {
-        if (snap.exists()) {
-          const item = snap.data();
-          if (item.name !== "LOMBO CHEDDAR") {
-            setDoc(p_lombo_cheddar_ref, { ...item, name: "LOMBO CHEDDAR" }, { merge: true })
-              .catch(err => console.error("Error renaming p_lombo_cheddar:", err));
+      // 2. Sincronizar itens de menu padrão (como combos e refrigerantes)
+      DEFAULT_MENU_ITEMS.forEach((item) => {
+        const itemRef = doc(db, "menuItems", item.id);
+        getDoc(itemRef).then((snap) => {
+          if (!snap.exists()) {
+            setDoc(itemRef, item).catch(err => console.error(`Error bootstrapping default menu item ${item.id}:`, err));
+          } else {
+            const currentItem = snap.data();
+            // Se o item for p_pacoca ou p_sensacao ou p_2_amores, garantir que a categoria seja cat_doce
+            if (["p_pacoca", "p_sensacao", "p_2_amores"].includes(item.id)) {
+              if (currentItem.categoryId !== "cat_doce") {
+                setDoc(itemRef, { ...currentItem, categoryId: "cat_doce" }, { merge: true })
+                  .catch(err => console.error(`Error updating category of ${item.id}:`, err));
+              }
+            }
+            // Se "p_lombo_cheddar" estiver salvo no banco, garantir que o nome esteja como "LOMBO CHEDDAR"
+            if (item.id === "p_lombo_cheddar" && currentItem.name !== "LOMBO CHEDDAR") {
+              setDoc(itemRef, { ...currentItem, name: "LOMBO CHEDDAR" }, { merge: true })
+                .catch(err => console.error("Error renaming p_lombo_cheddar:", err));
+            }
           }
-        } else {
-          setDoc(p_lombo_cheddar_ref, {
-            id: "p_lombo_cheddar",
-            name: "LOMBO CHEDDAR",
-            description: "Lombo canadense curado magro fatiado com cobertura generosa de queijo cheddar picante cremoso.",
-            price: 45.50,
-            categoryId: "cat_salgada",
-            image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80",
-            isAvailable: true,
-          }).catch(err => console.error("Error setting p_lombo_cheddar:", err));
-        }
-      }).catch(err => console.error("Error checking p_lombo_cheddar:", err));
-
-      // 3. Garantir que "p_sensacao" exista e esteja disponível no banco
-      const p_sensacao_ref = doc(db, "menuItems", "p_sensacao");
-      getDoc(p_sensacao_ref).then((snap) => {
-        if (!snap.exists()) {
-          setDoc(p_sensacao_ref, {
-            id: "p_sensacao",
-            name: "Sensação",
-            description: "Ganache quente de chocolate ao leite com morango fatiado fresco coroado por calda de morango.",
-            price: 42.90,
-            categoryId: "cat_doce",
-            image: "https://images.unsplash.com/photo-1613564834361-9436948817d1?w=500&auto=format&fit=crop&q=80",
-            isAvailable: true,
-          }).catch(err => console.error("Error setting p_sensacao:", err));
-        } else {
-          const item = snap.data();
-          if (!item.isAvailable || item.categoryId !== "cat_doce") {
-            setDoc(p_sensacao_ref, { ...item, isAvailable: true, categoryId: "cat_doce" }, { merge: true })
-              .catch(err => console.error("Error updating p_sensacao:", err));
-          }
-        }
-      }).catch(err => console.error("Error checking p_sensacao:", err));
+        }).catch(err => console.error(`Error checking default menu item ${item.id}:`, err));
+      });
     }
   }, [isFirebaseReady]);
 

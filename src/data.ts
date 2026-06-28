@@ -446,7 +446,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
     name: "Paçoca",
     description: "Doce de leite cremoso suave coberto com paçoca de amendoim esfarelada e caramelizada.",
     price: 39.50,
-    categoryId: "cat_salgada",
+    categoryId: "cat_doce",
     image: "https://images.unsplash.com/photo-1613564834361-9436948817d1?w=500&auto=format&fit=crop&q=80",
     isAvailable: true,
   },
