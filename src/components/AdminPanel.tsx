@@ -2928,6 +2928,13 @@ export default function AdminPanel({
       }
     }
 
+    if (!isPizza) {
+      deliveryPriceNum = priceVal;
+      if (isCombo) {
+        deliveryPrice30cmNum = price30cmNum || priceVal;
+      }
+    }
+
     if (editingMenuItemId) {
       // Find the existing one
       const existing = menuItems.find(i => i.id === editingMenuItemId);
@@ -5614,77 +5621,54 @@ export default function AdminPanel({
                                   <div className="space-y-2">
                                     <div className="grid grid-cols-2 gap-2">
                                       <div>
-                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">💰 Balcão 30cm (R$)</label>
+                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">💰 Preço Combo 30cm (R$)</label>
                                         <input
                                           type="text"
                                           placeholder="Ex: 54.90"
                                           value={newItemPrice30cm}
-                                          onChange={(e) => setNewItemPrice30cm(e.target.value)}
-                                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold text-emerald-600"
+                                          onChange={(e) => {
+                                            setNewItemPrice30cm(e.target.value);
+                                            setNewItemDeliveryPrice30cm(e.target.value);
+                                          }}
+                                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold text-emerald-600 animate-pulse-subtle"
                                         />
                                       </div>
                                       <div>
-                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">💰 Balcão 40cm (R$)</label>
+                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">💰 Preço Combo 40cm (R$)</label>
                                         <input
                                           type="text"
                                           required={!isPizza}
                                           placeholder="Ex: 64.90"
                                           value={newItemPrice}
-                                          onChange={(e) => setNewItemPrice(e.target.value)}
+                                          onChange={(e) => {
+                                            setNewItemPrice(e.target.value);
+                                            setNewItemDeliveryPrice(e.target.value);
+                                          }}
                                           className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold text-emerald-600"
                                         />
                                       </div>
                                     </div>
-                                    <div className="grid grid-cols-2 gap-2">
-                                      <div>
-                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">🌐 Delivery 30cm (R$)</label>
-                                        <input
-                                          type="text"
-                                          placeholder="Ex: 59.90"
-                                          value={newItemDeliveryPrice30cm}
-                                          onChange={(e) => setNewItemDeliveryPrice30cm(e.target.value)}
-                                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold text-blue-600"
-                                        />
-                                      </div>
-                                      <div>
-                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">🌐 Delivery 40cm (R$)</label>
-                                        <input
-                                          type="text"
-                                          placeholder="Ex: 69.90"
-                                          value={newItemDeliveryPrice}
-                                          onChange={(e) => setNewItemDeliveryPrice(e.target.value)}
-                                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold text-blue-600"
-                                        />
-                                      </div>
-                                    </div>
-                                    <p className="text-[9px] text-slate-400 leading-snug">Valores diferenciados por tamanho para venda presencial (Balcão) e no site (Delivery).</p>
+                                    <p className="text-[9px] text-slate-400 leading-snug">Preço único do combo (válido tanto para Balcão quanto para Delivery).</p>
                                   </div>
                                 ) : (
                                   <div>
                                     <div className="grid grid-cols-2 gap-2">
-                                      <div>
-                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Preço Balcão (R$)</label>
+                                      <div className="col-span-2">
+                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Preço Único (R$)</label>
                                         <input
                                           type="text"
                                           required={!isPizza}
                                           placeholder="Ex: 6.50"
                                           value={newItemPrice}
-                                          onChange={(e) => setNewItemPrice(e.target.value)}
-                                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold"
-                                        />
-                                      </div>
-                                      <div>
-                                        <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Preço Delivery (R$)</label>
-                                        <input
-                                          type="text"
-                                          placeholder="Ex: 7.50"
-                                          value={newItemDeliveryPrice}
-                                          onChange={(e) => setNewItemDeliveryPrice(e.target.value)}
-                                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold"
+                                          onChange={(e) => {
+                                            setNewItemPrice(e.target.value);
+                                            setNewItemDeliveryPrice(e.target.value);
+                                          }}
+                                          className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none font-bold text-red-600"
                                         />
                                       </div>
                                     </div>
-                                    <p className="text-[9px] text-slate-400 leading-snug">Preço Balcão é para consumo presencial/viagem da pág Admin. Preço Delivery é exibido e faturado na pág externa do cliente.</p>
+                                    <p className="text-[9px] text-slate-400 leading-snug">Preço único do item (válido tanto para Balcão quanto para Delivery).</p>
                                   </div>
                                 )}
 
