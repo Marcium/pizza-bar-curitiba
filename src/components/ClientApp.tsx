@@ -2884,6 +2884,76 @@ export default function ClientApp({
 
             {/* Menu item lists */}
             <div className="space-y-4">
+              {/* Active Coupons / Promoções na Faixa section displayed dynamically in the COMBOS & PROMOS section */}
+              {(selectedCategoryId === "cat_combos" || categories.find(c => c.id === selectedCategoryId)?.name.toLowerCase().includes("combo") || categories.find(c => c.id === selectedCategoryId)?.name.toLowerCase().includes("promo")) && coupons.filter(c => c.isActive && !c.isScratchReward).length > 0 && (
+                <div className="space-y-2.5 animate-fade-in mb-4">
+                  <h4 className="text-[10px] font-black uppercase text-amber-600 tracking-wider flex items-center gap-1">
+                    <span>🏷️</span> Cupons & Promoções Ativas na Loja
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {coupons.filter(c => c.isActive && !c.isScratchReward).map(c => {
+                      const isApplied = appliedCouponCode.toUpperCase() === c.code.toUpperCase() && couponSuccess;
+                      return (
+                        <div 
+                          key={c.code}
+                          className={`rounded-2xl p-4 border transition duration-200 flex gap-3 relative shadow-xs overflow-hidden ${
+                            isApplied 
+                              ? "bg-red-50/80 border-red-200 shadow-sm animate-pulse-slow" 
+                              : "bg-white border-slate-150 hover:border-red-100 hover:shadow-md"
+                          }`}
+                        >
+                          {/* Left icon / badge */}
+                          <div className="w-12 h-12 md:w-14 md:h-14 rounded-xl bg-gradient-to-br from-amber-400 to-red-500 text-white flex flex-col items-center justify-center shrink-0 shadow-xs">
+                            <span className="text-lg md:text-xl font-bold">
+                              {c.discountType === "free_border" ? "🍕" : c.discountType === "free_delivery" ? "🚀" : "🎁"}
+                            </span>
+                          </div>
+
+                          <div className="flex-grow flex flex-col justify-between min-w-0 text-left">
+                            <div>
+                              <div className="flex justify-between items-start gap-1">
+                                <h4 className="font-extrabold text-xs md:text-sm text-slate-900 uppercase tracking-tight">{c.code}</h4>
+                                <span className="bg-amber-100 text-amber-800 text-[8px] font-black uppercase rounded px-1.5 py-0.5 whitespace-nowrap">
+                                  {c.discountType === "free_border" ? "Borda Grátis" : c.discountType === "free_delivery" ? "Taxa Grátis" : "Desconto"}
+                                </span>
+                              </div>
+                              <p className="text-[10px] md:text-xs font-bold text-slate-700 leading-tight mt-1">
+                                {c.description}
+                              </p>
+                              {c.minOrderValue && c.minOrderValue > 0 && (
+                                <p className="text-[8.5px] text-slate-400 font-mono mt-0.5">Pedido Mínimo: R$ {c.minOrderValue.toFixed(2)}</p>
+                              )}
+                            </div>
+
+                            <div className="flex justify-end pt-2 border-t border-slate-50 mt-2">
+                              <button
+                                onClick={() => {
+                                  playSound("click");
+                                  if (isApplied) {
+                                    setAppliedCouponCode("");
+                                    setCouponSuccess("");
+                                  } else {
+                                    setAppliedCouponCode(c.code);
+                                    setCouponSuccess(`Cupom ${c.code} aplicado!`);
+                                  }
+                                }}
+                                className={`font-bold text-[9px] md:text-xs px-3 py-1 rounded-lg transition duration-150 cursor-pointer flex items-center gap-1 ${
+                                  isApplied 
+                                    ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs" 
+                                    : "bg-red-50 hover:bg-red-100 text-red-600 border border-red-100 shadow-xs"
+                                }`}
+                              >
+                                {isApplied ? "✓ Ativo" : "⚡ Ativar Cupom"}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Produtos do Cardápio</h4>
               
               {filteredMenuItems.length === 0 ? (
