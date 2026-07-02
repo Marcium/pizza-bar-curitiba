@@ -910,7 +910,7 @@ export default function ClientApp({
       pizzaOptions.push({
         id: "pizza_custom_30cm",
         name: "Pizza 30 cm (Até 2 Sabores)",
-        description: "Monte sua pizza média de 30 centímetros. Permite escolher até 2 sabores diferenciados de nossa seleção (salgados e doces) com borda opcional.",
+        description: "Pizza 30 cm cortada em 8 fatias, ate 2 sabores",
         price: 41.90, // preço inicial fixo promocional 30cm
         categoryId: "cat_salgada",
         image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80",
@@ -922,7 +922,7 @@ export default function ClientApp({
       pizzaOptions.push({
         id: "pizza_custom_40cm",
         name: "Pizza 40 cm (Até 3 Sabores)",
-        description: "Monte sua pizza gigante de 40 centímetros. Permite escolher até 3 sabores diferenciados de nossa seleção (salgados e doces) com borda opcional.",
+        description: "Pizza 40 cm cortada em 12 fatias, ate 3 sabores",
         price: 49.90, // preço inicial fixo promocional 40cm
         categoryId: "cat_salgada",
         image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&auto=format&fit=crop&q=80",
@@ -3580,7 +3580,7 @@ export default function ClientApp({
                     }`}
                   >
                     <p className="text-[11px] font-bold">🍕 Média - 30cm</p>
-                    <span className="text-[9px] text-slate-400 font-normal">Ideal para 1 a 2 pessoas</span>
+                    <span className="text-[9px] text-slate-400 font-normal">8 fatias, até 2 sabores</span>
                   </button>
 
                   <button
@@ -3591,7 +3591,7 @@ export default function ClientApp({
                     }`}
                   >
                     <p className="text-[11px] font-bold">🍕 Família - 40cm</p>
-                    <span className="text-[9px] text-slate-400 font-normal">Grande de 8 fatias</span>
+                    <span className="text-[9px] text-slate-400 font-normal">12 fatias, até 3 sabores</span>
                   </button>
                 </div>
               </div>
