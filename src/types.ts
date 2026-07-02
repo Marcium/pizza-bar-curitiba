@@ -32,6 +32,7 @@ export interface MenuItem {
   allowedFlavorCategories?: string[];
   allowedSizes?: string[];
   includedSodas?: string[];
+  includedBorders?: string[];
   availableDays?: string[];
 }
 
@@ -151,12 +152,21 @@ export interface DaySchedule {
 export type WeeklySchedule = Record<number, DaySchedule>;
 
 export function isSweetPizzaName(name: string): boolean {
-  const n = (name || "").trim().toLowerCase();
+  if (!name) return false;
+  const n = name.trim().toLowerCase();
+  const nNFC = n.normalize("NFC");
+  const nNoAccents = n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ç/g, "c");
+  
   const sweetKeywords = [
     "3 amores", "2 amores", "dois amores", "dois-amores", "banana", "beijinho", "brigadeiro", "chocolate", 
     "confete", "doce de leite", "paçoca", "pacoca", "prestígio", "prestigio", "sensação", "sensacao", "choconana"
   ];
-  return sweetKeywords.some(kw => n.includes(kw));
+  
+  return sweetKeywords.some(kw => {
+    const kwNFC = kw.normalize("NFC");
+    const kwNoAccents = kw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ç/g, "c");
+    return nNFC.includes(kwNFC) || nNoAccents.includes(kwNoAccents);
+  });
 }
 
 export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicional" | "especial" {

@@ -200,7 +200,7 @@ export default function DeliveryAreaMap({
       const match = activeCircles.find((c) => dist <= c.maxDistanceKm);
       if (match) {
         matchedZone = match.name;
-        fee = match.fee;
+        fee = dist <= 2.0 ? 0.00 : match.fee;
         deliveryTime = match.deliveryTime || "35-50 min";
       } else {
         isExcluded = true; // Outside all circular limits

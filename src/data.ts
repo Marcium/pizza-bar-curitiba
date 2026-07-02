@@ -650,7 +650,7 @@ export const DEFAULT_COUPONS: Coupon[] = [
 ];
 
 export const DEFAULT_NEIGHBORHOODS: NeighborhoodFee[] = [
-  { name: "Centro", fee: 5.00, deliveryTime: "25-35 min", isActive: true, distanceKm: 1.5 },
+  { name: "Centro", fee: 0.00, deliveryTime: "25-35 min", isActive: true, distanceKm: 1.5 },
   { name: "Batel", fee: 6.00, deliveryTime: "30-40 min", isActive: true, distanceKm: 2.8 },
   { name: "Água Verde", fee: 7.00, deliveryTime: "35-45 min", isActive: true, distanceKm: 3.5 },
   { name: "Portão", fee: 8.50, deliveryTime: "40-50 min", isActive: true, distanceKm: 5.2 },

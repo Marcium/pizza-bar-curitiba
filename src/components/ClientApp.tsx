@@ -371,7 +371,23 @@ export default function ClientApp({
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
   
   // Cart state
-  const [cart, setCart] = useState<OrderItem[]>([]);
+  const [cart, setCart] = useState<OrderItem[]>(() => {
+    try {
+      const saved = localStorage.getItem("pizza_saved_cart");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("pizza_saved_cart", JSON.stringify(cart));
+    } catch (e) {
+      console.error("Error saving cart to localStorage:", e);
+    }
+  }, [cart]);
+
   const [appliedCouponCode, setAppliedCouponCode] = useState("");
   const [couponError, setCouponError] = useState("");
   const [couponSuccess, setCouponSuccess] = useState("");
@@ -1244,18 +1260,20 @@ export default function ClientApp({
     if (matchedNeighborhood && matchedNeighborhood.isActive !== false) {
       setDetectedIsExcluded(false);
       setDetectedDistance(distanceKm);
-      setCustomGeocodedFee(matchedNeighborhood.fee);
+      const finalFee = distanceKm <= 2.0 ? 0.00 : matchedNeighborhood.fee;
+      setCustomGeocodedFee(finalFee);
       setSelectedNeighborhood(matchedNeighborhood.name);
       localStorage.setItem("pizza_saved_neighborhood", matchedNeighborhood.name);
-      setAddressFeedback(`✅ Endereço validado! Bairro: ${matchedNeighborhood.name} • Taxa de entrega: ${matchedNeighborhood.fee === 0 ? "Grátis" : `R$ ${matchedNeighborhood.fee.toFixed(2)}`}`);
+      setAddressFeedback(`✅ Endereço validado! Bairro: ${matchedNeighborhood.name} • Taxa de entrega: ${finalFee === 0 ? "Grátis" : `R$ ${finalFee.toFixed(2)}`}`);
     } else if (matchedCircle) {
       setDetectedIsExcluded(false);
       setDetectedDistance(distanceKm);
-      setCustomGeocodedFee(matchedCircle.fee);
+      const finalFee = distanceKm <= 2.0 ? 0.00 : matchedCircle.fee;
+      setCustomGeocodedFee(finalFee);
       const bName = detectedBairro || matchedCircle.name;
       setSelectedNeighborhood(bName);
       localStorage.setItem("pizza_saved_neighborhood", bName);
-      setAddressFeedback(`✅ Endereço validado! Bairro: ${bName} • Taxa: R$ ${matchedCircle.fee.toFixed(2)} (${distanceKm.toFixed(1)} km)`);
+      setAddressFeedback(`✅ Endereço validado! Bairro: ${bName} • Taxa: ${finalFee === 0 ? "Grátis" : `R$ ${finalFee.toFixed(2)}`} (${distanceKm.toFixed(1)} km)`);
     } else {
       setAddressFeedback(`❌ Endereço fora da área de entrega! Distância de ${distanceKm.toFixed(1)} km excede nosso limite máximo de ${activeCircles[activeCircles.length - 1]?.maxDistanceKm || 10} km.`);
       setDetectedIsExcluded(true);
@@ -1434,9 +1452,19 @@ export default function ClientApp({
   const deliveryFee = useMemo(() => {
     if (orderType === "retirada" || orderType === "mesa") return 0;
     if (selectedNeighborhood === "Retirada no Balcão") return 0;
+    if (detectedDistance !== null && detectedDistance <= 2.0) return 0;
     if (customGeocodedFee !== null) return customGeocodedFee;
-    return neighborhoodFeeObj ? neighborhoodFeeObj.fee : 0;
-  }, [neighborhoodFeeObj, selectedNeighborhood, orderType, customGeocodedFee]);
+    if (neighborhoodFeeObj) {
+      if (neighborhoodFeeObj.distanceKm !== undefined && neighborhoodFeeObj.distanceKm <= 2.0) {
+        return 0;
+      }
+      if (neighborhoodFeeObj.name === "Centro") {
+        return 0;
+      }
+      return neighborhoodFeeObj.fee;
+    }
+    return 0;
+  }, [neighborhoodFeeObj, selectedNeighborhood, orderType, customGeocodedFee, detectedDistance]);
 
   const activeCoupon = useMemo(() => {
     if (!couponSuccess) return null;
@@ -1690,10 +1718,13 @@ export default function ClientApp({
     const borderObj = activeBorders.find(b => b.id === comboSelectedBorderId);
     
     const size = selectedCombo.targetSize as "30cm" | "40cm";
+    const isBorderIncludedFree = borderObj && selectedCombo.includedBorders && selectedCombo.includedBorders.includes(borderObj.id);
     const borderPrice = borderObj 
-      ? (size === "30cm" 
-          ? (borderObj.price30cm !== undefined ? borderObj.price30cm : borderObj.price) 
-          : (borderObj.price40cm !== undefined ? borderObj.price40cm : borderObj.price))
+      ? (isBorderIncludedFree
+          ? 0
+          : (size === "30cm" 
+              ? (borderObj.price30cm !== undefined ? borderObj.price30cm : borderObj.price) 
+              : (borderObj.price40cm !== undefined ? borderObj.price40cm : borderObj.price)))
       : 0;
 
     const baseComboPrice = selectedCombo.price;
@@ -3927,10 +3958,19 @@ export default function ClientApp({
                 <span className="text-[10px] uppercase font-black text-slate-400">Passo 3: Borda Recheada (Opcional)</span>
                 
                 <div className="grid grid-cols-3 gap-1">
-                  {activeBorders.map(b => {
-                    const price = selectedCombo.targetSize === "30cm" 
-                      ? (b.price30cm !== undefined ? b.price30cm : b.price) 
-                      : (b.price40cm !== undefined ? b.price40cm : b.price);
+                  {(() => {
+                    const allowedBorders = (selectedCombo.includedBorders && selectedCombo.includedBorders.length > 0)
+                      ? activeBorders.filter(b => selectedCombo.includedBorders!.includes(b.id) || b.id === "b0")
+                      : activeBorders;
+                    
+                    return allowedBorders;
+                  })().map(b => {
+                    const isBorderIncludedFree = selectedCombo.includedBorders && selectedCombo.includedBorders.includes(b.id);
+                    const price = isBorderIncludedFree
+                      ? 0
+                      : (selectedCombo.targetSize === "30cm" 
+                          ? (b.price30cm !== undefined ? b.price30cm : b.price) 
+                          : (b.price40cm !== undefined ? b.price40cm : b.price));
                     const isSelected = comboSelectedBorderId === b.id;
                     
                     return (

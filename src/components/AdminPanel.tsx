@@ -961,6 +961,7 @@ export default function AdminPanel({
   const [newItemAllowedFlavorCategories, setNewItemAllowedFlavorCategories] = useState<string[]>(["promocional", "tradicional", "especial"]);
   const [newItemComboSizes, setNewItemComboSizes] = useState<string[]>(["30cm", "40cm"]);
   const [newItemIncludedSodas, setNewItemIncludedSodas] = useState<string[]>([]);
+  const [newItemIncludedBorders, setNewItemIncludedBorders] = useState<string[]>([]);
   const [newItemAvailableDays, setNewItemAvailableDays] = useState<string[]>(["seg", "ter", "qua", "qui", "sex", "sab", "dom"]);
 
   // Helper to calculate exact presencial/POS category-based pizza prices based on the average of selected flavors
@@ -1334,7 +1335,7 @@ export default function AdminPanel({
           const match = activeCircles.find((c) => distanceKm <= c.maxDistanceKm);
           if (match) {
             regionName = match.name;
-            evaluatedFee = match.fee;
+            evaluatedFee = distanceKm <= 2.0 ? 0.00 : match.fee;
           } else {
             isExcluded = true;
             regionName = "Longe demais (Fora dos Círculos)";
@@ -1346,7 +1347,9 @@ export default function AdminPanel({
         );
         if (foundNeigh && foundNeigh.isActive !== false) {
           regionName = foundNeigh.name;
-          evaluatedFee = foundNeigh.fee;
+          const isUnder2Km = foundNeigh.distanceKm !== undefined && foundNeigh.distanceKm <= 2.0;
+          const isCentro = foundNeigh.name.trim().toLowerCase() === "centro";
+          evaluatedFee = (isUnder2Km || isCentro || distanceKm <= 2.0) ? 0.00 : foundNeigh.fee;
         } else {
           isExcluded = true;
           regionName = "Bairro não cadastrado ou inativo";
@@ -2944,6 +2947,7 @@ export default function AdminPanel({
           allowedFlavorCategories: newItemAllowedFlavorCategories,
           allowedSizes: newItemComboSizes,
           includedSodas: newItemIncludedSodas,
+          includedBorders: newItemIncludedBorders,
           availableDays: newItemAvailableDays
         });
       }
@@ -2964,6 +2968,7 @@ export default function AdminPanel({
         allowedFlavorCategories: newItemAllowedFlavorCategories,
         allowedSizes: newItemComboSizes,
         includedSodas: newItemIncludedSodas,
+        includedBorders: newItemIncludedBorders,
         availableDays: newItemAvailableDays
       });
     }
@@ -2982,6 +2987,7 @@ export default function AdminPanel({
     setNewItemAllowedFlavorCategories(["promocional", "tradicional", "especial"]);
     setNewItemComboSizes(["30cm", "40cm"]);
     setNewItemIncludedSodas([]);
+    setNewItemIncludedBorders([]);
     setNewItemAvailableDays(["seg", "ter", "qua", "qui", "sex", "sab", "dom"]);
     playSound("status-change");
   };
@@ -3001,6 +3007,7 @@ export default function AdminPanel({
     setNewItemAllowedFlavorCategories(item.allowedFlavorCategories || ["promocional", "tradicional", "especial"]);
     setNewItemComboSizes(item.allowedSizes || ["30cm", "40cm"]);
     setNewItemIncludedSodas(item.includedSodas || []);
+    setNewItemIncludedBorders(item.includedBorders || []);
     setNewItemAvailableDays(item.availableDays || ["seg", "ter", "qua", "qui", "sex", "sab", "dom"]);
     playSound("click");
   };
@@ -3019,6 +3026,7 @@ export default function AdminPanel({
     setNewItemAllowedFlavorCategories(["promocional", "tradicional", "especial"]);
     setNewItemComboSizes(["30cm", "40cm"]);
     setNewItemIncludedSodas([]);
+    setNewItemIncludedBorders([]);
     setNewItemAvailableDays(["seg", "ter", "qua", "qui", "sex", "sab", "dom"]);
     playSound("click");
   };
@@ -5783,6 +5791,39 @@ export default function AdminPanel({
                                         </div>
                                       )}
                                       <p className="text-[9px] text-slate-400 leading-snug">Selecione quais das bebidas cadastradas o cliente poderá escolher ao comprar este combo.</p>
+                                    </div>
+
+                                    {/* Bordas inclusas / disponíveis no combo */}
+                                    <div className="space-y-1.5 border-t border-red-100 pt-2">
+                                      <span className="font-bold text-slate-700 block flex items-center gap-1">🥯 Bordas Inclusas Escolhíveis:</span>
+                                      {borders.length === 0 ? (
+                                        <p className="text-[9px] text-slate-400 italic">Nenhuma borda cadastrada no sistema.</p>
+                                      ) : (
+                                        <div className="grid grid-cols-1 gap-1 max-h-[110px] overflow-y-auto border border-red-100/50 bg-white p-1.5 rounded pr-1">
+                                          {borders.map(bor => {
+                                            const isChecked = newItemIncludedBorders.includes(bor.id);
+                                            return (
+                                              <label key={bor.id} className="flex items-center gap-1.5 cursor-pointer select-none py-0.5 border-b border-slate-50 last:border-0">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={isChecked}
+                                                  onChange={(e) => {
+                                                    playSound("click");
+                                                    if (e.target.checked) {
+                                                      setNewItemIncludedBorders([...newItemIncludedBorders, bor.id]);
+                                                    } else {
+                                                      setNewItemIncludedBorders(newItemIncludedBorders.filter(id => id !== bor.id));
+                                                    }
+                                                  }}
+                                                  className="rounded text-red-600 focus:ring-red-555 border-slate-300 w-3.5 h-3.5"
+                                                />
+                                                <span className="text-[9px] text-slate-700 font-bold truncate">{bor.name}</span>
+                                              </label>
+                                            );
+                                          })}
+                                        </div>
+                                      )}
+                                      <p className="text-[9px] text-slate-400 leading-snug">Selecione quais das bordas cadastradas o cliente poderá escolher ao comprar este combo.</p>
                                     </div>
                                   </div>
                                 )}

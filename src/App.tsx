@@ -141,7 +141,7 @@ export default function App() {
   const [deliveryCircles, setDeliveryCircles] = useState<DeliveryCircle[]>(() => {
     const saved = localStorage.getItem("pizza_delivery_circles");
     return saved ? JSON.parse(saved) : [
-      { id: "c1", name: "Raio 1.5 km (Zona 1)", maxDistanceKm: 1.5, fee: 5.00, deliveryTime: "20-30 min", isActive: true },
+      { id: "c1", name: "Raio 2.0 km (Zona Grátis)", maxDistanceKm: 2.0, fee: 0.00, deliveryTime: "20-30 min", isActive: true },
       { id: "c2", name: "Raio 3.0 km (Zona 2)", maxDistanceKm: 3.0, fee: 7.00, deliveryTime: "25-35 min", isActive: true },
       { id: "c3", name: "Raio 5.0 km (Zona 3)", maxDistanceKm: 5.0, fee: 9.50, deliveryTime: "30-45 min", isActive: true },
       { id: "c4", name: "Raio 7.5 km (Zona 4)", maxDistanceKm: 7.5, fee: 12.00, deliveryTime: "40-55 min", isActive: true },
@@ -815,8 +815,22 @@ export default function App() {
           }, { merge: true }).catch(err => console.error("Error syncing default category prices:", err));
         }
         if (data.deliveryCircles !== undefined) {
-          setDeliveryCircles(data.deliveryCircles);
-          localStorage.setItem("pizza_delivery_circles", JSON.stringify(data.deliveryCircles));
+          let circles = data.deliveryCircles;
+          let changed = false;
+          circles = circles.map((c: any) => {
+            if (c.maxDistanceKm <= 2.0 && c.fee !== 0) {
+              changed = true;
+              return { ...c, fee: 0, name: c.id === "c1" ? "Raio 2.0 km (Zona Grátis)" : c.name, maxDistanceKm: c.id === "c1" ? 2.0 : c.maxDistanceKm };
+            }
+            return c;
+          });
+          setDeliveryCircles(circles);
+          localStorage.setItem("pizza_delivery_circles", JSON.stringify(circles));
+          if (changed) {
+            setDoc(doc(db, "systemSettings", "global"), {
+              deliveryCircles: circles
+            }, { merge: true }).catch(err => console.error("Error migrating deliveryCircles:", err));
+          }
         } else {
           setDoc(doc(db, "systemSettings", "global"), {
             deliveryCircles: deliveryCircles
@@ -852,7 +866,7 @@ export default function App() {
           scratchCardEnabledRetirada: true,
           scratchCardEnabledMesa: true,
           deliveryCircles: [
-            { id: "c1", name: "Raio 1.5 km (Zona 1)", maxDistanceKm: 1.5, fee: 5.00, deliveryTime: "20-30 min", isActive: true },
+            { id: "c1", name: "Raio 2.0 km (Zona Grátis)", maxDistanceKm: 2.0, fee: 0.00, deliveryTime: "20-30 min", isActive: true },
             { id: "c2", name: "Raio 3.0 km (Zona 2)", maxDistanceKm: 3.0, fee: 7.00, deliveryTime: "25-35 min", isActive: true },
             { id: "c3", name: "Raio 5.0 km (Zona 3)", maxDistanceKm: 5.0, fee: 9.50, deliveryTime: "30-45 min", isActive: true },
             { id: "c4", name: "Raio 7.5 km (Zona 4)", maxDistanceKm: 7.5, fee: 12.00, deliveryTime: "40-55 min", isActive: true },
