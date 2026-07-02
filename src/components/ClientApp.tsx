@@ -729,7 +729,7 @@ export default function ClientApp({
     const hasAnyCombo = menuItems.some(item => {
       const cat = categories.find(c => c.id === item.categoryId);
       return cat && (cat.id === "cat_combos" || cat.name.toLowerCase().includes("combo") || cat.name.toLowerCase().includes("promo"));
-    });
+    }) || coupons.some(c => c.isActive && !c.isScratchReward);
 
     if (hasAnyCombo) {
       const listWithoutCombos = list.filter(c => c.id !== "cat_combos");
@@ -739,7 +739,7 @@ export default function ClientApp({
       ];
     }
     return list;
-  }, [categories, menuItems]);
+  }, [categories, menuItems, coupons]);
 
   // Real-time Estufa/Counter Slice monitor for the beautiful customer banner
   const estufaActiveOrders = useMemo(() => {
@@ -2885,7 +2885,7 @@ export default function ClientApp({
             {/* Menu item lists */}
             <div className="space-y-4">
               {/* Active Coupons / Promoções na Faixa section displayed dynamically in the COMBOS & PROMOS section */}
-              {(selectedCategoryId === "cat_combos" || categories.find(c => c.id === selectedCategoryId)?.name.toLowerCase().includes("combo") || categories.find(c => c.id === selectedCategoryId)?.name.toLowerCase().includes("promo")) && coupons.filter(c => c.isActive && !c.isScratchReward).length > 0 && (
+              {(selectedCategoryId === "all" || selectedCategoryId === "cat_combos" || categories.find(c => c.id === selectedCategoryId)?.name.toLowerCase().includes("combo") || categories.find(c => c.id === selectedCategoryId)?.name.toLowerCase().includes("promo")) && coupons.filter(c => c.isActive && !c.isScratchReward).length > 0 && (
                 <div className="space-y-2.5 animate-fade-in mb-4">
                   <h4 className="text-[10px] font-black uppercase text-amber-600 tracking-wider flex items-center gap-1">
                     <span>🏷️</span> Cupons & Promoções Ativas na Loja

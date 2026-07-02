@@ -3056,20 +3056,48 @@ export default function AdminPanel({
   // Coupon saving
   const handleSaveCoupon = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCouponCode.trim() || !newCouponValue) return;
+    if (!newCouponCode.trim()) return;
     
-    const val = parseFloat(newCouponValue.replace(",", "."));
-    if (isNaN(val)) return;
+    // For free_delivery, free_border, free_item, or custom, we don't strictly require a value.
+    const isValueRequired = newCouponType === "percentage" || newCouponType === "fixed";
+    if (isValueRequired && !newCouponValue) {
+      alert("Por favor, preencha o campo Dedução / Valor para este tipo de cupom.");
+      return;
+    }
+
+    const val = newCouponValue ? parseFloat(newCouponValue.replace(",", ".")) : 0;
+    if (isValueRequired && isNaN(val)) {
+      alert("Por favor, insira um valor numérico válido para o desconto.");
+      return;
+    }
 
     const minV = newCouponMinVal ? parseFloat(newCouponMinVal.replace(",", ".")) : undefined;
+
+    // Set a sensible fallback description based on type if empty
+    let fallbackDesc = newCouponDesc.trim();
+    if (!fallbackDesc) {
+      if (newCouponType === "percentage") {
+        fallbackDesc = `${val}% de desconto`;
+      } else if (newCouponType === "fixed") {
+        fallbackDesc = `R$ ${val.toFixed(2)} de desconto`;
+      } else if (newCouponType === "free_delivery") {
+        fallbackDesc = "Taxa de entrega grátis!";
+      } else if (newCouponType === "free_border") {
+        fallbackDesc = "Borda recheada grátis!";
+      } else if (newCouponType === "free_item") {
+        fallbackDesc = "Brinde especial grátis!";
+      } else {
+        fallbackDesc = "Desconto promocional ativo";
+      }
+    }
 
     onAddCoupon({
       code: newCouponCode.trim().toUpperCase(),
       discountType: newCouponType,
-      value: val,
+      value: isNaN(val) ? 0 : val,
       minOrderValue: isNaN(minV as number) ? undefined : minV,
       isActive: true,
-      description: newCouponDesc.trim() || `${val}% de desconto`,
+      description: fallbackDesc,
       isScratchReward: newCouponIsScratchReward
     });
 
@@ -6766,11 +6794,13 @@ export default function AdminPanel({
 
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="text-[9px] uppercase font-bold text-slate-400">Dedução / Valor</label>
+                        <label className="text-[9px] uppercase font-bold text-slate-400">
+                          {newCouponType === "percentage" || newCouponType === "fixed" ? "Dedução / Valor *" : "Dedução / Valor (Opcional)"}
+                        </label>
                         <input
                           type="text"
-                          required
-                          placeholder="Ex: 10 ou 15.00"
+                          required={newCouponType === "percentage" || newCouponType === "fixed"}
+                          placeholder={newCouponType === "percentage" || newCouponType === "fixed" ? "Ex: 10 ou 15.00" : "N/A ou Opcional"}
                           value={newCouponValue}
                           onChange={(e) => setNewCouponValue(e.target.value)}
                           className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1 font-mono text-xs"
@@ -6789,11 +6819,10 @@ export default function AdminPanel({
                     </div>
 
                     <div>
-                      <label className="text-[9px] uppercase font-bold text-slate-400">Descrição do Brinde/Cupom</label>
+                      <label className="text-[9px] uppercase font-bold text-slate-400">Descrição do Brinde/Cupom (Opcional)</label>
                       <input
                         type="text"
-                        required
-                        placeholder="Ex: Ganhe 10% de desconto em tudo"
+                        placeholder="Ex: Ganhe uma borda recheada grátis!"
                         value={newCouponDesc}
                         onChange={(e) => setNewCouponDesc(e.target.value)}
                         className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1 text-xs"
