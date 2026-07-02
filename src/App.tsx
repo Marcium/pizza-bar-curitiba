@@ -796,12 +796,39 @@ export default function App() {
       handleFirestoreError(error, OperationType.LIST, "borders");
     });
 
-    // Listen to coupons
+    // Listen to coupons with auto-sync fallback to prevent offline/local coupons from being wiped out
     const unsubCoupons = onSnapshot(collection(db, "coupons"), (snapshot) => {
       const data: Coupon[] = [];
       snapshot.forEach((doc) => {
         data.push(doc.data() as Coupon);
       });
+
+      // 🔄 AUTO-SYNC OFFLINE COUPONS: Se existirem cupons locais criados em modo offline/contingência
+      // que ainda não estão salvos na nuvem (Firestore), fazemos o upload automático em vez de apagá-los
+      const firestoreCodes = new Set(data.map(c => c.code.toUpperCase()));
+      const savedCoupons = localStorage.getItem("pizza_coupons");
+      if (savedCoupons) {
+        try {
+          const localCoupons = JSON.parse(savedCoupons) as Coupon[];
+          let hasOfflineChanges = false;
+          localCoupons.forEach(localCoupon => {
+            if (localCoupon && localCoupon.code && !firestoreCodes.has(localCoupon.code.toUpperCase())) {
+              hasOfflineChanges = true;
+              console.log(`Sincronizando cupom criado localmente com a nuvem: ${localCoupon.code}`);
+              setDoc(doc(db, "coupons", localCoupon.code.toUpperCase()), localCoupon)
+                .catch(err => console.error("Erro ao sincronizar cupom offline com Firestore:", err));
+              data.push(localCoupon); // Mantém o cupom ativo no estado do aplicativo
+            }
+          });
+          if (hasOfflineChanges) {
+            // Se houveram mudanças, ordenamos ou apenas deixamos o estado atualizar com a versão mesclada
+            console.log("Cupons locais mesclados com sucesso com a nuvem.");
+          }
+        } catch (e) {
+          console.error("Erro ao processar sincronização de cupons locais:", e);
+        }
+      }
+
       setCoupons(data);
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, "coupons");
