@@ -977,6 +977,24 @@ export default function ClientApp({
   // Compute flavor limits based on selected size (30cm allows 2, 40cm allows 3)
   const flavorMaxCount = multiSize === "30cm" ? 2 : 3;
 
+  // Determine if the custom pizza is eligible for the free border promotion (40cm + traditional flavors + active free_border coupon)
+  const isEligibleForFreeBorderPromo = useMemo(() => {
+    if (multiSize !== "40cm") return false;
+    if (selectedFlavorIds.length === 0) return false;
+    
+    // Check if there is an active coupon of type free_border in the system
+    const hasFreeBorderPromoActive = coupons.some(c => c.isActive && c.discountType === "free_border");
+    if (!hasFreeBorderPromoActive) return false;
+
+    // Check if all selected flavors are of type traditional or promotional
+    return selectedFlavorIds.every(fid => {
+      const item = menuItems.find(m => m.id === fid);
+      if (!item) return false;
+      const type = getFixedPizzaFlavorType(item.name);
+      return type === "tradicional" || type === "promocional";
+    });
+  }, [multiSize, selectedFlavorIds, menuItems, coupons]);
+
   // Compute interactive fractional price of multi pizza based on the average of selected flavors
   const computedMultiPizzaUnitPrice = useMemo(() => {
     if (selectedFlavorIds.length === 0) return 0;
@@ -1005,7 +1023,9 @@ export default function ClientApp({
     const chosenBorder = borders.find(b => b.id === selectedBorderId);
     let borderExtra = 0;
     if (chosenBorder) {
-      if (multiSize === "30cm") {
+      if (isEligibleForFreeBorderPromo) {
+        borderExtra = 0;
+      } else if (multiSize === "30cm") {
         borderExtra = chosenBorder.price30cm !== undefined ? chosenBorder.price30cm : chosenBorder.price;
       } else {
         borderExtra = chosenBorder.price40cm !== undefined ? chosenBorder.price40cm : chosenBorder.price;
@@ -1013,7 +1033,7 @@ export default function ClientApp({
     }
 
     return Number((averageBasePrice + borderExtra).toFixed(2));
-  }, [selectedFlavorIds, multiSize, selectedBorderId, menuItems, borders]);
+  }, [selectedFlavorIds, multiSize, selectedBorderId, menuItems, borders, isEligibleForFreeBorderPromo]);
 
   // -------------------------------------------------------------
   // OTHER CONTROLS
@@ -1679,9 +1699,11 @@ export default function ClientApp({
     const nameRepresentation = `Pizza Personalizada ${multiSize} - ${formattedFlavorsText}`;
 
     const borderPrice = borderObj 
-      ? (multiSize === "30cm" 
-          ? (borderObj.price30cm !== undefined ? borderObj.price30cm : borderObj.price) 
-          : (borderObj.price40cm !== undefined ? borderObj.price40cm : borderObj.price))
+      ? (isEligibleForFreeBorderPromo
+          ? 0
+          : (multiSize === "30cm" 
+              ? (borderObj.price30cm !== undefined ? borderObj.price30cm : borderObj.price) 
+              : (borderObj.price40cm !== undefined ? borderObj.price40cm : borderObj.price)))
       : 0;
 
     const newCartItem: OrderItem = {
@@ -1692,7 +1714,7 @@ export default function ClientApp({
       quantity: multiQty,
       selectedBorder: borderObj ? borderObj.name : "Sem Borda Recheada",
       selectedBorderPrice: borderPrice,
-      price: computedMultiPizzaUnitPrice + borderPrice,
+      price: computedMultiPizzaUnitPrice, // since computedMultiPizzaUnitPrice already includes the appropriate borderExtra (0 if free)
       observations: multiObservations.trim() !== "" ? multiObservations.trim() : undefined
     };
 
@@ -1857,7 +1879,11 @@ export default function ClientApp({
       }
 
       if (item.selectedBorder && item.selectedBorder !== "Sem Borda Recheada") {
-        text += `\n   ↳ Borda: *${item.selectedBorder}* (+R$ ${(item.selectedBorderPrice || 0).toFixed(2)})`;
+        if ((item.selectedBorderPrice || 0) === 0) {
+          text += `\n   ↳ Borda: *${item.selectedBorder}* (Grátis! 🎉)`;
+        } else {
+          text += `\n   ↳ Borda: *${item.selectedBorder}* (+R$ ${(item.selectedBorderPrice || 0).toFixed(2)})`;
+        }
       }
       
       if (item.observations?.trim() || item.observation?.trim()) {
@@ -2759,6 +2785,72 @@ export default function ClientApp({
               />
             </div>
 
+            {/* ACTIVE PROMOTIONS / STORE ANNOUNCEMENTS CAROUSEL */}
+            {coupons.filter(c => c.isActive && !c.isScratchReward).length > 0 && (
+              <div className="bg-slate-900 border border-slate-850 text-white rounded-2xl p-4 space-y-2.5 relative overflow-hidden shadow-xl animate-fade-in text-left">
+                {/* Background decorative element */}
+                <div className="absolute top-0 right-0 w-24 h-24 bg-red-650/10 rounded-full blur-2xl pointer-events-none"></div>
+                
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs">🔥</span>
+                    <h3 className="font-lilita text-xs tracking-wide text-yellow-300 uppercase">PROMOÇÕES EM DESTAQUE</h3>
+                  </div>
+                  <span className="text-[7.5px] bg-red-600 font-bold px-1.5 py-0.5 rounded-full uppercase tracking-wider animate-pulse">Ativas Hoje</span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {coupons.filter(c => c.isActive && !c.isScratchReward).map(c => {
+                    const isApplied = appliedCouponCode.toUpperCase() === c.code.toUpperCase() && couponSuccess;
+                    return (
+                      <div 
+                        key={c.code} 
+                        className={`p-2.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 text-left relative ${
+                          isApplied 
+                            ? "bg-red-950/40 border-red-500/50" 
+                            : "bg-slate-950/50 border-slate-800 hover:border-slate-700"
+                        }`}
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[9px] px-1.5 py-0.5 rounded uppercase">{c.code}</span>
+                            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider">
+                              {c.discountType === "free_border" ? "Borda na Faixa 🍕" : c.discountType === "free_delivery" ? "Entrega Grátis" : "Desconto"}
+                            </span>
+                          </div>
+                          <p className="text-[11px] font-bold text-slate-100">{c.description}</p>
+                          {c.minOrderValue && c.minOrderValue > 0 && (
+                            <p className="text-[8.5px] text-slate-500 font-mono">Pedido Mínimo: R$ {c.minOrderValue.toFixed(2)}</p>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound("click");
+                            if (isApplied) {
+                              setAppliedCouponCode("");
+                              setCouponSuccess("");
+                            } else {
+                              setAppliedCouponCode(c.code);
+                              setCouponSuccess(`Cupom ${c.code} aplicado!`);
+                            }
+                          }}
+                          className={`w-fit font-black uppercase text-[8.5px] px-2 py-0.5 rounded-lg transition-all ${
+                            isApplied 
+                              ? "bg-emerald-600 text-white hover:bg-emerald-700" 
+                              : "bg-slate-850 hover:bg-slate-750 text-slate-300 hover:text-white"
+                          }`}
+                        >
+                          {isApplied ? "✓ Aplicado" : "⚡ Ativar"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Scrolling Dynamic Category Chips - Loaded LIVE from Categories list */}
             <div className="flex gap-1.5 overflow-x-auto pb-1 text-[10px] no-scrollbar">
               <button
@@ -2930,8 +3022,13 @@ export default function ClientApp({
                           )}
 
                           {item.selectedBorder && item.selectedBorder !== "Sem Borda Recheada" && (
-                            <p className="text-[9px] text-amber-700 font-semibold bg-amber-50 px-1 py-0.2 rounded w-fit mt-0.5">
-                              ✨ Borda: {item.selectedBorder}
+                            <p className="text-[9px] text-amber-700 font-semibold bg-amber-50 px-1.5 py-0.5 rounded w-fit mt-0.5 flex items-center gap-1">
+                              <span>✨ Borda: {item.selectedBorder}</span>
+                              {item.selectedBorderPrice === 0 ? (
+                                <span className="bg-emerald-100 text-emerald-800 font-bold px-1 rounded uppercase text-[8px]">Grátis! 🎉</span>
+                              ) : (
+                                <span className="text-slate-400 font-normal text-[8px]">(+ R$ {item.selectedBorderPrice.toFixed(2)})</span>
+                              )}
                             </p>
                           )}
 
@@ -3727,7 +3824,14 @@ export default function ClientApp({
 
               {/* Step 3: Stuffed pizza borders */}
               <div className="space-y-1.5">
-                <span className="text-[10px] uppercase font-black text-slate-400 block">Passo 4: Borda Recheada opcional</span>
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] uppercase font-black text-slate-400 block">Passo 4: Borda Recheada opcional</span>
+                  {isEligibleForFreeBorderPromo && (
+                    <span className="text-[9px] font-black text-emerald-600 animate-pulse bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                      🎉 BORDA GRÁTIS ATIVADA!
+                    </span>
+                  )}
+                </div>
                 
                 <div className="grid grid-cols-1 gap-1 max-h-[110px] overflow-y-auto rounded-xl border border-slate-100 p-1.5">
                   {activeBorders.map(border => {
@@ -3742,10 +3846,18 @@ export default function ClientApp({
                       >
                         <span className="text-[10.5px]">{border.name}</span>
                         <span className="text-[10px] font-bold text-amber-700">
-                          {border.price === 0 && !border.price30cm && !border.price40cm ? "Sem custo" : `+ R$ ${(multiSize === "30cm" 
+                          {border.id === "b0" ? (
+                            "Sem custo"
+                          ) : isEligibleForFreeBorderPromo ? (
+                            <span className="text-emerald-600 font-extrabold uppercase text-[9px]">Grátis 🎉</span>
+                          ) : border.price === 0 && !border.price30cm && !border.price40cm ? (
+                            "Sem custo"
+                          ) : (
+                            `+ R$ ${(multiSize === "30cm" 
                               ? (border.price30cm !== undefined ? border.price30cm : border.price) 
                               : (border.price40cm !== undefined ? border.price40cm : border.price)
-                            ).toFixed(2)}`}
+                            ).toFixed(2)}`
+                          )}
                         </span>
                       </div>
                     );
