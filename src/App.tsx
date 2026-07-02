@@ -490,7 +490,7 @@ export default function App() {
   // 🔄 SISTEMA AUTOMÁTICO DE CACHE-BUSTER E CONTROLE DE VERSÃO
   // Evita que o cliente fique preso em versões antigas do app ou com preços desatualizados no LocalStorage
   useEffect(() => {
-    const APP_CODE_VERSION = "v16_contingency_fallback_fixed"; 
+    const APP_CODE_VERSION = "v17_firebase_reconnect"; 
     const storedVersion = localStorage.getItem("pizza_app_version");
     if (storedVersion !== APP_CODE_VERSION) {
       console.log("Nova versão detectada! Limpando cache do LocalStorage e recarregando para garantir preços corretos...");
@@ -546,6 +546,66 @@ export default function App() {
       window.removeEventListener("focus", handleWakeUp);
     };
   }, [isFirebaseReady]);
+
+  // 🔄 REAL-TIME LOCAL STORAGE SYNC: Permite sincronização instantânea em tempo real entre abas/iframe do mesmo navegador
+  // quando o sistema está em Modo de Contingência Local (Offline / Salvando em Cache)
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (!e.newValue) return;
+      try {
+        switch (e.key) {
+          case "pizza_coupons":
+            setCoupons(JSON.parse(e.newValue));
+            break;
+          case "pizza_categories":
+            setCategories(JSON.parse(e.newValue));
+            break;
+          case "pizza_menu_items_v2":
+            setMenuItems(JSON.parse(e.newValue));
+            break;
+          case "pizza_borders_v2":
+            setBorders(JSON.parse(e.newValue));
+            break;
+          case "pizza_orders":
+            setOrders(JSON.parse(e.newValue));
+            break;
+          case "pizza_neighborhoods":
+            setNeighborhoods(JSON.parse(e.newValue));
+            break;
+          case "pizza_ingredients":
+            setIngredients(JSON.parse(e.newValue));
+            break;
+          case "pizza_delivery_circles":
+            setDeliveryCircles(JSON.parse(e.newValue));
+            break;
+          case "pizza_excluded_neighborhoods":
+            setExcludedNeighborhoods(JSON.parse(e.newValue));
+            break;
+          case "pizza_delivery_time_estimate":
+            setDeliveryTimeEstimate(e.newValue);
+            break;
+          case "pizza_preparation_time_estimate":
+            setPreparationTimeEstimate(e.newValue);
+            break;
+          case "pizza_category_prices":
+            setPizzaCategoryPrices(JSON.parse(e.newValue));
+            break;
+          case "pizza_print_settings":
+            setPrintSettings(JSON.parse(e.newValue));
+            break;
+          default:
+            break;
+        }
+      } catch (err) {
+        console.warn("Erro ao processar sincronização local entre abas:", err);
+      }
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, []);
 
   // Sincroniza sabores solicitados e correções de nomes no banco Firestore de forma automática e transparente
   useEffect(() => {
@@ -1932,6 +1992,35 @@ export default function App() {
 
             {/* INTERACTIVE WORKSPACE SCREEN */}
             <div className={`${portalMode === "admin" ? "max-w-[1550px] px-2 md:px-8" : "max-w-6xl px-4"} mx-auto w-full mt-6 flex-grow flex flex-col justify-center animate-fade-in`}>
+              {localOnlyMode && (
+                <div className="mb-4 bg-amber-500/15 border-2 border-dashed border-amber-500 text-amber-200 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-md animate-pulse">
+                  <div className="space-y-1 text-left">
+                    <p className="font-black text-xs uppercase flex items-center gap-1.5 text-amber-400">
+                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block animate-ping"></span>
+                      ⚠️ MODO DE CONTINGÊNCIA LOCAL ATIVO (Offline Local)
+                    </p>
+                    <p className="text-[10.5px] font-semibold leading-relaxed max-w-2xl text-amber-200">
+                      O sistema está salvando dados localmente neste navegador por conta de um erro recente de conexão ou limite de requisições excedido com a nuvem (Firebase). 
+                      <span className="text-white block mt-1 font-extrabold bg-red-900/40 p-1.5 rounded border border-red-500/20">
+                        Aviso: Promoções, cupons e cardápios criados no Painel Admin NÃO serão visíveis em outros celulares ou abas até restabelecer a sincronização em nuvem!
+                      </span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      localStorage.removeItem("pizza_contingency_local_only");
+                      setLocalOnlyMode(false);
+                      setLastFirebaseError(null);
+                      window.location.reload();
+                    }}
+                    className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs px-4 py-2 rounded-xl shrink-0 cursor-pointer active:scale-95 transition-all shadow-sm"
+                  >
+                    🔄 RECONECTAR LIVE (FIREBASE NUVEM)
+                  </button>
+                </div>
+              )}
+
               {portalMode === "admin" ? (
               <>
                 <div className="bg-slate-950 px-4 py-1.5 text-[11px] font-mono text-slate-500 flex justify-between rounded-t-2xl border-t border-x border-slate-800/60 shrink-0">

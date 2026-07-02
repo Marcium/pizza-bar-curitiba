@@ -6726,15 +6726,35 @@ export default function AdminPanel({
                           <span>Mín. Pedido: R$ {coupon.minOrderValue?.toFixed(2) || "0.00"}</span>
                         </div>
                       </div>
-                      <button
-                        onClick={() => {
-                          onDeleteCoupon(coupon.code);
-                          playSound("error");
-                        }}
-                        className="text-slate-400 hover:text-red-500 transition p-1.5 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onAddCoupon({
+                              ...coupon,
+                              isActive: !coupon.isActive
+                            });
+                            playSound("click");
+                          }}
+                          className={`px-2 py-0.5 rounded font-bold text-[9px] uppercase transition cursor-pointer border ${
+                            coupon.isActive 
+                              ? "bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200" 
+                              : "bg-red-105 text-red-800 border-red-200 hover:bg-red-200"
+                          }`}
+                          title={coupon.isActive ? "Clique para desativar este cupom" : "Clique para ativar este cupom"}
+                        >
+                          {coupon.isActive ? "🟢 Ativo" : "🔴 Inativo"}
+                        </button>
+                        <button
+                          onClick={() => {
+                            onDeleteCoupon(coupon.code);
+                            playSound("error");
+                          }}
+                          className="text-slate-400 hover:text-red-500 transition p-1.5 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
