@@ -732,9 +732,10 @@ export default function ClientApp({
     });
 
     if (hasAnyCombo) {
+      const listWithoutCombos = list.filter(c => c.id !== "cat_combos");
       return [
         { id: "cat_combos", name: "🔥 COMBOS E PROMOS", type: "combo", isAvailable: true },
-        ...list
+        ...listWithoutCombos
       ];
     }
     return list;
@@ -1488,13 +1489,18 @@ export default function ClientApp({
           baseDiscount += Number(((cartSubtotal * activeCoupon.value) / 100).toFixed(2));
         } else if (activeCoupon.discountType === "fixed") {
           baseDiscount += activeCoupon.value;
+        } else if (activeCoupon.discountType === "free_border") {
+          const totalBorderPrice = cart.reduce((sum, item) => {
+            return sum + ((item.selectedBorderPrice || 0) * item.quantity);
+          }, 0);
+          baseDiscount += totalBorderPrice;
         }
       }
     }
     // Add cumulative cash vouchers
     baseDiscount += selectedCashCouponsTotal;
     return Number(Math.min(cartSubtotal, baseDiscount).toFixed(2));
-  }, [activeCoupon, cartSubtotal, deliveryFee, selectedCashCouponsTotal]);
+  }, [activeCoupon, cartSubtotal, deliveryFee, selectedCashCouponsTotal, cart]);
 
   const cartTotal = useMemo(() => {
     const total = (cartSubtotal + deliveryFee) - couponDiscount;
