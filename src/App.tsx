@@ -815,7 +815,7 @@ export default function App() {
             if (localCoupon && localCoupon.code && !firestoreCodes.has(localCoupon.code.toUpperCase())) {
               hasOfflineChanges = true;
               console.log(`Sincronizando cupom criado localmente com a nuvem: ${localCoupon.code}`);
-              setDoc(doc(db, "coupons", localCoupon.code.toUpperCase()), localCoupon)
+              setDoc(doc(db, "coupons", localCoupon.code.toUpperCase()), sanitizeForFirestore(localCoupon))
                 .catch(err => console.error("Erro ao sincronizar cupom offline com Firestore:", err));
               data.push(localCoupon); // Mantém o cupom ativo no estado do aplicativo
             }
@@ -1294,14 +1294,14 @@ export default function App() {
     const catDoc = { ...newCat, id };
     setCategories(prev => [...prev, catDoc]);
     if (isFirebaseReady) {
-      setDoc(doc(db, "categories", id), catDoc).catch(err => handleFirestoreError(err, OperationType.WRITE, `categories/${id}`));
+      setDoc(doc(db, "categories", id), sanitizeForFirestore(catDoc)).catch(err => handleFirestoreError(err, OperationType.WRITE, `categories/${id}`));
     }
   };
 
   const handleUpdateCategory = (id: string, updatedCat: Category) => {
     setCategories(prev => prev.map(c => c.id === id ? updatedCat : c));
     if (isFirebaseReady) {
-      setDoc(doc(db, "categories", id), updatedCat).catch(err => handleFirestoreError(err, OperationType.WRITE, `categories/${id}`));
+      setDoc(doc(db, "categories", id), sanitizeForFirestore(updatedCat)).catch(err => handleFirestoreError(err, OperationType.WRITE, `categories/${id}`));
     }
   };
 
@@ -1325,14 +1325,14 @@ export default function App() {
     const itemDoc = { ...newItem, id };
     setMenuItems(prev => [...prev, itemDoc]);
     if (isFirebaseReady) {
-      setDoc(doc(db, "menuItems", id), itemDoc).catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
+      setDoc(doc(db, "menuItems", id), sanitizeForFirestore(itemDoc)).catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
     }
   };
 
   const handleUpdateMenuItem = (id: string, updatedItem: MenuItem) => {
     setMenuItems(prev => prev.map(item => item.id === id ? updatedItem : item));
     if (isFirebaseReady) {
-      setDoc(doc(db, "menuItems", id), updatedItem).catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
+      setDoc(doc(db, "menuItems", id), sanitizeForFirestore(updatedItem)).catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
     }
   };
 
@@ -1348,7 +1348,7 @@ export default function App() {
     const id = newIngredient.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_]/g, "_");
     const ingDoc = { ...newIngredient, id };
     if (isFirebaseReady) {
-      setDoc(doc(db, "ingredients", id), ingDoc).catch(err => handleFirestoreError(err, OperationType.WRITE, `ingredients/${id}`));
+      setDoc(doc(db, "ingredients", id), sanitizeForFirestore(ingDoc)).catch(err => handleFirestoreError(err, OperationType.WRITE, `ingredients/${id}`));
     } else {
       setIngredients(prev => [...prev, ingDoc]);
     }
@@ -1356,7 +1356,7 @@ export default function App() {
 
   const handleUpdateIngredient = (id: string, updatedIngredient: Ingredient) => {
     if (isFirebaseReady) {
-      setDoc(doc(db, "ingredients", id), updatedIngredient).catch(err => handleFirestoreError(err, OperationType.WRITE, `ingredients/${id}`));
+      setDoc(doc(db, "ingredients", id), sanitizeForFirestore(updatedIngredient)).catch(err => handleFirestoreError(err, OperationType.WRITE, `ingredients/${id}`));
     } else {
       setIngredients(prev => prev.map(item => item.id === id ? updatedIngredient : item));
     }
@@ -1375,7 +1375,7 @@ export default function App() {
     const id = "b_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
     const borderDoc = { ...newBorder, id };
     if (isFirebaseReady) {
-      setDoc(doc(db, "borders", id), borderDoc).catch(err => handleFirestoreError(err, OperationType.WRITE, `borders/${id}`));
+      setDoc(doc(db, "borders", id), sanitizeForFirestore(borderDoc)).catch(err => handleFirestoreError(err, OperationType.WRITE, `borders/${id}`));
     } else {
       setBorders(prev => [...prev, borderDoc]);
     }
@@ -1383,7 +1383,7 @@ export default function App() {
 
   const handleUpdateBorder = (id: string, updatedBorder: Border) => {
     if (isFirebaseReady) {
-      setDoc(doc(db, "borders", id), updatedBorder).catch(err => handleFirestoreError(err, OperationType.WRITE, `borders/${id}`));
+      setDoc(doc(db, "borders", id), sanitizeForFirestore(updatedBorder)).catch(err => handleFirestoreError(err, OperationType.WRITE, `borders/${id}`));
     } else {
       setBorders(prev => prev.map(b => b.id === id ? updatedBorder : b));
     }
@@ -1404,7 +1404,7 @@ export default function App() {
       return [...filtered, newCoupon];
     });
     if (isFirebaseReady) {
-      setDoc(doc(db, "coupons", newCoupon.code), newCoupon).catch(err => handleFirestoreError(err, OperationType.WRITE, `coupons/${newCoupon.code}`));
+      setDoc(doc(db, "coupons", newCoupon.code), sanitizeForFirestore(newCoupon)).catch(err => handleFirestoreError(err, OperationType.WRITE, `coupons/${newCoupon.code}`));
     }
   };
 
@@ -1419,7 +1419,7 @@ export default function App() {
   const handleAddNeighborhood = (newFee: NeighborhoodFee) => {
     const docId = newFee.name.replace(/[^a-zA-Z0-9]/g, "_");
     if (isFirebaseReady) {
-      setDoc(doc(db, "neighborhoods", docId), newFee).catch(err => handleFirestoreError(err, OperationType.WRITE, `neighborhoods/${docId}`));
+      setDoc(doc(db, "neighborhoods", docId), sanitizeForFirestore(newFee)).catch(err => handleFirestoreError(err, OperationType.WRITE, `neighborhoods/${docId}`));
     } else {
       setNeighborhoods(prev => {
         const filtered = prev.filter(n => n.name !== newFee.name);
