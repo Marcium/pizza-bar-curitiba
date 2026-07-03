@@ -1532,7 +1532,7 @@ export default function ClientApp({
       if (activeCoupon.discountType === "free_delivery" || activeCoupon.code.toUpperCase() === "TAXALIVRE") {
         return "TAXA LIVRE";
       }
-      return `CUPOM: ${activeCoupon.code.toUpperCase()} (${activeCoupon.description})`;
+      return `CUPOM: ${activeCoupon.code.toUpperCase()} (${activeCoupon.description.toUpperCase()})`;
     }
     if (selectedCashCouponsTotal > 0) {
       return "Vales Acumulados";
@@ -1554,8 +1554,18 @@ export default function ClientApp({
       return;
     }
     
-    // Check if pizza size is desired. If it's a pizza, default size to M
+    // Check if pizza size is desired. If it's a pizza, route to the custom builder
     const belongsToPizzaCategory = categories.find(c => c.id === item.categoryId)?.type === "pizza";
+    
+    if (belongsToPizzaCategory) {
+      setMultiSize("40cm"); // Default to 40cm which is eligible for Borda na Faixa promo
+      setSelectedFlavorIds([item.id, item.id, item.id]); // Pre-select this flavor for all 3 slices
+      setSelectedBorderId("b0");
+      setMultiObservations("");
+      setMultiQty(1);
+      setMultiPizzaOpen(true);
+      return;
+    }
     
     const activePrice = (item.deliveryPrice !== undefined && item.deliveryPrice > 0) ? item.deliveryPrice : item.price;
 
@@ -1567,7 +1577,7 @@ export default function ClientApp({
       price: activePrice,
       selectedBorder: "Sem Borda Recheada",
       selectedBorderPrice: 0,
-      size: belongsToPizzaCategory ? "30cm" : undefined
+      size: undefined
     };
 
     setCart(prev => [...prev, newCartItem]);
@@ -1675,9 +1685,15 @@ export default function ClientApp({
     });
   };
 
-  // Reset flavor selected lists if size parameters changes
+  // Adjust flavor selected lists if size parameters changes (trim to max size instead of resetting completely!)
   React.useEffect(() => {
-    setSelectedFlavorIds([]);
+    const maxCount = multiSize === "30cm" ? 2 : 3;
+    setSelectedFlavorIds(prev => {
+      if (prev.length > maxCount) {
+        return prev.slice(0, maxCount);
+      }
+      return prev;
+    });
   }, [multiSize]);
 
   // Submit custom built pizza to cart
@@ -2815,10 +2831,10 @@ export default function ClientApp({
                           <div className="flex items-center gap-1.5">
                             <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[9px] px-1.5 py-0.5 rounded uppercase">{c.code}</span>
                             <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider">
-                              {c.discountType === "free_border" ? "Borda na Faixa 🍕" : c.discountType === "free_delivery" ? "Entrega Grátis" : "Desconto"}
+                              {c.discountType === "free_border" ? "BORDA NA FAIXA 🍕" : c.discountType === "free_delivery" ? "ENTREGA GRÁTIS" : "DESCONTO"}
                             </span>
                           </div>
-                          <p className="text-[11px] font-bold text-slate-100">{c.description}</p>
+                          <p className="text-[11px] font-bold text-slate-100 uppercase">{c.description.toUpperCase()}</p>
                           {c.minOrderValue && c.minOrderValue > 0 && (
                             <p className="text-[8.5px] text-slate-500 font-mono">Pedido Mínimo: R$ {c.minOrderValue.toFixed(2)}</p>
                           )}
@@ -2914,11 +2930,11 @@ export default function ClientApp({
                               <div className="flex justify-between items-start gap-1">
                                 <h4 className="font-extrabold text-xs md:text-sm text-slate-900 uppercase tracking-tight">{c.code}</h4>
                                 <span className="bg-amber-100 text-amber-800 text-[8px] font-black uppercase rounded px-1.5 py-0.5 whitespace-nowrap">
-                                  {c.discountType === "free_border" ? "Borda Grátis" : c.discountType === "free_delivery" ? "Taxa Grátis" : "Desconto"}
+                                  {c.discountType === "free_border" ? "BORDA GRÁTIS" : c.discountType === "free_delivery" ? "TAXA GRÁTIS" : "DESCONTO"}
                                 </span>
                               </div>
-                              <p className="text-[10px] md:text-xs font-bold text-slate-700 leading-tight mt-1">
-                                {c.description}
+                              <p className="text-[10px] md:text-xs font-bold text-slate-700 leading-tight mt-1 uppercase">
+                                {c.description.toUpperCase()}
                               </p>
                               {c.minOrderValue && c.minOrderValue > 0 && (
                                 <p className="text-[8.5px] text-slate-400 font-mono mt-0.5">Pedido Mínimo: R$ {c.minOrderValue.toFixed(2)}</p>
@@ -4492,7 +4508,7 @@ export default function ClientApp({
                       <div key={c.code} className="bg-slate-50 border border-slate-150 rounded-2xl p-3 flex items-center justify-between text-left">
                         <div className="space-y-0.5">
                           <p className="font-bold text-slate-700 font-mono text-xs uppercase">{c.code}</p>
-                          <p className="text-slate-500 text-[10px] font-medium leading-none">{c.description}</p>
+                          <p className="text-slate-500 text-[10px] font-medium leading-none uppercase">{c.description.toUpperCase()}</p>
                           {c.minOrderValue && c.minOrderValue > 0 && (
                             <p className="text-[9px] text-slate-400 font-mono">Min. Pedido: R$ {c.minOrderValue.toFixed(2)}</p>
                           )}
