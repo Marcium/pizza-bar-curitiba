@@ -51,12 +51,129 @@ if (typeof window !== "undefined") {
   window.addEventListener("touchstart", unlockAudio);
 }
 
+// Simple, lightweight IndexedDB helper to store larger audio files without filling up localStorage (5MB limit)
+const DB_NAME = "PizzaBarSoundsDB";
+const STORE_NAME = "sounds";
+
+function getDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error("IndexedDB is not supported"));
+      return;
+    }
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function saveSoundToIndexedDB(key: string, base64Data: string): Promise<void> {
+  try {
+    const db = await getDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, "readwrite");
+      const store = transaction.objectStore(STORE_NAME);
+      const request = store.put(base64Data, key);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+  } catch (err) {
+    console.warn("IndexedDB put failed, falling back:", err);
+  }
+}
+
+export async function getSoundFromIndexedDB(key: string): Promise<string | null> {
+  try {
+    const db = await getDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, "readonly");
+      const store = transaction.objectStore(STORE_NAME);
+      const request = store.get(key);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+  } catch (err) {
+    console.warn("IndexedDB get failed:", err);
+    return null;
+  }
+}
+
+// Memory cache for custom sounds
+const cachedCustomSounds: { admin?: string; client?: string } = {};
+
+// Asynchronously load custom sounds from IndexedDB into memory on startup
+if (typeof window !== "undefined") {
+  getSoundFromIndexedDB("pizza_sound_custom_admin").then(data => {
+    if (data) {
+      cachedCustomSounds.admin = data;
+    } else {
+      cachedCustomSounds.admin = localStorage.getItem("pizza_sound_custom_admin") || undefined;
+    }
+  }).catch(() => {
+    cachedCustomSounds.admin = localStorage.getItem("pizza_sound_custom_admin") || undefined;
+  });
+
+  getSoundFromIndexedDB("pizza_sound_custom_client").then(data => {
+    if (data) {
+      cachedCustomSounds.client = data;
+    } else {
+      cachedCustomSounds.client = localStorage.getItem("pizza_sound_custom_client") || undefined;
+    }
+  }).catch(() => {
+    cachedCustomSounds.client = localStorage.getItem("pizza_sound_custom_client") || undefined;
+  });
+}
+
+export function saveCustomSound(role: 'admin' | 'client', base64Data: string) {
+  cachedCustomSounds[role] = base64Data;
+  saveSoundToIndexedDB(`pizza_sound_custom_${role}`, base64Data);
+  // Also save to localStorage if it's small to keep full backward compatibility
+  if (base64Data.length < 800000) {
+    try {
+      localStorage.setItem(`pizza_sound_custom_${role}`, base64Data);
+    } catch (e) {
+      console.warn("Failed saving custom sound to localStorage (quota full), IndexedDB is active:", e);
+    }
+  }
+}
+
+export function getCustomSound(role: 'admin' | 'client'): string {
+  return cachedCustomSounds[role] || localStorage.getItem(`pizza_sound_custom_${role}`) || "";
+}
+
+// Active custom audio tracking to avoid overlapping playbacks
+let activeCustomAudio: HTMLAudioElement | null = null;
+
+export function stopCustomAudio() {
+  try {
+    if (activeCustomAudio) {
+      activeCustomAudio.pause();
+      activeCustomAudio.currentTime = 0;
+      activeCustomAudio = null;
+    }
+  } catch (err) {
+    console.warn("Error stopping custom audio:", err);
+  }
+}
+
 // Play custom uploaded base64 sound or preset
 function playCustomAudio(base64Data: string, volume: number = 0.8) {
   try {
     if (!base64Data) return;
+    
+    // Stop any currently playing custom audio before starting a new one
+    stopCustomAudio();
+
     const audio = new Audio(base64Data);
     audio.volume = volume;
+    activeCustomAudio = audio;
+    
     audio.play().catch(err => {
       console.warn("HTML5 Audio playback failed (needs user gesture):", err);
     });
@@ -409,6 +526,7 @@ export function stopOrderAlarm() {
       orderAlarmIntervalId = null;
     }
     activeAlarmParams = null;
+    stopCustomAudio(); // Ensure any custom audio is stopped too
   } catch (err) {
     console.error("Failed to stop intermittent alarm loop:", err);
   }

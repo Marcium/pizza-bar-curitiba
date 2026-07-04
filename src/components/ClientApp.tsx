@@ -36,7 +36,7 @@ import {
   Volume2
 } from "lucide-react";
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName } from "../types";
-import { playSound, playPresetTone } from "../sound";
+import { playSound, playPresetTone, saveCustomSound, getCustomSound, stopCustomAudio } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 
 // Safe confirmation helper to prevent silent drops/errors in iframe-sandboxed environments
@@ -4462,7 +4462,7 @@ export default function ClientApp({
                     const val = e.target.value;
                     setClientSoundTone(val);
                     localStorage.setItem("pizza_sound_config_client", val);
-                    playPresetTone(val, clientSoundVolume, localStorage.getItem("pizza_sound_custom_client") || undefined);
+                    playPresetTone(val, clientSoundVolume, getCustomSound("client") || undefined);
                   }}
                   className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-red-400"
                 >
@@ -4506,13 +4506,13 @@ export default function ClientApp({
                 <div className="relative">
                   <input
                     type="file"
-                    accept="audio/*"
+                    accept="audio/*,audio/mp3,audio/mpeg,audio/wav,audio/ogg,audio/x-wav,.mp3,.wav,.ogg"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
 
-                      if (file.size > 1.2 * 1024 * 1024) {
-                        alert("⚠️ Arquivo muito grande! Escolha um arquivo de até 1.2 MB.");
+                      if (file.size > 8.0 * 1024 * 1024) {
+                        alert("⚠️ Arquivo muito grande! Escolha um arquivo de até 8.0 MB.");
                         return;
                       }
 
@@ -4521,7 +4521,7 @@ export default function ClientApp({
                         const result = event.target?.result as string;
                         if (result) {
                           try {
-                            localStorage.setItem("pizza_sound_custom_client", result);
+                            saveCustomSound("client", result);
                             localStorage.setItem("pizza_sound_custom_name_client", file.name);
                             setClientCustomSoundName(file.name);
                             
@@ -4530,7 +4530,7 @@ export default function ClientApp({
                             localStorage.setItem("pizza_sound_config_client", "custom");
                             playPresetTone("custom", clientSoundVolume, result);
                           } catch (err) {
-                            alert("Erro de espaço ao salvar localmente. Tente um arquivo menor de som.");
+                            alert("Erro ao salvar o áudio! Tente um arquivo menor ou compactado.");
                           }
                         }
                       };
@@ -4564,12 +4564,21 @@ export default function ClientApp({
               <button
                 type="button"
                 onClick={() => {
-                  const customData = localStorage.getItem("pizza_sound_custom_client") || "";
+                  const customData = getCustomSound("client") || "";
                   playPresetTone(clientSoundTone, clientSoundVolume, customData);
                 }}
-                className="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs py-3 rounded-2xl shadow-lg hover:shadow-red-200 transition cursor-pointer"
+                className="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs py-3 rounded-2xl shadow-lg hover:shadow-red-200 transition cursor-pointer flex-1"
               >
                 🔔 Testar Toque Selecionado
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  stopCustomAudio();
+                }}
+                className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs py-3 rounded-2xl border border-slate-200 transition cursor-pointer flex-1"
+              >
+                🛑 Parar Toque
               </button>
             </div>
 

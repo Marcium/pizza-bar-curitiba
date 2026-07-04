@@ -37,7 +37,7 @@ import {
   Send
 } from "lucide-react";
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName } from "../types";
-import { playSound, playPresetTone, startOrderAlarm, stopOrderAlarm } from "../sound";
+import { playSound, playPresetTone, startOrderAlarm, stopOrderAlarm, saveCustomSound, getCustomSound, stopCustomAudio } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
 import DeliveryAreaMap from "./DeliveryAreaMap";
@@ -380,7 +380,7 @@ export default function AdminPanel({
   // Sincroniza o loop de alerta sonoro com a presença de pedidos não reconhecidos
   useEffect(() => {
     if (unacknowledgedOrderIds.length > 0) {
-      const customData = localStorage.getItem("pizza_sound_custom_admin") || undefined;
+      const customData = getCustomSound("admin") || undefined;
       startOrderAlarm(adminSoundTone, adminSoundVolume, customData);
     } else {
       stopOrderAlarm();
@@ -2292,7 +2292,7 @@ export default function AdminPanel({
     const displayTableNumber = tableNumber || address?.number || "";
 
     // Load custom reorganizable blocks or fall back to default list
-    const blocks = printSettings?.blocks || defaultComandaBlocks;
+    const blocks = defaultComandaBlocks;
 
     return (
       <div className="relative text-black bg-white p-6 font-mono text-center select-text w-full">
@@ -2321,18 +2321,13 @@ export default function AdminPanel({
 
             switch (block.id) {
               case 'logo':
-                return !isKitchenCopy && printSettings.showStoreHeader && (
+                return !isKitchenCopy && (printSettings.showStoreHeader !== false) && (
                   <div 
                     key="logo" 
                     className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-4 font-black " : ""}text-center mb-6 pb-4 border-b border-black border-dashed`}
                   >
-                    {printSettings.showLogo && !isActualEstufa && (
-                      <img 
-                        src={logoUrl} 
-                        alt="Logo" 
-                        className="w-12 h-12 mx-auto mb-2 rounded-full object-contain shadow-sm text-center" 
-                        referrerPolicy="no-referrer"
-                      />
+                    {(printSettings.showLogo !== false) && !isActualEstufa && (
+                      <div className="text-center text-2xl mb-2 select-none">🍕</div>
                     )}
                     {isActualEstufa ? (
                       <div className="text-center py-3">
@@ -2346,7 +2341,7 @@ export default function AdminPanel({
                           {printSettings.storeName || "PIZZA BAR"}
                         </p>
                         {printSettings.storeAddress && (
-                          <p className="font-mono text-center text-zinc-650 tracking-tight mt-1.5" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 3) * scale}px` }}>
+                          <p className="font-mono text-center text-zinc-650 tracking-tight mt-1.5" style={{ fontSize: `${((printSettings.itemFontSize || 13) - 2) * scale}px` }}>
                             {printSettings.storeAddress}
                           </p>
                         )}
@@ -8281,7 +8276,7 @@ export default function AdminPanel({
                         const val = e.target.value;
                         setAdminSoundTone(val);
                         localStorage.setItem("pizza_sound_config_admin", val);
-                        playPresetTone(val, adminSoundVolume, localStorage.getItem("pizza_sound_custom_admin") || undefined);
+                        playPresetTone(val, adminSoundVolume, getCustomSound("admin") || undefined);
                       }}
                       className="w-full bg-slate-950 text-white border border-slate-800 rounded-xl px-3 py-2 text-sm focus:border-red-600 outline-none"
                     >
@@ -8337,13 +8332,13 @@ export default function AdminPanel({
                     <div className="relative">
                       <input
                         type="file"
-                        accept="audio/*"
+                        accept="audio/*,audio/mp3,audio/mpeg,audio/wav,audio/ogg,audio/x-wav,.mp3,.wav,.ogg"
                         onChange={(e) => {
                           const file = e.target.files?.[0];
                           if (!file) return;
 
-                          if (file.size > 1.2 * 1024 * 1024) {
-                            alert("⚠️ Arquivo muito grande! Por favor, escolha um som curto ou compactado de até 1.2 MB para garantir o salvamento local.");
+                          if (file.size > 8.0 * 1024 * 1024) {
+                            alert("⚠️ Arquivo muito grande! Por favor, escolha um som de até 8.0 MB para garantir o correto salvamento em nosso banco de áudio.");
                             return;
                           }
 
@@ -8352,7 +8347,7 @@ export default function AdminPanel({
                             const result = event.target?.result as string;
                             if (result) {
                               try {
-                                localStorage.setItem("pizza_sound_custom_admin", result);
+                                saveCustomSound("admin", result);
                                 localStorage.setItem("pizza_sound_custom_name_admin", file.name);
                                 setAdminCustomSoundName(file.name);
                                 
@@ -8362,7 +8357,7 @@ export default function AdminPanel({
                                 playPresetTone("custom", adminSoundVolume, result);
                               } catch (storageErr) {
                                 console.error(storageErr);
-                                alert("Erro de espaço ao salvar o áudio! Tente um arquivo menor de som.");
+                                alert("Erro ao salvar o áudio! Tente um arquivo menor ou compactado.");
                               }
                             }
                           };
@@ -8390,16 +8385,29 @@ export default function AdminPanel({
                       💡 <strong>Dica de compatibilidade mobile:</strong> No celular (iOS/Android), os navegadores bloqueiam som automático até que haja um primeiro toque na tela. Clique no botão de testar som abaixo para realizar o desbloqueio definitivo no seu aparelho!
                     </p>
                   </div>
-                  <button
-                    onClick={() => {
-                      // Force play the sound
-                      const customData = localStorage.getItem("pizza_sound_custom_admin") || "";
-                      playPresetTone(adminSoundTone, adminSoundVolume, customData);
-                    }}
-                    className="bg-red-600 hover:bg-red-700 active:scale-95 transform text-white text-xs font-black px-4 py-2.5 rounded-xl transition cursor-pointer shrink-0 flex items-center gap-1.5 shadow-md"
-                  >
-                    🔔 Testar Toque Selecionado
-                  </button>
+                  <div className="flex gap-2 w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // Force play the sound
+                        const customData = getCustomSound("admin") || "";
+                        playPresetTone(adminSoundTone, adminSoundVolume, customData);
+                      }}
+                      className="bg-red-600 hover:bg-red-700 active:scale-95 transform text-white text-xs font-black px-4 py-2.5 rounded-xl transition cursor-pointer shrink-0 flex items-center gap-1.5 shadow-md justify-center flex-1 sm:flex-initial"
+                    >
+                      🔔 Testar Toque Selecionado
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopCustomAudio();
+                        stopOrderAlarm();
+                      }}
+                      className="bg-slate-800 hover:bg-slate-700 active:scale-95 transform text-slate-300 hover:text-white text-xs font-black px-4 py-2.5 rounded-xl transition cursor-pointer shrink-0 flex items-center gap-1.5 shadow-md justify-center flex-1 sm:flex-initial"
+                    >
+                      🛑 Parar / Silenciar
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -8493,432 +8501,26 @@ export default function AdminPanel({
                     </div>
                   </div>
 
-                  {/* Seção Reorganizar e Personalizar Blocos da Comanda */}
                   <div className="border-t border-slate-800 pt-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-sm font-black text-rose-400 uppercase tracking-wider flex items-center gap-2 font-mono">
-                        🎛️ Reorganização e Edição de Blocos da Comanda
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          onUpdatePrintSettings({
-                            ...printSettings,
-                            blocks: defaultComandaBlocks
-                          });
-                        }}
-                        className="text-[10px] bg-slate-850 hover:bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg font-black transition cursor-pointer"
-                        title="Restaurar Ordem e Tamanhos Originais"
-                      >
-                        Restaurar Padrão
-                      </button>
-                    </div>
-
-                    <p className="text-[11px] text-slate-400 mb-4 leading-relaxed font-sans">
-                      Mude a ordem de impressão das seções utilizando as setas (Subir e Abaixar). Você também pode ocultar seções desnecessárias para compactar o papel, destacar seções importantes (fundo preto invertido) e ajustar a escala de tamanho individualmente de 50% a 180%!
-                    </p>
-
-                    <div className="space-y-3">
-                      {(printSettings.blocks || defaultComandaBlocks).map((block: ComandaBlock, blockIdx: number, arr: ComandaBlock[]) => {
-                        const currentBlocks = printSettings.blocks || defaultComandaBlocks;
-
-                        const moveBlock = (direction: 'up' | 'down') => {
-                          playSound("click");
-                          const newBlocks = [...currentBlocks];
-                          const targetIdx = direction === 'up' ? blockIdx - 1 : blockIdx + 1;
-                          if (targetIdx >= 0 && targetIdx < newBlocks.length) {
-                            // Swap
-                            const temp = newBlocks[blockIdx];
-                            newBlocks[blockIdx] = newBlocks[targetIdx];
-                            newBlocks[targetIdx] = temp;
-                            onUpdatePrintSettings({
-                              ...printSettings,
-                              blocks: newBlocks
-                            });
-                          }
-                        };
-
-                        const updateBlockProperty = (prop: keyof ComandaBlock, val: any) => {
-                          const newBlocks = currentBlocks.map((b: ComandaBlock, i: number) => {
-                            if (i === blockIdx) {
-                              return { ...b, [prop]: val };
-                            }
-                            return b;
-                          });
-                          onUpdatePrintSettings({
-                            ...printSettings,
-                            blocks: newBlocks
-                          });
-                        };
-
-                        return (
-                          <div 
-                            key={block.id} 
-                            className={`p-3 rounded-xl border transition ${
-                              block.visible === false 
-                                ? "bg-slate-950/20 border-slate-900 opacity-50" 
-                                : block.highlight 
-                                  ? "bg-slate-950 border-rose-500/50 shadow-md ring-1 ring-rose-500/20" 
-                                  : "bg-slate-900 border-slate-850 hover:border-slate-805"
-                            }`}
-                          >
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                              {/* Left: Reordering buttons & Label */}
-                              <div className="flex items-center gap-2">
-                                <div className="flex flex-col gap-1 shrink-0">
-                                  <button
-                                    type="button"
-                                    disabled={blockIdx === 0}
-                                    onClick={() => moveBlock('up')}
-                                    className="p-1 px-1.5 bg-slate-950 border border-slate-800 hover:bg-slate-800 rounded-md text-slate-400 hover:text-white disabled:opacity-10 disabled:pointer-events-none transition cursor-pointer text-[10px] font-bold"
-                                    title="Subir Posição"
-                                  >
-                                    ▲
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={blockIdx === arr.length - 1}
-                                    onClick={() => moveBlock('down')}
-                                    className="p-1 px-1.5 bg-slate-950 border border-slate-800 hover:bg-slate-800 rounded-md text-slate-400 hover:text-white disabled:opacity-10 disabled:pointer-events-none transition cursor-pointer text-[10px] font-bold"
-                                    title="Abaixar Posição"
-                                  >
-                                    ▼
-                                  </button>
-                                </div>
-                                <div className="text-left font-mono">
-                                  <span className="text-[10px] bg-slate-950 text-slate-500 px-1.5 py-0.5 rounded font-black mr-2">
-                                    #{blockIdx + 1}
-                                  </span>
-                                  <span className="text-xs font-bold text-slate-200">
-                                    {block.label}
-                                  </span>
-                                </div>
-                              </div>
-
-                              {/* Right: Controls (Visibility, Highlight, Font Scale) */}
-                              <div className="flex flex-wrap items-center gap-3">
-                                {/* Font scale range selector */}
-                                <div className="flex items-center gap-2 bg-slate-950 px-2 py-1 rounded-lg border border-slate-800/80">
-                                  <span className="text-[9px] font-black text-slate-500 font-sans uppercase">Escala:</span>
-                                  <input 
-                                    type="range"
-                                    min="0.5"
-                                    max="1.8"
-                                    step="0.1"
-                                    value={block.fontSizeScale ?? 1.0}
-                                    onChange={(e) => updateBlockProperty('fontSizeScale', parseFloat(e.target.value))}
-                                    className="w-16 accent-rose-500 h-1 bg-slate-800 rounded cursor-pointer"
-                                  />
-                                  <span className="text-[10px] font-mono text-rose-450 font-bold bg-slate-900 px-1 rounded">
-                                    {Math.round((block.fontSizeScale ?? 1.0) * 100)}%
-                                  </span>
-                                </div>
-
-                                {/* Highlight toggler */}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    playSound("click");
-                                    updateBlockProperty('highlight', !block.highlight);
-                                  }}
-                                  className={`px-2 py-1 rounded-lg font-black text-[9px] uppercase tracking-wider transition cursor-pointer ${
-                                    block.highlight 
-                                      ? "bg-rose-600 text-white shadow shadow-rose-900/40" 
-                                      : "bg-slate-950 text-slate-400 border border-slate-800 hover:border-slate-700"
-                                  }`}
-                                >
-                                  {block.highlight ? "★ Destacado" : "☆ Destacar"}
-                                </button>
-
-                                {/* Visibility toggler */}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    playSound("click");
-                                    updateBlockProperty('visible', block.visible !== false ? false : true);
-                                  }}
-                                  className={`px-2 py-1 rounded-lg font-black text-[9px] uppercase tracking-wider transition cursor-pointer ${
-                                    block.visible !== false 
-                                      ? "bg-slate-950 text-emerald-400 border border-slate-800 hover:text-emerald-350" 
-                                      : "bg-slate-950 text-red-500/50 border border-red-950/20 hover:text-red-400"
-                                  }`}
-                                >
-                                  {block.visible !== false ? "● Visível" : "○ Oculto"}
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Seção 2: Ajuste de Tamanhos em Pixel */}
-                  <div className="border-t border-slate-800 pt-6">
-                    <h3 className="text-sm font-black text-amber-500 uppercase tracking-wider mb-4 flex items-center gap-2 font-mono">
-                      📐 Tamanho das Fontes (Pixels)
-                    </h3>
-                    <div className="space-y-4">
-                      {/* Título */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-slate-300 font-bold">Tamanho do Título</span>
-                          <span className="text-yellow-400 font-bold font-mono">{printSettings.titleFontSize}px</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="12"
-                          max="36"
-                          value={printSettings.titleFontSize}
-                          onChange={(e) => {
-                            onUpdatePrintSettings({
-                              ...printSettings,
-                              titleFontSize: parseInt(e.target.value, 10)
-                            });
-                          }}
-                          className="w-full accent-amber-500 h-1 bg-slate-950 rounded-lg appearance-none cursor-pointer"
-                        />
-                      </div>
-
-                      {/* Cabeçalho */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-slate-300 font-bold">Tamanho dos Sub-Cabeçalhos</span>
-                          <span className="text-yellow-400 font-bold font-mono">{printSettings.headerFontSize}px</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="11"
-                          max="32"
-                          value={printSettings.headerFontSize}
-                          onChange={(e) => {
-                            onUpdatePrintSettings({
-                              ...printSettings,
-                              headerFontSize: parseInt(e.target.value, 10)
-                            });
-                          }}
-                          className="w-full accent-amber-500 h-1 bg-slate-950 rounded-lg appearance-none cursor-pointer"
-                        />
-                      </div>
-
-                      {/* Itens */}
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-slate-300 font-bold">Tamanho dos Itens do Pedido</span>
-                          <span className="text-yellow-400 font-bold font-mono">{printSettings.itemFontSize}px</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="10"
-                          max="28"
-                          value={printSettings.itemFontSize}
-                          onChange={(e) => {
-                            onUpdatePrintSettings({
-                              ...printSettings,
-                              itemFontSize: parseInt(e.target.value, 10)
-                            });
-                          }}
-                          className="w-full accent-amber-500 h-1 bg-slate-950 rounded-lg appearance-none cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Seção 3: Filtros e Colunas Configurar */}
-                  <div className="border-t border-slate-800 pt-6">
-                    <h3 className="text-sm font-black text-red-500 uppercase tracking-wider mb-4 flex items-center gap-2 font-mono">
-                      ⚙️ Seções e Colunas Ativas
-                    </h3>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {/* Checkboxes styled nicely */}
-                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
-                        <input
-                          type="checkbox"
-                          checked={printSettings.showStoreHeader}
-                          onChange={(e) => {
-                            playSound("click");
-                            onUpdatePrintSettings({
-                              ...printSettings,
-                              showStoreHeader: e.target.checked
-                            });
-                          }}
-                          className="w-4 h-4 rounded accent-red-650 bg-slate-950 border-slate-800 cursor-pointer"
-                        />
-                        <div className="text-xs">
-                          <p className="font-bold text-white">Cabeçalho da Loja</p>
-                          <p className="text-[10px] text-slate-400">Exibe dados de contato e CNPJ.</p>
-                        </div>
-                      </label>
-
-                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
-                        <input
-                          type="checkbox"
-                          checked={printSettings.showLogo}
-                          onChange={(e) => {
-                            playSound("click");
-                            onUpdatePrintSettings({
-                              ...printSettings,
-                              showLogo: e.target.checked
-                            });
-                          }}
-                          className="w-4 h-4 rounded accent-red-650 bg-slate-950 border-slate-800 cursor-pointer"
-                        />
-                        <div className="text-xs">
-                          <p className="font-bold text-white">Logo Decorativo 🍕</p>
-                          <p className="text-[10px] text-slate-400">Exibe emoji de Pizza no topo.</p>
-                        </div>
-                      </label>
-
-                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
-                        <input
-                          type="checkbox"
-                          checked={printSettings.showItemFlavorsConcat}
-                          onChange={(e) => {
-                            playSound("click");
-                            onUpdatePrintSettings({
-                              ...printSettings,
-                              showItemFlavorsConcat: e.target.checked
-                            });
-                          }}
-                          className="w-4 h-4 rounded accent-red-650 bg-slate-950 border-slate-800 cursor-pointer"
-                        />
-                        <div className="text-xs">
-                          <p className="font-bold text-white font-mono">Sabores na Mesma Linha</p>
-                          <p className="text-[10px] text-slate-400">Concatena sabores com " + ".</p>
-                        </div>
-                      </label>
-
-                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
-                        <input
-                          type="checkbox"
-                          checked={printSettings.showItemObservations}
-                          onChange={(e) => {
-                            playSound("click");
-                            onUpdatePrintSettings({
-                              ...printSettings,
-                              showItemObservations: e.target.checked
-                            });
-                          }}
-                          className="w-4 h-4 rounded accent-red-650 bg-slate-950 border-slate-800 cursor-pointer"
-                        />
-                        <div className="text-xs">
-                          <p className="font-bold text-white">Observação do Cliente (OBS)</p>
-                          <p className="text-[10px] text-slate-400">Desenha o bloco de observações do item.</p>
-                        </div>
-                      </label>
-
-                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
-                        <input
-                          type="checkbox"
-                          checked={printSettings.showItemBorders}
-                          onChange={(e) => {
-                            playSound("click");
-                            onUpdatePrintSettings({
-                              ...printSettings,
-                              showItemBorders: e.target.checked
-                            });
-                          }}
-                          className="w-4 h-4 rounded accent-red-655 bg-slate-950 border-slate-800 cursor-pointer"
-                        />
-                        <div className="text-xs">
-                          <p className="font-bold text-white">Bordas Recheadas</p>
-                          <p className="text-[10px] text-slate-400 font-mono">Exibe se há borda selecionada.</p>
-                        </div>
-                      </label>
-
-                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
-                        <input
-                          type="checkbox"
-                          checked={printSettings.showAddressDetails}
-                          onChange={(e) => {
-                            playSound("click");
-                            onUpdatePrintSettings({
-                              ...printSettings,
-                              showAddressDetails: e.target.checked
-                            });
-                          }}
-                          className="w-4 h-4 rounded accent-red-655 bg-slate-950 border-slate-800 cursor-pointer"
-                        />
-                        <div className="text-xs">
-                          <p className="font-bold text-white">Endereço Completo</p>
-                          <p className="text-[10px] text-slate-400">Exibe detalhes como fone, rua e bairro.</p>
-                        </div>
-                      </label>
-
-                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
-                        <input
-                          type="checkbox"
-                          checked={printSettings.showPaymentStatusBadge}
-                          onChange={(e) => {
-                            playSound("click");
-                            onUpdatePrintSettings({
-                              ...printSettings,
-                              showPaymentStatusBadge: e.target.checked
-                            });
-                          }}
-                          className="w-4 h-4 rounded accent-red-655 bg-slate-950 border-slate-800 cursor-pointer"
-                        />
-                        <div className="text-xs">
-                          <p className="font-bold text-white">Selo de Pagamento Pago/Cobrar</p>
-                          <p className="text-[10px] text-slate-400">Mostra aviso chamativo se já foi pago ou recolher.</p>
-                        </div>
-                      </label>
-
-                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
-                        <input
-                          type="checkbox"
-                          checked={printSettings.showMotoboySignature}
-                          onChange={(e) => {
-                            playSound("click");
-                            onUpdatePrintSettings({
-                              ...printSettings,
-                              showMotoboySignature: e.target.checked
-                            });
-                          }}
-                          className="w-4 h-4 rounded accent-red-655 bg-slate-950 border-slate-800 cursor-pointer"
-                        />
-                        <div className="text-xs">
-                          <p className="font-bold text-white">Linha de Assinatura do Motoboy</p>
-                          <p className="text-[10px] text-slate-400">Imprime campo para assinatura no fechamento.</p>
-                        </div>
-                      </label>
-
-                      <label className="flex items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-850 cursor-pointer select-none hover:bg-slate-950 transition">
-                        <input
-                          type="checkbox"
-                          checked={!!printSettings.noCommandPrintForMotoboy}
-                          onChange={(e) => {
-                            playSound("click");
-                            onUpdatePrintSettings({
-                              ...printSettings,
-                              noCommandPrintForMotoboy: e.target.checked
-                            });
-                          }}
-                          className="w-4 h-4 rounded accent-red-655 bg-slate-950 border-slate-800 cursor-pointer"
-                        />
-                        <div className="text-xs">
-                          <p className="font-bold text-white">SEM COMANDO IMPRESSO PARA MOTOBOY</p>
-                          <p className="text-[10px] text-slate-400">Entrega digital no App. Imprime apenas a via curta de cozinha.</p>
-                        </div>
-                      </label>
-                    </div>
-
-                    <div className="space-y-1.5 mt-4">
-                      <label className="text-xs text-slate-300 font-bold block">Texto Legal / Rodapé</label>
+                    <div className="space-y-1.5">
+                      <label className="text-xs text-slate-300 font-bold block">Texto Legal / Rodapé da Comanda</label>
                       <input
                         type="text"
-                        value={printSettings.footerMessage}
+                        value={printSettings.footerMessage || ""}
                         onChange={(e) => {
                           onUpdatePrintSettings({
                             ...printSettings,
                             footerMessage: e.target.value
                           });
                         }}
+                        placeholder="Mensagem de agradecimento no rodapé..."
                         className="w-full bg-slate-950 text-white border border-slate-800 rounded-xl px-3 py-2 text-sm focus:border-red-655 outline-none"
                       />
                     </div>
+                  </div>
+
+                  <div className="bg-yellow-500/10 border border-yellow-500/20 p-4 rounded-xl text-yellow-300 text-xs leading-relaxed font-sans">
+                    💡 <strong>Layout de Impressão Simplificado:</strong> As configurações complexas de blocos, tamanhos manuais de pixel e imagem de logotipo foram removidas para evitar quebras de margem em impressoras térmicas físicas. O sistema agora imprime um layout padrão limpo, otimizado e econômico para bobinas de 58mm, 76mm ou 80mm.
                   </div>
 
                   <div className="bg-yellow-500/10 border border-yellow-500/20 p-4 rounded-xl text-yellow-300 text-xs leading-relaxed font-sans">
