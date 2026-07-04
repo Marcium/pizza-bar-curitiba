@@ -645,7 +645,8 @@ export const DEFAULT_COUPONS: Coupon[] = [
     discountType: "free_delivery",
     value: 0,
     isActive: true,
-    description: "Entrega grátis em qualquer parte da cidade"
+    description: "Entrega grátis em qualquer parte da cidade",
+    minOrderValue: 65
   }
 ];
 

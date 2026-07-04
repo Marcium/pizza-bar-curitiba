@@ -803,6 +803,50 @@ export default function App() {
         data.push(doc.data() as Coupon);
       });
 
+      // Migration: Convert TAXALIVER to TAXALIVRE and enforce minOrderValue: 65
+      let hasTaxaliver = false;
+      let taxaliverObj: any = null;
+      let hasTaxalivre = false;
+      let taxalivreObj: any = null;
+
+      data.forEach(c => {
+        if (c.code && c.code.toUpperCase() === "TAXALIVER") {
+          hasTaxaliver = true;
+          taxaliverObj = c;
+        }
+        if (c.code && c.code.toUpperCase() === "TAXALIVRE") {
+          hasTaxalivre = true;
+          taxalivreObj = c;
+        }
+      });
+
+      if (hasTaxaliver) {
+        console.log("Migrando cupom TAXALIVER para TAXALIVRE...");
+        deleteDoc(doc(db, "coupons", "TAXALIVER")).catch(err => console.error(err));
+        const migratedCoupon: Coupon = {
+          code: "TAXALIVRE",
+          discountType: "free_delivery",
+          value: 0,
+          isActive: true,
+          description: taxaliverObj ? taxaliverObj.description : "Entrega grátis em qualquer parte da cidade",
+          minOrderValue: 65
+        };
+        setDoc(doc(db, "coupons", "TAXALIVRE"), migratedCoupon).catch(err => console.error(err));
+        
+        // Remove TAXALIVER and add TAXALIVRE to the local snapshot copy
+        const filteredData = data.filter(c => c.code.toUpperCase() !== "TAXALIVER");
+        if (!filteredData.some(c => c.code.toUpperCase() === "TAXALIVRE")) {
+          filteredData.push(migratedCoupon);
+        }
+        setCoupons(filteredData);
+        return;
+      }
+
+      if (hasTaxalivre && taxalivreObj && taxalivreObj.minOrderValue !== 65) {
+        console.log("Atualizando valor mínimo do TAXALIVRE para R$ 65,00...");
+        setDoc(doc(db, "coupons", "TAXALIVRE"), { ...taxalivreObj, minOrderValue: 65 }).catch(err => console.error(err));
+      }
+
       // 🔄 AUTO-SYNC OFFLINE COUPONS: Se existirem cupons locais criados em modo offline/contingência
       // que ainda não estão salvos na nuvem (Firestore), fazemos o upload automático em vez de apagá-los
       const firestoreCodes = new Set(data.map(c => c.code.toUpperCase()));
