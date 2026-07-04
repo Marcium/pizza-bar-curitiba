@@ -3284,11 +3284,14 @@ export default function AdminPanel({
 
               <button
                 onClick={() => { playSound("click"); setActiveTab("config_impressao"); }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
                   activeTab === "config_impressao" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
                 }`}
               >
-                <Printer className="w-4 h-4 text-emerald-400" /> Configurar Impressão
+                <span className="flex items-center gap-2">
+                  <Volume2 className="w-4 h-4 text-emerald-400 animate-pulse" /> Sons & Impressora Térmica
+                </span>
+                <span className="text-[8.5px] bg-red-500/10 border border-red-500/20 text-red-400 font-normal px-1 py-0.2 rounded-full font-mono scale-95 shrink-0 font-bold animate-pulse">NOVO</span>
               </button>
 
               <button
