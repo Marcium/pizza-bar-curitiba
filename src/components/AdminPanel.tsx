@@ -37,7 +37,7 @@ import {
   Send
 } from "lucide-react";
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName } from "../types";
-import { playSound } from "../sound";
+import { playSound, playPresetTone } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
 import DeliveryAreaMap from "./DeliveryAreaMap";
@@ -313,6 +313,48 @@ export default function AdminPanel({
   const [receiptPrintType, setReceiptPrintType] = useState<"cozinha" | "motoboy">("cozinha");
   const [directPrintMarkup, setDirectPrintMarkup] = useState<any | null>(null);
   const [settlingMotoboy, setSettlingMotoboy] = useState<string | null>(null);
+
+  // Customizable alert sound states (Admin)
+  const [adminSoundTone, setAdminSoundTone] = useState<string>(() => {
+    return localStorage.getItem("pizza_sound_config_admin") || "default";
+  });
+  const [adminSoundVolume, setAdminSoundVolume] = useState<number>(() => {
+    return parseFloat(localStorage.getItem("pizza_sound_volume_admin") || "0.8");
+  });
+  const [adminCustomSoundName, setAdminCustomSoundName] = useState<string>(() => {
+    return localStorage.getItem("pizza_sound_custom_name_admin") || "Nenhum arquivo enviado";
+  });
+
+  // Alerta sonoro de novo pedido pendente
+  const lastOrderIdsRef = React.useRef<Set<string>>(new Set());
+  const isFirstLoadRef = React.useRef<boolean>(true);
+
+  useEffect(() => {
+    if (orders && orders.length > 0) {
+      if (isFirstLoadRef.current) {
+        // No primeiro carregamento, apenas popula os IDs existentes sem tocar o som para evitar spam
+        lastOrderIdsRef.current = new Set(orders.map(o => o.id));
+        isFirstLoadRef.current = false;
+        return;
+      }
+
+      // Procura novos pedidos pendentes
+      let hasNewPendingOrder = false;
+      orders.forEach(order => {
+        if (order.status === "pending" && !lastOrderIdsRef.current.has(order.id)) {
+          hasNewPendingOrder = true;
+        }
+      });
+
+      if (hasNewPendingOrder) {
+        console.log("🔔 [Pizzaria] Novo pedido recebido! Tocando som de alerta...");
+        playSound("new-order");
+      }
+
+      // Atualiza os IDs conhecidos
+      lastOrderIdsRef.current = new Set(orders.map(o => o.id));
+    }
+  }, [orders]);
 
   const executeIsolatedThermalPrint = () => {
     try {
@@ -8144,9 +8186,161 @@ export default function AdminPanel({
               <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col md:flex-row justify-between items-center gap-4 shadow-xl">
                 <div>
                   <h2 className="text-xl font-black text-white uppercase tracking-tight flex items-center gap-2 font-mono">
-                    <Printer className="text-emerald-400 w-6 h-6" /> Configurações de Impressão Térmica
+                    <Printer className="text-emerald-400 w-6 h-6" /> CONFIGURAÇÕES GERAIS, IMPRESSÃO E SONS
                   </h2>
-                  <p className="text-xs text-slate-400">Personalize o layout, fontes, larguras e colunas dos seus comandos e cupons impressos.</p>
+                  <p className="text-xs text-slate-400 font-bold text-slate-300">Personalize o layout dos seus cupons e configure os alertas sonoros automáticos de novos pedidos.</p>
+                </div>
+              </div>
+
+              {/* SEÇÃO DE SONS E ALERTAS DA PIZZARIA */}
+              <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-6">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-slate-800">
+                  <div>
+                    <h3 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2 font-mono">
+                      <Volume2 className="text-red-500 w-5 h-5" /> ALERTAS SONOROS DA PIZZARIA (MESA/BALCÃO/DELIVERY)
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Escolha o som de alerta que toca automaticamente sempre que um novo pedido de cliente chega ou quando você recebe novas mensagens no chat.
+                    </p>
+                  </div>
+                  <div className="bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800 flex items-center gap-2 text-[10px] text-slate-400 font-mono">
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    <span>Monitoramento Ativo de Pedidos</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {/* Escolha do toque */}
+                  <div className="space-y-2 text-left">
+                    <label className="text-xs font-bold text-slate-300 block">Tipo de Alerta / Toque</label>
+                    <select
+                      value={adminSoundTone}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setAdminSoundTone(val);
+                        localStorage.setItem("pizza_sound_config_admin", val);
+                        playPresetTone(val, adminSoundVolume, localStorage.getItem("pizza_sound_custom_admin") || undefined);
+                      }}
+                      className="w-full bg-slate-950 text-white border border-slate-800 rounded-xl px-3 py-2 text-sm focus:border-red-600 outline-none"
+                    >
+                      <option value="default">Padrão do Sistema 🔊</option>
+                      <option value="chime">Sino Alegre 🍕</option>
+                      <option value="retro_ring">Telefone Retrô ☎️</option>
+                      <option value="alarm">Alerta Urgente 🚨</option>
+                      <option value="bubble">Bolha / Pop 💬</option>
+                      <option value="classic">Bip Clássico 🔔</option>
+                      <option value="custom">Som Personalizado (.mp3 / .wav) 📁</option>
+                    </select>
+                    <span className="text-[10px] text-slate-500 block leading-tight">
+                      {adminSoundTone === 'default' && "Sons básicos gerados por síntese de onda de rádio."}
+                      {adminSoundTone === 'chime' && "O badalar melódico de um sino duplo limpo."}
+                      {adminSoundTone === 'retro_ring' && "Trinado de telefone antigo, ideal para ambientes ruidosos."}
+                      {adminSoundTone === 'alarm' && "Alarme curto de duplo disparo, impossível de ignorar."}
+                      {adminSoundTone === 'bubble' && "Notificação curta, moderna e sutil tipo bolha de conversa."}
+                      {adminSoundTone === 'classic' && "Bip eletrônico puro e focado de alta audibilidade."}
+                      {adminSoundTone === 'custom' && "Seu próprio arquivo carregado localmente."}
+                    </span>
+                  </div>
+
+                  {/* Controle de Volume */}
+                  <div className="space-y-2 text-left">
+                    <label className="text-xs font-bold text-slate-300 block flex justify-between items-center">
+                      <span>Volume de Alerta</span>
+                      <span className="text-emerald-400 font-mono">{Math.round(adminSoundVolume * 100)}%</span>
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <Volume2 className="text-slate-400 w-4 h-4 shrink-0" />
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.05"
+                        value={adminSoundVolume}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value);
+                          setAdminSoundVolume(val);
+                          localStorage.setItem("pizza_sound_volume_admin", String(val));
+                        }}
+                        className="w-full accent-red-600 bg-slate-950 rounded-lg h-2 cursor-pointer"
+                      />
+                    </div>
+                    <span className="text-[10px] text-slate-500 block leading-tight">
+                      Ajuste o volume geral de todos os alertas da pizzaria.
+                    </span>
+                  </div>
+
+                  {/* Upload de som customizado */}
+                  <div className="space-y-2 text-left">
+                    <label className="text-xs font-bold text-slate-300 block">Enviar Toque Próprio (.mp3, .wav, .ogg)</label>
+                    <div className="relative">
+                      <input
+                        type="file"
+                        accept="audio/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+
+                          if (file.size > 1.2 * 1024 * 1024) {
+                            alert("⚠️ Arquivo muito grande! Por favor, escolha um som curto ou compactado de até 1.2 MB para garantir o salvamento local.");
+                            return;
+                          }
+
+                          const reader = new FileReader();
+                          reader.onload = (event) => {
+                            const result = event.target?.result as string;
+                            if (result) {
+                              try {
+                                localStorage.setItem("pizza_sound_custom_admin", result);
+                                localStorage.setItem("pizza_sound_custom_name_admin", file.name);
+                                setAdminCustomSoundName(file.name);
+                                
+                                // Automaticamente seleciona "custom" e toca para testar
+                                setAdminSoundTone("custom");
+                                localStorage.setItem("pizza_sound_config_admin", "custom");
+                                playPresetTone("custom", adminSoundVolume, result);
+                              } catch (storageErr) {
+                                console.error(storageErr);
+                                alert("Erro de espaço ao salvar o áudio! Tente um arquivo menor de som.");
+                              }
+                            }
+                          };
+                          reader.readAsDataURL(file);
+                        }}
+                        className="hidden"
+                        id="admin-sound-file-upload"
+                      />
+                      <label
+                        htmlFor="admin-sound-file-upload"
+                        className="w-full bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white rounded-xl px-3 py-2 text-xs flex items-center justify-center gap-2 cursor-pointer transition h-[38px] font-bold"
+                      >
+                        📁 Enviar Toque Customizado
+                      </label>
+                    </div>
+                    <span className="text-[10px] text-emerald-400 font-mono block truncate" title={adminCustomSoundName}>
+                      Ativo: {adminCustomSoundName}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="bg-slate-950/40 p-3.5 rounded-xl border border-slate-800/60 flex flex-col sm:flex-row justify-between items-center gap-3">
+                  <div className="text-left">
+                    <p className="text-[11px] text-slate-300 leading-normal">
+                      💡 <strong>Dica de compatibilidade mobile:</strong> No celular (iOS/Android), os navegadores bloqueiam som automático até que haja um primeiro toque na tela. Clique no botão de testar som abaixo para realizar o desbloqueio definitivo no seu aparelho!
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      // Force play the sound
+                      const customData = localStorage.getItem("pizza_sound_custom_admin") || "";
+                      playPresetTone(adminSoundTone, adminSoundVolume, customData);
+                    }}
+                    className="bg-red-600 hover:bg-red-700 active:scale-95 transform text-white text-xs font-black px-4 py-2.5 rounded-xl transition cursor-pointer shrink-0 flex items-center gap-1.5 shadow-md"
+                  >
+                    🔔 Testar Toque Selecionado
+                  </button>
                 </div>
               </div>
 

@@ -32,10 +32,11 @@ import {
   X,
   Mic,
   MicOff,
-  Send
+  Send,
+  Volume2
 } from "lucide-react";
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName } from "../types";
-import { playSound } from "../sound";
+import { playSound, playPresetTone } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 
 // Safe confirmation helper to prevent silent drops/errors in iframe-sandboxed environments
@@ -1394,6 +1395,16 @@ export default function ClientApp({
   // Customer registration and inline warning diagnostics
   const [saveUserDataOnOrder, setSaveUserDataOnOrder] = useState(() => localStorage.getItem("pizza_auto_save_profile") !== "false");
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isSoundModalOpen, setIsSoundModalOpen] = useState(false);
+  const [clientSoundTone, setClientSoundTone] = useState<string>(() => {
+    return localStorage.getItem("pizza_sound_config_client") || "default";
+  });
+  const [clientSoundVolume, setClientSoundVolume] = useState<number>(() => {
+    return parseFloat(localStorage.getItem("pizza_sound_volume_client") || "0.8");
+  });
+  const [clientCustomSoundName, setClientCustomSoundName] = useState<string>(() => {
+    return localStorage.getItem("pizza_sound_custom_name_client") || "Nenhum arquivo enviado";
+  });
   const [clientErrorBanner, setClientErrorBanner] = useState<string | null>(null);
   const [clientSuccessBanner, setClientSuccessBanner] = useState<string | null>(null);
 
@@ -2124,6 +2135,15 @@ export default function ClientApp({
                 <span>PIZZA PLAYGROUND <span className="text-[8px] font-normal text-pink-300">(em breve)</span></span>
               </div>
             </div>
+            <button 
+              onClick={() => {
+                playSound("click");
+                setIsSoundModalOpen(true);
+              }}
+              className="bg-black/25 hover:bg-black/45 hover:scale-105 transform text-white font-black text-[10px] md:text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 border border-white/10 shadow-sm cursor-pointer"
+            >
+              🔊 Som e Alertas
+            </button>
             <button 
               onClick={() => {
                 playSound("click");
@@ -4456,6 +4476,165 @@ export default function ClientApp({
                   💾 Salvar Dados
                 </button>
               </div>
+            </div>
+ 
+          </div>
+        </div>
+      )}
+ 
+      {/* ========================================================
+          CONFIGURAÇÃO DE SONS E ALERTAS DO CLIENTE
+          ======================================================== */}
+      {isSoundModalOpen && (
+        <div className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4 z-[100] animate-fade-in backdrop-blur-xs">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto border border-slate-100 flex flex-col p-6 space-y-5 text-slate-800">
+            
+            {/* Modal Header */}
+            <div className="flex justify-between items-center pb-3 border-b border-slate-150 shrink-0">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center">
+                  <Volume2 className="w-4 h-4 text-red-600" />
+                </div>
+                <div className="text-left">
+                  <h3 className="font-extrabold text-sm uppercase text-slate-900 tracking-wider">Sons e Alertas</h3>
+                  <p className="text-[10px] text-slate-400 font-semibold">Escolha o seu toque de notificação</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => {
+                  playSound("click");
+                  setIsSoundModalOpen(false);
+                }}
+                className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="space-y-4 text-left">
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Personalize o som de notificação que toca quando o status do seu pedido mudar (ex: quando sair para entrega) ou quando a pizzaria enviar uma nova mensagem de chat.
+              </p>
+
+              {/* Toque de Alerta */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-650 block">Escolher Toque</label>
+                <select
+                  value={clientSoundTone}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setClientSoundTone(val);
+                    localStorage.setItem("pizza_sound_config_client", val);
+                    playPresetTone(val, clientSoundVolume, localStorage.getItem("pizza_sound_custom_client") || undefined);
+                  }}
+                  className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-red-400"
+                >
+                  <option value="default">Padrão do Sistema 🔊</option>
+                  <option value="chime">Sino Alegre 🍕</option>
+                  <option value="retro_ring">Telefone Retrô ☎️</option>
+                  <option value="alarm">Alerta Urgente 🚨</option>
+                  <option value="bubble">Bolha / Pop 💬</option>
+                  <option value="classic">Bip Clássico 🔔</option>
+                  <option value="custom">Som Personalizado (.mp3 / .wav) 📁</option>
+                </select>
+              </div>
+
+              {/* Controle de Volume */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-650 block flex justify-between items-center">
+                  <span>Volume da Notificação</span>
+                  <span className="text-red-600 font-mono text-[11px]">{Math.round(clientSoundVolume * 100)}%</span>
+                </label>
+                <div className="flex items-center gap-3">
+                  <Volume2 className="text-slate-400 w-4 h-4 shrink-0" />
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value={clientSoundVolume}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      setClientSoundVolume(val);
+                      localStorage.setItem("pizza_sound_volume_client", String(val));
+                    }}
+                    className="w-full accent-red-600 bg-slate-100 rounded-lg h-2 cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              {/* Upload de Som Customizado */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-650 block">Fazer Upload de Som (.mp3, .wav, .ogg)</label>
+                <div className="relative">
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+
+                      if (file.size > 1.2 * 1024 * 1024) {
+                        alert("⚠️ Arquivo muito grande! Escolha um arquivo de até 1.2 MB.");
+                        return;
+                      }
+
+                      const reader = new FileReader();
+                      reader.onload = (event) => {
+                        const result = event.target?.result as string;
+                        if (result) {
+                          try {
+                            localStorage.setItem("pizza_sound_custom_client", result);
+                            localStorage.setItem("pizza_sound_custom_name_client", file.name);
+                            setClientCustomSoundName(file.name);
+                            
+                            // Seleciona automaticamente o som customizado e toca
+                            setClientSoundTone("custom");
+                            localStorage.setItem("pizza_sound_config_client", "custom");
+                            playPresetTone("custom", clientSoundVolume, result);
+                          } catch (err) {
+                            alert("Erro de espaço ao salvar localmente. Tente um arquivo menor de som.");
+                          }
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                    className="hidden"
+                    id="client-sound-file-upload"
+                  />
+                  <label
+                    htmlFor="client-sound-file-upload"
+                    className="w-full bg-slate-100 hover:bg-slate-200 border border-slate-200 hover:border-slate-300 text-slate-600 hover:text-slate-800 rounded-xl px-3 py-2 text-xs flex items-center justify-center gap-2 cursor-pointer transition font-bold"
+                  >
+                    📁 Escolher Arquivo de Áudio
+                  </label>
+                </div>
+                <span className="text-[10px] text-red-600 font-mono block truncate" title={clientCustomSoundName}>
+                  Ativo: {clientCustomSoundName}
+                </span>
+              </div>
+
+              {/* Dica mobile */}
+              <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                <p className="text-[10px] text-slate-500 leading-normal">
+                  💡 <strong>Importante para celulares:</strong> Toque no botão de testar toque abaixo para autorizar o navegador a tocar notificações e alertas no seu aparelho!
+                </p>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const customData = localStorage.getItem("pizza_sound_custom_client") || "";
+                  playPresetTone(clientSoundTone, clientSoundVolume, customData);
+                }}
+                className="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs py-3 rounded-2xl shadow-lg hover:shadow-red-200 transition cursor-pointer"
+              >
+                🔔 Testar Toque Selecionado
+              </button>
             </div>
 
           </div>
