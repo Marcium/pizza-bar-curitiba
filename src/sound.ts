@@ -3,16 +3,43 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+// Shared AudioContext lazy singleton to avoid "Only a limited number of AudioContexts can be created" errors
+let sharedCtx: AudioContext | null = null;
+
+function getSharedContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass) return null;
+    
+    if (!sharedCtx) {
+      sharedCtx = new AudioContextClass();
+    }
+    
+    // Recreate if context is closed
+    if (sharedCtx && sharedCtx.state === 'closed') {
+      sharedCtx = new AudioContextClass();
+    }
+    
+    // Attempt to resume context if suspended (safari/chrome autoplay blocks)
+    if (sharedCtx && sharedCtx.state === 'suspended') {
+      sharedCtx.resume().catch(() => {});
+    }
+    
+    return sharedCtx;
+  } catch (err) {
+    console.warn("Failed to get/create shared AudioContext:", err);
+    return null;
+  }
+}
+
 // Global event listener to automatically resume Web Audio Context on first mobile screen interaction
 if (typeof window !== "undefined") {
   const unlockAudio = () => {
     try {
-      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioContext) {
-        const tempCtx = new AudioContext();
-        if (tempCtx.state === "suspended") {
-          tempCtx.resume();
-        }
+      const ctx = getSharedContext();
+      if (ctx && ctx.state === "suspended") {
+        ctx.resume();
       }
     } catch (e) {
       console.warn("Could not unlock audio context:", e);
@@ -27,6 +54,7 @@ if (typeof window !== "undefined") {
 // Play custom uploaded base64 sound or preset
 function playCustomAudio(base64Data: string, volume: number = 0.8) {
   try {
+    if (!base64Data) return;
     const audio = new Audio(base64Data);
     audio.volume = volume;
     audio.play().catch(err => {
@@ -39,110 +67,130 @@ function playCustomAudio(base64Data: string, volume: number = 0.8) {
 
 // Synthesis helpers for different tones
 function synthesizeChime(ctx: AudioContext, now: number, volume: number = 0.15) {
-  const osc1 = ctx.createOscillator();
-  const gain1 = ctx.createGain();
-  osc1.type = 'sine';
-  osc1.frequency.setValueAtTime(523.25, now); // C5
-  osc1.frequency.setValueAtTime(783.99, now + 0.15); // G5
-  
-  gain1.gain.setValueAtTime(volume, now);
-  gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-  
-  osc1.connect(gain1);
-  gain1.connect(ctx.destination);
-  
-  osc1.start(now);
-  osc1.stop(now + 0.6);
+  try {
+    const osc1 = ctx.createOscillator();
+    const gain1 = ctx.createGain();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(523.25, now); // C5
+    osc1.frequency.setValueAtTime(783.99, now + 0.15); // G5
+    
+    gain1.gain.setValueAtTime(volume, now);
+    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+    
+    osc1.connect(gain1);
+    gain1.connect(ctx.destination);
+    
+    osc1.start(now);
+    osc1.stop(now + 0.6);
+  } catch (err) {
+    console.warn("Chime synthesis warning:", err);
+  }
 }
 
 function synthesizeRetroRing(ctx: AudioContext, now: number, volume: number = 0.12) {
-  // Classic old-school double trill bell
-  const duration = 0.8;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  
-  osc.type = 'sine';
-  
-  // High-speed alternating frequency (trill)
-  for (let i = 0; i < 8; i++) {
-    const t = now + (i * 0.1);
-    osc.frequency.setValueAtTime(i % 2 === 0 ? 800 : 950, t);
+  try {
+    // Classic old-school double trill bell
+    const duration = 0.8;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    
+    osc.type = 'sine';
+    
+    // High-speed alternating frequency (trill)
+    for (let i = 0; i < 8; i++) {
+      const t = now + (i * 0.1);
+      osc.frequency.setValueAtTime(i % 2 === 0 ? 800 : 950, t);
+    }
+    
+    gain.gain.setValueAtTime(volume, now);
+    // Break ring into double ring
+    gain.gain.setValueAtTime(volume, now + 0.35);
+    gain.gain.setValueAtTime(0, now + 0.38);
+    gain.gain.setValueAtTime(volume, now + 0.45);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    
+    osc.start(now);
+    osc.stop(now + duration);
+  } catch (err) {
+    console.warn("Retro ring synthesis warning:", err);
   }
-  
-  gain.gain.setValueAtTime(volume, now);
-  // Break ring into double ring
-  gain.gain.setValueAtTime(volume, now + 0.35);
-  gain.gain.setValueAtTime(0, now + 0.38);
-  gain.gain.setValueAtTime(volume, now + 0.45);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-  
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  
-  osc.start(now);
-  osc.stop(now + duration);
 }
 
 function synthesizeUrgentAlarm(ctx: AudioContext, now: number, volume: number = 0.15) {
-  // Beep-beep alarm
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  
-  osc.type = 'sawtooth';
-  
-  // Modulating sound
-  osc.frequency.setValueAtTime(880, now);
-  osc.frequency.setValueAtTime(440, now + 0.15);
-  osc.frequency.setValueAtTime(880, now + 0.3);
-  osc.frequency.setValueAtTime(440, now + 0.45);
-  
-  gain.gain.setValueAtTime(volume, now);
-  gain.gain.setValueAtTime(0, now + 0.13);
-  gain.gain.setValueAtTime(volume, now + 0.15);
-  gain.gain.setValueAtTime(0, now + 0.28);
-  gain.gain.setValueAtTime(volume, now + 0.3);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-  
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  
-  osc.start(now);
-  osc.stop(now + 0.6);
+  try {
+    // Beep-beep alarm
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    
+    osc.type = 'sawtooth';
+    
+    // Modulating sound
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.setValueAtTime(440, now + 0.15);
+    osc.frequency.setValueAtTime(880, now + 0.3);
+    osc.frequency.setValueAtTime(440, now + 0.45);
+    
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.setValueAtTime(0, now + 0.13);
+    gain.gain.setValueAtTime(volume, now + 0.15);
+    gain.gain.setValueAtTime(0, now + 0.28);
+    gain.gain.setValueAtTime(volume, now + 0.3);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+    
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    
+    osc.start(now);
+    osc.stop(now + 0.6);
+  } catch (err) {
+    console.warn("Alarm synthesis warning:", err);
+  }
 }
 
 function synthesizePopBubble(ctx: AudioContext, now: number, volume: number = 0.12) {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(300, now);
-  osc.frequency.exponentialRampToValueAtTime(1200, now + 0.15); // Quick rise
-  
-  gain.gain.setValueAtTime(volume, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-  
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  
-  osc.start(now);
-  osc.stop(now + 0.2);
+  try {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(300, now);
+    osc.frequency.exponentialRampToValueAtTime(1200, now + 0.15); // Quick rise
+    
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    
+    osc.start(now);
+    osc.stop(now + 0.2);
+  } catch (err) {
+    console.warn("Bubble synthesis warning:", err);
+  }
 }
 
 function synthesizeClassicBeep(ctx: AudioContext, now: number, volume: number = 0.12) {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(987.77, now); // B5 crisp note
-  
-  gain.gain.setValueAtTime(volume, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-  
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  
-  osc.start(now);
-  osc.stop(now + 0.4);
+  try {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(987.77, now); // B5 crisp note
+    
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+    
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    
+    osc.start(now);
+    osc.stop(now + 0.4);
+  } catch (err) {
+    console.warn("Beep synthesis warning:", err);
+  }
 }
 
 // Helper to play a specific preset tone
@@ -153,10 +201,8 @@ export function playPresetTone(toneId: string, volume: number = 0.8, isCustomFal
       return;
     }
 
-    const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContext) return;
-    
-    const ctx = new AudioContext();
+    const ctx = getSharedContext();
+    if (!ctx) return;
     const now = ctx.currentTime;
     
     // Convert slider volume (e.g., 0.8) to context scale
@@ -206,10 +252,8 @@ export function playSound(type: 'new-order' | 'status-change' | 'print-beep' | '
     }
 
     // Otherwise, play the default synthesized sound effects
-    const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContext) return;
-    
-    const ctx = new AudioContext();
+    const ctx = getSharedContext();
+    if (!ctx) return;
     
     if (type === 'message-beep') {
       // Clean sweet double notification beep (G5 then C6)
@@ -271,7 +315,8 @@ export function playSound(type: 'new-order' | 'status-change' | 'print-beep' | '
       // Mimic motor feed tick
       setTimeout(() => {
         try {
-          const ctx2 = new AudioContext();
+          const ctx2 = getSharedContext();
+          if (!ctx2) return;
           const now2 = ctx2.currentTime;
           const osc2 = ctx2.createOscillator();
           const gain2 = ctx2.createGain();
@@ -326,3 +371,45 @@ export function playSound(type: 'new-order' | 'status-change' | 'print-beep' | '
   }
 }
 
+// Global active loop parameters
+let orderAlarmIntervalId: any = null;
+let activeAlarmParams: { toneId: string, volume: number, customData?: string } | null = null;
+
+export function startOrderAlarm(toneId: string, volume: number, customData?: string) {
+  try {
+    activeAlarmParams = { toneId, volume, customData };
+    
+    if (orderAlarmIntervalId) {
+      // Alarm is already looping, updating parameters is sufficient
+      return;
+    }
+
+    // Play once immediately
+    playPresetTone(toneId, volume, customData);
+
+    // Set interval to play every 4 seconds continuously
+    orderAlarmIntervalId = setInterval(() => {
+      try {
+        if (activeAlarmParams) {
+          playPresetTone(activeAlarmParams.toneId, activeAlarmParams.volume, activeAlarmParams.customData);
+        }
+      } catch (err) {
+        console.warn("Failed playing intermittent alarm iteration:", err);
+      }
+    }, 4000);
+  } catch (err) {
+    console.error("Failed to start intermittent alarm loop:", err);
+  }
+}
+
+export function stopOrderAlarm() {
+  try {
+    if (orderAlarmIntervalId) {
+      clearInterval(orderAlarmIntervalId);
+      orderAlarmIntervalId = null;
+    }
+    activeAlarmParams = null;
+  } catch (err) {
+    console.error("Failed to stop intermittent alarm loop:", err);
+  }
+}

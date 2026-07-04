@@ -37,7 +37,7 @@ import {
   Send
 } from "lucide-react";
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName } from "../types";
-import { playSound, playPresetTone } from "../sound";
+import { playSound, playPresetTone, startOrderAlarm, stopOrderAlarm } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
 import DeliveryAreaMap from "./DeliveryAreaMap";
@@ -325,7 +325,8 @@ export default function AdminPanel({
     return localStorage.getItem("pizza_sound_custom_name_admin") || "Nenhum arquivo enviado";
   });
 
-  // Alerta sonoro de novo pedido pendente
+  // Alerta sonoro intermitente de novo pedido pendente/em preparo (ciência do admin)
+  const [unacknowledgedOrderIds, setUnacknowledgedOrderIds] = useState<string[]>([]);
   const lastOrderIdsRef = React.useRef<Set<string>>(new Set());
   const isFirstLoadRef = React.useRef<boolean>(true);
 
@@ -338,23 +339,56 @@ export default function AdminPanel({
         return;
       }
 
-      // Procura novos pedidos pendentes
-      let hasNewPendingOrder = false;
-      orders.forEach(order => {
-        if (order.status === "pending" && !lastOrderIdsRef.current.has(order.id)) {
-          hasNewPendingOrder = true;
-        }
-      });
+      // Procura novos pedidos pendentes ou em preparo (que podem ter sido aceitos automaticamente)
+      const newOrders = orders.filter(
+        order => !lastOrderIdsRef.current.has(order.id) && 
+        (order.status === "pending" || order.status === "preparing")
+      );
 
-      if (hasNewPendingOrder) {
-        console.log("🔔 [Pizzaria] Novo pedido recebido! Tocando som de alerta...");
-        playSound("new-order");
+      if (newOrders.length > 0) {
+        console.log("🔔 [Pizzaria] Novo pedido recebido! Iniciando loop de alerta intermitente...");
+        setUnacknowledgedOrderIds(prev => {
+          const updated = [...prev];
+          newOrders.forEach(o => {
+            if (!updated.includes(o.id)) {
+              updated.push(o.id);
+            }
+          });
+          return updated;
+        });
       }
 
       // Atualiza os IDs conhecidos
       lastOrderIdsRef.current = new Set(orders.map(o => o.id));
     }
   }, [orders]);
+
+  // Limpa automaticamente pedidos resolvidos (fora de pendente/preparo) da lista de não reconhecidos
+  useEffect(() => {
+    if (orders && orders.length > 0 && unacknowledgedOrderIds.length > 0) {
+      const activeOrderIds = new Set(orders.filter(o => o.status === "pending" || o.status === "preparing").map(o => o.id));
+      setUnacknowledgedOrderIds(prev => {
+        const filtered = prev.filter(id => activeOrderIds.has(id));
+        if (filtered.length !== prev.length) {
+          return filtered;
+        }
+        return prev;
+      });
+    }
+  }, [orders, unacknowledgedOrderIds]);
+
+  // Sincroniza o loop de alerta sonoro com a presença de pedidos não reconhecidos
+  useEffect(() => {
+    if (unacknowledgedOrderIds.length > 0) {
+      const customData = localStorage.getItem("pizza_sound_custom_admin") || undefined;
+      startOrderAlarm(adminSoundTone, adminSoundVolume, customData);
+    } else {
+      stopOrderAlarm();
+    }
+    return () => {
+      stopOrderAlarm();
+    };
+  }, [unacknowledgedOrderIds, adminSoundTone, adminSoundVolume]);
 
   const executeIsolatedThermalPrint = () => {
     try {
@@ -3487,6 +3521,28 @@ export default function AdminPanel({
 
       {/* RIGHT CONTENT WORKSPACE */}
       <div className="flex-grow flex flex-col min-w-0">
+        
+        {/* Blinking notification banner for unacknowledged orders */}
+        {unacknowledgedOrderIds.length > 0 && (
+          <div className="bg-red-600 text-white px-4 py-3.5 shrink-0 flex flex-col sm:flex-row justify-between items-center gap-3 animate-pulse border-b border-red-700 shadow-xl z-20">
+            <div className="flex items-center gap-2">
+              <span className="text-xl">🚨</span>
+              <div className="text-left">
+                <p className="text-xs font-black uppercase tracking-wider">Novo(s) Pedido(s) Recebido(s)!</p>
+                <p className="text-[10px] text-red-100 font-medium">Existem {unacknowledgedOrderIds.length} pedido(s) aguardando ciência. O som de alerta continuará tocando.</p>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                playSound("click");
+                setUnacknowledgedOrderIds([]);
+              }}
+              className="bg-white hover:bg-red-50 text-red-600 font-black text-xs px-4 py-2 rounded-xl shadow-sm transition active:scale-95 shrink-0 cursor-pointer"
+            >
+              Estou Ciente & Silenciar Alerta
+            </button>
+          </div>
+        )}
         
         {/* Upper horizontal statistics bar */}
         {activeTab !== "vendas_presenciais" && (
