@@ -2321,34 +2321,18 @@ export default function AdminPanel({
 
             switch (block.id) {
               case 'logo':
-                return !isKitchenCopy && (printSettings.showStoreHeader !== false) && (
-                  <div 
-                    key="logo" 
-                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black p-4 font-black " : ""}text-center mb-6 pb-4 border-b border-black border-dashed`}
-                  >
-                    {(printSettings.showLogo !== false) && !isActualEstufa && (
-                      <div className="text-center text-2xl mb-2 select-none">🍕</div>
-                    )}
-                    {isActualEstufa ? (
-                      <div className="text-center py-3">
-                        <p className="font-sans font-black tracking-widest uppercase text-black" style={{ fontSize: `${38 * scale}px`, fontWeight: 999 }}>
-                          ESTUFA
-                        </p>
-                      </div>
-                    ) : (
-                      <>
-                        <p className="font-mono font-black uppercase text-center tracking-wider" style={{ fontSize: `${(printSettings.titleFontSize || 20) * scale}px` }}>
-                          {printSettings.storeName || "PIZZA BAR"}
-                        </p>
-                        {printSettings.storeAddress && (
-                          <p className="font-mono text-center text-zinc-650 tracking-tight mt-1.5" style={{ fontSize: `${((printSettings.itemFontSize || 13) - 2) * scale}px` }}>
-                            {printSettings.storeAddress}
-                          </p>
-                        )}
-                      </>
-                    )}
-                  </div>
-                );
+                // Removido cabeçalho/logotipo da loja para tornar a impressão física mais econômica e compacta conforme solicitado.
+                // Mantém apenas a identificação de "ESTUFA" caso seja um pedido de reposição da estufa.
+                if (isActualEstufa) {
+                  return (
+                    <div key="logo" className="text-center py-3 border-b border-black border-dashed mb-6">
+                      <p className="font-sans font-black tracking-widest uppercase text-black" style={{ fontSize: `${38 * scale}px`, fontWeight: 999 }}>
+                        ESTUFA
+                      </p>
+                    </div>
+                  );
+                }
+                return null;
 
               case 'title':
                 return (isActualEstufa || headerTitle || isKitchenCopy) && (
