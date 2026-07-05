@@ -2690,7 +2690,7 @@ export default function ClientApp({
                 <div>
                   <p className="font-extrabold uppercase text-sm tracking-wide text-amber-50">APENAS PEDIDOS PARA RETIRADA ATIVOS!</p>
                   <p className="text-[11px] text-amber-100 font-medium leading-normal mt-0.5">
-                    No momento não temos motoboys disponíveis ou o salão físico está fora de operação. Você ainda pode fazer o seu pedido online normalmente e vir <strong className="text-white underline">retirar diretamente no balcão da pizzaria</strong>!
+                    No momento não temos motoboys disponíveis. Você ainda pode fazer o seu pedido online normalmente e vir <strong className="text-white underline">retirar diretamente no balcão da pizzaria ou consumir no local</strong>!
                   </p>
                 </div>
               </div>

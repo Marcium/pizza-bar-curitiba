@@ -8077,14 +8077,14 @@ export default function AdminPanel({
                 {/* Modo de Contingência: Apenas Retirada */}
                 <div className="bg-slate-900 border border-slate-800 p-5 rounded-xl shadow-lg text-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4 mt-4 animate-fade-in">
                   <div className="space-y-1 md:max-w-xl text-left">
-                    <span className="text-xs font-bold text-amber-400 uppercase tracking-widest font-mono block">🛍️ MODO CONTINGÊNCIA: APENAS RETIRADA ATIVO (SEM MOTOBOY / SEM SALÃO)</span>
+                    <span className="text-xs font-bold text-amber-400 uppercase tracking-widest font-mono block">🛍️ MODO CONTINGÊNCIA: APENAS RETIRADA / CONSUMO ATIVO (SEM MOTOBOY)</span>
                     <p className="text-sm font-extrabold font-sans">
                       {retiradaOnlyMode 
-                        ? "🟢 ATIVADO: Somente pedidos de Retirada (Balcão) estão habilitados" 
+                        ? "🟢 ATIVADO: Somente pedidos de Retirada / Consumo Local estão habilitados" 
                         : "⚪ DESATIVADO: Funcionamento normal conforme agenda de Delivery/Balcão"}
                     </p>
                     <p className="text-[10px] text-slate-400 font-sans leading-normal">
-                      Use esta opção quando estiver sem motoboys ou com o salão fechado, mas ainda desejar receber pedidos para os clientes virem buscar na pizzaria. Isso desativa automaticamente a opção de Entrega (Delivery) e Na Mesa para o cliente, exibindo um aviso informativo claro no site.
+                      Use esta opção quando estiver sem motoboys para entrega, mas ainda desejar receber pedidos para os clientes buscarem no balcão ou consumirem no local. Isso desativa automaticamente a opção de Entrega (Delivery) para o cliente, exibindo um aviso informativo claro no site.
                     </p>
                   </div>
                   <div className="flex gap-2 shrink-0">
