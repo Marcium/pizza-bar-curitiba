@@ -283,6 +283,7 @@ interface ClientAppProps {
   isStoreOpen?: boolean;
   isDeliveryOpen?: boolean;
   isBalcaoOpen?: boolean;
+  retiradaOnlyMode?: boolean;
   deliverySchedule?: WeeklySchedule;
   balcaoSchedule?: WeeklySchedule;
   deliveryManualOpen?: any;
@@ -325,6 +326,7 @@ export default function ClientApp({
   isStoreOpen = true,
   isDeliveryOpen = true,
   isBalcaoOpen = true,
+  retiradaOnlyMode = false,
   deliverySchedule = {},
   balcaoSchedule = {},
   deliveryManualOpen = "auto",
@@ -1199,6 +1201,13 @@ export default function ClientApp({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("dinheiro");
   const [cashChangeText, setCashChangeText] = useState("");
   const [orderType, setOrderType] = useState<"entrega" | "retirada" | "mesa">("entrega");
+
+  // Enforce "retirada" order type when store is in pickup contingency mode (retiradaOnlyMode)
+  useEffect(() => {
+    if (retiradaOnlyMode) {
+      setOrderType("retirada");
+    }
+  }, [retiradaOnlyMode]);
   
   // Radial automated geocoding states for automatic circular delivery fees
   const [detectedDistance, setDetectedDistance] = useState<number | null>(null);
@@ -2218,6 +2227,17 @@ export default function ClientApp({
                   </span>
                 )}
               </span>
+
+              {/* Retirada Only Contingency Mode Badge */}
+              {retiradaOnlyMode && (
+                <span className="text-[9.5px] px-2.5 py-1 rounded-full font-black uppercase shrink-0 text-center text-white bg-amber-950 border border-amber-600/50 flex items-center gap-1.5 shadow-md">
+                  🛍️ Apenas Retirada{" "}
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 border border-amber-300 shadow-[0_0_10px_#f59e0b,0_0_20px_#f59e0b]"></span>
+                  </span>
+                </span>
+              )}
             </div>
             
             {/* Hover Tooltip/Dropdown for Business Hours */}
@@ -2664,7 +2684,19 @@ export default function ClientApp({
             
 
 
-            {!isStoreOpen && (
+            {retiradaOnlyMode && (
+              <div className="bg-amber-600 border border-amber-500 text-white p-4 rounded-xl flex items-start gap-3 text-xs leading-relaxed text-left animate-fade-in shadow-md">
+                <span className="text-xl shrink-0 animate-pulse">🛍️</span>
+                <div>
+                  <p className="font-extrabold uppercase text-sm tracking-wide text-amber-50">APENAS PEDIDOS PARA RETIRADA ATIVOS!</p>
+                  <p className="text-[11px] text-amber-100 font-medium leading-normal mt-0.5">
+                    No momento não temos motoboys disponíveis ou o salão físico está fora de operação. Você ainda pode fazer o seu pedido online normalmente e vir <strong className="text-white underline">retirar diretamente no balcão da pizzaria</strong>!
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {!retiradaOnlyMode && !isStoreOpen && (
               <div className="bg-red-50 border border-red-200 text-red-850 p-3 rounded-xl flex items-start gap-2.5 text-xs leading-relaxed text-left">
                 <span className="text-lg shrink-0">⚠️</span>
                 <div>
@@ -2676,7 +2708,7 @@ export default function ClientApp({
               </div>
             )}
             
-            {isStoreOpen && !isDeliveryOpen && (
+            {!retiradaOnlyMode && isStoreOpen && !isDeliveryOpen && (
               <div className="bg-amber-50 border border-amber-200 text-amber-900 p-3 rounded-xl flex items-start gap-2.5 text-xs leading-relaxed text-left animate-fade-in overflow-hidden">
                 <span className="text-lg shrink-0">⚠️</span>
                 <div>
@@ -2688,7 +2720,7 @@ export default function ClientApp({
               </div>
             )}
 
-            {isStoreOpen && !isBalcaoOpen && (
+            {!retiradaOnlyMode && isStoreOpen && !isBalcaoOpen && (
               <div className="bg-amber-50 border border-amber-200 text-amber-900 p-3 rounded-xl flex items-start gap-2.5 text-xs leading-relaxed text-left animate-fade-in overflow-hidden">
                 <span className="text-lg shrink-0">⚠️</span>
                 <div>
@@ -3196,15 +3228,19 @@ export default function ClientApp({
                 <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
+                    disabled={retiradaOnlyMode || !isDeliveryOpen}
                     onClick={() => { playSound("click"); setOrderType("entrega"); }}
-                    className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-[10.5px] cursor-pointer flex flex-col items-center justify-center gap-1 transition ${
-                      orderType === "entrega" 
-                        ? "bg-red-50 border-red-500 text-red-750 font-black shadow-xs" 
-                        : "bg-white border-slate-100 text-slate-500 hover:bg-slate-50"
+                    className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-[10.5px] flex flex-col items-center justify-center gap-1 transition ${
+                      retiradaOnlyMode || !isDeliveryOpen 
+                        ? "opacity-40 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400" 
+                        : orderType === "entrega" 
+                          ? "bg-red-50 border-red-500 text-red-750 font-black shadow-xs" 
+                          : "bg-white border-slate-100 text-slate-500 hover:bg-slate-50 cursor-pointer"
                     }`}
                   >
                     <Bike className="w-4 h-4" />
                     <span>Entrega</span>
+                    {(retiradaOnlyMode || !isDeliveryOpen) && <span className="text-[8px] text-red-500 font-extrabold uppercase">Fechado</span>}
                   </button>
                   <button
                     type="button"
@@ -3217,18 +3253,23 @@ export default function ClientApp({
                   >
                     <MapPin className="w-4 h-4" />
                     <span>Retirada</span>
+                    {retiradaOnlyMode && <span className="text-[8px] text-emerald-600 font-black uppercase">Ativo ✅</span>}
                   </button>
                   <button
                     type="button"
+                    disabled={retiradaOnlyMode || !isBalcaoOpen}
                     onClick={() => { playSound("click"); setOrderType("mesa"); }}
-                    className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-[10.5px] cursor-pointer flex flex-col items-center justify-center gap-1 transition ${
-                      orderType === "mesa" 
-                        ? "bg-teal-50 border-teal-500 text-teal-850 font-black shadow-xs" 
-                        : "bg-white border-slate-100 text-slate-500 hover:bg-slate-50"
+                    className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-[10.5px] flex flex-col items-center justify-center gap-1 transition ${
+                      retiradaOnlyMode || !isBalcaoOpen 
+                        ? "opacity-40 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400" 
+                        : orderType === "mesa" 
+                          ? "bg-teal-50 border-teal-500 text-teal-850 font-black shadow-xs" 
+                          : "bg-white border-slate-100 text-slate-500 hover:bg-slate-50 cursor-pointer"
                     }`}
                   >
                     <User className="w-4 h-4" />
                     <span>Na Mesa</span>
+                    {(retiradaOnlyMode || !isBalcaoOpen) && <span className="text-[8px] text-red-500 font-extrabold uppercase">Fechado</span>}
                   </button>
                 </div>
               </div>
@@ -3541,7 +3582,7 @@ export default function ClientApp({
                   </div>
                 )}
 
-                {((orderType === "entrega" && isDeliveryOpen) || ((orderType === "retirada" || orderType === "mesa") && isBalcaoOpen)) ? (
+                {((retiradaOnlyMode && orderType === "retirada") || ((orderType === "entrega" && isDeliveryOpen) || ((orderType === "retirada" || orderType === "mesa") && isBalcaoOpen))) ? (
                   <div className="space-y-2 mt-3">
                     <button
                       type="submit"
@@ -3569,9 +3610,13 @@ export default function ClientApp({
                     )}
                   </div>
                 ) : (
-                  <div className="bg-red-950/80 border border-red-500/40 text-red-100 p-3 rounded-xl text-center text-xs mt-3 leading-normal font-sans">
-                    <strong>⚠️ ENVIO IMPOSSIBILITADO ({orderType === "entrega" ? "DELIVERY FECHADO" : "BALCÃO FECHADO"})</strong><br/>
-                    <span className="text-[10px] text-slate-300">Você escolheu a opção {orderType === "entrega" ? "Entrega (Delivery)" : "Retirada/Consumo (Balcão)"}, mas essa modalidade de pedidos está offline no momento.</span>
+                  <div className="bg-red-950/80 border border-red-500/40 text-red-100 p-3 rounded-xl text-center text-xs mt-3 leading-normal font-sans text-left">
+                    <strong>⚠️ ENVIO IMPOSSIBILITADO ({retiradaOnlyMode ? "APENAS RETIRADA" : orderType === "entrega" ? "DELIVERY FECHADO" : "BALCÃO FECHADO"})</strong><br/>
+                    <span className="text-[10px] text-slate-300">
+                      {retiradaOnlyMode 
+                        ? "No momento a pizzaria está operando EXCLUSIVAMENTE para pedidos de Retirada Balcão. Por favor, mude a sua opção acima para Retirada para enviar o pedido." 
+                        : `Você escolheu a opção ${orderType === "entrega" ? "Entrega (Delivery)" : "Retirada/Consumo (Balcão)"}, mas essa modalidade de pedidos está offline no momento.`}
+                    </span>
                   </div>
                 )}
               </div>

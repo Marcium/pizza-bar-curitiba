@@ -95,6 +95,8 @@ interface AdminPanelProps {
   onUpdateDeliveryManualOpen?: (open: any) => void;
   balcaoManualOpen?: any;
   onUpdateBalcaoManualOpen?: (open: any) => void;
+  retiradaOnlyMode?: boolean;
+  onUpdateRetiradaOnlyMode?: (val: boolean) => void;
   deliverySchedule?: WeeklySchedule;
   onUpdateDeliverySchedule?: (schedule: WeeklySchedule) => void;
   balcaoSchedule?: WeeklySchedule;
@@ -272,6 +274,8 @@ export default function AdminPanel({
   onUpdateDeliveryManualOpen = () => {},
   balcaoManualOpen = "auto",
   onUpdateBalcaoManualOpen = () => {},
+  retiradaOnlyMode = false,
+  onUpdateRetiradaOnlyMode = () => {},
   deliverySchedule = {},
   onUpdateDeliverySchedule = () => {},
   balcaoSchedule = {},
@@ -3680,6 +3684,46 @@ export default function AdminPanel({
                     }`}
                   >
                     Fechado
+                  </button>
+                </div>
+              </div>
+
+              {/* Retirada Only Toggle */}
+              <div className="flex flex-col gap-1 border-t border-slate-800 pt-1.5 animate-fade-in">
+                <div className="flex justify-between items-center text-[10px]">
+                  <span className="text-slate-400 font-bold uppercase tracking-widest flex items-center gap-1">
+                    🛍️ Apenas Retirada
+                  </span>
+                  <span className={`text-[8px] font-black uppercase font-mono px-1.5 py-0.5 rounded leading-none ${retiradaOnlyMode ? "text-amber-400 bg-amber-950/40 border border-amber-600/30" : "text-slate-500 bg-slate-950/40"}`}>
+                    {retiradaOnlyMode ? "🟢 Ativo" : "⚪ Off"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1 mt-1 text-[9px]">
+                  <button
+                    onClick={() => {
+                      playSound("click");
+                      onUpdateRetiradaOnlyMode?.(true);
+                    }}
+                    className={`py-1 rounded font-black cursor-pointer text-center uppercase tracking-wider transition-all ${
+                      retiradaOnlyMode
+                        ? "bg-amber-600 text-white shadow-sm"
+                        : "bg-slate-800 text-slate-400 hover:bg-slate-750"
+                    }`}
+                  >
+                    Ativar
+                  </button>
+                  <button
+                    onClick={() => {
+                      playSound("click");
+                      onUpdateRetiradaOnlyMode?.(false);
+                    }}
+                    className={`py-1 rounded font-black cursor-pointer text-center uppercase tracking-wider transition-all ${
+                      !retiradaOnlyMode
+                        ? "bg-slate-700 text-slate-300 shadow-sm"
+                        : "bg-slate-800 text-slate-400 hover:bg-slate-750"
+                    }`}
+                  >
+                    Desativar
                   </button>
                 </div>
               </div>
@@ -8027,6 +8071,49 @@ export default function AdminPanel({
                         Fechado
                       </button>
                     </div>
+                  </div>
+                </div>
+
+                {/* Modo de Contingência: Apenas Retirada */}
+                <div className="bg-slate-900 border border-slate-800 p-5 rounded-xl shadow-lg text-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4 mt-4 animate-fade-in">
+                  <div className="space-y-1 md:max-w-xl text-left">
+                    <span className="text-xs font-bold text-amber-400 uppercase tracking-widest font-mono block">🛍️ MODO CONTINGÊNCIA: APENAS RETIRADA ATIVO (SEM MOTOBOY / SEM SALÃO)</span>
+                    <p className="text-sm font-extrabold font-sans">
+                      {retiradaOnlyMode 
+                        ? "🟢 ATIVADO: Somente pedidos de Retirada (Balcão) estão habilitados" 
+                        : "⚪ DESATIVADO: Funcionamento normal conforme agenda de Delivery/Balcão"}
+                    </p>
+                    <p className="text-[10px] text-slate-400 font-sans leading-normal">
+                      Use esta opção quando estiver sem motoboys ou com o salão fechado, mas ainda desejar receber pedidos para os clientes virem buscar na pizzaria. Isso desativa automaticamente a opção de Entrega (Delivery) e Na Mesa para o cliente, exibindo um aviso informativo claro no site.
+                    </p>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <button
+                      onClick={() => {
+                        playSound("click");
+                        onUpdateRetiradaOnlyMode?.(true);
+                      }}
+                      className={`px-4 py-2 text-xs font-black rounded-lg uppercase tracking-wider transition cursor-pointer ${
+                        retiradaOnlyMode
+                          ? "bg-amber-600 text-white shadow-md shadow-amber-900/40 border border-amber-500"
+                          : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-white hover:bg-slate-900"
+                      }`}
+                    >
+                      Ativar Apenas Retirada
+                    </button>
+                    <button
+                      onClick={() => {
+                        playSound("click");
+                        onUpdateRetiradaOnlyMode?.(false);
+                      }}
+                      className={`px-4 py-2 text-xs font-black rounded-lg uppercase tracking-wider transition cursor-pointer ${
+                        !retiradaOnlyMode
+                          ? "bg-slate-800 text-slate-300 border border-slate-750"
+                          : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-white hover:bg-slate-900"
+                      }`}
+                    >
+                      Desativar
+                    </button>
                   </div>
                 </div>
               </div>

@@ -180,6 +180,11 @@ export default function App() {
     return saved; // "open" | "closed" | "auto"
   });
 
+  const [retiradaOnlyMode, setRetiradaOnlyMode] = useState<boolean>(() => {
+    const saved = localStorage.getItem("pizza_retirada_only_mode");
+    return saved === "true";
+  });
+
   const [deliverySchedule, setDeliverySchedule] = useState<WeeklySchedule>(() => {
     const saved = localStorage.getItem("pizza_delivery_schedule");
     return saved ? JSON.parse(saved) : defaultSchedule;
@@ -200,27 +205,33 @@ export default function App() {
   }, []);
 
   const isDeliveryOpen = React.useMemo(() => {
+    if (retiradaOnlyMode) return false;
     return checkStoreStatus(deliveryManualOpen, deliverySchedule, nowDate);
-  }, [deliveryManualOpen, deliverySchedule, nowDate]);
+  }, [deliveryManualOpen, deliverySchedule, nowDate, retiradaOnlyMode]);
 
   const isBalcaoOpen = React.useMemo(() => {
+    if (retiradaOnlyMode) return false;
     return checkStoreStatus(balcaoManualOpen, balcaoSchedule, nowDate);
-  }, [balcaoManualOpen, balcaoSchedule, nowDate]);
+  }, [balcaoManualOpen, balcaoSchedule, nowDate, retiradaOnlyMode]);
 
   const isStoreOpen = React.useMemo(() => {
+    if (retiradaOnlyMode) return true;
     return isDeliveryOpen || isBalcaoOpen;
-  }, [isDeliveryOpen, isBalcaoOpen]);
+  }, [isDeliveryOpen, isBalcaoOpen, retiradaOnlyMode]);
 
   const setIsStoreOpen = (val: boolean) => {
     const mapped = val ? "open" : "closed";
     setDeliveryManualOpen(mapped);
     setBalcaoManualOpen(mapped);
+    setRetiradaOnlyMode(false);
     localStorage.setItem("pizza_delivery_manual_open", mapped);
     localStorage.setItem("pizza_balcao_manual_open", mapped);
+    localStorage.setItem("pizza_retirada_only_mode", "false");
     if (isFirebaseReady) {
       updateDoc(doc(db, "systemSettings", "global"), {
         deliveryManualOpen: mapped,
-        balcaoManualOpen: mapped
+        balcaoManualOpen: mapped,
+        retiradaOnlyMode: false
       }).catch(err => console.error("Error setting overall open status:", err));
     }
   };
@@ -912,6 +923,10 @@ export default function App() {
           setBalcaoManualOpen(data.balcaoManualOpen);
           localStorage.setItem("pizza_balcao_manual_open", String(data.balcaoManualOpen));
         }
+        if (data.retiradaOnlyMode !== undefined) {
+          setRetiradaOnlyMode(data.retiradaOnlyMode);
+          localStorage.setItem("pizza_retirada_only_mode", String(data.retiradaOnlyMode));
+        }
         if (data.deliverySchedule !== undefined) {
           setDeliverySchedule(data.deliverySchedule);
           localStorage.setItem("pizza_delivery_schedule", JSON.stringify(data.deliverySchedule));
@@ -981,6 +996,7 @@ export default function App() {
           isStoreOpen: true,
           deliveryManualOpen: true,
           balcaoManualOpen: true,
+          retiradaOnlyMode: false,
           deliverySchedule: defaultSchedule,
           balcaoSchedule: defaultSchedule,
           autoPrint: false,
@@ -1195,6 +1211,16 @@ export default function App() {
     if (isFirebaseReady) {
       updateDoc(doc(db, "systemSettings", "global"), {
         balcaoManualOpen: val
+      }).catch(err => console.error("Error updating system settings:", err));
+    }
+  };
+
+  const handleUpdateRetiradaOnlyMode = (val: boolean) => {
+    setRetiradaOnlyMode(val);
+    localStorage.setItem("pizza_retirada_only_mode", String(val));
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        retiradaOnlyMode: val
       }).catch(err => console.error("Error updating system settings:", err));
     }
   };
@@ -2123,6 +2149,8 @@ export default function App() {
                   onUpdateBalcaoSchedule={handleUpdateBalcaoSchedule}
                   isDeliveryOpen={isDeliveryOpen}
                   isBalcaoOpen={isBalcaoOpen}
+                  retiradaOnlyMode={retiradaOnlyMode}
+                  onUpdateRetiradaOnlyMode={handleUpdateRetiradaOnlyMode}
                   onUpdateOrderStatus={handleUpdateOrderStatus}
                   onCancelOrder={handleCancelOrder}
                   onBulkClearActiveOrders={handleBulkClearActiveOrders}
@@ -2211,6 +2239,7 @@ export default function App() {
             isStoreOpen={isStoreOpen}
             isDeliveryOpen={isDeliveryOpen}
             isBalcaoOpen={isBalcaoOpen}
+            retiradaOnlyMode={retiradaOnlyMode}
             deliverySchedule={deliverySchedule}
             balcaoSchedule={balcaoSchedule}
             deliveryManualOpen={deliveryManualOpen}
