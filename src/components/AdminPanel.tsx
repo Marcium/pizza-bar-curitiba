@@ -2759,81 +2759,125 @@ export default function AdminPanel({
                 return (orderType === "entrega" || orderType === "delivery") && address && !isKitchenCopy && (
                   <div 
                     key="address" 
-                    className={`${isHighlighted ? "bg-zinc-100 border-4 border-black text-black" : "border-4 border-black bg-white"} p-4 text-left my-4 font-mono leading-relaxed space-y-2.5`} 
-                    style={{ fontSize: `${((printSettings.itemFontSize || 14) - 0.5) * scale}px` }}
+                    className="border-4 border-black bg-white p-4 text-left my-4 font-mono leading-relaxed space-y-3.5"
+                    style={{ fontSize: `${(printSettings.itemFontSize || 14) * scale}px` }}
                   >
-                    <div className="border border-black border-dashed p-1.5 my-1 text-[12px] bg-zinc-100">
-                      <p className="font-black">📞 CONTATO: <span className="text-[13px] bg-black text-white px-1.5 py-0.5 rounded">{address.phone}</span></p>
-                    </div>
-
-                    <div className="border border-black border-dashed p-2 my-1 space-y-1 bg-zinc-50">
-                      <p className="font-bold uppercase text-[9px] text-zinc-500 tracking-wider">📍 ENDEREÇO DE ENTREGA:</p>
-                      <p className="font-black text-[14px] underline">RUA: {address.street?.toUpperCase()}</p>
-                      <p className="font-black text-[14.5px] bg-black text-white px-2 py-0.5 inline-block rounded">Nº: {address.number}</p>
-                      <p className="font-black text-[13px]">BAIRRO: {address.neighborhood?.toUpperCase()}</p>
-                    </div>
-
-                    {address.reference && (
-                      <p className="italic border-t border-black border-dotted pt-1 mt-1 text-[11px] bg-zinc-50 p-1.5 border">
-                        💡 REFERÊNCIA: <strong className="font-black text-[12px]">{address.reference.toUpperCase()}</strong>
+                    {/* PHONE NUMBER - VERY LARGE AND CLEAR (NO BLACK BG FOR COMPATIBILITY) */}
+                    <div className="border-2 border-black p-2.5 bg-white text-black">
+                      <p className="font-black" style={{ fontSize: `${20 * scale}px` }}>
+                        📞 CONTATO: <span style={{ fontSize: `${24 * scale}px`, textDecoration: "underline" }}>{address.phone}</span>
                       </p>
+                    </div>
+
+                    {/* ADDRESS BLOCK */}
+                    <div className="border-4 border-black p-3 space-y-2 bg-white text-black">
+                      <p className="font-black uppercase tracking-wider text-center border-b-2 border-black pb-1.5" style={{ fontSize: `${12 * scale}px` }}>
+                        📍 ENDEREÇO DE ENTREGA
+                      </p>
+                      
+                      {/* STREET */}
+                      <p className="font-black" style={{ fontSize: `${22 * scale}px`, lineHeight: "1.2" }}>
+                        RUA: <span className="underline">{address.street?.toUpperCase()}</span>
+                      </p>
+                      
+                      {/* NUMBER / APARTMENT */}
+                      <div className="flex gap-4 items-center border-t-2 border-b-2 border-black py-2 my-2">
+                        <p className="font-black" style={{ fontSize: `${26 * scale}px` }}>
+                          Nº: <span className="border-2 border-black px-2 py-0.5">{address.number}</span>
+                        </p>
+                      </div>
+
+                      {/* NEIGHBORHOOD */}
+                      <p className="font-black" style={{ fontSize: `${18 * scale}px` }}>
+                        BAIRRO: {address.neighborhood?.toUpperCase()}
+                      </p>
+                    </div>
+
+                    {/* REFERENCE / APARTMENT / COMPLEMENT */}
+                    {address.reference && (
+                      <div className="border-2 border-black p-3 bg-white text-black">
+                        <p className="font-bold uppercase text-[10px] text-zinc-600 tracking-wider">💡 APTO / COMPLEMENTO / REF:</p>
+                        <p className="font-black leading-tight uppercase mt-1" style={{ fontSize: `${18 * scale}px` }}>
+                          {address.reference.toUpperCase()}
+                        </p>
+                      </div>
                     )}
 
                     {assignedMotoboy && (
-                      <p className="font-black text-[12px] text-zinc-700 bg-zinc-100 p-1 rounded border">👤 MOTOBOY DESIGNADO: {assignedMotoboy.toUpperCase()}</p>
+                      <p className="font-black text-[14px] text-black border-2 border-dashed border-black p-1.5 text-center">
+                        👤 MOTOBOY: {assignedMotoboy.toUpperCase()}
+                      </p>
                     )}
 
-                    <div className="border-t-2 border-black border-dashed pt-2 mt-2 space-y-1 bg-zinc-50 p-2 relative">
-                      <p className="font-extrabold uppercase text-[9px] text-zinc-500 tracking-wider">💰 VALORES & RECEBIMENTO:</p>
+                    {/* PAYMENT AND VALUES BOX */}
+                    <div className="border-4 border-black p-3.5 space-y-2.5 bg-white text-black relative">
+                      <p className="font-black uppercase tracking-wider text-center border-b border-black pb-1" style={{ fontSize: `${10 * scale}px` }}>
+                        💰 VALORES & RECEBIMENTO
+                      </p>
+                      
                       {typeof finalSubtotal === "number" && (
-                        <p className="flex justify-between font-bold text-[11px]"><span>SUBTOTAL ITENS:</span> <span>R$ {finalSubtotal.toFixed(2)}</span></p>
+                        <p className="flex justify-between font-bold text-[12px] border-b border-zinc-200 pb-0.5">
+                          <span>SUBTOTAL ITENS:</span> <span>R$ {finalSubtotal.toFixed(2)}</span>
+                        </p>
                       )}
                       {typeof finalDeliveryFee === "number" && (
-                        <p className="flex justify-between font-bold text-[11px]"><span>TAXA ENTREGA:</span> <span>R$ {finalDeliveryFee.toFixed(2)}</span></p>
+                        <p className="flex justify-between font-bold text-[12px] border-b border-zinc-200 pb-0.5">
+                          <span>TAXA ENTREGA:</span> <span>R$ {finalDeliveryFee.toFixed(2)}</span>
+                        </p>
                       )}
                       {typeof finalDiscount === "number" && finalDiscount > 0 && (
-                        <p className="flex justify-between font-bold text-[11px] text-red-600 font-black">
+                        <p className="flex justify-between font-black text-[12px] text-black border-b border-zinc-200 pb-0.5">
                           <span>DESCONTOS / CUPOM:</span> 
-                          <span className="bg-zinc-200 px-1 font-black">- R$ {finalDiscount.toFixed(2)}</span>
+                          <span>- R$ {finalDiscount.toFixed(2)}</span>
                         </p>
                       )}
                       {couponCode && (
-                        <p className="font-bold text-[9px] text-zinc-500">CUPOM APLICADO: {couponCode.toUpperCase()}</p>
+                        <p className="font-bold text-[10px] text-zinc-600">CUPOM APLICADO: {couponCode.toUpperCase()}</p>
                       )}
                       
-                      <div className="border-t border-black border-dashed pt-1.5 flex justify-between items-center bg-black text-white p-1 rounded">
-                        <span className="font-black text-[9px] tracking-wide">FORMA PGTO:</span>
-                        <span className="font-black text-[12px] uppercase px-1.5 py-0.5 bg-white text-black border border-black rounded">
-                          {paymentMethod ? (
-                            paymentMethod === "dinheiro" ? "DINHEIRO" : 
-                            paymentMethod === "cartao_credito" ? "CARTÃO CRÉDITO" : 
-                            paymentMethod === "cartao_debito" ? "CARTÃO DÉBITO" : 
-                            paymentMethod === "pix" ? "PIX" : paymentMethod.toUpperCase()
-                          ) : "NÃO INFORMADA"}
-                        </span>
-                      </div>
-
-                      <div className="print-final-total-box flex justify-between items-center text-[15px] font-black pt-1 bg-zinc-100 p-2 border-2 border-black rounded-lg mt-1.5 select-none">
-                        <span>COBRAR:</span>
-                        <div className="flex items-center gap-1.5 font-sans">
-                          {paymentMethod === "dinheiro" && (
-                            <span className="bg-black text-white px-2 py-0.5 rounded-md font-black text-[18px] mr-1 inline-flex items-center justify-center">
-                              $
-                            </span>
-                          )}
-                          {(paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao"))) && (
-                            <span className="bg-black text-white px-2 py-0.5 rounded-md font-black text-[18px] mr-1 inline-flex items-center justify-center">
-                              C
-                            </span>
-                          )}
-                          <span className="text-[18px] text-black font-extrabold font-sans">R$ {total ? total.toFixed(2) : "0.00"}</span>
+                      {/* COBRAR BOX WITH GIANT INDICATOR FOR PAYMENT */}
+                      <div className="print-final-total-box border-4 border-black rounded-xl p-3 bg-white text-black select-none mt-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-black text-[16px]">COBRAR DO CLIENTE:</span>
+                          <span className="font-black text-[24px]" style={{ fontSize: `${24 * scale}px` }}>
+                            R$ {total ? total.toFixed(2) : "0.00"}
+                          </span>
                         </div>
+                        
+                        {(paymentMethod === "dinheiro" || paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao")) || paymentMethod === "pix") && (
+                          <div className="mt-2.5 pt-2.5 border-t-2 border-black border-dashed flex flex-col items-center justify-center py-1">
+                            <p className="text-[10px] font-black text-black tracking-widest uppercase mb-2">FORMA DE PAGAMENTO</p>
+                            <div className="flex items-center gap-4 justify-center w-full">
+                              {paymentMethod === "dinheiro" && (
+                                <div className="flex items-center justify-center font-black font-sans text-black" style={{ fontSize: `${72 * scale}px`, lineHeight: "1", fontWeight: 999 }}>
+                                  $
+                                </div>
+                              )}
+                              {(paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao"))) && (
+                                <div className="flex items-center justify-center border-[8px] border-black rounded-full bg-white text-black font-black font-sans shrink-0" style={{ fontSize: `${48 * scale}px`, lineHeight: "1", width: `${75 * scale}px`, height: `${75 * scale}px`, fontWeight: 999 }}>
+                                  C
+                                </div>
+                              )}
+                              {paymentMethod === "pix" && (
+                                <div className="flex flex-col items-center justify-center border-4 border-black rounded-lg p-2 font-black font-sans text-black text-center" style={{ fontSize: `${24 * scale}px`, lineHeight: "1" }}>
+                                  <span>PIX</span>
+                                </div>
+                              )}
+                              <span className="text-[18px] font-black uppercase tracking-wider">
+                                {paymentMethod === "dinheiro" ? "DINHEIRO" : 
+                                 paymentMethod === "cartao_credito" ? "CARTÃO CRÉDITO" : 
+                                 paymentMethod === "cartao_debito" ? "CARTÃO DÉBITO" : 
+                                 paymentMethod === "pix" ? "PIX" : paymentMethod.toUpperCase()}
+                              </span>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {paymentMethod === "dinheiro" && changeValue && changeValue > 0 ? (
-                        <div className="bg-red-50 border border-red-200 text-red-900 p-1.5 rounded text-center mt-1 space-y-0.5">
-                          <p className="font-black text-[11px]">💵 TROCO PARA: R$ {changeValue.toFixed(2)}</p>
-                          <p className="font-black text-[11px] bg-red-600 text-white py-0.5 rounded">RETORNAR TROCO: R$ {(changeValue - (total || 0)).toFixed(2)}</p>
+                        <div className="border-2 border-black text-black p-2 rounded text-center mt-2 space-y-1">
+                          <p className="font-black text-[12px]">💵 TROCO PARA: R$ {changeValue.toFixed(2)}</p>
+                          <p className="font-black text-[13px] border-2 border-black py-0.5 inline-block px-3">RETORNAR TROCO: R$ {(changeValue - (total || 0)).toFixed(2)}</p>
                         </div>
                       ) : null}
                     </div>
@@ -2847,37 +2891,57 @@ export default function AdminPanel({
                 return (
                   <div 
                     key="totals" 
-                    className="print-totals-block border-t-2 border-b-2 border-black py-4 my-5 leading-relaxed space-y-2.5 text-center text-black font-mono w-full"
+                    className="print-totals-block border-t-4 border-b-4 border-black py-4 my-5 leading-relaxed space-y-3.5 text-center text-black font-mono w-full"
                   >
                     {/* For non-delivery orders (balcão, mesa, etc.), we leave a blank dashed box for notes as requested */}
                     {!isDeliveryOrder && (
-                      <div className="h-16 bg-white border border-black border-dashed rounded-lg my-3 w-full">
+                      <div className="h-16 bg-white border-2 border-black border-dashed rounded-lg my-3 w-full">
                         {/* Campo em branco para anotação manual */}
                       </div>
                     )}
 
                     {changeValue && changeValue > 0 && (
-                      <p className="font-black text-left pl-2 text-[12px]">💵 TROCO PARA R$ {changeValue.toFixed(2)}</p>
+                      <p className="font-black text-left pl-2 text-[14px]">💵 TROCO PARA R$ {changeValue.toFixed(2)}</p>
                     )}
                     {changeValue && changeValue > 0 && (
-                      <p className="font-black text-left pl-2 text-[12px] bg-zinc-100 py-1.5 border border-black rounded">RETORNAR: R$ {(changeValue - calculatedTotal).toFixed(2)}</p>
+                      <p className="font-black text-left pl-2 text-[14px] border-2 border-black py-1.5 rounded">RETORNAR: R$ {(changeValue - calculatedTotal).toFixed(2)}</p>
                     )}
                     
-                    <div className="print-final-total-box flex justify-between items-center bg-zinc-100 text-black px-2.5 py-3 border-2 border-black rounded-lg font-sans tracking-wide mt-1.5 select-none">
-                      <span className="font-bold text-[12px] uppercase">TOTAL DO PEDIDO:</span>
-                      <div className="flex items-center gap-1.5 font-sans">
-                        {paymentMethod === "dinheiro" && (
-                          <span className="bg-black text-white px-2 py-0.5 rounded-md font-black text-[18px] mr-1 inline-flex items-center justify-center">
-                            $
-                          </span>
-                        )}
-                        {(paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao"))) && (
-                          <span className="bg-black text-white px-2 py-0.5 rounded-md font-black text-[18px] mr-1 inline-flex items-center justify-center">
-                            C
-                          </span>
-                        )}
-                        <span className="font-black text-[20px]">R$ {calculatedTotal.toFixed(2)}</span>
+                    {/* TOTAL BOX WITH GIANT PAYMENT INDICATOR */}
+                    <div className="print-final-total-box border-4 border-black rounded-xl p-3.5 bg-white text-black select-none">
+                      <div className="flex items-center justify-between">
+                        <span className="font-black text-[16px] uppercase">TOTAL DO PEDIDO:</span>
+                        <span className="font-black text-[26px]" style={{ fontSize: `${26 * scale}px` }}>R$ {calculatedTotal.toFixed(2)}</span>
                       </div>
+
+                      {(paymentMethod === "dinheiro" || paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao")) || paymentMethod === "pix") && (
+                        <div className="mt-2.5 pt-2.5 border-t-2 border-black border-dashed flex flex-col items-center justify-center py-1">
+                          <p className="text-[10px] font-black text-black tracking-widest uppercase mb-2">FORMA DE PAGAMENTO</p>
+                          <div className="flex items-center gap-4 justify-center w-full">
+                            {paymentMethod === "dinheiro" && (
+                              <div className="flex items-center justify-center font-black font-sans text-black" style={{ fontSize: `${72 * scale}px`, lineHeight: "1", fontWeight: 999 }}>
+                                $
+                              </div>
+                            )}
+                            {(paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao"))) && (
+                              <div className="flex items-center justify-center border-[8px] border-black rounded-full bg-white text-black font-black font-sans shrink-0" style={{ fontSize: `${48 * scale}px`, lineHeight: "1", width: `${75 * scale}px`, height: `${75 * scale}px`, fontWeight: 999 }}>
+                                C
+                              </div>
+                            )}
+                            {paymentMethod === "pix" && (
+                              <div className="flex flex-col items-center justify-center border-4 border-black rounded-lg p-2 font-black font-sans text-black text-center" style={{ fontSize: `${24 * scale}px`, lineHeight: "1" }}>
+                                <span>PIX</span>
+                              </div>
+                            )}
+                            <span className="text-[18px] font-black uppercase tracking-wider">
+                              {paymentMethod === "dinheiro" ? "DINHEIRO" : 
+                               paymentMethod === "cartao_credito" ? "CARTÃO CRÉDITO" : 
+                               paymentMethod === "cartao_debito" ? "CARTÃO DÉBITO" : 
+                               paymentMethod === "pix" ? "PIX" : paymentMethod.toUpperCase()}
+                            </span>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
