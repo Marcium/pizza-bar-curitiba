@@ -647,15 +647,6 @@ export const DEFAULT_COUPONS: Coupon[] = [
     isActive: true,
     description: "Entrega grátis em qualquer parte da cidade",
     minOrderValue: 65
-  },
-  {
-    code: "BALCAO20",
-    discountType: "fixed",
-    value: 20,
-    isActive: true,
-    description: "Ganhe um cupom de R$ 20,00 consumindo no balcão (mínimo R$ 100,00). Acumulável com outros cupons!",
-    minOrderValue: 100,
-    isBalcaoOnly: true
   }
 ];
 

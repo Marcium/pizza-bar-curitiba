@@ -880,25 +880,16 @@ export default function App() {
         setDoc(doc(db, "coupons", "TAXA LIVRE"), { ...existingCouponObj, minOrderValue: 65 }).catch(err => console.error(err));
       }
 
-      // Ensure BALCAO20 coupon is created in Firestore with correct description
-      const existingBalcao20 = data.find(c => (c.code || "").toUpperCase().trim() === "BALCAO20");
-      if (!existingBalcao20 || existingBalcao20.description !== "Ganhe um cupom de R$ 20,00 consumindo no balcão (mínimo R$ 100,00). Acumulável com outros cupons!") {
-        console.log("Sincronizando cupom BALCAO20...");
-        const balcaoCoupon: Coupon = {
-          code: "BALCAO20",
-          discountType: "fixed",
-          value: 20,
-          isActive: true,
-          description: "Ganhe um cupom de R$ 20,00 consumindo no balcão (mínimo R$ 100,00). Acumulável com outros cupons!",
-          minOrderValue: 100,
-          isBalcaoOnly: true
-        };
-        setDoc(doc(db, "coupons", "BALCAO20"), balcaoCoupon).catch(err => console.error(err));
-        if (!existingBalcao20) {
-          data.push(balcaoCoupon);
-        } else {
-          existingBalcao20.description = balcaoCoupon.description;
-        }
+      // Ensure BALCAO20 and BALCA020 are deleted from Firestore so they don't appear unless manually created
+      const hasBalcao20 = data.some(c => (c.code || "").toUpperCase().trim() === "BALCAO20");
+      if (hasBalcao20) {
+        console.log("Removendo cupom BALCAO20 obsoleto do banco...");
+        deleteDoc(doc(db, "coupons", "BALCAO20")).catch(err => console.error(err));
+      }
+      const hasBalca020 = data.some(c => (c.code || "").toUpperCase().trim() === "BALCA020");
+      if (hasBalca020) {
+        console.log("Removendo cupom BALCA020 obsoleto do banco...");
+        deleteDoc(doc(db, "coupons", "BALCA020")).catch(err => console.error(err));
       }
 
       // 🔄 AUTO-SYNC OFFLINE COUPONS: Se existirem cupons locais criados em modo offline/contingência
