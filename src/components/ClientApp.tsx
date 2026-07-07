@@ -2077,6 +2077,29 @@ export default function ClientApp({
       return;
     }
 
+    const cleanPhoneDigits = phone.replace(/\D/g, "");
+    if (cleanPhoneDigits.length !== 10 && cleanPhoneDigits.length !== 11) {
+      playSound("error");
+      alert("Por favor, insira um número de WhatsApp válido com DDD (10 ou 11 dígitos, ex: 41999998888) para que possamos confirmar seu agendamento e manter contato direto.");
+      return;
+    }
+    if (/^(\d)\1+$/.test(cleanPhoneDigits)) {
+      playSound("error");
+      alert("O número de WhatsApp inserido é inválido (todos os dígitos são repetidos). Por favor, forneça um número de telefone real.");
+      return;
+    }
+    const ddd = parseInt(cleanPhoneDigits.slice(0, 2), 10);
+    if (ddd < 11 || ddd > 99) {
+      playSound("error");
+      alert("O DDD do WhatsApp informado é inválido. Por favor, insira um DDD brasileiro válido (entre 11 e 99).");
+      return;
+    }
+    if (cleanPhoneDigits.length === 11 && cleanPhoneDigits[2] !== "9") {
+      playSound("error");
+      alert("O número informado parece incorreto. Celulares brasileiros de 11 dígitos devem começar com o dígito 9 após o DDD.");
+      return;
+    }
+
     if (orderType === "entrega") {
       if (isScheduled && !isScheduledTimeValid) {
         playSound("error");
@@ -2126,6 +2149,60 @@ export default function ClientApp({
         ...selectedAccumulatedCoupons
       ].filter(Boolean).join(" + ");
 
+      const wasScheduled = isScheduled;
+      let whatsText = "";
+      if (wasScheduled) {
+        const formattedNum = (val: number) => "R$ " + val.toFixed(2);
+        whatsText = `📅 *CONFIRMAÇÃO DE AGENDAMENTO* 📅\n\n`;
+        whatsText += `👤 *Cliente:* ${clientName.trim()}\n`;
+        whatsText += `📞 *WhatsApp:* ${phone.trim()}\n`;
+        whatsText += `📦 *Modalidade:* ${orderType === "entrega" ? "🚚 Delivery" : orderType === "retirada" ? "🛍️ Retirada" : "🍽️ Consumo na Mesa"}\n`;
+        whatsText += `📅 *Agendado para:* ${scheduledDate === "hoje" ? "Hoje" : scheduledDate === "amanha" ? "Amanhã" : "Próximo Dia Útil"} às ${scheduledTime}\n\n`;
+        
+        if (orderType === "entrega") {
+          whatsText += `📍 *Endereço:* ${street.trim()}, ${number.trim()}\n`;
+          if (selectedNeighborhood) whatsText += `🏘️ *Bairro:* ${selectedNeighborhood}\n`;
+          if (reference.trim()) whatsText += `📌 *Referência:* ${reference.trim()}\n`;
+        }
+        
+        whatsText += `🛒 *ITENS DO PEDIDO:*\n`;
+        cart.forEach((item, idx) => {
+          whatsText += `*${idx + 1}.* `;
+          if (item.quantity > 1) {
+            whatsText += `${item.quantity}x `;
+          }
+          if (item.type === "combo") {
+            whatsText += `*${item.comboName}*\n`;
+            whatsText += `   ↳ Pizza: ${item.size === "30cm" ? "Média (30cm)" : "Gigante (40cm)"} (${item.flavors?.map(f => f.name).join(" / ")})`;
+            whatsText += `\n   ↳ Bebida: *${item.selectedDrink}*`;
+          } else if (item.flavors && item.flavors.length > 0) {
+            const sizeLabel = item.size === "30cm" ? "Média (30cm)" : "Gigante (40cm)";
+            whatsText += `Pizza ${sizeLabel} (${item.flavors.map(f => f.name).join(" / ")})`;
+          } else {
+            whatsText += `${item.menuItem?.name || item.name || ""}`;
+          }
+          if (item.selectedBorder && item.selectedBorder !== "Sem Borda Recheada") {
+            whatsText += `\n   ↳ Borda: *${item.selectedBorder}*`;
+          }
+          if (item.observations?.trim() || item.observation?.trim()) {
+            whatsText += `\n   ↳ Obs: _"${(item.observations || item.observation || "").trim()}"_`;
+          }
+          whatsText += `\n   Valor: R$ ${(item.price * item.quantity).toFixed(2)}\n\n`;
+        });
+        
+        whatsText += `💰 *Subtotal:* R$ ${cartSubtotal.toFixed(2)}\n`;
+        if (orderType === "entrega") {
+          whatsText += `🛵 *Taxa de Entrega:* R$ ${deliveryFee.toFixed(2)}\n`;
+        }
+        const combinedDiscount = couponDiscount + scheduledDiscount;
+        if (combinedDiscount > 0) {
+          whatsText += `🏷️ *Desconto:* -R$ ${combinedDiscount.toFixed(2)}\n`;
+        }
+        whatsText += `⭐ *TOTAL DO PEDIDO:* *R$ ${cartTotal.toFixed(2)}*\n\n`;
+        whatsText += `💳 *Forma de Pagamento:* ${orderType === "entrega" ? (paymentMethod === "dinheiro" ? "💵 Dinheiro" : paymentMethod === "cartao_debito" ? "💳 Cartão de Débito" : paymentMethod === "cartao_credito" ? "💳 Cartão de Crédito" : "📱 Pix") : "💵 Pagamento na Retirada / Balcão"}\n\n`;
+        whatsText += `📢 *Por favor, confirme meu agendamento de segurança para não haver esquecimento!*`;
+      }
+
       await onCreateOrder({
         items: cart,
         subtotal: cartSubtotal,
@@ -2169,6 +2246,16 @@ export default function ClientApp({
       setIsScheduled(false);
       setScheduledDate("");
       setScheduledTime("");
+
+      // Trigger automatic WhatsApp redirect for scheduled orders
+      if (wasScheduled && whatsText) {
+        setTimeout(() => {
+          alert("📅 PEDIDO PROGRAMADO REGISTRADO COM SUCESSO!\n\nPor favor, envie a mensagem que abrirá no WhatsApp para confirmar seu agendamento direto com a pizzaria. Essa é uma medida de segurança importante para evitar que o agendamento seja esquecido de um dia para o outro.");
+          const cleanStorePhone = (printSettings?.storeWhatsApp || "41991234567").replace(/\D/g, "");
+          const whatsappUrl = `https://wa.me/55${cleanStorePhone}?text=${encodeURIComponent(whatsText)}`;
+          window.open(whatsappUrl, "_blank");
+        }, 150);
+      }
       
       // Auto-save user registration data in localStorage for upcoming orders if preference is true
       if (saveUserDataOnOrder) {
@@ -2833,7 +2920,7 @@ export default function ClientApp({
                 <div>
                   <p className="font-extrabold uppercase text-sm tracking-wide text-sky-50">ENTREGA PROGRAMADA ATIVA!</p>
                   <p className="text-[11px] text-sky-100 font-medium leading-normal mt-0.5">
-                    No momento o Delivery está fechado, mas você já pode realizar o seu pedido de forma <strong>programada</strong>! Faça o seu agendamento para mais tarde ou para o próximo dia útil e <strong>ganhe um desconto de R$ 15,00 na taxa de entrega</strong> (válido para agendamentos feitos com 5 horas de antecedência ou de um dia para o outro). Escolha a opção "Entrega" no checkout para agendar!
+                    No momento o Delivery está fechado, mas você já pode realizar o seu pedido de forma <strong>programada</strong>! Faça o seu agendamento para mais tarde ou para o próximo dia útil e <strong>ganhe um desconto de R$ 15,00 direto no valor total do seu pedido</strong> (válido para agendamentos feitos com 5 horas de antecedência ou de um dia para o outro). Escolha a opção "Entrega" no checkout para agendar!
                   </p>
                 </div>
               </div>
