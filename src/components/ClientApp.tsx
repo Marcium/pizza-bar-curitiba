@@ -2082,33 +2082,42 @@ export default function ClientApp({
       return;
     }
 
-    if (!clientName.trim() || !phone.trim()) {
+    if (!clientName.trim()) {
       playSound("error");
-      alert("Por favor insira o Nome e o Celular.");
+      alert("Por favor insira o Nome.");
       return;
     }
 
-    const cleanPhoneDigits = phone.replace(/\D/g, "");
-    if (cleanPhoneDigits.length !== 10 && cleanPhoneDigits.length !== 11) {
-      playSound("error");
-      alert("Por favor, insira um número de WhatsApp válido com DDD (10 ou 11 dígitos, ex: 41999998888) para que possamos confirmar seu agendamento e manter contato direto.");
-      return;
-    }
-    if (/^(\d)\1+$/.test(cleanPhoneDigits)) {
-      playSound("error");
-      alert("O número de WhatsApp inserido é inválido (todos os dígitos são repetidos). Por favor, forneça um número de telefone real.");
-      return;
-    }
-    const ddd = parseInt(cleanPhoneDigits.slice(0, 2), 10);
-    if (ddd < 11 || ddd > 99) {
-      playSound("error");
-      alert("O DDD do WhatsApp informado é inválido. Por favor, insira um DDD brasileiro válido (entre 11 e 99).");
-      return;
-    }
-    if (cleanPhoneDigits.length === 11 && cleanPhoneDigits[2] !== "9") {
-      playSound("error");
-      alert("O número informado parece incorreto. Celulares brasileiros de 11 dígitos devem começar com o dígito 9 após o DDD.");
-      return;
+    const needsPhone = orderType === "entrega" || isScheduled;
+    if (needsPhone) {
+      if (!phone.trim()) {
+        playSound("error");
+        alert("Por favor insira o Nome e o Celular.");
+        return;
+      }
+
+      const cleanPhoneDigits = phone.replace(/\D/g, "");
+      if (cleanPhoneDigits.length !== 10 && cleanPhoneDigits.length !== 11) {
+        playSound("error");
+        alert("Por favor, insira um número de WhatsApp válido com DDD (10 ou 11 dígitos, ex: 41999998888) para que possamos confirmar seu agendamento e manter contato direto.");
+        return;
+      }
+      if (/^(\d)\1+$/.test(cleanPhoneDigits)) {
+        playSound("error");
+        alert("O número de WhatsApp inserido é inválido (todos os dígitos são repetidos). Por favor, forneça um número de telefone real.");
+        return;
+      }
+      const ddd = parseInt(cleanPhoneDigits.slice(0, 2), 10);
+      if (ddd < 11 || ddd > 99) {
+        playSound("error");
+        alert("O DDD do WhatsApp informado é inválido. Por favor, insira um DDD brasileiro válido (entre 11 e 99).");
+        return;
+      }
+      if (cleanPhoneDigits.length === 11 && cleanPhoneDigits[2] !== "9") {
+        playSound("error");
+        alert("O número informado parece incorreto. Celulares brasileiros de 11 dígitos devem começar com o dígito 9 após o DDD.");
+        return;
+      }
     }
 
     if (orderType === "entrega") {
@@ -3711,7 +3720,7 @@ export default function ClientApp({
                   )}
                 </div>
                 
-                <div className="grid grid-cols-2 gap-2">
+                <div className={orderType === "entrega" || isScheduled ? "grid grid-cols-2 gap-2" : "block"}>
                   <div>
                     <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Nome Completo</label>
                     <input 
@@ -3723,17 +3732,19 @@ export default function ClientApp({
                       className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none"
                     />
                   </div>
-                  <div>
-                    <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">WhatsApp / Fone</label>
-                    <input 
-                      type="tel" 
-                      required
-                      placeholder="Ex: (11) 99321-1224"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none"
-                    />
-                  </div>
+                  {(orderType === "entrega" || isScheduled) && (
+                    <div>
+                      <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">WhatsApp / Fone</label>
+                      <input 
+                        type="tel" 
+                        required
+                        placeholder="Ex: (11) 99321-1224"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5 pt-1 border-t border-slate-50">

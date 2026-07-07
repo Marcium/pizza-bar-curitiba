@@ -320,6 +320,7 @@ export default function AdminPanel({
   const [selectedReceiptOrder, setSelectedReceiptOrder] = useState<Order | null>(null);
   const [receiptPrintType, setReceiptPrintType] = useState<"cozinha" | "motoboy">("cozinha");
   const [directPrintMarkup, setDirectPrintMarkup] = useState<any | null>(null);
+  const [isBalcaoSidebarExpanded, setIsBalcaoSidebarExpanded] = useState<boolean>(false);
   const [settlingMotoboy, setSettlingMotoboy] = useState<string | null>(null);
 
   // Customizable alert sound states (Admin)
@@ -858,46 +859,33 @@ export default function AdminPanel({
 
     setTimeout(() => {
       try {
-        const isIframe = (() => {
-          try {
-            return window.self !== window.top;
-          } catch (e) {
-            return true;
-          }
-        })();
-        if (isIframe) {
-          console.log("Direct print simulated — bypassed window.print() inside iframe sandbox.");
-          addSimLog(
-            "success",
-            "Fila de Impressão (Estufa/Balcão/Mesa)",
-            "A comanda foi gerada e enviada com sucesso para a fila de impressão térmica (dispositivo físico ocultado no iframe para evitar reloads)."
-          );
-          setTimeout(() => {
-            setDirectPrintMarkup(null);
-          }, 3000);
-        } else {
-          // Listen for print completion or cancellation
-          const handleAfterPrint = () => {
-            setDirectPrintMarkup(null);
-            window.removeEventListener("afterprint", handleAfterPrint);
-          };
-          window.addEventListener("afterprint", handleAfterPrint);
+        addSimLog(
+          "success",
+          "Fila de Impressão (Estufa/Balcão/Mesa)",
+          "A comanda foi gerada e enviada com sucesso para a impressora física."
+        );
 
-          // Fallback timer (e.g. 40 seconds) in case afterprint is not supported or missed
-          setTimeout(() => {
-            setDirectPrintMarkup(current => {
-              if (current === orderInfo) {
-                window.removeEventListener("afterprint", handleAfterPrint);
-                return null;
-              }
-              return current;
-            });
-          }, 40000);
+        // Listen for print completion or cancellation
+        const handleAfterPrint = () => {
+          setDirectPrintMarkup(null);
+          window.removeEventListener("afterprint", handleAfterPrint);
+        };
+        window.addEventListener("afterprint", handleAfterPrint);
 
-          executeIsolatedThermalPrint();
-        }
+        // Fallback timer (e.g. 40 seconds) in case afterprint is not supported or missed
+        setTimeout(() => {
+          setDirectPrintMarkup(current => {
+            if (current === orderInfo) {
+              window.removeEventListener("afterprint", handleAfterPrint);
+              return null;
+            }
+            return current;
+          });
+        }, 40000);
+
+        executeIsolatedThermalPrint();
       } catch (err) {
-        console.warn("Printing is not supported or blocked in this browser sandbox context:", err);
+        console.warn("Printing is not supported or blocked in this browser context:", err);
         setDirectPrintMarkup(null);
       }
     }, 1200);
@@ -3231,43 +3219,91 @@ export default function AdminPanel({
       
       {/* LEFT SIDEBAR: WINDOW OS BANNER & SUBSECTIONS */}
       {!pdvOnly && (
-        <div className="w-full md:w-64 bg-slate-900 text-slate-100 flex flex-col justify-between shrink-0">
+        <div className={`w-full bg-slate-900 text-slate-100 flex flex-col justify-between shrink-0 transition-all duration-200 ${
+          activeTab === "vendas_presenciais"
+            ? (isBalcaoSidebarExpanded ? "md:w-64" : "md:w-16")
+            : "md:w-64"
+        }`}>
           {activeTab === "vendas_presenciais" ? (
             /* COLLAPSED SINGLE FUNCTION FOCUS SIDEBAR FOR BALCÃO */
             <div className="h-full flex flex-col justify-between">
               <div>
                 {/* OS Title Header */}
                 <div className="bg-slate-950 p-4 border-b border-slate-800 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="h-6 w-6 rounded bg-emerald-600 flex items-center justify-center text-xs font-black text-white shadow-md">B</span>
-                    <span className="font-mono text-[11px] font-bold tracking-tight text-slate-300">BALCÃO ACTIVE</span>
+                  {isBalcaoSidebarExpanded ? (
+                    <div className="flex items-center gap-2">
+                      <span className="h-6 w-6 rounded bg-emerald-600 flex items-center justify-center text-xs font-black text-white shadow-md">B</span>
+                      <span className="font-mono text-[11px] font-bold tracking-tight text-slate-300">BALCÃO ACTIVE</span>
+                    </div>
+                  ) : (
+                    <div className="flex justify-center w-full">
+                      <span className="h-6 w-6 rounded bg-emerald-600 flex items-center justify-center text-xs font-black text-white shadow-md" title="Modo Balcão Ativo">B</span>
+                    </div>
+                  )}
+                </div>
+
+                {isBalcaoSidebarExpanded && (
+                  <div className="p-4 bg-slate-950/40 text-slate-400 space-y-1.5 border-b border-slate-800/60 font-mono text-[10px]">
+                    <p className="font-bold text-slate-200 text-xs">💻 MODO BALCÃO ATIVO</p>
+                    <p>Operador: <span className="text-emerald-400 font-semibold">CAIXA LOCAL</span></p>
+                    <p>Foco: <span className="text-slate-200 font-semibold">Vendas Presenciais</span></p>
                   </div>
-                </div>
+                )}
 
-                <div className="p-4 bg-slate-950/40 text-slate-400 space-y-1.5 border-b border-slate-800/60 font-mono text-[10px]">
-                  <p className="font-bold text-slate-200 text-xs">💻 MODO BALCÃO ATIVO</p>
-                  <p>Operador: <span className="text-emerald-400 font-semibold">CAIXA LOCAL</span></p>
-                  <p>Foco: <span className="text-slate-200 font-semibold">Vendas Presenciais</span></p>
-                </div>
+                <div className="p-2 md:p-3 space-y-3 font-sans text-center flex flex-col items-center">
+                  {isBalcaoSidebarExpanded && (
+                    <h4 className="text-[10px] text-slate-500 font-black tracking-widest uppercase mb-1">Navegação</h4>
+                  )}
+                  
+                  {isBalcaoSidebarExpanded ? (
+                    <button
+                      onClick={() => {
+                        playSound("click");
+                        setActiveTab("pedidos");
+                      }}
+                      className="w-full flex items-center justify-center gap-2 px-3 py-3 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-lg hover:shadow-red-600/20 active:scale-95 cursor-pointer border border-red-500"
+                    >
+                      ⬅️ Voltar às Opções
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        playSound("click");
+                        setActiveTab("pedidos");
+                      }}
+                      className="flex flex-col items-center justify-center bg-red-600 hover:bg-red-500 text-white rounded-xl py-3 px-1.5 font-black uppercase text-[9.5px] tracking-wider cursor-pointer border border-red-500 hover:border-red-400 active:scale-95 transition"
+                      title="Voltar às Opções"
+                    >
+                      <span className="mb-1.5 text-xs">⬅️</span>
+                      <span>V</span>
+                      <span>O</span>
+                      <span>L</span>
+                      <span>T</span>
+                      <span>A</span>
+                      <span>R</span>
+                    </button>
+                  )}
 
-                <div className="p-4 space-y-3 font-sans">
-                  <h4 className="text-[10px] text-slate-500 font-black tracking-widest uppercase mb-1">Navegação</h4>
+                  {/* Toggle button to expand/minimize */}
                   <button
                     onClick={() => {
                       playSound("click");
-                      setActiveTab("pedidos");
+                      setIsBalcaoSidebarExpanded(!isBalcaoSidebarExpanded);
                     }}
-                    className="w-full flex items-center justify-center gap-2 px-3 py-3 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-lg hover:shadow-red-600/20 active:scale-95 cursor-pointer border border-red-500"
+                    className="mt-4 p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-[10px] font-bold cursor-pointer flex items-center justify-center w-full"
+                    title={isBalcaoSidebarExpanded ? "Minimizar Menu" : "Maximizar Menu"}
                   >
-                    ⬅️ Voltar às Opções
+                    {isBalcaoSidebarExpanded ? "◀ Minimizar" : "▶"}
                   </button>
                 </div>
               </div>
 
               {/* Collapsed Info label in footer */}
-              <div className="p-4 bg-slate-950 border-t border-slate-800 text-[10px] text-slate-400 font-mono space-y-1">
-                <p className="text-[9px] text-slate-500 leading-snug">Painéis recolhidos para um fluxo de balcão mais limpo e livre de distrações.</p>
-              </div>
+              {isBalcaoSidebarExpanded && (
+                <div className="p-4 bg-slate-950 border-t border-slate-800 text-[10px] text-slate-400 font-mono space-y-1">
+                  <p className="text-[9px] text-slate-500 leading-snug">Painéis recolhidos para um fluxo de balcão mais limpo e livre de distrações.</p>
+                </div>
+              )}
             </div>
           ) : (
             /* ORIGINAL FULL MENU SIDEBAR */
@@ -9720,110 +9756,7 @@ export default function AdminPanel({
                     {/* Action buttons section - placed directly below comanda simulation */}
                     <div className="pt-4 border-t border-slate-200 mt-4 font-sans space-y-3.5">
                       
-                      {/* 1. LIMPAR E INICIAR NOVO PEDIDO (Muito Destacado) */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm("Deseja realmente limpar todos os itens e iniciar um novo pedido?")) {
-                            playSound("click");
-                            setPresencialCart([]);
-                            setPresencialClientName("");
-                            setPresencialTableNumber("");
-                            setPizzaBuilderFlavors([]);
-                            setPizzaBuilderObs("");
-                            setPizzaBuilderQuantity(1);
-                            setPizzaBuilderBorder("Sem Borda Recheada");
-                            setActiveComplementBase(null);
-                          }
-                        }}
-                        className="w-full text-center py-3.5 bg-rose-700 hover:bg-rose-600 border-2 border-rose-500 hover:border-rose-400 text-white rounded-xl font-extrabold uppercase tracking-wider text-xs transition-all shadow-lg shadow-rose-900/30 active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer transition-all duration-150"
-                      >
-                        🧹 LIMPAR E INICIAR NOVO PEDIDO
-                      </button>
-
-                      {/* 2. ADICIONAR MAIS UMA PIZZA AO PEDIDO */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (pizzaBuilderFlavors.length === 0) {
-                            alert("Selecione pelo menos 1 sabor da pizza para adicionar!");
-                            return;
-                          }
-                          playSound("click");
-                          
-                          const parsed = getParsedBalcaoData(presencialClientName);
-                          const combinedBuilderObs = [pizzaBuilderObs, parsed.extractedObs]
-                            .filter(Boolean)
-                            .join(", ");
-
-                          const selectedFlavorItems = pizzaBuilderFlavors.map(name => {
-                            const found = menuItems.find(mi => mi.name === name);
-                            if (found) return found;
-                            return { id: name, name: name, category: "Pizzas", price: 0 };
-                          });
-                          const calculatedBasePrice = calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize);
-                          
-                          const borderItem = borders.find(b => b.name === pizzaBuilderBorder);
-                          const borderPrice = borderItem 
-                            ? (pizzaBuilderSize === "30cm" 
-                                ? (borderItem.price30cm !== undefined ? borderItem.price30cm : borderItem.price) 
-                                : (borderItem.price40cm !== undefined ? borderItem.price40cm : borderItem.price))
-                            : 0;
-                          const finalUnitPrice = calculatedBasePrice + borderPrice;
-
-                          const newPizzaItem = {
-                            type: "pizza_multi",
-                            size: pizzaBuilderSize,
-                            flavors: selectedFlavorItems,
-                            selectedBorder: pizzaBuilderBorder,
-                            selectedBorderPrice: borderPrice,
-                            quantity: pizzaBuilderQuantity,
-                            price: finalUnitPrice,
-                            observations: combinedBuilderObs
-                          };
-
-                          setPresencialCart(prev => [...prev, newPizzaItem]);
-                          setPizzaBuilderFlavors([]);
-                          setPizzaBuilderObs("");
-                          setPizzaBuilderQuantity(1); // resettled
-                          setPizzaBuilderBorder("Sem Borda Recheada");
-                          setActiveComplementBase(null); // closed
-                        }}
-                        className="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black uppercase tracking-widest py-3.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shadow-md hover:shadow-emerald-600/20 active:scale-[0.99] border-2 border-emerald-500 hover:border-emerald-400"
-                      >
-                        ➕ ADICIONAR MAIS UMA PIZZA AO PEDIDO
-                        {pizzaBuilderQuantity > 1 && (
-                          <span className="bg-white/20 text-white px-2 py-0.5 rounded text-[10px] font-mono">({pizzaBuilderQuantity}x)</span>
-                        )}
-                      </button>
-
-                      {/* 3. MAIS PIZZAS DESSE SABOR quantity picker */}
-                      <div className="flex flex-col items-center justify-center space-y-2 p-3 bg-slate-100 hover:bg-slate-200/50 rounded-2xl border border-slate-300/80 shadow-inner transition duration-150">
-                        <span className="text-[10px] text-slate-500 font-extrabold uppercase tracking-widest font-mono text-center">
-                          MAIS PIZZAS DESSE SABOR
-                        </span>
-                        <div className="flex items-center border border-slate-400/80 rounded-full p-1 gap-4 bg-white shadow-md">
-                          <button
-                            type="button"
-                            onClick={() => { playSound("click"); setPizzaBuilderQuantity(prev => Math.max(1, prev - 1)); }}
-                            className="w-8 h-8 rounded-full bg-slate-900 border border-slate-700 hover:bg-slate-800 text-white font-extrabold flex items-center justify-center cursor-pointer text-base transition duration-150 active:scale-90"
-                          >
-                            -
-                          </button>
-                          <span className="text-slate-900 font-mono font-black text-xl px-2 min-w-[28px] text-center select-none">
-                            {pizzaBuilderQuantity}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => { playSound("click"); setPizzaBuilderQuantity(prev => prev + 1); }}
-                            className="w-8 h-8 rounded-full bg-slate-900 border border-slate-700 hover:bg-slate-800 text-white font-extrabold flex items-center justify-center cursor-pointer text-base transition duration-150 active:scale-90"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* 4. BOTÃO IMPRIMIR E FINALIZAR */}
+                      {/* 1. BOTÃO IMPRIMIR E FINALIZAR (EMITIR E IMPRIMIR PEDIDO) - NOW AT THE VERY TOP */}
                       <button
                         type="button"
                         disabled={presencialCart.length === 0 && pizzaBuilderFlavors.length === 0}
@@ -9953,7 +9886,108 @@ export default function AdminPanel({
                         🔥 EMITIR E IMPRIMIR PEDIDO
                       </button>
 
-                      {/* EMITIR E IMPRIMIR PEDIDO is the first option and remains selectable even after printing */}
+                      {/* 2. LIMPAR E INICIAR NOVO PEDIDO (Muito Destacado) */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm("Deseja realmente limpar todos os itens e iniciar um novo pedido?")) {
+                            playSound("click");
+                            setPresencialCart([]);
+                            setPresencialClientName("");
+                            setPresencialTableNumber("");
+                            setPizzaBuilderFlavors([]);
+                            setPizzaBuilderObs("");
+                            setPizzaBuilderQuantity(1);
+                            setPizzaBuilderBorder("Sem Borda Recheada");
+                            setActiveComplementBase(null);
+                          }
+                        }}
+                        className="w-full text-center py-3.5 bg-rose-700 hover:bg-rose-600 border-2 border-rose-500 hover:border-rose-400 text-white rounded-xl font-extrabold uppercase tracking-wider text-xs transition-all shadow-lg shadow-rose-900/30 active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer transition-all duration-150"
+                      >
+                        🧹 LIMPAR E INICIAR NOVO PEDIDO
+                      </button>
+
+                      {/* 3. ADICIONAR MAIS UMA PIZZA AO PEDIDO */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (pizzaBuilderFlavors.length === 0) {
+                            alert("Selecione pelo menos 1 sabor da pizza para adicionar!");
+                            return;
+                          }
+                          playSound("click");
+                          
+                          const parsed = getParsedBalcaoData(presencialClientName);
+                          const combinedBuilderObs = [pizzaBuilderObs, parsed.extractedObs]
+                            .filter(Boolean)
+                            .join(", ");
+
+                          const selectedFlavorItems = pizzaBuilderFlavors.map(name => {
+                            const found = menuItems.find(mi => mi.name === name);
+                            if (found) return found;
+                            return { id: name, name: name, category: "Pizzas", price: 0 };
+                          });
+                          const calculatedBasePrice = calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize);
+                          
+                          const borderItem = borders.find(b => b.name === pizzaBuilderBorder);
+                          const borderPrice = borderItem 
+                            ? (pizzaBuilderSize === "30cm" 
+                                ? (borderItem.price30cm !== undefined ? borderItem.price30cm : borderItem.price) 
+                                : (borderItem.price40cm !== undefined ? borderItem.price40cm : borderItem.price))
+                            : 0;
+                          const finalUnitPrice = calculatedBasePrice + borderPrice;
+
+                          const newPizzaItem = {
+                            type: "pizza_multi",
+                            size: pizzaBuilderSize,
+                            flavors: selectedFlavorItems,
+                            selectedBorder: pizzaBuilderBorder,
+                            selectedBorderPrice: borderPrice,
+                            quantity: pizzaBuilderQuantity,
+                            price: finalUnitPrice,
+                            observations: combinedBuilderObs
+                          };
+
+                          setPresencialCart(prev => [...prev, newPizzaItem]);
+                          setPizzaBuilderFlavors([]);
+                          setPizzaBuilderObs("");
+                          setPizzaBuilderQuantity(1); // resettled
+                          setPizzaBuilderBorder("Sem Borda Recheada");
+                          setActiveComplementBase(null); // closed
+                        }}
+                        className="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black uppercase tracking-widest py-3.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shadow-md hover:shadow-emerald-600/20 active:scale-[0.99] border-2 border-emerald-500 hover:border-emerald-400"
+                      >
+                        ➕ ADICIONAR MAIS UMA PIZZA AO PEDIDO
+                        {pizzaBuilderQuantity > 1 && (
+                          <span className="bg-white/20 text-white px-2 py-0.5 rounded text-[10px] font-mono">({pizzaBuilderQuantity}x)</span>
+                        )}
+                      </button>
+
+                      {/* 4. MAIS PIZZAS DESSE SABOR quantity picker */}
+                      <div className="flex flex-col items-center justify-center space-y-2 p-3 bg-slate-100 hover:bg-slate-200/50 rounded-2xl border border-slate-300/80 shadow-inner transition duration-150">
+                        <span className="text-[10px] text-slate-500 font-extrabold uppercase tracking-widest font-mono text-center">
+                          MAIS PIZZAS DESSE SABOR
+                        </span>
+                        <div className="flex items-center border border-slate-400/80 rounded-full p-1 gap-4 bg-white shadow-md">
+                          <button
+                            type="button"
+                            onClick={() => { playSound("click"); setPizzaBuilderQuantity(prev => Math.max(1, prev - 1)); }}
+                            className="w-8 h-8 rounded-full bg-slate-900 border border-slate-700 hover:bg-slate-800 text-white font-extrabold flex items-center justify-center cursor-pointer text-base transition duration-150 active:scale-90"
+                          >
+                            -
+                          </button>
+                          <span className="text-slate-900 font-mono font-black text-xl px-2 min-w-[28px] text-center select-none">
+                            {pizzaBuilderQuantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => { playSound("click"); setPizzaBuilderQuantity(prev => prev + 1); }}
+                            className="w-8 h-8 rounded-full bg-slate-900 border border-slate-700 hover:bg-slate-800 text-white font-extrabold flex items-center justify-center cursor-pointer text-base transition duration-150 active:scale-90"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
 
                     </div>
 
