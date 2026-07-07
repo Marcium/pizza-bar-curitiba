@@ -284,6 +284,7 @@ interface ClientAppProps {
   isDeliveryOpen?: boolean;
   isBalcaoOpen?: boolean;
   retiradaOnlyMode?: boolean;
+  scheduledDeliveryMode?: boolean;
   deliverySchedule?: WeeklySchedule;
   balcaoSchedule?: WeeklySchedule;
   deliveryManualOpen?: any;
@@ -327,6 +328,7 @@ export default function ClientApp({
   isDeliveryOpen = true,
   isBalcaoOpen = true,
   retiradaOnlyMode = false,
+  scheduledDeliveryMode = false,
   deliverySchedule = {},
   balcaoSchedule = {},
   deliveryManualOpen = "auto",
@@ -1201,6 +1203,9 @@ export default function ClientApp({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("dinheiro");
   const [cashChangeText, setCashChangeText] = useState("");
   const [orderType, setOrderType] = useState<"entrega" | "retirada" | "mesa">("entrega");
+  const [isScheduled, setIsScheduled] = useState(false);
+  const [scheduledDate, setScheduledDate] = useState("");
+  const [scheduledTime, setScheduledTime] = useState("");
 
   // Enforce "retirada" order type when store is in pickup contingency mode (retiradaOnlyMode)
   useEffect(() => {
@@ -1507,6 +1512,58 @@ export default function ClientApp({
     return 0;
   }, [neighborhoodFeeObj, selectedNeighborhood, orderType, customGeocodedFee, detectedDistance]);
 
+  const isScheduledTimeValid = useMemo(() => {
+    if (!isScheduled) return true;
+    if (!scheduledDate || !scheduledTime) return false;
+    
+    const now = new Date();
+    let targetDayOfWeek = now.getDay();
+    if (scheduledDate === "amanha") {
+      targetDayOfWeek = (now.getDay() + 1) % 7;
+    } else if (scheduledDate === "outro") {
+      targetDayOfWeek = (now.getDay() + 2) % 7;
+    }
+    
+    const daySchedule = (deliverySchedule && deliverySchedule[targetDayOfWeek]) || { status: "open", openTime: "18:00", closeTime: "23:59" };
+    if (daySchedule.status !== "open") {
+      return false;
+    }
+    
+    const [openH, openM] = daySchedule.openTime.split(":").map(Number);
+    const [closeH, closeM] = daySchedule.closeTime.split(":").map(Number);
+    const [targetH, targetM] = scheduledTime.split(":").map(Number);
+    
+    const openMinutes = openH * 60 + openM;
+    const closeMinutes = closeH * 60 + closeM;
+    const targetMinutes = targetH * 60 + targetM;
+    
+    return targetMinutes >= openMinutes && targetMinutes <= closeMinutes;
+  }, [isScheduled, scheduledDate, scheduledTime, deliverySchedule]);
+
+  const scheduledDiscount = useMemo(() => {
+    if (orderType === "entrega" && isScheduled) {
+      if (scheduledDate === "amanha" || scheduledDate === "outro") {
+        return 15.00;
+      }
+      if (scheduledDate === "hoje" && scheduledTime) {
+        try {
+          const now = new Date();
+          const [hours, minutes] = scheduledTime.split(":").map(Number);
+          const target = new Date();
+          target.setHours(hours, minutes, 0, 0);
+          const diffMs = target.getTime() - now.getTime();
+          const diffHours = diffMs / (1000 * 60 * 60);
+          if (diffHours >= 5) {
+            return 15.00;
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    }
+    return 0;
+  }, [orderType, isScheduled, scheduledDate, scheduledTime]);
+
   const activeCoupon = useMemo(() => {
     if (!couponSuccess) return null;
     return coupons.find(c => c.code.toUpperCase() === appliedCouponCode.toUpperCase() && c.isActive) || null;
@@ -1546,9 +1603,9 @@ export default function ClientApp({
   }, [activeCoupon, cartSubtotal, deliveryFee, selectedCashCouponsTotal, cart]);
 
   const cartTotal = useMemo(() => {
-    const total = (cartSubtotal + deliveryFee) - couponDiscount;
+    const total = (cartSubtotal + deliveryFee) - (couponDiscount + scheduledDiscount);
     return Number(Math.max(0, total).toFixed(2));
-  }, [cartSubtotal, deliveryFee, couponDiscount]);
+  }, [cartSubtotal, deliveryFee, couponDiscount, scheduledDiscount]);
 
   const discountLabel = useMemo(() => {
     if (activeCoupon) {
@@ -1989,6 +2046,11 @@ export default function ClientApp({
     }
 
     if (orderType === "entrega") {
+      if (isScheduled && !isScheduledTimeValid) {
+        playSound("error");
+        alert("Atenção: O horário escolhido para agendamento está fora do nosso horário de funcionamento. Por favor, selecione outro horário em que a pizzaria esteja aberta.");
+        return;
+      }
       if (detectedIsExcluded) {
         playSound("error");
         alert("Desculpe, o endereço inserido está fora da nossa área de entrega! Não é possível enviar o pedido.");
@@ -2036,12 +2098,15 @@ export default function ClientApp({
         items: cart,
         subtotal: cartSubtotal,
         deliveryFee: deliveryFee,
-        discount: couponDiscount,
+        discount: couponDiscount + scheduledDiscount,
         total: cartTotal,
         couponCode: combinedCoupons || undefined,
         paymentMethod: orderType === "entrega" ? paymentMethod : "dinheiro",
         changeValue: orderType === "entrega" ? changeNum : undefined,
         orderType: orderType,
+        isScheduled: isScheduled || undefined,
+        scheduledDate: isScheduled ? (scheduledDate === "hoje" ? "Hoje" : scheduledDate === "amanha" ? "Amanhã" : "Próximo Dia Útil") : undefined,
+        scheduledTime: isScheduled ? scheduledTime : undefined,
         address: {
           clientName: clientName.trim(),
           phone: phone.trim(),
@@ -2069,6 +2134,9 @@ export default function ClientApp({
       setAppliedCouponCode("");
       setCouponSuccess("");
       setSelectedAccumulatedCoupons([]);
+      setIsScheduled(false);
+      setScheduledDate("");
+      setScheduledTime("");
       
       // Auto-save user registration data in localStorage for upcoming orders if preference is true
       if (saveUserDataOnOrder) {
@@ -2356,7 +2424,14 @@ export default function ClientApp({
                         const tableText = activeOrder.address?.number && activeOrder.address?.number !== "N/A" ? `Mesa ${activeOrder.address?.number}` : "Consumo Local";
                         return <span className="bg-teal-100 text-teal-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-teal-350 uppercase tracking-wider inline-flex items-center gap-1">🍽️ {tableText}</span>;
                       } else {
-                        return <span className="bg-blue-100 text-blue-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-blue-350 uppercase tracking-wider inline-flex items-center gap-1">🏍️ Entrega no Endereço</span>;
+                        return (
+                          <div className="flex flex-col gap-1">
+                            <span className="bg-blue-100 text-blue-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-blue-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit">🏍️ Entrega no Endereço</span>
+                            {activeOrder.isScheduled && (
+                              <span className="bg-sky-100 text-sky-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-sky-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit animate-pulse">📅 Agendado: {activeOrder.scheduledDate} - {activeOrder.scheduledTime}</span>
+                            )}
+                          </div>
+                        );
                       }
                     })()}
                   </div>
@@ -2682,6 +2757,18 @@ export default function ClientApp({
         {view === "browse" && (
           <div className="space-y-3.5">
             
+
+            {scheduledDeliveryMode && !isDeliveryOpen && (
+              <div className="bg-gradient-to-r from-sky-600 to-indigo-600 text-white p-4 rounded-xl flex items-start gap-3 text-xs leading-relaxed text-left animate-fade-in shadow-md border border-sky-500">
+                <span className="text-xl shrink-0 animate-bounce">📅</span>
+                <div>
+                  <p className="font-extrabold uppercase text-sm tracking-wide text-sky-50">ENTREGA PROGRAMADA ATIVA!</p>
+                  <p className="text-[11px] text-sky-100 font-medium leading-normal mt-0.5">
+                    No momento o Delivery está fechado, mas você já pode realizar o seu pedido de forma <strong>programada</strong>! Faça o seu agendamento para mais tarde ou para o próximo dia útil e <strong>ganhe um desconto de R$ 15,00 na taxa de entrega</strong> (válido para agendamentos feitos com 5 horas de antecedência ou de um dia para o outro). Escolha a opção "Entrega" no checkout para agendar!
+                  </p>
+                </div>
+              </div>
+            )}
 
 
             {retiradaOnlyMode && (
@@ -3175,6 +3262,12 @@ export default function ClientApp({
                       <span className="font-mono">- R$ {couponDiscount.toFixed(2)}</span>
                     </div>
                   )}
+                  {scheduledDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-600 font-bold">
+                      <span className="uppercase text-[10px] tracking-wider">Desconto Entrega Programada:</span>
+                      <span className="font-mono">- R$ {scheduledDiscount.toFixed(2)}</span>
+                    </div>
+                  )}
                   <hr className="border-slate-100 my-1" />
                   <div className="flex justify-between items-center font-extrabold text-slate-900 pt-0.5">
                     <span>Total Estimado:</span>
@@ -3268,10 +3361,92 @@ export default function ClientApp({
                     }`}
                   >
                     <User className="w-4 h-4" />
-                    <span>Na Mesa</span>
+                    <span>Consumo na Mesa</span>
                     {(retiradaOnlyMode || !isBalcaoOpen) && <span className="text-[8px] text-red-500 font-extrabold uppercase">Fechado</span>}
                   </button>
                 </div>
+
+                {scheduledDeliveryMode && orderType === "entrega" && (
+                  <div className="mt-3 bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2 animate-fade-in text-slate-800">
+                    <label className="flex items-center gap-2 cursor-pointer font-bold text-sky-950 text-[10.5px]">
+                      <input
+                        type="checkbox"
+                        checked={isScheduled}
+                        onChange={(e) => {
+                          playSound("click");
+                          setIsScheduled(e.target.checked);
+                          if (e.target.checked) {
+                            setScheduledDate("amanha");
+                            setScheduledTime("19:00");
+                          } else {
+                            setScheduledDate("");
+                            setScheduledTime("");
+                          }
+                        }}
+                        className="w-4 h-4 text-sky-600 rounded border-slate-300 focus:ring-sky-500"
+                      />
+                      <span>📅 Desejo Agendar a Entrega (Ganhe R$ 15,00 de Desconto!)</span>
+                    </label>
+                    
+                    {isScheduled && (
+                      <div className="grid grid-cols-2 gap-2 mt-2 animate-fade-in">
+                        <div>
+                          <label className="text-[9px] uppercase font-bold text-sky-850 block mb-1">Dia do Envio</label>
+                          <select
+                            value={scheduledDate}
+                            onChange={(e) => {
+                              playSound("click");
+                              setScheduledDate(e.target.value);
+                            }}
+                            className="w-full p-1.5 rounded-lg border border-sky-200 bg-white text-[10.5px] font-medium text-slate-800"
+                          >
+                            <option value="hoje">Hoje</option>
+                            <option value="amanha">Amanhã</option>
+                            <option value="outro">Próximo Dia Útil</option>
+                          </select>
+                        </div>
+                        
+                        <div>
+                          <label className="text-[9px] uppercase font-bold text-sky-850 block mb-1">Horário de Entrega</label>
+                          <select
+                            value={scheduledTime}
+                            onChange={(e) => {
+                              playSound("click");
+                              setScheduledTime(e.target.value);
+                            }}
+                            className="w-full p-1.5 rounded-lg border border-sky-200 bg-white text-[10.5px] font-medium text-slate-800"
+                          >
+                            {["18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00", "21:30", "22:00", "22:30", "23:00", "23:30"].map(t => {
+                              return <option key={t} value={t}>{t}</option>;
+                            })}
+                          </select>
+                        </div>
+                      </div>
+                    )}
+                    
+                    {isScheduled && (
+                      <div className="text-[9px] font-medium text-sky-750 bg-sky-100/50 p-2 rounded-lg border border-sky-200/50 space-y-1">
+                        <p className="leading-snug">
+                          💡 <strong>Regra do Desconto:</strong> O cupom de R$ 15,00 é válido apenas para agendamentos de um dia para o outro ou feitos com pelo menos 5 horas de antecedência da entrega, e o horário escolhido deve bater com o funcionamento da loja.
+                        </p>
+                        {scheduledDiscount > 0 ? (
+                          <p className="text-emerald-700 font-extrabold flex items-center gap-1">
+                            🎉 Desconto de R$ 15,00 ATIVADO com sucesso!
+                          </p>
+                        ) : (
+                          <p className="text-amber-700 font-extrabold">
+                            ⚠️ Agendamento para hoje requer 5 horas de antecedência para ativar o desconto de R$ 15,00.
+                          </p>
+                        )}
+                        {!isScheduledTimeValid && (
+                          <p className="text-red-600 font-extrabold text-[9px] bg-red-50 p-2 rounded-lg border border-red-200 mt-1">
+                            ❌ Atenção: A pizzaria estará FECHADA neste horário ou dia! Por favor, escolha um horário correspondente ao nosso período de funcionamento.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Form client info */}
@@ -3554,6 +3729,12 @@ export default function ClientApp({
                   <div className="flex justify-between text-green-400 font-bold">
                     <span className="uppercase text-[10px] tracking-wider">{discountLabel}:</span>
                     <span>- R$ {couponDiscount.toFixed(2)}</span>
+                  </div>
+                )}
+                {scheduledDiscount > 0 && (
+                  <div className="flex justify-between text-emerald-400 font-bold">
+                    <span className="uppercase text-[10px] tracking-wider">Desconto Entrega Programada:</span>
+                    <span>- R$ {scheduledDiscount.toFixed(2)}</span>
                   </div>
                 )}
                 <hr className="border-slate-800" />

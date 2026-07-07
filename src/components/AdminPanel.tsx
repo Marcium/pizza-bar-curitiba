@@ -97,6 +97,8 @@ interface AdminPanelProps {
   onUpdateBalcaoManualOpen?: (open: any) => void;
   retiradaOnlyMode?: boolean;
   onUpdateRetiradaOnlyMode?: (val: boolean) => void;
+  scheduledDeliveryMode?: boolean;
+  onUpdateScheduledDeliveryMode?: (val: boolean) => void;
   deliverySchedule?: WeeklySchedule;
   onUpdateDeliverySchedule?: (schedule: WeeklySchedule) => void;
   balcaoSchedule?: WeeklySchedule;
@@ -276,6 +278,8 @@ export default function AdminPanel({
   onUpdateBalcaoManualOpen = () => {},
   retiradaOnlyMode = false,
   onUpdateRetiradaOnlyMode = () => {},
+  scheduledDeliveryMode = false,
+  onUpdateScheduledDeliveryMode = () => {},
   deliverySchedule = {},
   onUpdateDeliverySchedule = () => {},
   balcaoSchedule = {},
@@ -3306,7 +3310,7 @@ export default function AdminPanel({
                 }`}
               >
                 <span className="flex items-center gap-2">
-                  <Volume2 className="w-4 h-4 text-emerald-400 animate-pulse" /> Sons & Impressora Térmica
+                  <Volume2 className="w-4 h-4 text-emerald-400 animate-pulse" /> ALERTAS E IMPRESSÃO
                 </span>
                 <span className="text-[8.5px] bg-red-500/10 border border-red-500/20 text-red-400 font-normal px-1 py-0.2 rounded-full font-mono scale-95 shrink-0 font-bold animate-pulse">NOVO</span>
               </button>
@@ -3727,6 +3731,46 @@ export default function AdminPanel({
                   </button>
                 </div>
               </div>
+
+              {/* Entrega Programada Toggle */}
+              <div className="flex flex-col gap-1 border-t border-slate-800 pt-1.5 animate-fade-in">
+                <div className="flex justify-between items-center text-[10px]">
+                  <span className="text-slate-400 font-bold uppercase tracking-widest flex items-center gap-1">
+                    📅 Entrega Programada
+                  </span>
+                  <span className={`text-[8px] font-black uppercase font-mono px-1.5 py-0.5 rounded leading-none ${scheduledDeliveryMode ? "text-sky-400 bg-sky-950/40 border border-sky-600/30" : "text-slate-500 bg-slate-950/40"}`}>
+                    {scheduledDeliveryMode ? "🟢 Ativo" : "⚪ Off"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1 mt-1 text-[9px]">
+                  <button
+                    onClick={() => {
+                      playSound("click");
+                      onUpdateScheduledDeliveryMode?.(true);
+                    }}
+                    className={`py-1 rounded font-black cursor-pointer text-center uppercase tracking-wider transition-all ${
+                      scheduledDeliveryMode
+                        ? "bg-sky-600 text-white shadow-sm"
+                        : "bg-slate-800 text-slate-400 hover:bg-slate-750"
+                    }`}
+                  >
+                    Ativar
+                  </button>
+                  <button
+                    onClick={() => {
+                      playSound("click");
+                      onUpdateScheduledDeliveryMode?.(false);
+                    }}
+                    className={`py-1 rounded font-black cursor-pointer text-center uppercase tracking-wider transition-all ${
+                      !scheduledDeliveryMode
+                        ? "bg-slate-700 text-slate-300 shadow-sm"
+                        : "bg-slate-800 text-slate-400 hover:bg-slate-750"
+                    }`}
+                  >
+                    Desativar
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -3834,6 +3878,11 @@ export default function AdminPanel({
                               }
                               return <span className="bg-blue-105 bg-blue-100 text-blue-800 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-blue-300 w-fit">Entrega</span>;
                             })()}
+                            {order.isScheduled && (
+                              <span className="bg-sky-100 text-sky-850 font-extrabold text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-sky-300 w-fit animate-pulse">
+                                📅 AGENDA: {order.scheduledDate} {order.scheduledTime}
+                              </span>
+                            )}
                           </div>
                           <span className="text-red-600">R$ {order.total.toFixed(2)}</span>
                         </div>
@@ -4602,7 +4651,15 @@ export default function AdminPanel({
                         <p className="text-black font-bold">----------------------------</p>
                         <p className="text-xs font-sans font-black text-black">PEDIDO #{selectedReceiptOrder.orderNumber}</p>
                         {selectedReceiptOrder.orderType && (
-                          <p className="text-[8.5px] font-black uppercase text-black">MODALIDADE: {selectedReceiptOrder.orderType === "retirada" ? "RETIRADA" : selectedReceiptOrder.orderType.toUpperCase()}</p>
+                          <p className="text-[8.5px] font-black uppercase text-black">
+                            MODALIDADE: {selectedReceiptOrder.orderType === "retirada" ? "RETIRADA" : selectedReceiptOrder.orderType.toUpperCase()}
+                            {selectedReceiptOrder.isScheduled && " (PROGRAMADA)"}
+                          </p>
+                        )}
+                        {selectedReceiptOrder.isScheduled && (
+                          <p className="text-[9px] font-black uppercase text-black bg-white border border-black p-0.5 mt-0.5">
+                            📅 AGENDA: {selectedReceiptOrder.scheduledDate} - {selectedReceiptOrder.scheduledTime}
+                          </p>
                         )}
                         <p className="text-[8px] text-black font-bold">{new Date(selectedReceiptOrder.createdAt).toLocaleString("pt-BR")}</p>
                         {selectedReceiptOrder.paymentStatus ? (

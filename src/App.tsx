@@ -185,6 +185,11 @@ export default function App() {
     return saved === "true";
   });
 
+  const [scheduledDeliveryMode, setScheduledDeliveryMode] = useState<boolean>(() => {
+    const saved = localStorage.getItem("pizza_scheduled_delivery_mode");
+    return saved === "true";
+  });
+
   const [deliverySchedule, setDeliverySchedule] = useState<WeeklySchedule>(() => {
     const saved = localStorage.getItem("pizza_delivery_schedule");
     return saved ? JSON.parse(saved) : defaultSchedule;
@@ -927,6 +932,10 @@ export default function App() {
           setRetiradaOnlyMode(data.retiradaOnlyMode);
           localStorage.setItem("pizza_retirada_only_mode", String(data.retiradaOnlyMode));
         }
+        if (data.scheduledDeliveryMode !== undefined) {
+          setScheduledDeliveryMode(data.scheduledDeliveryMode);
+          localStorage.setItem("pizza_scheduled_delivery_mode", String(data.scheduledDeliveryMode));
+        }
         if (data.deliverySchedule !== undefined) {
           setDeliverySchedule(data.deliverySchedule);
           localStorage.setItem("pizza_delivery_schedule", JSON.stringify(data.deliverySchedule));
@@ -997,6 +1006,7 @@ export default function App() {
           deliveryManualOpen: true,
           balcaoManualOpen: true,
           retiradaOnlyMode: false,
+          scheduledDeliveryMode: false,
           deliverySchedule: defaultSchedule,
           balcaoSchedule: defaultSchedule,
           autoPrint: false,
@@ -1221,6 +1231,16 @@ export default function App() {
     if (isFirebaseReady) {
       updateDoc(doc(db, "systemSettings", "global"), {
         retiradaOnlyMode: val
+      }).catch(err => console.error("Error updating system settings:", err));
+    }
+  };
+
+  const handleUpdateScheduledDeliveryMode = (val: boolean) => {
+    setScheduledDeliveryMode(val);
+    localStorage.setItem("pizza_scheduled_delivery_mode", String(val));
+    if (isFirebaseReady) {
+      updateDoc(doc(db, "systemSettings", "global"), {
+        scheduledDeliveryMode: val
       }).catch(err => console.error("Error updating system settings:", err));
     }
   };
@@ -2151,6 +2171,8 @@ export default function App() {
                   isBalcaoOpen={isBalcaoOpen}
                   retiradaOnlyMode={retiradaOnlyMode}
                   onUpdateRetiradaOnlyMode={handleUpdateRetiradaOnlyMode}
+                  scheduledDeliveryMode={scheduledDeliveryMode}
+                  onUpdateScheduledDeliveryMode={handleUpdateScheduledDeliveryMode}
                   onUpdateOrderStatus={handleUpdateOrderStatus}
                   onCancelOrder={handleCancelOrder}
                   onBulkClearActiveOrders={handleBulkClearActiveOrders}
@@ -2240,6 +2262,7 @@ export default function App() {
             isDeliveryOpen={isDeliveryOpen}
             isBalcaoOpen={isBalcaoOpen}
             retiradaOnlyMode={retiradaOnlyMode}
+            scheduledDeliveryMode={scheduledDeliveryMode}
             deliverySchedule={deliverySchedule}
             balcaoSchedule={balcaoSchedule}
             deliveryManualOpen={deliveryManualOpen}

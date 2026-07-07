@@ -133,6 +133,9 @@ export interface Order {
   motoboyConfirmedDelivery?: boolean;
   adminReleasedScratchcard?: boolean;
   clientConfirmedDelivery?: boolean;
+  isScheduled?: boolean;
+  scheduledDate?: string;
+  scheduledTime?: string;
 }
 
 export interface NeighborhoodFee {
