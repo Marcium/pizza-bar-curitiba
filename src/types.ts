@@ -136,6 +136,7 @@ export interface Order {
   isScheduled?: boolean;
   scheduledDate?: string;
   scheduledTime?: string;
+  cancelReason?: string;
 }
 
 export interface NeighborhoodFee {

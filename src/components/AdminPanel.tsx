@@ -106,7 +106,7 @@ interface AdminPanelProps {
   isDeliveryOpen?: boolean;
   isBalcaoOpen?: boolean;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
-  onCancelOrder: (orderId: string) => void;
+  onCancelOrder: (orderId: string, reason?: string) => void;
   // Motoboys custom lists and links callbacks
   motoboys: string[];
   onAddMotoboy: (name: string) => void;
@@ -3973,8 +3973,9 @@ export default function AdminPanel({
                           </button>
                           <button
                             onClick={() => {
-                              if (confirm("Rejeitar este pedido?")) {
-                                onCancelOrder(order.id);
+                              const reason = prompt("Digite o motivo da recusa:", "DIFICULDADES TÉCNICAS");
+                              if (reason !== null) {
+                                onCancelOrder(order.id, reason.trim() || "DIFICULDADES TÉCNICAS");
                                 playSound("error");
                               }
                             }}

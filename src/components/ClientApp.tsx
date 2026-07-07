@@ -1149,6 +1149,10 @@ export default function ClientApp({
         } else if (activeOrder.status === "delivery") {
           playSound("new-order");
           alert("🏁 SUA PIZZA ACABA DE SAIR PARA ENTREGA! O motoboy já está a caminho com o seu pedido quentinho... Fique atento(a)! 🏍️🍕");
+        } else if (activeOrder.status === "cancelled") {
+          playSound("error");
+          const reason = activeOrder.cancelReason || "DIFICULDADES TÉCNICAS";
+          alert(`🚨 ATENÇÃO: Seu pedido #${activeOrder.orderNumber} foi recusado.\n\nMotivo: ${reason}\n\nPedimos desculpas pelo ocorrido. Por favor, entre em contato via WhatsApp ou chat.`);
         }
       }
       lastStatusRef.current = activeOrder.status;
@@ -2420,6 +2424,43 @@ export default function ClientApp({
             >
               <X className="w-4 h-4" />
             </button>
+          </div>
+        )}
+
+        {/* VIEW MONITOR: ACTIVE LIVE ORDER TRACKING BANNER CARD */}
+        {activeOrder && activeOrder.status === "cancelled" && (
+          <div className="bg-red-50 border-2 border-red-500 rounded-2xl p-4 shadow-xl flex flex-col gap-3 animate-fade-in relative z-50">
+            <div className="flex items-start gap-3">
+              <span className="text-2xl shrink-0">🚨</span>
+              <div className="flex-grow space-y-1">
+                <h4 className="font-extrabold text-sm text-red-700 uppercase tracking-tight">PEDIDO RECUSADO / CANCELADO</h4>
+                <p className="text-xs font-semibold text-slate-800">
+                  Infelizmente, o seu pedido <strong className="text-red-700">#{activeOrder.orderNumber}</strong> foi recusado pela loja.
+                </p>
+                <div className="mt-2 bg-red-100/80 border border-red-200 p-3 rounded-xl">
+                  <span className="block text-[10px] text-red-600 font-extrabold uppercase tracking-wider">Motivo Informado:</span>
+                  <span className="text-xs font-black text-red-900 block mt-0.5 uppercase">
+                    {activeOrder.cancelReason || "DIFICULDADES TÉCNICAS"}
+                  </span>
+                </div>
+                <p className="text-[10.5px] text-slate-500 leading-normal mt-2">
+                  Por favor, entre em contato conosco ou tente fazer outro pedido. Desculpe-nos pelo inconveniente.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end pt-1">
+              <button 
+                onClick={() => { 
+                  playSound("click"); 
+                  if (onClearActiveOrder) {
+                    onClearActiveOrder();
+                  }
+                }}
+                className="bg-red-600 hover:bg-red-700 text-white font-bold text-[10px] uppercase tracking-wider px-4 py-2 rounded-lg cursor-pointer transition shadow-sm"
+              >
+                Ciente / Fazer Novo Pedido
+              </button>
+            </div>
           </div>
         )}
 

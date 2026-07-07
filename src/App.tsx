@@ -1692,8 +1692,28 @@ export default function App() {
     }
   };
 
-  const handleCancelOrder = (orderId: string) => {
-    handleUpdateOrderStatus(orderId, "cancelled");
+  const handleCancelOrder = (orderId: string, reason?: string) => {
+    const finalReason = reason || "DIFICULDADES TÉCNICAS";
+    if (isFirebaseReady) {
+      const orderRef = doc(db, "orders", orderId);
+      updateDoc(orderRef, {
+        status: "cancelled",
+        cancelReason: finalReason,
+        updatedAt: new Date().toISOString()
+      }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+    } else {
+      setOrders(prev => prev.map(order => {
+        if (order.id === orderId) {
+          return {
+            ...order,
+            status: "cancelled" as const,
+            cancelReason: finalReason,
+            updatedAt: new Date().toISOString()
+          };
+        }
+        return order;
+      }));
+    }
   };
 
   const handleSettleOrders = (orderIds: string[]) => {
