@@ -348,9 +348,14 @@ export default function AdminPanel({
       }
 
       // Procura novos pedidos pendentes ou em preparo (que podem ter sido aceitos automaticamente)
+      // SOMENTE pedidos externos (ignora local PDV, mesa local ou estufa)
       const newOrders = orders.filter(
         order => !lastOrderIdsRef.current.has(order.id) && 
-        (order.status === "pending" || order.status === "preparing")
+        (order.status === "pending" || order.status === "preparing") &&
+        !order.isLocalPDV &&
+        order.orderType !== "estufa" &&
+        order.address?.phone !== "(41) 99999-9999" &&
+        order.address?.phone !== "-"
       );
 
       if (newOrders.length > 0) {
@@ -9756,6 +9761,7 @@ export default function AdminPanel({
                             orderType: parsed.orderType,
                             paymentStatus: "pago",
                             status: "preparing",
+                            isLocalPDV: true,
                             address: {
                               clientName: parsed.clientName,
                               phone: "(41) 99999-9999",
@@ -9990,6 +9996,7 @@ export default function AdminPanel({
                               orderType: "estufa",
                               paymentStatus: "pago",
                               status: "pending", // Starts as pending ("Enviado para a produção")
+                              isLocalPDV: true,
                               address: {
                                 clientName: "REPOSIÇÃO DE ESTUFA",
                                 phone: "-",

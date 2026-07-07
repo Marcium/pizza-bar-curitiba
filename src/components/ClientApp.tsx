@@ -2920,7 +2920,7 @@ export default function ClientApp({
                 <div>
                   <p className="font-extrabold uppercase text-sm tracking-wide text-sky-50">ENTREGA PROGRAMADA ATIVA!</p>
                   <p className="text-[11px] text-sky-100 font-medium leading-normal mt-0.5">
-                    No momento o Delivery está fechado, mas você já pode realizar o seu pedido de forma <strong>programada</strong>! Faça o seu agendamento para mais tarde ou para o próximo dia útil e <strong>ganhe um desconto de R$ 15,00 direto no valor total do seu pedido</strong> (válido para agendamentos feitos com 5 horas de antecedência ou de um dia para o outro). Escolha a opção "Entrega" no checkout para agendar!
+                    No momento o Delivery está fechado, mas você já pode realizar o seu pedido de forma <strong>programada</strong>! Faça o seu agendamento para mais tarde ou para o próximo dia útil e <strong>ganhe um desconto de R$ 15,00 direto no valor total do seu pedido</strong> (válido para agendamentos feitos com no minimo de 5 horas de antecedência ou de um dia para o outro). Escolha a opção "Entrega" no checkout para agendar!
                   </p>
                 </div>
               </div>
@@ -3592,7 +3592,6 @@ export default function ClientApp({
                           >
                             <option value="hoje">Hoje</option>
                             <option value="amanha">Amanhã</option>
-                            <option value="outro">Próximo Dia Útil</option>
                           </select>
                         </div>
                         

@@ -137,6 +137,7 @@ export interface Order {
   scheduledDate?: string;
   scheduledTime?: string;
   cancelReason?: string;
+  isLocalPDV?: boolean;
 }
 
 export interface NeighborhoodFee {
