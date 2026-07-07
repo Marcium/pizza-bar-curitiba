@@ -1218,16 +1218,25 @@ export default function ClientApp({
     }
   }, [retiradaOnlyMode]);
 
-  // Enforce scheduled order when delivery is closed but scheduledDeliveryMode is active
+  // Enforce scheduled order when delivery is closed, scheduledDeliveryMode is active and store is closed
   useEffect(() => {
-    if (orderType === "entrega" && !isDeliveryOpen && scheduledDeliveryMode) {
+    if (orderType === "entrega" && !isDeliveryOpen && scheduledDeliveryMode && !isStoreOpen) {
       if (!isScheduled) {
         setIsScheduled(true);
         setScheduledDate("amanha");
         setScheduledTime("19:00");
       }
     }
-  }, [orderType, isDeliveryOpen, scheduledDeliveryMode, isScheduled]);
+  }, [orderType, isDeliveryOpen, scheduledDeliveryMode, isScheduled, isStoreOpen]);
+
+  // Cancel/disable scheduled delivery if the store is open (pleno funcionamento)
+  useEffect(() => {
+    if (isStoreOpen && isScheduled) {
+      setIsScheduled(false);
+      setScheduledDate("");
+      setScheduledTime("");
+    }
+  }, [isStoreOpen, isScheduled]);
   
   // Radial automated geocoding states for automatic circular delivery fees
   const [detectedDistance, setDetectedDistance] = useState<number | null>(null);
@@ -2843,7 +2852,7 @@ export default function ClientApp({
               </div>
             )}
 
-            {!retiradaOnlyMode && !isStoreOpen && (
+            {!retiradaOnlyMode && !isStoreOpen && !scheduledDeliveryMode && (
               <div className="bg-red-50 border border-red-200 text-red-850 p-3 rounded-xl flex items-start gap-2.5 text-xs leading-relaxed text-left">
                 <span className="text-lg shrink-0">⚠️</span>
                 <div>
@@ -3451,7 +3460,7 @@ export default function ClientApp({
                   </button>
                 </div>
 
-                {scheduledDeliveryMode && orderType === "entrega" && (
+                {scheduledDeliveryMode && !isStoreOpen && orderType === "entrega" && (
                   <div className="mt-3 bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2 animate-fade-in text-slate-800">
                     <label className="flex items-center gap-2 cursor-pointer font-bold text-sky-950 text-[10.5px]">
                       <input
