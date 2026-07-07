@@ -2703,9 +2703,9 @@ export default function AdminPanel({
 
                             {/* Borda details left-aligned */}
                             {it.selectedBorder && it.selectedBorder !== "Sem Borda Recheada" && it.selectedBorder !== "Sem Borda" ? (
-                              <p className="print-item-border-details pl-4 font-black uppercase text-zinc-950 text-xs" style={{ fontSize: `${((printSettings.itemFontSize || 14) - 2) * scale}px` }}>
-                                + BORDA: {it.selectedBorder.toUpperCase()} {it.selectedBorderPrice > 0 && `(+ R$ ${it.selectedBorderPrice.toFixed(2)})`}
-                              </p>
+                              <div className="print-item-border-details pl-2 my-1.5 border-l-4 border-black bg-zinc-100 p-1 font-black text-black leading-none uppercase" style={{ fontSize: `${22 * scale}px` }}>
+                                BORDA: {it.selectedBorder.toUpperCase()} {it.selectedBorderPrice > 0 && `(+ R$ ${it.selectedBorderPrice.toFixed(2)})`}
+                              </div>
                             ) : null}
 
                             {/* Observations */}
@@ -2790,17 +2790,6 @@ export default function AdminPanel({
                     )}
 
                     <div className="border-t-2 border-black border-dashed pt-2 mt-2 space-y-1 bg-zinc-50 p-2 relative">
-                      {/* Big highlighted symbol for Dinheiro ($) or Cartão (C) */}
-                      {paymentMethod === "dinheiro" && (
-                        <div className="absolute right-12 top-1/2 -translate-y-1/2 text-red-600 print:text-black font-black font-sans select-none pointer-events-none" style={{ fontSize: '110px', fontWeight: 999, lineHeight: 1, zIndex: 10 }}>
-                          $
-                        </div>
-                      )}
-                      {(paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao"))) && (
-                        <div className="absolute right-12 top-1/2 -translate-y-1/2 text-red-600 print:text-black font-black font-sans select-none pointer-events-none flex items-center justify-center rounded-full border-[8px] border-red-600 print:border-black" style={{ width: '85px', height: '85px', fontSize: '54px', fontWeight: 999, lineHeight: 1, zIndex: 10 }}>
-                          C
-                        </div>
-                      )}
                       <p className="font-extrabold uppercase text-[9px] text-zinc-500 tracking-wider">💰 VALORES & RECEBIMENTO:</p>
                       {typeof finalSubtotal === "number" && (
                         <p className="flex justify-between font-bold text-[11px]"><span>SUBTOTAL ITENS:</span> <span>R$ {finalSubtotal.toFixed(2)}</span></p>
@@ -2830,9 +2819,21 @@ export default function AdminPanel({
                         </span>
                       </div>
 
-                      <div className="print-final-total-box flex justify-between items-center text-[14px] font-black pt-1 bg-zinc-100 p-1 rounded border mt-1">
+                      <div className="print-final-total-box flex justify-between items-center text-[15px] font-black pt-1 bg-zinc-100 p-2 border-2 border-black rounded-lg mt-1.5 select-none">
                         <span>COBRAR:</span>
-                        <span className="text-[16px] bg-red-650 text-red-600 font-extrabold">R$ {total ? total.toFixed(2) : "0.00"}</span>
+                        <div className="flex items-center gap-1.5 font-sans">
+                          {paymentMethod === "dinheiro" && (
+                            <span className="bg-black text-white px-2 py-0.5 rounded-md font-black text-[18px] mr-1 inline-flex items-center justify-center">
+                              $
+                            </span>
+                          )}
+                          {(paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao"))) && (
+                            <span className="bg-black text-white px-2 py-0.5 rounded-md font-black text-[18px] mr-1 inline-flex items-center justify-center">
+                              C
+                            </span>
+                          )}
+                          <span className="text-[18px] text-black font-extrabold font-sans">R$ {total ? total.toFixed(2) : "0.00"}</span>
+                        </div>
                       </div>
 
                       {paymentMethod === "dinheiro" && changeValue && changeValue > 0 ? (
@@ -2868,9 +2869,21 @@ export default function AdminPanel({
                       <p className="font-black text-left pl-2 text-[12px] bg-zinc-100 py-1.5 border border-black rounded">RETORNAR: R$ {(changeValue - calculatedTotal).toFixed(2)}</p>
                     )}
                     
-                    <div className="print-final-total-box flex justify-between items-center bg-zinc-100 text-black px-2.5 py-3 border border-black rounded font-sans tracking-wide mt-1.5 select-none">
-                      <span className="font-bold text-[11px] uppercase">TOTAL DO PEDIDO:</span>
-                      <span className="font-black text-[16px]">R$ {calculatedTotal.toFixed(2)}</span>
+                    <div className="print-final-total-box flex justify-between items-center bg-zinc-100 text-black px-2.5 py-3 border-2 border-black rounded-lg font-sans tracking-wide mt-1.5 select-none">
+                      <span className="font-bold text-[12px] uppercase">TOTAL DO PEDIDO:</span>
+                      <div className="flex items-center gap-1.5 font-sans">
+                        {paymentMethod === "dinheiro" && (
+                          <span className="bg-black text-white px-2 py-0.5 rounded-md font-black text-[18px] mr-1 inline-flex items-center justify-center">
+                            $
+                          </span>
+                        )}
+                        {(paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao"))) && (
+                          <span className="bg-black text-white px-2 py-0.5 rounded-md font-black text-[18px] mr-1 inline-flex items-center justify-center">
+                            C
+                          </span>
+                        )}
+                        <span className="font-black text-[20px]">R$ {calculatedTotal.toFixed(2)}</span>
+                      </div>
                     </div>
                   </div>
                 );
@@ -3860,6 +3873,22 @@ export default function AdminPanel({
                         onClick={() => setSelectedReceiptOrder(order)}
                         className={`bg-white rounded-xl p-3 border-2 transition cursor-pointer hover:shadow-lg ${selectedReceiptOrder?.id === order.id ? 'border-amber-400 ring-2 ring-amber-100 shadow-lg' : 'border-red-500 shadow-md'}`}
                       >
+                        {unacknowledgedOrderIds.includes(order.id) && (
+                          <div className="bg-red-600 text-white p-2.5 rounded-lg mb-3 animate-pulse border border-red-700 shadow text-left space-y-1.5 z-20">
+                            <p className="text-[10.5px] font-black uppercase tracking-wider flex items-center gap-1">🚨 NOVO PEDIDO RECEBIDO!</p>
+                            <p className="text-[9.5px] text-red-100 leading-snug">Este pedido aguarda sua ciência. O som de alerta continua tocando.</p>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                playSound("click");
+                                setUnacknowledgedOrderIds(prev => prev.filter(id => id !== order.id));
+                              }}
+                              className="w-full bg-white hover:bg-red-50 text-red-600 font-black text-[9px] uppercase py-1 px-1.5 rounded transition active:scale-95 cursor-pointer text-center"
+                            >
+                              Estou Ciente e Silenciar Alerta
+                            </button>
+                          </div>
+                        )}
                         <div className="flex justify-between items-center font-black text-xs text-slate-900 border-b border-slate-100 pb-1.5 mb-2">
                           <div className="flex flex-col gap-1">
                             <span className="bg-red-100 text-red-800 px-1.5 py-0.5 rounded font-mono w-fit">#{order.orderNumber}</span>
@@ -3920,14 +3949,32 @@ export default function AdminPanel({
                                 </div>
                               )}
                               {item.selectedBorder && item.selectedBorder !== "Sem Borda Recheada" && item.selectedBorder !== "Sem Borda" && (
-                                <p className="text-[10px] text-amber-700">+ Borda {item.selectedBorder}</p>
+                                <p className="text-[11.5px] text-red-600 font-extrabold bg-red-50 border border-red-200 px-1.5 py-0.5 rounded mt-1 uppercase">🚨 BORDA: {item.selectedBorder.toUpperCase()}</p>
                               )}
                             </div>
                           ))}
                         </div>
 
                         <div className="bg-slate-50 p-2 rounded text-[10px] text-slate-500 leading-tight mb-3">
-                          <p className="font-semibold text-slate-700"><strong>Cliente:</strong> {order.address?.clientName || "Não informado"}</p>
+                          <p className="font-semibold text-slate-705 text-slate-700"><strong>Cliente:</strong> {order.address?.clientName || order.clientName || "Não informado"}</p>
+                          {(() => {
+                            const phoneNum = order.phone || order.address?.phone;
+                            if (!phoneNum) return null;
+                            return (
+                              <p className="font-bold text-slate-800 my-1 flex items-center gap-1 font-sans">
+                                <strong>WhatsApp:</strong>{" "}
+                                <a 
+                                  href={`https://wa.me/55${phoneNum.replace(/\D/g, "")}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-emerald-600 hover:text-emerald-700 hover:underline flex items-center gap-1 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-250 font-black font-sans"
+                                >
+                                  💬 {phoneNum}
+                                </a>
+                              </p>
+                            );
+                          })()}
                           <p className="font-semibold text-slate-705 text-slate-700"><strong>Endereço:</strong> {order.address?.street || "Balcão (Consumo Local)"}, {order.address?.number || ""}</p>
                           <p><strong>Bairro:</strong> {order.address?.neighborhood || ""}</p>
                           {order.address?.reference && <p className="italic text-slate-400">Ref: {order.address?.reference}</p>}
@@ -4008,6 +4055,22 @@ export default function AdminPanel({
                         onClick={() => setSelectedReceiptOrder(order)}
                         className={`bg-white rounded-xl p-3 border transition cursor-pointer hover:shadow-md ${selectedReceiptOrder?.id === order.id ? 'border-orange-500 ring-2 ring-orange-100 shadow' : 'border-orange-200 shadow-xs'}`}
                       >
+                        {unacknowledgedOrderIds.includes(order.id) && (
+                          <div className="bg-red-600 text-white p-2.5 rounded-lg mb-3 animate-pulse border border-red-700 shadow text-left space-y-1.5 z-20">
+                            <p className="text-[10.5px] font-black uppercase tracking-wider flex items-center gap-1">🚨 NOVO PEDIDO RECEBIDO!</p>
+                            <p className="text-[9.5px] text-red-100 leading-snug">Este pedido aguarda sua ciência. O som de alerta continua tocando.</p>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                playSound("click");
+                                setUnacknowledgedOrderIds(prev => prev.filter(id => id !== order.id));
+                              }}
+                              className="w-full bg-white hover:bg-red-50 text-red-600 font-black text-[9px] uppercase py-1 px-1.5 rounded transition active:scale-95 cursor-pointer text-center"
+                            >
+                              Estou Ciente e Silenciar Alerta
+                            </button>
+                          </div>
+                        )}
                         <div className="flex justify-between items-center font-bold text-xs text-slate-950 border-b border-slate-50 pb-1 mb-2">
                           <div className="flex flex-col gap-1">
                             <span className="bg-orange-100 text-orange-800 px-1.5 py-0.5 rounded font-mono w-fit">#{order.orderNumber}</span>
@@ -4063,14 +4126,32 @@ export default function AdminPanel({
                                 </div>
                               )}
                               {item.selectedBorder && item.selectedBorder !== "Sem Borda Recheada" && item.selectedBorder !== "Sem Borda" && (
-                                <p className="text-[10px] text-amber-700">+ Borda {item.selectedBorder}</p>
+                                <p className="text-[11.5px] text-red-600 font-extrabold bg-red-50 border border-red-200 px-1.5 py-0.5 rounded mt-1 uppercase">🚨 BORDA: {item.selectedBorder.toUpperCase()}</p>
                               )}
                             </div>
                           ))}
                         </div>
 
                         <div className="bg-slate-50 p-1.5 rounded text-[10px] text-slate-500 mb-2 font-mono space-y-0.5">
-                          <p><strong>Cliente:</strong> {order.address?.clientName || "Não informado"}</p>
+                          <p><strong>Cliente:</strong> {order.address?.clientName || order.clientName || "Não informado"}</p>
+                          {(() => {
+                            const phoneNum = order.phone || order.address?.phone;
+                            if (!phoneNum) return null;
+                            return (
+                              <p className="font-bold text-slate-800 my-1 flex items-center gap-1 font-sans">
+                                <strong>WhatsApp:</strong>{" "}
+                                <a 
+                                  href={`https://wa.me/55${phoneNum.replace(/\D/g, "")}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-emerald-600 hover:text-emerald-700 hover:underline flex items-center gap-1 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-250 font-black font-sans"
+                                >
+                                  💬 {phoneNum}
+                                </a>
+                              </p>
+                            );
+                          })()}
                           <p><strong>Data/Hora:</strong> {order.createdAt ? new Date(order.createdAt).toLocaleString("pt-BR") : ""}</p>
                         </div>
 
@@ -4197,9 +4278,27 @@ export default function AdminPanel({
                         </div>
 
                         <div className="bg-slate-50 p-1.5 rounded text-[10px] text-slate-500 font-mono space-y-0.5">
-                          <p className="font-bold text-green-700">Rua: {order.address?.street || "Balcão (Consumo Local)"}, {order.address?.number || ""}</p>
-                          <p><strong>Bairro:</strong> {order.address?.neighborhood || ""}</p>
-                          <p><strong>Cliente:</strong> {order.address?.clientName || "Não informado"} ({order.address?.phone || ""})</p>
+                          <p className="font-bold text-green-700 font-sans">Rua: {order.address?.street || "Balcão (Consumo Local)"}, {order.address?.number || ""}</p>
+                          <p className="font-sans"><strong>Bairro:</strong> {order.address?.neighborhood || ""}</p>
+                          <p className="font-sans"><strong>Cliente:</strong> {order.address?.clientName || order.clientName || "Não informado"}</p>
+                          {(() => {
+                            const phoneNum = order.phone || order.address?.phone;
+                            if (!phoneNum) return null;
+                            return (
+                              <p className="font-bold text-slate-800 my-1 flex items-center gap-1 font-sans">
+                                <strong>WhatsApp:</strong>{" "}
+                                <a 
+                                  href={`https://wa.me/55${phoneNum.replace(/\D/g, "")}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-emerald-600 hover:text-emerald-700 hover:underline flex items-center gap-1 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-250 font-black font-sans"
+                                >
+                                  💬 {phoneNum}
+                                </a>
+                              </p>
+                            );
+                          })()}
                         </div>
 
                         {/* Motoboy Assignment details & GPS tracking status */}
@@ -4702,8 +4801,8 @@ export default function AdminPanel({
                               </div>
                             )}
                             {it.selectedBorder && it.selectedBorder !== "Sem Borda Recheada" && it.selectedBorder !== "Sem Borda" && (
-                              <div className="text-[9px] text-black font-extrabold pl-2 mt-0.5">
-                                + BORDA: {it.selectedBorder.toUpperCase()}
+                              <div className="text-[20px] bg-zinc-100 p-1 border-l-4 border-black text-black font-black uppercase mt-1 leading-none">
+                                BORDA: {it.selectedBorder.toUpperCase()}
                               </div>
                             )}
                             {it.observations && (
