@@ -2064,6 +2064,7 @@ export default function AdminPanel({
   const [newCouponMinVal, setNewCouponMinVal] = useState("");
   const [newCouponDesc, setNewCouponDesc] = useState("");
   const [newCouponIsScratchReward, setNewCouponIsScratchReward] = useState<boolean>(false);
+  const [newCouponIsSingleUse, setNewCouponIsSingleUse] = useState<boolean>(true);
 
   // Neighborhood Form
   const [newNeighName, setNewNeighName] = useState("");
@@ -3186,7 +3187,8 @@ export default function AdminPanel({
       minOrderValue: isNaN(minV as number) ? undefined : minV,
       isActive: true,
       description: fallbackDesc,
-      isScratchReward: newCouponIsScratchReward
+      isScratchReward: newCouponIsScratchReward,
+      isSingleUse: newCouponIsSingleUse
     });
 
     setNewCouponCode("");
@@ -3194,6 +3196,7 @@ export default function AdminPanel({
     setNewCouponMinVal("");
     setNewCouponDesc("");
     setNewCouponIsScratchReward(false);
+    setNewCouponIsSingleUse(true);
     playSound("status-change");
   };
 
@@ -7004,6 +7007,11 @@ export default function AdminPanel({
                               🏆 Raspadinha
                             </span>
                           )}
+                          {coupon.isSingleUse && (
+                            <span className="bg-purple-100 text-purple-800 font-black px-1.5 py-0.5 rounded uppercase text-[8px] border border-purple-200 flex items-center gap-0.5">
+                              ✨ Uso Único (Auto-Deletável)
+                            </span>
+                          )}
                         </div>
                         <p className="text-slate-500 font-sans italic">{coupon.description}</p>
                         <div className="flex flex-wrap gap-2 text-[10px] text-slate-400 font-semibold font-mono">
@@ -7120,20 +7128,38 @@ export default function AdminPanel({
                     </div>
 
                     {/* Checkbox for Scratch reward integration */}
-                    <div className="flex items-center gap-2 bg-white/50 p-2.5 rounded border border-slate-150">
-                      <input 
-                        type="checkbox"
-                        id="chk-scratch-reward"
-                        checked={newCouponIsScratchReward}
-                        onChange={(e) => {
-                          playSound("click");
-                          setNewCouponIsScratchReward(e.target.checked);
-                        }}
-                        className="w-4 h-4 accent-amber-500 cursor-pointer"
-                      />
-                      <label htmlFor="chk-scratch-reward" className="text-[10px] font-bold text-slate-600 select-none cursor-pointer text-left">
-                        🏆 Usar este cupom como prêmio sorteável na raspadinha
-                      </label>
+                    <div className="flex flex-col gap-2 bg-white/50 p-2.5 rounded border border-slate-150">
+                      <div className="flex items-center gap-2">
+                        <input 
+                          type="checkbox"
+                          id="chk-scratch-reward"
+                          checked={newCouponIsScratchReward}
+                          onChange={(e) => {
+                            playSound("click");
+                            setNewCouponIsScratchReward(e.target.checked);
+                          }}
+                          className="w-4 h-4 accent-amber-500 cursor-pointer"
+                        />
+                        <label htmlFor="chk-scratch-reward" className="text-[10px] font-bold text-slate-600 select-none cursor-pointer text-left">
+                          🏆 Usar este cupom como prêmio na raspadinha
+                        </label>
+                      </div>
+
+                      <div className="flex items-center gap-2 border-t border-slate-200/60 pt-2">
+                        <input 
+                          type="checkbox"
+                          id="chk-single-use"
+                          checked={newCouponIsSingleUse}
+                          onChange={(e) => {
+                            playSound("click");
+                            setNewCouponIsSingleUse(e.target.checked);
+                          }}
+                          className="w-4 h-4 accent-purple-650 cursor-pointer"
+                        />
+                        <label htmlFor="chk-single-use" className="text-[10px] font-bold text-slate-600 select-none cursor-pointer text-left">
+                          ✨ Cupom de Uso Único (Apagar após o cliente utilizar)
+                        </label>
+                      </div>
                     </div>
 
                     <button

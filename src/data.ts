@@ -653,7 +653,7 @@ export const DEFAULT_COUPONS: Coupon[] = [
     discountType: "fixed",
     value: 20,
     isActive: true,
-    description: "Desconto de R$ 20,00 para consumo de R$ 100,00 no balcão. Acumulável com outros cupons!",
+    description: "Ganhe um cupom de R$ 20,00 consumindo no balcão (mínimo R$ 100,00). Acumulável com outros cupons!",
     minOrderValue: 100,
     isBalcaoOnly: true
   }

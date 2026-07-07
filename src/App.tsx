@@ -868,21 +868,25 @@ export default function App() {
         setDoc(doc(db, "coupons", "TAXA LIVRE"), { ...existingCouponObj, minOrderValue: 65 }).catch(err => console.error(err));
       }
 
-      // Ensure BALCAO20 coupon is created in Firestore
-      const hasBalcao20 = data.some(c => (c.code || "").toUpperCase().trim() === "BALCAO20");
-      if (!hasBalcao20) {
-        console.log("Iniciando cupom BALCAO20...");
+      // Ensure BALCAO20 coupon is created in Firestore with correct description
+      const existingBalcao20 = data.find(c => (c.code || "").toUpperCase().trim() === "BALCAO20");
+      if (!existingBalcao20 || existingBalcao20.description !== "Ganhe um cupom de R$ 20,00 consumindo no balcão (mínimo R$ 100,00). Acumulável com outros cupons!") {
+        console.log("Sincronizando cupom BALCAO20...");
         const balcaoCoupon: Coupon = {
           code: "BALCAO20",
           discountType: "fixed",
           value: 20,
           isActive: true,
-          description: "Desconto de R$ 20,00 para consumo de R$ 100,00 no balcão. Acumulável com outros cupons!",
+          description: "Ganhe um cupom de R$ 20,00 consumindo no balcão (mínimo R$ 100,00). Acumulável com outros cupons!",
           minOrderValue: 100,
           isBalcaoOnly: true
         };
         setDoc(doc(db, "coupons", "BALCAO20"), balcaoCoupon).catch(err => console.error(err));
-        data.push(balcaoCoupon);
+        if (!existingBalcao20) {
+          data.push(balcaoCoupon);
+        } else {
+          existingBalcao20.description = balcaoCoupon.description;
+        }
       }
 
       // 🔄 AUTO-SYNC OFFLINE COUPONS: Se existirem cupons locais criados em modo offline/contingência
@@ -1833,6 +1837,17 @@ export default function App() {
           if (setAsActive && newOrder.orderType !== "estufa") {
             setActiveOrderId(newId);
           }
+          // Delete single-use coupons if used
+          if (newOrder.couponCode) {
+            const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
+            usedCodes.forEach(code => {
+              const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
+              if (matched && matched.isSingleUse) {
+                console.log(`Deletando cupom de uso único: ${matched.code}`);
+                deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
+              }
+            });
+          }
         })
         .catch(err => {
           handleFirestoreError(err, OperationType.WRITE, `orders/${newId}`);
@@ -1841,6 +1856,15 @@ export default function App() {
       setOrders(prev => [newOrder, ...prev]);
       if (setAsActive && newOrder.orderType !== "estufa") {
         setActiveOrderId(newId);
+      }
+      // Delete single-use coupons locally if used
+      if (newOrder.couponCode) {
+        const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
+        setCoupons(prev => prev.filter(c => {
+          const norm = c.code.toUpperCase().replace(/\s+/g, "");
+          const isUsed = usedCodes.includes(norm);
+          return !(isUsed && c.isSingleUse);
+        }));
       }
       return Promise.resolve();
     }

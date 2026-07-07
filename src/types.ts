@@ -93,6 +93,7 @@ export interface Coupon {
   description: string;
   isScratchReward?: boolean;
   isBalcaoOnly?: boolean;
+  isSingleUse?: boolean;
 }
 
 export interface ChatMessage {
