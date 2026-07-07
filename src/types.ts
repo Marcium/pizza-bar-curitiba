@@ -92,6 +92,7 @@ export interface Coupon {
   isActive: boolean;
   description: string;
   isScratchReward?: boolean;
+  isBalcaoOnly?: boolean;
 }
 
 export interface ChatMessage {

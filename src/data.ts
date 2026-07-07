@@ -641,12 +641,21 @@ export const DEFAULT_BORDERS: Border[] = [
 
 export const DEFAULT_COUPONS: Coupon[] = [
   {
-    code: "TAXALIVRE",
+    code: "TAXA LIVRE",
     discountType: "free_delivery",
     value: 0,
     isActive: true,
     description: "Entrega grátis em qualquer parte da cidade",
     minOrderValue: 65
+  },
+  {
+    code: "BALCAO20",
+    discountType: "fixed",
+    value: 20,
+    isActive: true,
+    description: "Desconto de R$ 20,00 para consumo de R$ 100,00 no balcão. Acumulável com outros cupons!",
+    minOrderValue: 100,
+    isBalcaoOnly: true
   }
 ];
 
