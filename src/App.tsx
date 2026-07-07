@@ -661,6 +661,11 @@ export default function App() {
               setDoc(itemRef, { ...currentItem, name: "LOMBO CHEDDAR" }, { merge: true })
                 .catch(err => console.error("Error renaming p_lombo_cheddar:", err));
             }
+            // Garantir que o combo "combo_pizza_refri_2l" tenha o nome e descrição corretos no banco de dados
+            if (item.id === "combo_pizza_refri_2l" && (currentItem.name !== "Combo Pizza calabresa 40cm + Refrigerante 2L" || currentItem.description !== "Pizza 40 cm de calabresa cortada em 12 fatias + um refri cini do dia")) {
+              setDoc(itemRef, { ...currentItem, name: "Combo Pizza calabresa 40cm + Refrigerante 2L", description: "Pizza 40 cm de calabresa cortada em 12 fatias + um refri cini do dia" }, { merge: true })
+                .catch(err => console.error("Error updating combo_pizza_refri_2l:", err));
+            }
           }
         }).catch(err => console.error(`Error checking default menu item ${item.id}:`, err));
       });

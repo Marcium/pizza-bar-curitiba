@@ -17,8 +17,8 @@ export const DEFAULT_CATEGORIES: Category[] = [
 const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
   {
     id: "combo_pizza_refri_2l",
-    name: "Combo Pizza Grande + Refrigerante 2L",
-    description: "Escolha qualquer pizza de 40cm (até 3 sabores) e ganhe um Refrigerante de 2 Litros para acompanhar.",
+    name: "Combo Pizza calabresa 40cm + Refrigerante 2L",
+    description: "Pizza 40 cm de calabresa cortada em 12 fatias + um refri cini do dia",
     price: 59.90,
     categoryId: "cat_combos",
     image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80",
