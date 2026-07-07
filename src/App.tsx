@@ -772,14 +772,26 @@ export default function App() {
         if (item && item.name) {
           const upper = item.name.toUpperCase().trim();
           let finalName = item.name;
-          if (upper === "CATUPIRIA LOMBO") {
+
+          if (upper === "BRANCO DE CHOCOLATE") {
+            finalName = "CHOCOLATE BRANCO";
+          } else if (upper === "ESTRAGONOFE DE CARNE" || upper === "STROGONOFF DE CARNE" || upper === "ESTROGONOFE DE CARNE" || upper === "STROFONOFF DE CARNE") {
+            finalName = "STROFONOFF DE CARNE";
+          } else if (upper === "QUEIJO CHEDDAR" || upper === "CHEDDAR") {
+            finalName = "CALABRESA CHEDDAR";
+          } else if (upper === "CATUPIRIA LOMBO" || upper === "CATUPIRY LOMBO" || upper === "LOMBO CATUPIRIA" || upper === "LOMBO CATUPIRY") {
             finalName = "LOMBO CATUPIRY";
-          } else if (upper.includes("CATUPIRIA LOMBO")) {
-            finalName = item.name.replace(/CATUPIRIA LOMBO/gi, "LOMBO CATUPIRY");
-          } else if (upper === "CHEDDAR LOMBO" || finalName === "CHEDDAR LOMBO") {
+          } else if (upper === "CHEDDAR LOMBO" || upper === "LOMBO CHEDDAR") {
             finalName = "LOMBO CHEDDAR";
+          } else if (upper === "BAR DE PIZZA" || upper === "PIZZARIA" || upper === "PIZA BAR" || upper === "PIZZABAR" || upper === "PIZZA BAR") {
+            finalName = "PIZZA BAR";
           }
-          item.name = finalName;
+
+          if (finalName !== item.name) {
+            item.name = finalName;
+            updateDoc(snapDoc.ref, { name: finalName })
+              .catch(err => console.error("Error auto-updating flavor name in Firestore:", err));
+          }
           
           const cleanKey = finalName.toUpperCase().trim();
           if (seenNames.has(cleanKey)) {

@@ -286,7 +286,7 @@ export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicio
   // "sabor pizzaria nao existe, o correto é PIZZA BAR e o sabor é especial."
   // o correto é PIZZABAR ou PIZZA BAR.
   const specials = [
-    "fraldinha", "strogonoff", "nachos", "tudoao", "tudao", "piza bar", "pizza bar", "pizzabar", "sao francisco", "trajano reis"
+    "fraldinha", "strogonoff", "strofonoff", "estragonofe", "estrofonoff", "nachos", "tudoao", "tudao", "piza bar", "pizza bar", "pizzabar", "sao francisco", "trajano reis"
   ];
   if (specials.some(s => n.includes(s))) {
     return "especial";
@@ -308,7 +308,7 @@ export function formatPizzaName(rawName: string): string {
   }
 
   // 2. CALABRESA CHEDDAR
-  if (lower === "queijo cheddar calabresa" || lower === "calabresa cheddar" || lower.includes("cheddar calabresa") || lower.includes("calabresa cheddar") || lower.includes("calabresa de cheddar") || lower.includes("calabresa cheddar")) {
+  if (lower === "queijo cheddar calabresa" || lower === "calabresa cheddar" || lower === "queijo cheddar" || lower === "cheddar" || lower.includes("cheddar calabresa") || lower.includes("calabresa cheddar") || lower.includes("calabresa de cheddar") || lower.includes("queijo cheddar")) {
     return "CALABRESA CHEDDAR";
   }
 
@@ -364,17 +364,23 @@ export function formatPizzaName(rawName: string): string {
     return "CATUPIRY";
   }
 
-  // 9. STROGONOFF DE CARNE
+  // 9. STROFONOFF DE CARNE (Note: user requested STROFONOFF DE CARNE instead of ESTRAGONOFE/STROGONOFF)
   if (
     lower === "carne strogonoff" ||
     lower === "strogonoff carne" ||
     lower === "strogonoff de carne" ||
+    lower === "estrofonoff de carne" ||
+    lower === "strofonoff de carne" ||
+    lower === "estragonofe de carne" ||
     lower.includes("carne strogonoff") ||
     lower.includes("strogonoff carne") ||
     lower.includes("strogonoff de carne") ||
+    lower.includes("estragonofe") ||
+    lower.includes("estrofonoff") ||
+    lower.includes("strofonoff") ||
     (lower.includes("strogonoff") && !lower.includes("frango") && !lower.includes("chocolate") && !lower.includes("doce"))
   ) {
-    return "STROGONOFF DE CARNE";
+    return "STROFONOFF DE CARNE";
   }
 
   let formatted = name.normalize("NFD").toUpperCase();

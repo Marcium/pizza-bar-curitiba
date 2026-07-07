@@ -68,8 +68,8 @@ const FLAVOR_GROUPS: Record<string, { base: string; variations: string[] }> = {
     variations: ["Fraldinha com Provolone", "Fraldinha na Mostarda"]
   },
   "Strogonoff": {
-    base: "STROGONOFF DE CARNE",
-    variations: ["STROGONOFF DE CARNE", "Strogonoff Frango"]
+    base: "STROFONOFF DE CARNE",
+    variations: ["STROFONOFF DE CARNE", "Strogonoff Frango"]
   },
   "Chocolate": {
     base: "Chocolate Preto",
@@ -3232,298 +3232,340 @@ export default function AdminPanel({
       {/* LEFT SIDEBAR: WINDOW OS BANNER & SUBSECTIONS */}
       {!pdvOnly && (
         <div className="w-full md:w-64 bg-slate-900 text-slate-100 flex flex-col justify-between shrink-0">
-          <div>
-            {/* OS Title Header */}
-            <div className="bg-slate-950 p-4 border-b border-slate-800 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="h-6 w-6 rounded bg-red-600 flex items-center justify-center text-xs font-black text-white shadow-md">P</span>
-                <span className="font-mono text-[11px] font-bold tracking-tight text-slate-300">ADMIN-SYS v2.4</span>
-              </div>
-              <div className="flex gap-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-slate-700 block"></span>
-                <span className="w-2.5 h-2.5 rounded-full bg-slate-700 block"></span>
-                <span className="w-2.5 h-2.5 rounded-full bg-red-500 block"></span>
-              </div>
-            </div>
-
-            {/* Quick stats panel left */}
-            <div className="p-4 bg-slate-950/40 text-slate-400 space-y-1.5 border-b border-slate-800/60 font-mono text-[10px]">
-              <p className="font-bold text-slate-200 text-xs">💻 DESKTOP MONITOR</p>
-              <p>Conexão Local: <span className="text-green-400 font-semibold">ONLINE [127.0.0.1]</span></p>
-              <p>Aguardando: <span className={`font-semibold ${dashboardStats.pendingCount > 0 ? "text-yellow-400 font-black animate-pulse" : "text-slate-400"}`}>{dashboardStats.pendingCount} Pedido(s)</span></p>
-              <p>Impressora: <span className="bg-green-800/60 border border-green-500 text-green-300 px-1.5 py-0.2 rounded font-bold text-[9px]">BEMATECH-OK</span></p>
-            </div>
-
-            {/* Menu Sections Navigation */}
-            <div className="p-3 space-y-1">
-              <h4 className="text-[10px] text-slate-500 font-black tracking-widest uppercase px-3 py-1.5">Painéis de Fluxo</h4>
-              
-              <button
-                onClick={() => { playSound("click"); setActiveTab("pedidos"); }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
-                  activeTab === "pedidos" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <ShoppingBag className="w-4 h-4" /> Esteira de Pedidos
-                </span>
-                {dashboardStats.pendingCount > 0 && (
-                  <span className="bg-yellow-400 text-slate-950 font-black text-[9px] px-1.5 py-0.5 rounded-full animate-pulse shrink-0">
-                    {dashboardStats.pendingCount}
-                  </span>
-                )}
-              </button>
-
-              <button
-                onClick={() => {
-                  playSound("click");
-                  setActiveTab("vendas_presenciais");
-                  setPresencialType("retirada");
-                }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
-                  activeTab === "vendas_presenciais" && presencialType === "retirada" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <Store className="w-4 h-4 text-emerald-400" /> Balcão
-                </span>
-                <span className="text-[8.5px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-normal px-1 md:px-1.5 py-0.2 rounded-full font-mono scale-95 shrink-0 font-bold">PDV LOCAL</span>
-              </button>
-
-              <button
-                onClick={() => { playSound("click"); setActiveTab("cardapio"); }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-                  activeTab === "cardapio" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
-                }`}
-              >
-                <Settings className="w-4 h-4" /> Gerenciador de Cardápio
-              </button>
-
-              <button
-                onClick={() => { playSound("click"); setActiveTab("motoboys"); }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
-                  activeTab === "motoboys" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <Bike className="w-4 h-4 text-orange-400" /> Gestão de Motoboys
-                </span>
-                {orders.filter(o => o.status === "delivery").length > 0 && (
-                  <span className="bg-orange-500 text-white font-mono text-[9px] px-1.5 py-0.5 rounded-full shrink-0 animate-pulse">
-                    {orders.filter(o => o.status === "delivery").length} na rua
-                  </span>
-                )}
-              </button>
-
-              <button
-                onClick={() => { playSound("click"); setActiveTab("bairros_cupons"); }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-                  activeTab === "bairros_cupons" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
-                }`}
-              >
-                <Tag className="w-4 h-4" /> Bairros & Cupons de Desconto
-              </button>
-
-              <button
-                onClick={() => { playSound("click"); setActiveTab("config_impressao"); }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
-                  activeTab === "config_impressao" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <Volume2 className="w-4 h-4 text-emerald-400 animate-pulse" /> ALERTAS E IMPRESSÃO
-                </span>
-                <span className="text-[8.5px] bg-red-500/10 border border-red-500/20 text-red-400 font-normal px-1 py-0.2 rounded-full font-mono scale-95 shrink-0 font-bold animate-pulse">NOVO</span>
-              </button>
-
-              <button
-                onClick={() => { playSound("click"); setActiveTab("banco"); }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-                  activeTab === "banco" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
-                }`}
-              >
-                <Clock className="w-4 h-4 text-emerald-400" /> Horários & Funcionamento
-              </button>
-            </div>
-
-            {/* INTERACTIVE ESTIMATES CONTROLLERS & RANGE SLIDERS */}
-            <div id="sidebar-time-controls" className="p-3 mx-3 mb-3 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] text-yellow-500 font-extrabold uppercase tracking-wider flex items-center gap-1 font-mono">
-                  ⏱️ Tempo do Site
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound("click");
-                    setIsSmartTimeOpen(!isSmartTimeOpen);
-                  }}
-                  className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded cursor-pointer transition-all ${
-                    isSmartTimeOpen ? "bg-amber-500 text-slate-950 shadow" : "bg-slate-800 hover:bg-slate-705 text-slate-300"
-                  }`}
-                  title="Assistente de Tempo Inteligente"
-                >
-                  🧙‍♂️ {isSmartTimeOpen ? "Ocultar IP" : "Fórmula IP"}
-                </button>
-              </div>
-
-              {isSmartTimeOpen ? (
-                <div className="space-y-1.5 bg-slate-900/60 p-2 rounded border border-slate-800/80 text-[10px] leading-snug">
-                  <div className="flex justify-between items-center gap-1">
-                    <span className="text-slate-400 text-[9px] font-bold">☀️ Clima:</span>
-                    <select
-                      value={smartWeather}
-                      onChange={(e) => { playSound("click"); setSmartWeather(e.target.value as any); }}
-                      className="bg-slate-950 text-white border border-slate-800 rounded px-1.5 py-0.5 text-[8.5px] outline-none"
-                    >
-                      <option value="sun">☀️ Sol/Limpo</option>
-                      <option value="rainy">☔ Chovendo</option>
-                    </select>
+          {activeTab === "vendas_presenciais" ? (
+            /* COLLAPSED SINGLE FUNCTION FOCUS SIDEBAR FOR BALCÃO */
+            <div className="h-full flex flex-col justify-between">
+              <div>
+                {/* OS Title Header */}
+                <div className="bg-slate-950 p-4 border-b border-slate-800 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="h-6 w-6 rounded bg-emerald-600 flex items-center justify-center text-xs font-black text-white shadow-md">B</span>
+                    <span className="font-mono text-[11px] font-bold tracking-tight text-slate-300">BALCÃO ACTIVE</span>
                   </div>
-                  <div className="flex justify-between items-center gap-1">
-                    <span className="text-slate-400 text-[9px] font-bold">🚦 Tráfego:</span>
-                    <select
-                      value={smartTraffic}
-                      onChange={(e) => { playSound("click"); setSmartTraffic(e.target.value as any); }}
-                      className="bg-slate-950 text-white border border-slate-800 rounded px-1.5 py-0.5 text-[8.5px] outline-none"
-                    >
-                      <option value="normal">🚗 Normal</option>
-                      <option value="moderate">🚗 Moderado</option>
-                      <option value="heavy">🚦 Intenso</option>
-                    </select>
-                  </div>
-                  <div className="text-[8.5px] border-t border-slate-800 pt-1.5 mt-1 text-slate-400 space-y-0.5 font-mono">
-                    <div className="flex justify-between">
-                      <span>Cozinha:</span>
-                      <span className="text-white font-bold">{smartSuggestion.activeKitchenOrders} itens</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Entregas:</span>
-                      <span className="text-white font-bold">{smartSuggestion.activeDeliveryOrders} itens</span>
-                    </div>
-                    <div className="text-yellow-300 font-extrabold text-[9px] border-t border-slate-800 pt-1 mt-1 text-center bg-slate-950/40 py-1 rounded">
-                      Gerado: {smartSuggestion.delivery} • {smartSuggestion.preparation}
-                    </div>
-                  </div>
+                </div>
+
+                <div className="p-4 bg-slate-950/40 text-slate-400 space-y-1.5 border-b border-slate-800/60 font-mono text-[10px]">
+                  <p className="font-bold text-slate-200 text-xs">💻 MODO BALCÃO ATIVO</p>
+                  <p>Operador: <span className="text-emerald-400 font-semibold">CAIXA LOCAL</span></p>
+                  <p>Foco: <span className="text-slate-200 font-semibold">Vendas Presenciais</span></p>
+                </div>
+
+                <div className="p-4 space-y-3 font-sans">
+                  <h4 className="text-[10px] text-slate-500 font-black tracking-widest uppercase mb-1">Navegação</h4>
                   <button
-                    type="button"
                     onClick={() => {
                       playSound("click");
-                      if (onUpdateEstimates) {
-                        onUpdateEstimates(smartSuggestion.delivery, smartSuggestion.preparation);
-                      }
-                      setIsSmartTimeOpen(false);
+                      setActiveTab("pedidos");
                     }}
-                    className="w-full bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black py-1 rounded text-[8.5px] transition cursor-pointer mt-1 font-mono tracking-wider shadow animate-pulse"
+                    className="w-full flex items-center justify-center gap-2 px-3 py-3 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-lg hover:shadow-red-600/20 active:scale-95 cursor-pointer border border-red-500"
                   >
-                    APLICAR FÓRMULA
+                    ⬅️ Voltar às Opções
                   </button>
                 </div>
-              ) : (
-                <div className="space-y-2.5">
-                  <div className="space-y-1">
-                    <div className="flex justify-between items-center text-[9px]">
-                      <span className="text-slate-400 font-bold uppercase">🛵 Entrega</span>
-                      <span className="text-yellow-300 font-black font-mono text-[10px]">{deliveryTimeEstimate}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          const currentVal = getDeliveryMinutes(deliveryTimeEstimate);
-                          const newVal = Math.max(15, currentVal - 5);
-                          handleDeliverySliderChange(newVal);
-                        }}
-                        className="bg-slate-800 hover:bg-slate-700 text-slate-300 w-5 h-5 rounded flex items-center justify-center font-bold text-xs select-none active:scale-95 transition cursor-pointer"
-                        title="Diminuir 5 min"
-                      >
-                        -
-                      </button>
-                      <input
-                        type="range"
-                        min="15"
-                        max="90"
-                        step="5"
-                        value={getDeliveryMinutes(deliveryTimeEstimate)}
-                        onChange={(e) => {
-                          const val = parseInt(e.target.value, 10);
-                          handleDeliverySliderChange(val);
-                        }}
-                        className="w-full accent-red-600 h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          const currentVal = getDeliveryMinutes(deliveryTimeEstimate);
-                          const newVal = Math.min(90, currentVal + 5);
-                          handleDeliverySliderChange(newVal);
-                        }}
-                        className="bg-slate-800 hover:bg-slate-700 text-slate-300 w-5 h-5 rounded flex items-center justify-center font-bold text-xs select-none active:scale-95 transition cursor-pointer"
-                        title="Aumentar 5 min"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
+              </div>
 
-                  <div className="space-y-1">
-                    <div className="flex justify-between items-center text-[9px]">
-                      <span className="text-slate-400 font-bold uppercase">🏪 Retirada</span>
-                      <span className="text-yellow-300 font-black font-mono text-[10px]">{preparationTimeEstimate}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          const currentVal = getPrepMinutes(preparationTimeEstimate);
-                          const newVal = Math.max(5, currentVal - 5);
-                          handlePrepSliderChange(newVal);
-                        }}
-                        className="bg-slate-800 hover:bg-slate-700 text-slate-300 w-5 h-5 rounded flex items-center justify-center font-bold text-xs select-none active:scale-95 transition cursor-pointer"
-                        title="Diminuir 5 min"
-                      >
-                        -
-                      </button>
-                      <input
-                        type="range"
-                        min="5"
-                        max="60"
-                        step="5"
-                        value={getPrepMinutes(preparationTimeEstimate)}
-                        onChange={(e) => {
-                          const val = parseInt(e.target.value, 10);
-                          handlePrepSliderChange(val);
-                        }}
-                        className="w-full accent-amber-500 h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          const currentVal = getPrepMinutes(preparationTimeEstimate);
-                          const newVal = Math.min(60, currentVal + 5);
-                          handlePrepSliderChange(newVal);
-                        }}
-                        className="bg-slate-800 hover:bg-slate-700 text-slate-300 w-5 h-5 rounded flex items-center justify-center font-bold text-xs select-none active:scale-95 transition cursor-pointer"
-                        title="Aumentar 5 min"
-                      >
-                        +
-                      </button>
-                    </div>
+              {/* Collapsed Info label in footer */}
+              <div className="p-4 bg-slate-950 border-t border-slate-800 text-[10px] text-slate-400 font-mono space-y-1">
+                <p className="text-[9px] text-slate-500 leading-snug">Painéis recolhidos para um fluxo de balcão mais limpo e livre de distrações.</p>
+              </div>
+            </div>
+          ) : (
+            /* ORIGINAL FULL MENU SIDEBAR */
+            <div className="h-full flex flex-col justify-between">
+              <div>
+                {/* OS Title Header */}
+                <div className="bg-slate-950 p-4 border-b border-slate-800 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="h-6 w-6 rounded bg-red-600 flex items-center justify-center text-xs font-black text-white shadow-md">P</span>
+                    <span className="font-mono text-[11px] font-bold tracking-tight text-slate-300">ADMIN-SYS v2.4</span>
+                  </div>
+                  <div className="flex gap-1">
+                    <span className="w-2.5 h-2.5 rounded-full bg-slate-700 block"></span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-slate-700 block"></span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-red-500 block"></span>
                   </div>
                 </div>
-              )}
-            </div>
-          </div>
 
-          {/* Info label in footer */}
-          <div className="p-4 bg-slate-950 border-t border-slate-800 text-[10px] text-slate-500 font-mono space-y-1">
-            <p>Uptime: 04:22:15</p>
-            <p>Dispositivo: <span className="text-light-200">Terminal01_Windows</span></p>
-          </div>
+                {/* Quick stats panel left */}
+                <div className="p-4 bg-slate-950/40 text-slate-400 space-y-1.5 border-b border-slate-800/60 font-mono text-[10px]">
+                  <p className="font-bold text-slate-200 text-xs">💻 DESKTOP MONITOR</p>
+                  <p>Conexão Local: <span className="text-green-400 font-semibold">ONLINE [127.0.0.1]</span></p>
+                  <p>Aguardando: <span className={`font-semibold ${dashboardStats.pendingCount > 0 ? "text-yellow-400 font-black animate-pulse" : "text-slate-400"}`}>{dashboardStats.pendingCount} Pedido(s)</span></p>
+                  <p>Impressora: <span className="bg-green-800/60 border border-green-500 text-green-300 px-1.5 py-0.2 rounded font-bold text-[9px]">BEMATECH-OK</span></p>
+                </div>
+
+                {/* Menu Sections Navigation */}
+                <div className="p-3 space-y-1">
+                  <h4 className="text-[10px] text-slate-500 font-black tracking-widest uppercase px-3 py-1.5">Painéis de Fluxo</h4>
+                  
+                  <button
+                    onClick={() => { playSound("click"); setActiveTab("pedidos"); }}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
+                      activeTab === "pedidos" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <ShoppingBag className="w-4 h-4" /> Esteira de Pedidos
+                    </span>
+                    {dashboardStats.pendingCount > 0 && (
+                      <span className="bg-yellow-400 text-slate-950 font-black text-[9px] px-1.5 py-0.5 rounded-full animate-pulse shrink-0">
+                        {dashboardStats.pendingCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      playSound("click");
+                      setActiveTab("vendas_presenciais");
+                      setPresencialType("retirada");
+                    }}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
+                      activeTab === "vendas_presenciais" && presencialType === "retirada" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Store className="w-4 h-4 text-emerald-400" /> Balcão
+                    </span>
+                    <span className="text-[8.5px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-normal px-1 md:px-1.5 py-0.2 rounded-full font-mono scale-95 shrink-0 font-bold">PDV LOCAL</span>
+                  </button>
+
+                  <button
+                    onClick={() => { playSound("click"); setActiveTab("cardapio"); }}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                      activeTab === "cardapio" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    <Settings className="w-4 h-4" /> Gerenciador de Cardápio
+                  </button>
+
+                  <button
+                    onClick={() => { playSound("click"); setActiveTab("motoboys"); }}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
+                      activeTab === "motoboys" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Bike className="w-4 h-4 text-orange-400" /> Gestão de Motoboys
+                    </span>
+                    {orders.filter(o => o.status === "delivery").length > 0 && (
+                      <span className="bg-orange-500 text-white font-mono text-[9px] px-1.5 py-0.5 rounded-full shrink-0 animate-pulse">
+                        {orders.filter(o => o.status === "delivery").length} na rua
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    onClick={() => { playSound("click"); setActiveTab("bairros_cupons"); }}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                      activeTab === "bairros_cupons" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    <Tag className="w-4 h-4" /> Bairros & Cupons de Desconto
+                  </button>
+
+                  <button
+                    onClick={() => { playSound("click"); setActiveTab("config_impressao"); }}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
+                      activeTab === "config_impressao" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Volume2 className="w-4 h-4 text-emerald-400 animate-pulse" /> ALERTAS E IMPRESSÃO
+                    </span>
+                    <span className="text-[8.5px] bg-red-500/10 border border-red-500/20 text-red-400 font-normal px-1 py-0.2 rounded-full font-mono scale-95 shrink-0 font-bold animate-pulse">NOVO</span>
+                  </button>
+
+                  <button
+                    onClick={() => { playSound("click"); setActiveTab("banco"); }}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                      activeTab === "banco" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    <Clock className="w-4 h-4 text-emerald-400" /> Horários & Funcionamento
+                  </button>
+                </div>
+
+                {/* INTERACTIVE ESTIMATES CONTROLLERS & RANGE SLIDERS */}
+                <div id="sidebar-time-controls" className="p-3 mx-3 mb-3 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] text-yellow-500 font-extrabold uppercase tracking-wider flex items-center gap-1 font-mono">
+                      ⏱️ Tempo do Site
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        setIsSmartTimeOpen(!isSmartTimeOpen);
+                      }}
+                      className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded cursor-pointer transition-all ${
+                        isSmartTimeOpen ? "bg-amber-500 text-slate-950 shadow" : "bg-slate-800 hover:bg-slate-705 text-slate-300"
+                      }`}
+                      title="Assistente de Tempo Inteligente"
+                    >
+                      🧙‍♂️ {isSmartTimeOpen ? "Ocultar IP" : "Fórmula IP"}
+                    </button>
+                  </div>
+
+                  {isSmartTimeOpen ? (
+                    <div className="space-y-1.5 bg-slate-900/60 p-2 rounded border border-slate-800/80 text-[10px] leading-snug">
+                      <div className="flex justify-between items-center gap-1">
+                        <span className="text-slate-400 text-[9px] font-bold">☀️ Clima:</span>
+                        <select
+                          value={smartWeather}
+                          onChange={(e) => { playSound("click"); setSmartWeather(e.target.value as any); }}
+                          className="bg-slate-950 text-white border border-slate-800 rounded px-1.5 py-0.5 text-[8.5px] outline-none"
+                        >
+                          <option value="sun">☀️ Sol/Limpo</option>
+                          <option value="rainy">☔ Chovendo</option>
+                        </select>
+                      </div>
+                      <div className="flex justify-between items-center gap-1">
+                        <span className="text-slate-400 text-[9px] font-bold">🚦 Tráfego:</span>
+                        <select
+                          value={smartTraffic}
+                          onChange={(e) => { playSound("click"); setSmartTraffic(e.target.value as any); }}
+                          className="bg-slate-950 text-white border border-slate-800 rounded px-1.5 py-0.5 text-[8.5px] outline-none"
+                        >
+                          <option value="normal">🚗 Normal</option>
+                          <option value="moderate">🚗 Moderado</option>
+                          <option value="heavy">🚦 Intenso</option>
+                        </select>
+                      </div>
+                      <div className="text-[8.5px] border-t border-slate-800 pt-1.5 mt-1 text-slate-400 space-y-0.5 font-mono">
+                        <div className="flex justify-between">
+                          <span>Cozinha:</span>
+                          <span className="text-white font-bold">{smartSuggestion.activeKitchenOrders} itens</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Entregas:</span>
+                          <span className="text-white font-bold">{smartSuggestion.activeDeliveryOrders} itens</span>
+                        </div>
+                        <div className="text-yellow-300 font-extrabold text-[9px] border-t border-slate-800 pt-1 mt-1 text-center bg-slate-950/40 py-1 rounded">
+                          Gerado: {smartSuggestion.delivery} • {smartSuggestion.preparation}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          if (onUpdateEstimates) {
+                            onUpdateEstimates(smartSuggestion.delivery, smartSuggestion.preparation);
+                          }
+                          setIsSmartTimeOpen(false);
+                        }}
+                        className="w-full bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black py-1 rounded text-[8.5px] transition cursor-pointer mt-1 font-mono tracking-wider shadow animate-pulse"
+                      >
+                        APLICAR FÓRMULA
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <div className="space-y-1">
+                        <div className="flex justify-between items-center text-[9px]">
+                          <span className="text-slate-400 font-bold uppercase">🛵 Entrega</span>
+                          <span className="text-yellow-300 font-black font-mono text-[10px]">{deliveryTimeEstimate}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playSound("click");
+                              const currentVal = getDeliveryMinutes(deliveryTimeEstimate);
+                              const newVal = Math.max(15, currentVal - 5);
+                              handleDeliverySliderChange(newVal);
+                            }}
+                            className="bg-slate-800 hover:bg-slate-700 text-slate-300 w-5 h-5 rounded flex items-center justify-center font-bold text-xs select-none active:scale-95 transition cursor-pointer"
+                            title="Diminuir 5 min"
+                          >
+                            -
+                          </button>
+                          <input
+                            type="range"
+                            min="15"
+                            max="90"
+                            step="5"
+                            value={getDeliveryMinutes(deliveryTimeEstimate)}
+                            onChange={(e) => {
+                              const val = parseInt(e.target.value, 10);
+                              handleDeliverySliderChange(val);
+                            }}
+                            className="w-full accent-red-600 h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playSound("click");
+                              const currentVal = getDeliveryMinutes(deliveryTimeEstimate);
+                              const newVal = Math.min(90, currentVal + 5);
+                              handleDeliverySliderChange(newVal);
+                            }}
+                            className="bg-slate-800 hover:bg-slate-700 text-slate-300 w-5 h-5 rounded flex items-center justify-center font-bold text-xs select-none active:scale-95 transition cursor-pointer"
+                            title="Aumentar 5 min"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex justify-between items-center text-[9px]">
+                          <span className="text-slate-400 font-bold uppercase">🏪 Retirada</span>
+                          <span className="text-yellow-300 font-black font-mono text-[10px]">{preparationTimeEstimate}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playSound("click");
+                              const currentVal = getPrepMinutes(preparationTimeEstimate);
+                              const newVal = Math.max(5, currentVal - 5);
+                              handlePrepSliderChange(newVal);
+                            }}
+                            className="bg-slate-800 hover:bg-slate-700 text-slate-300 w-5 h-5 rounded flex items-center justify-center font-bold text-xs select-none active:scale-95 transition cursor-pointer"
+                            title="Diminuir 5 min"
+                          >
+                            -
+                          </button>
+                          <input
+                            type="range"
+                            min="5"
+                            max="60"
+                            step="5"
+                            value={getPrepMinutes(preparationTimeEstimate)}
+                            onChange={(e) => {
+                              const val = parseInt(e.target.value, 10);
+                              handlePrepSliderChange(val);
+                            }}
+                            className="w-full accent-amber-500 h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playSound("click");
+                              const currentVal = getPrepMinutes(preparationTimeEstimate);
+                              const newVal = Math.min(60, currentVal + 5);
+                              handlePrepSliderChange(newVal);
+                            }}
+                            className="bg-slate-800 hover:bg-slate-700 text-slate-300 w-5 h-5 rounded flex items-center justify-center font-bold text-xs select-none active:scale-95 transition cursor-pointer"
+                            title="Aumentar 5 min"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Info label in footer */}
+              <div className="p-4 bg-slate-950 border-t border-slate-800 text-[10px] text-slate-500 font-mono space-y-1">
+                <p>Uptime: 04:22:15</p>
+                <p>Dispositivo: <span className="text-light-200">Terminal01_Windows</span></p>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -4901,6 +4943,19 @@ export default function AdminPanel({
                     </div>
                   )}
                 </div>
+
+                {selectedReceiptOrder && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("print-beep");
+                      triggerDirectPrint(selectedReceiptOrder);
+                    }}
+                    className="w-full mt-3 flex items-center justify-center gap-2 py-3 bg-yellow-400 hover:bg-yellow-300 text-slate-900 border-2 border-slate-950 font-black uppercase tracking-wider text-xs rounded-xl transition duration-150 shadow-md active:scale-95 cursor-pointer"
+                  >
+                    🖨️ REIMPRIMIR COMANDA
+                  </button>
+                )}
               </div>
 
             </div>
@@ -9286,6 +9341,45 @@ export default function AdminPanel({
                       
                       {/* Pizza Flavors Selection */}
                       <div className="space-y-2">
+                        {(() => {
+                          const currentBasePrice = calculatePresencialPizzaPrice(pizzaBuilderFlavors, pizzaBuilderSize);
+                          const currentBorderItem = borders.find(b => b.name === pizzaBuilderBorder);
+                          const currentBorderPrice = currentBorderItem 
+                            ? (pizzaBuilderSize === "30cm" 
+                                ? (currentBorderItem.price30cm !== undefined ? currentBorderItem.price30cm : currentBorderItem.price) 
+                                : (currentBorderItem.price40cm !== undefined ? currentBorderItem.price40cm : currentBorderItem.price))
+                            : 0;
+                          const currentTotalPizzaPrice = (currentBasePrice + currentBorderPrice) * pizzaBuilderQuantity;
+
+                          return (
+                            <div className="bg-slate-950 p-3 rounded-xl border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-2.5 shadow-md">
+                              <div className="space-y-0.5">
+                                <span className="text-[10px] font-bold text-slate-400 block font-mono uppercase tracking-wider">SOMA CORRENTE DA PIZZA:</span>
+                                <div className="flex items-baseline gap-1.5">
+                                  <span className="text-xl font-extrabold text-amber-400 font-mono">
+                                    R$ {currentTotalPizzaPrice.toFixed(2)}
+                                  </span>
+                                  {pizzaBuilderFlavors.length > 0 && (
+                                    <span className="text-[10px] text-slate-400 font-mono">
+                                      ({pizzaBuilderQuantity}x de R$ {(currentBasePrice + currentBorderPrice).toFixed(2)})
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="text-[10px] sm:text-right font-mono space-y-0.5">
+                                <span className="text-slate-300 block font-bold">
+                                  🍕 Base ({pizzaBuilderSize}): R$ {currentBasePrice.toFixed(2)}
+                                </span>
+                                {currentBorderPrice > 0 && (
+                                  <span className="text-emerald-400 block font-bold">
+                                    🛡️ Borda ({pizzaBuilderBorder}): +R$ {currentBorderPrice.toFixed(2)}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()}
+
                         <div className="flex justify-between items-center text-[10.5px] font-black uppercase text-slate-400 font-mono tracking-wider mb-1">
                           <span>SABORES ({pizzaBuilderFlavors.length} selecionados):</span>
                           <span className="text-amber-500 font-bold">Limite: {pizzaBuilderSize === "30cm" ? "Max 2" : "Max 3"}</span>
@@ -9383,7 +9477,7 @@ export default function AdminPanel({
                                               setPizzaBuilderFlavors(prev => [...prev, item.name]);
                                             }
                                           }}
-                                          className={`p-3 rounded-xl text-left text-xs transition-all flex items-center justify-between border cursor-pointer font-black h-full outline-none select-none ${
+                                          className={`relative group overflow-visible p-3 rounded-xl text-left text-xs transition-all flex items-center justify-between border cursor-pointer font-black h-full outline-none select-none ${
                                             isChecked
                                               ? sec.checkedClass
                                               : `${sec.uncheckedClass} border shadow-sm`
@@ -9397,6 +9491,12 @@ export default function AdminPanel({
                                               ATIVO
                                             </span>
                                           )}
+
+                                          {/* Floating Tooltip Letters */}
+                                          <div className="absolute bottom-[108%] left-1/2 -translate-x-1/2 bg-slate-900 border border-amber-500 text-white font-extrabold text-xs sm:text-sm px-3 py-2 rounded-xl shadow-2xl pointer-events-none opacity-0 scale-75 group-hover:opacity-100 group-hover:scale-100 transition-all duration-200 z-[999] whitespace-nowrap hidden group-hover:flex items-center gap-1.5 min-w-max">
+                                            <span className="text-amber-400">✨</span> {item.name}
+                                            <div className="absolute top-[96%] left-1/2 -translate-x-1/2 border-[6px] border-transparent border-t-slate-900"></div>
+                                          </div>
                                         </button>
                                       );
                                     })}
@@ -9632,6 +9732,7 @@ export default function AdminPanel({
                             setPizzaBuilderFlavors([]);
                             setPizzaBuilderObs("");
                             setPizzaBuilderQuantity(1);
+                            setPizzaBuilderBorder("Sem Borda Recheada");
                             setActiveComplementBase(null);
                           }
                         }}
@@ -9685,6 +9786,7 @@ export default function AdminPanel({
                           setPizzaBuilderFlavors([]);
                           setPizzaBuilderObs("");
                           setPizzaBuilderQuantity(1); // resettled
+                          setPizzaBuilderBorder("Sem Borda Recheada");
                           setActiveComplementBase(null); // closed
                         }}
                         className="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black uppercase tracking-widest py-3.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shadow-md hover:shadow-emerald-600/20 active:scale-[0.99] border-2 border-emerald-500 hover:border-emerald-400"
@@ -9825,6 +9927,7 @@ export default function AdminPanel({
                             setPizzaBuilderFlavors([]);
                             setPizzaBuilderObs("");
                             setPizzaBuilderQuantity(1);
+                            setPizzaBuilderBorder("Sem Borda Recheada");
                             setActiveComplementBase(null);
 
                             setTimeout(() => {
@@ -9850,19 +9953,7 @@ export default function AdminPanel({
                         🔥 EMITIR E IMPRIMIR PEDIDO
                       </button>
 
-                      {/* KEEP PRINT BUTTON ACTIVE FOR REPRINTING */}
-                      {lastPrintedPresencialOrder && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playSound("print-beep");
-                            triggerDirectPrint(lastPrintedPresencialOrder);
-                          }}
-                          className="w-full text-center py-3 bg-yellow-400 hover:bg-yellow-300 text-slate-900 border-2 border-slate-900 font-black uppercase tracking-wider text-[11px] rounded-xl transition duration-150 shadow-md active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
-                        >
-                          🖨️ REIMPRIMIR ÚLTIMA COMANDA EMITIDA ({lastPrintedPresencialOrder.clientName})
-                        </button>
-                      )}
+                      {/* EMITIR E IMPRIMIR PEDIDO is the first option and remains selectable even after printing */}
 
                     </div>
 
