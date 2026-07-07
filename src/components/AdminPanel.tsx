@@ -2867,7 +2867,7 @@ export default function AdminPanel({
                                 {paymentMethod === "dinheiro" ? "DINHEIRO" : 
                                  paymentMethod === "cartao_credito" ? "CARTÃO CRÉDITO" : 
                                  paymentMethod === "cartao_debito" ? "CARTÃO DÉBITO" : 
-                                 paymentMethod === "pix" ? "PIX" : paymentMethod.toUpperCase()}
+                                 paymentMethod === "pix" ? "PIX" : (paymentMethod ? String(paymentMethod).toUpperCase() : "NÃO INFORMADO")}
                               </span>
                             </div>
                           </div>
@@ -2937,7 +2937,7 @@ export default function AdminPanel({
                               {paymentMethod === "dinheiro" ? "DINHEIRO" : 
                                paymentMethod === "cartao_credito" ? "CARTÃO CRÉDITO" : 
                                paymentMethod === "cartao_debito" ? "CARTÃO DÉBITO" : 
-                               paymentMethod === "pix" ? "PIX" : paymentMethod.toUpperCase()}
+                               paymentMethod === "pix" ? "PIX" : (paymentMethod ? String(paymentMethod).toUpperCase() : "NÃO INFORMADO")}
                             </span>
                           </div>
                         </div>
