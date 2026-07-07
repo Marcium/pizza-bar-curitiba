@@ -866,7 +866,7 @@ export default function App() {
           discountType: "free_delivery",
           value: 0,
           isActive: true,
-          description: "Entrega grátis em qualquer parte da cidade",
+          description: "Entrega gratis em todo nosso raio de entrega",
           minOrderValue: 65
         };
         setDoc(doc(db, "coupons", "TAXA LIVRE"), migratedCoupon).catch(err => console.error(err));
@@ -880,9 +880,13 @@ export default function App() {
         return;
       }
 
-      if (hasTaxaLivreSpace && existingCouponObj && existingCouponObj.minOrderValue !== 65) {
-        console.log("Atualizando valor mínimo do TAXA LIVRE para R$ 65,00...");
-        setDoc(doc(db, "coupons", "TAXA LIVRE"), { ...existingCouponObj, minOrderValue: 65 }).catch(err => console.error(err));
+      if (hasTaxaLivreSpace && existingCouponObj && (existingCouponObj.minOrderValue !== 65 || existingCouponObj.description !== "Entrega gratis em todo nosso raio de entrega")) {
+        console.log("Atualizando cupom TAXA LIVRE com novas configurações...");
+        setDoc(doc(db, "coupons", "TAXA LIVRE"), { 
+          ...existingCouponObj, 
+          minOrderValue: 65, 
+          description: "Entrega gratis em todo nosso raio de entrega" 
+        }).catch(err => console.error(err));
       }
 
       // Ensure BALCAO20 and BALCA020 are deleted from Firestore so they don't appear unless manually created
