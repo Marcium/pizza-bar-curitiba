@@ -1213,6 +1213,17 @@ export default function ClientApp({
       setOrderType("retirada");
     }
   }, [retiradaOnlyMode]);
+
+  // Enforce scheduled order when delivery is closed but scheduledDeliveryMode is active
+  useEffect(() => {
+    if (orderType === "entrega" && !isDeliveryOpen && scheduledDeliveryMode) {
+      if (!isScheduled) {
+        setIsScheduled(true);
+        setScheduledDate("amanha");
+        setScheduledTime("19:00");
+      }
+    }
+  }, [orderType, isDeliveryOpen, scheduledDeliveryMode, isScheduled]);
   
   // Radial automated geocoding states for automatic circular delivery fees
   const [detectedDistance, setDetectedDistance] = useState<number | null>(null);
@@ -1571,6 +1582,9 @@ export default function ClientApp({
 
   const couponDiscount = useMemo(() => {
     let baseDiscount = 0;
+    if (isScheduled && scheduledDiscount > 0) {
+      return 0;
+    }
     if (activeCoupon) {
       let minVal = activeCoupon.minOrderValue || 0;
       if (activeCoupon.code.toUpperCase() === "TAXALIVRE" || activeCoupon.code.toUpperCase() === "TAXALIVER") {
@@ -1888,6 +1902,11 @@ export default function ClientApp({
     playSound("click");
     setCouponError("");
     setCouponSuccess("");
+    
+    if (isScheduled && scheduledDiscount > 0) {
+      setCouponError("Você já tem o desconto de Agendamento (R$ 15,00) ativo. Remova o agendamento para usar outro cupom.");
+      return;
+    }
     
     const code = appliedCouponCode.trim().toUpperCase();
     if (!code) {
@@ -3274,7 +3293,21 @@ export default function ClientApp({
                     <span className="text-red-600 text-sm font-mono font-black">R$ {cartTotal.toFixed(2)}</span>
                   </div>
 
-                  {isStoreOpen ? (
+                  {!isStoreOpen && (
+                    <div className="bg-red-50 border border-red-200 text-red-850 font-sans p-3 rounded-xl mt-3 text-center text-xs leading-normal font-bold">
+                      ⚠️ RECEBIMENTO DESATIVADO!<br/>
+                      <span className="text-[10.5px] text-slate-500 font-normal block mt-1">
+                        A loja está pausada para novos pedidos digitais no momento.
+                        {scheduledDeliveryMode && (
+                          <span className="block mt-1 font-bold text-sky-700 text-[11px]">
+                            📅 Mas você pode realizar uma ENTREGA PROGRAMADA clicando abaixo!
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  )}
+
+                  {(isStoreOpen || scheduledDeliveryMode) && (
                     <button 
                       onClick={() => { 
                         if (cartSubtotal < 35.00) {
@@ -3283,17 +3316,23 @@ export default function ClientApp({
                           return;
                         }
                         playSound("click"); 
+                        // If store is closed, pre-activate isScheduled
+                        if (!isStoreOpen) {
+                          setIsScheduled(true);
+                          setScheduledDate("amanha");
+                          setScheduledTime("19:00");
+                          setOrderType("entrega");
+                        }
                         setView("checkout"); 
                       }}
-                      className="w-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold py-2.5 rounded-lg mt-3 uppercase tracking-wider flex items-center justify-center gap-1 cursor-pointer"
+                      className={`w-full text-white text-[11px] font-bold py-2.5 rounded-lg mt-3 uppercase tracking-wider flex items-center justify-center gap-1 cursor-pointer transition-all ${
+                        !isStoreOpen 
+                          ? "bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 shadow-md" 
+                          : "bg-red-600 hover:bg-red-700"
+                      }`}
                     >
-                      CONFIRMAR DETALHES DO PEDIDO... <ChevronRight className="w-3.5 h-3.5" />
+                      {!isStoreOpen ? "📅 REALIZAR ENTREGA PROGRAMADA..." : "CONFIRMAR DETALHES DO PEDIDO..."} <ChevronRight className="w-3.5 h-3.5" />
                     </button>
-                  ) : (
-                    <div className="bg-red-50 border border-red-200 text-red-850 font-sans p-3 rounded-xl mt-3 text-center text-xs leading-normal font-bold">
-                      ⚠️ RECEBIMENTO DESATIVADO!<br/>
-                      <span className="text-[10.5px] text-slate-500 font-normal block mt-1">A loja está pausada para novos pedidos digitais no momento.</span>
-                    </div>
                   )}
                 </div>
 
@@ -3321,10 +3360,10 @@ export default function ClientApp({
                 <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
-                    disabled={retiradaOnlyMode || !isDeliveryOpen}
+                    disabled={retiradaOnlyMode || (!isDeliveryOpen && !scheduledDeliveryMode)}
                     onClick={() => { playSound("click"); setOrderType("entrega"); }}
                     className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-[10.5px] flex flex-col items-center justify-center gap-1 transition ${
-                      retiradaOnlyMode || !isDeliveryOpen 
+                      retiradaOnlyMode || (!isDeliveryOpen && !scheduledDeliveryMode)
                         ? "opacity-40 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400" 
                         : orderType === "entrega" 
                           ? "bg-red-50 border-red-500 text-red-750 font-black shadow-xs" 
@@ -3333,7 +3372,12 @@ export default function ClientApp({
                   >
                     <Bike className="w-4 h-4" />
                     <span>Entrega</span>
-                    {(retiradaOnlyMode || !isDeliveryOpen) && <span className="text-[8px] text-red-500 font-extrabold uppercase">Fechado</span>}
+                    {retiradaOnlyMode && <span className="text-[8px] text-red-500 font-extrabold uppercase">Apenas Retirada</span>}
+                    {!isDeliveryOpen && !retiradaOnlyMode && (
+                      <span className="text-[8px] text-sky-600 font-extrabold uppercase">
+                        {scheduledDeliveryMode ? "Agendar 📅" : "Fechado"}
+                      </span>
+                    )}
                   </button>
                   <button
                     type="button"
@@ -3374,10 +3418,19 @@ export default function ClientApp({
                         checked={isScheduled}
                         onChange={(e) => {
                           playSound("click");
+                          if (!e.target.checked && !isDeliveryOpen) {
+                            alert("No momento, o Delivery imediato está fechado. Para pedir nesta modalidade, você precisa agendar seu pedido!");
+                            return;
+                          }
                           setIsScheduled(e.target.checked);
                           if (e.target.checked) {
                             setScheduledDate("amanha");
                             setScheduledTime("19:00");
+                            if (couponSuccess) {
+                              setAppliedCouponCode("");
+                              setCouponSuccess("");
+                              alert("O desconto de agendamento de R$ 15,00 foi aplicado. Seu cupom anterior foi removido, pois somente um cupom pode ser usado de cada vez.");
+                            }
                           } else {
                             setScheduledDate("");
                             setScheduledTime("");
@@ -3763,7 +3816,9 @@ export default function ClientApp({
                   </div>
                 )}
 
-                {((retiradaOnlyMode && orderType === "retirada") || ((orderType === "entrega" && isDeliveryOpen) || ((orderType === "retirada" || orderType === "mesa") && isBalcaoOpen))) ? (
+                {((retiradaOnlyMode && orderType === "retirada") || 
+                  (orderType === "entrega" && (isDeliveryOpen || (scheduledDeliveryMode && isScheduled))) || 
+                  ((orderType === "retirada" || orderType === "mesa") && isBalcaoOpen)) ? (
                   <div className="space-y-2 mt-3">
                     <button
                       type="submit"
