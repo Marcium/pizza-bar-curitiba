@@ -103,8 +103,13 @@ export default function App() {
   
   // Persistent items using standard browser localStorage
   const [categories, setCategories] = useState<Category[]>(() => {
-    const saved = localStorage.getItem("pizza_categories");
-    const parsed = saved ? JSON.parse(saved) : DEFAULT_CATEGORIES;
+    let parsed = DEFAULT_CATEGORIES;
+    try {
+      const saved = localStorage.getItem("pizza_categories");
+      if (saved) parsed = JSON.parse(saved);
+    } catch (e) {
+      console.warn("Error loading pizza_categories:", e);
+    }
     return parsed.map((c: any) => {
       if (c.id === "cat_salgada" && c.name !== "Pizzas Salgadas") {
         return { ...c, name: "Pizzas Salgadas" };
@@ -114,49 +119,90 @@ export default function App() {
   });
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => {
-    const saved = localStorage.getItem("pizza_menu_items_v2");
-    return saved ? JSON.parse(saved) : DEFAULT_MENU_ITEMS;
+    try {
+      const saved = localStorage.getItem("pizza_menu_items_v2");
+      return saved ? JSON.parse(saved) : DEFAULT_MENU_ITEMS;
+    } catch (e) {
+      console.warn("Error loading pizza_menu_items_v2:", e);
+      return DEFAULT_MENU_ITEMS;
+    }
   });
 
   const [borders, setBorders] = useState<Border[]>(() => {
-    const saved = localStorage.getItem("pizza_borders_v2");
-    return saved ? JSON.parse(saved) : DEFAULT_BORDERS;
+    try {
+      const saved = localStorage.getItem("pizza_borders_v2");
+      return saved ? JSON.parse(saved) : DEFAULT_BORDERS;
+    } catch (e) {
+      console.warn("Error loading pizza_borders_v2:", e);
+      return DEFAULT_BORDERS;
+    }
   });
 
   const [orders, setOrders] = useState<Order[]>(() => {
-    const saved = localStorage.getItem("pizza_orders");
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem("pizza_orders");
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      console.warn("Error loading pizza_orders:", e);
+      return [];
+    }
   });
 
   const [coupons, setCoupons] = useState<Coupon[]>(() => {
-    const saved = localStorage.getItem("pizza_coupons");
-    return saved ? JSON.parse(saved) : DEFAULT_COUPONS;
+    try {
+      const saved = localStorage.getItem("pizza_coupons");
+      return saved ? JSON.parse(saved) : DEFAULT_COUPONS;
+    } catch (e) {
+      console.warn("Error loading pizza_coupons:", e);
+      return DEFAULT_COUPONS;
+    }
   });
 
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodFee[]>(() => {
-    const saved = localStorage.getItem("pizza_neighborhoods");
-    return saved ? JSON.parse(saved) : DEFAULT_NEIGHBORHOODS;
+    try {
+      const saved = localStorage.getItem("pizza_neighborhoods");
+      return saved ? JSON.parse(saved) : DEFAULT_NEIGHBORHOODS;
+    } catch (e) {
+      console.warn("Error loading pizza_neighborhoods:", e);
+      return DEFAULT_NEIGHBORHOODS;
+    }
   });
 
   const [deliveryCircles, setDeliveryCircles] = useState<DeliveryCircle[]>(() => {
-    const saved = localStorage.getItem("pizza_delivery_circles");
-    return saved ? JSON.parse(saved) : [
+    const defaultCircles = [
       { id: "c1", name: "Raio 2.0 km (Zona Grátis)", maxDistanceKm: 2.0, fee: 0.00, deliveryTime: "20-30 min", isActive: true },
       { id: "c2", name: "Raio 3.0 km (Zona 2)", maxDistanceKm: 3.0, fee: 7.00, deliveryTime: "25-35 min", isActive: true },
       { id: "c3", name: "Raio 5.0 km (Zona 3)", maxDistanceKm: 5.0, fee: 9.50, deliveryTime: "30-45 min", isActive: true },
       { id: "c4", name: "Raio 7.5 km (Zona 4)", maxDistanceKm: 7.5, fee: 12.00, deliveryTime: "40-55 min", isActive: true },
       { id: "c5", name: "Raio 10.0 km (Zona 5)", maxDistanceKm: 10.0, fee: 16.00, deliveryTime: "45-60 min", isActive: true }
     ];
+    try {
+      const saved = localStorage.getItem("pizza_delivery_circles");
+      return saved ? JSON.parse(saved) : defaultCircles;
+    } catch (e) {
+      console.warn("Error loading pizza_delivery_circles:", e);
+      return defaultCircles;
+    }
   });
 
   const [excludedNeighborhoods, setExcludedNeighborhoods] = useState<string[]>(() => {
-    const saved = localStorage.getItem("pizza_excluded_neighborhoods");
-    return saved ? JSON.parse(saved) : ["Bairro Industrial Excluído"];
+    try {
+      const saved = localStorage.getItem("pizza_excluded_neighborhoods");
+      return saved ? JSON.parse(saved) : ["Bairro Industrial Excluído"];
+    } catch (e) {
+      console.warn("Error loading pizza_excluded_neighborhoods:", e);
+      return ["Bairro Industrial Excluído"];
+    }
   });
 
   const [ingredients, setIngredients] = useState<Ingredient[]>(() => {
-    const saved = localStorage.getItem("pizza_ingredients");
-    return saved ? JSON.parse(saved) : DEFAULT_INGREDIENTS;
+    try {
+      const saved = localStorage.getItem("pizza_ingredients");
+      return saved ? JSON.parse(saved) : DEFAULT_INGREDIENTS;
+    } catch (e) {
+      console.warn("Error loading pizza_ingredients:", e);
+      return DEFAULT_INGREDIENTS;
+    }
   });
 
 
@@ -191,13 +237,23 @@ export default function App() {
   });
 
   const [deliverySchedule, setDeliverySchedule] = useState<WeeklySchedule>(() => {
-    const saved = localStorage.getItem("pizza_delivery_schedule");
-    return saved ? JSON.parse(saved) : defaultSchedule;
+    try {
+      const saved = localStorage.getItem("pizza_delivery_schedule");
+      return saved ? JSON.parse(saved) : defaultSchedule;
+    } catch (e) {
+      console.warn("Error loading pizza_delivery_schedule:", e);
+      return defaultSchedule;
+    }
   });
 
   const [balcaoSchedule, setBalcaoSchedule] = useState<WeeklySchedule>(() => {
-    const saved = localStorage.getItem("pizza_balcao_schedule");
-    return saved ? JSON.parse(saved) : defaultSchedule;
+    try {
+      const saved = localStorage.getItem("pizza_balcao_schedule");
+      return saved ? JSON.parse(saved) : defaultSchedule;
+    } catch (e) {
+      console.warn("Error loading pizza_balcao_schedule:", e);
+      return defaultSchedule;
+    }
   });
 
   const [nowDate, setNowDate] = useState(() => new Date());
@@ -242,8 +298,12 @@ export default function App() {
   };
 
   const [motoboys, setMotoboys] = useState<string[]>(() => {
-    const saved = localStorage.getItem("pizza_motoboys");
-    if (saved) return JSON.parse(saved);
+    try {
+      const saved = localStorage.getItem("pizza_motoboys");
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.warn("Error loading pizza_motoboys:", e);
+    }
     return ["Augusto Raposo", "Bruno Motoboy"];
   });
 
@@ -298,8 +358,7 @@ export default function App() {
   });
 
   const [printSettings, setPrintSettings] = useState<any>(() => {
-    const saved = localStorage.getItem("pizza_print_settings");
-    return saved ? JSON.parse(saved) : {
+    const defaultSettings = {
       paperWidth: 76,
       titleFontSize: 20,
       headerFontSize: 17,
@@ -319,12 +378,18 @@ export default function App() {
       noCommandPrintForMotoboy: false,
       footerMessage: "Recibo de concordância do entregador. Obrigado!"
     };
+    try {
+      const saved = localStorage.getItem("pizza_print_settings");
+      return saved ? JSON.parse(saved) : defaultSettings;
+    } catch (e) {
+      console.warn("Error loading pizza_print_settings:", e);
+      return defaultSettings;
+    }
   });
 
   // State for editable pizza category prices
   const [pizzaCategoryPrices, setPizzaCategoryPrices] = useState<any>(() => {
-    const saved = localStorage.getItem("pizza_category_prices");
-    return saved ? JSON.parse(saved) : {
+    const defaultPrices = {
       promocional30cm: 39.90,
       promocional40cm: 44.90,
       tradicional30cm: 44.90,
@@ -332,6 +397,13 @@ export default function App() {
       especial30cm: 56.90,
       especial40cm: 69.90
     };
+    try {
+      const saved = localStorage.getItem("pizza_category_prices");
+      return saved ? JSON.parse(saved) : defaultPrices;
+    } catch (e) {
+      console.warn("Error loading pizza_category_prices:", e);
+      return defaultPrices;
+    }
   });
 
   // Scratchcard promotion configurations

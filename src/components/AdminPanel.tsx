@@ -1321,8 +1321,13 @@ export default function AdminPanel({
     message: string;
     description?: string;
   }[]>(() => {
-    const saved = localStorage.getItem("delivery_sim_logs");
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem("delivery_sim_logs");
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      console.warn("Error loading delivery_sim_logs:", e);
+      return [];
+    }
   });
 
   const addSimLog = (type: "success" | "warning" | "error" | "info", message: string, description?: string) => {
