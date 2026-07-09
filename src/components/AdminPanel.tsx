@@ -2804,79 +2804,6 @@ export default function AdminPanel({
                         👤 MOTOBOY: {assignedMotoboy.toUpperCase()}
                       </p>
                     )}
-
-                    {/* PAYMENT AND VALUES BOX */}
-                    <div className="border-4 border-black p-3.5 space-y-2.5 bg-white text-black relative">
-                      <p className="font-black uppercase tracking-wider text-center border-b border-black pb-1" style={{ fontSize: `${10 * scale}px` }}>
-                        💰 VALORES & RECEBIMENTO
-                      </p>
-                      
-                      {typeof finalSubtotal === "number" && (
-                        <p className="flex justify-between font-bold text-[12px] border-b border-zinc-200 pb-0.5">
-                          <span>SUBTOTAL ITENS:</span> <span>R$ {finalSubtotal.toFixed(2)}</span>
-                        </p>
-                      )}
-                      {typeof finalDeliveryFee === "number" && (
-                        <p className="flex justify-between font-bold text-[12px] border-b border-zinc-200 pb-0.5">
-                          <span>TAXA ENTREGA:</span> <span>R$ {finalDeliveryFee.toFixed(2)}</span>
-                        </p>
-                      )}
-                      {typeof finalDiscount === "number" && finalDiscount > 0 && (
-                        <p className="flex justify-between font-black text-[12px] text-black border-b border-zinc-200 pb-0.5">
-                          <span>DESCONTOS / CUPOM:</span> 
-                          <span>- R$ {finalDiscount.toFixed(2)}</span>
-                        </p>
-                      )}
-                      {couponCode && (
-                        <p className="font-bold text-[10px] text-zinc-600">CUPOM APLICADO: {couponCode.toUpperCase()}</p>
-                      )}
-                      
-                      {/* COBRAR BOX WITH GIANT INDICATOR FOR PAYMENT */}
-                      <div className="print-final-total-box border-4 border-black rounded-xl p-3 bg-white text-black select-none mt-2">
-                        <div className="flex items-center justify-between">
-                          <span className="font-black text-[16px]">COBRAR DO CLIENTE:</span>
-                          <span className="font-black text-[24px]" style={{ fontSize: `${24 * scale}px` }}>
-                            R$ {total ? total.toFixed(2) : "0.00"}
-                          </span>
-                        </div>
-                        
-                        {(paymentMethod === "dinheiro" || paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao")) || paymentMethod === "pix") && (
-                          <div className="mt-2.5 pt-2.5 border-t-2 border-black border-dashed flex flex-col items-center justify-center py-1">
-                            <p className="text-[10px] font-black text-black tracking-widest uppercase mb-2">FORMA DE PAGAMENTO</p>
-                            <div className="flex items-center gap-4 justify-center w-full">
-                              {paymentMethod === "dinheiro" && (
-                                <div className="flex items-center justify-center font-black font-sans text-black" style={{ fontSize: `${72 * scale}px`, lineHeight: "1", fontWeight: 999 }}>
-                                  $
-                                </div>
-                              )}
-                              {(paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao"))) && (
-                                <div className="flex items-center justify-center border-[8px] border-black rounded-full bg-white text-black font-black font-sans shrink-0" style={{ fontSize: `${48 * scale}px`, lineHeight: "1", width: `${75 * scale}px`, height: `${75 * scale}px`, fontWeight: 999 }}>
-                                  C
-                                </div>
-                              )}
-                              {paymentMethod === "pix" && (
-                                <div className="flex flex-col items-center justify-center border-4 border-black rounded-lg p-2 font-black font-sans text-black text-center" style={{ fontSize: `${24 * scale}px`, lineHeight: "1" }}>
-                                  <span>PIX</span>
-                                </div>
-                              )}
-                              <span className="text-[18px] font-black uppercase tracking-wider">
-                                {paymentMethod === "dinheiro" ? "DINHEIRO" : 
-                                 paymentMethod === "cartao_credito" ? "CARTÃO CRÉDITO" : 
-                                 paymentMethod === "cartao_debito" ? "CARTÃO DÉBITO" : 
-                                 paymentMethod === "pix" ? "PIX" : (paymentMethod ? String(paymentMethod).toUpperCase() : "NÃO INFORMADO")}
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {paymentMethod === "dinheiro" && changeValue && changeValue > 0 ? (
-                        <div className="border-2 border-black text-black p-2 rounded text-center mt-2 space-y-1">
-                          <p className="font-black text-[12px]">💵 TROCO PARA: R$ {changeValue.toFixed(2)}</p>
-                          <p className="font-black text-[13px] border-2 border-black py-0.5 inline-block px-3">RETORNAR TROCO: R$ {(changeValue - (total || 0)).toFixed(2)}</p>
-                        </div>
-                      ) : null}
-                    </div>
                   </div>
                 );
 
@@ -2896,21 +2823,39 @@ export default function AdminPanel({
                       </div>
                     )}
 
-                    {changeValue && changeValue > 0 && (
-                      <p className="font-black text-left pl-2 text-[14px]">💵 TROCO PARA R$ {changeValue.toFixed(2)}</p>
-                    )}
-                    {changeValue && changeValue > 0 && (
-                      <p className="font-black text-left pl-2 text-[14px] border-2 border-black py-1.5 rounded">RETORNAR: R$ {(changeValue - calculatedTotal).toFixed(2)}</p>
-                    )}
-                    
+                    {/* FINANCIAL DETAILS */}
+                    <div className="text-left space-y-1.5 py-1">
+                      {typeof finalSubtotal === "number" && (
+                        <p className="flex justify-between font-bold text-[12px] border-b border-dashed border-zinc-200 pb-0.5 text-black">
+                          <span>SUBTOTAL ITENS:</span> <span>R$ {finalSubtotal.toFixed(2)}</span>
+                        </p>
+                      )}
+                      {isDeliveryOrder && typeof finalDeliveryFee === "number" && (
+                        <p className="flex justify-between font-bold text-[12px] border-b border-dashed border-zinc-200 pb-0.5 text-black">
+                          <span>TAXA ENTREGA:</span> <span>R$ {finalDeliveryFee.toFixed(2)}</span>
+                        </p>
+                      )}
+                      {typeof finalDiscount === "number" && finalDiscount > 0 && (
+                        <p className="flex justify-between font-black text-[12px] text-black border-b border-dashed border-zinc-200 pb-0.5">
+                          <span>DESCONTOS / CUPOM:</span> 
+                          <span>- R$ {finalDiscount.toFixed(2)}</span>
+                        </p>
+                      )}
+                      {couponCode && (
+                        <p className="font-bold text-[10px] text-zinc-600">CUPOM APLICADO: {couponCode.toUpperCase()}</p>
+                      )}
+                    </div>
+
                     {/* TOTAL BOX WITH GIANT PAYMENT INDICATOR */}
-                    <div className="print-final-total-box border-4 border-black rounded-xl p-3.5 bg-white text-black select-none">
+                    <div className="print-final-total-box border-4 border-black rounded-xl p-3.5 bg-white text-black select-none mt-2">
                       <div className="flex items-center justify-between">
-                        <span className="font-black text-[16px] uppercase">TOTAL DO PEDIDO:</span>
+                        <span className="font-black text-[16px] uppercase">
+                          {isDeliveryOrder ? "COBRAR DO CLIENTE:" : "TOTAL DO PEDIDO:"}
+                        </span>
                         <span className="font-black text-[26px]" style={{ fontSize: `${26 * scale}px` }}>R$ {calculatedTotal.toFixed(2)}</span>
                       </div>
 
-                      {!isDeliveryOrder && (paymentMethod === "dinheiro" || paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao")) || paymentMethod === "pix") && (
+                      {(paymentMethod === "dinheiro" || paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao")) || paymentMethod === "pix") && (
                         <div className="mt-2.5 pt-2.5 border-t-2 border-black border-dashed flex flex-col items-center justify-center py-1">
                           <p className="text-[10px] font-black text-black tracking-widest uppercase mb-2">FORMA DE PAGAMENTO</p>
                           <div className="flex items-center gap-4 justify-center w-full">
@@ -2939,6 +2884,13 @@ export default function AdminPanel({
                         </div>
                       )}
                     </div>
+
+                    {paymentMethod === "dinheiro" && changeValue && changeValue > 0 ? (
+                      <div className="border-2 border-black text-black p-2 rounded text-center mt-2 space-y-1">
+                        <p className="font-black text-[12px]">💵 TROCO PARA: R$ {changeValue.toFixed(2)}</p>
+                        <p className="font-black text-[13px] border-2 border-black py-0.5 inline-block px-3">RETORNAR TROCO: R$ {(changeValue - calculatedTotal).toFixed(2)}</p>
+                      </div>
+                    ) : null}
                   </div>
                 );
 
@@ -4006,8 +3958,8 @@ export default function AdminPanel({
                               if (order.orderType === "estufa") {
                                 return <span className="bg-amber-500 text-slate-950 font-black text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-amber-400 w-fit">🔥 Estufa</span>;
                               }
-                              const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
-                              const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
+                              const isMes = order.orderType === "mesa" || (order.address?.neighborhood || "").toLowerCase().includes("mesa") || (order.address?.street || "").toLowerCase().includes("mesa");
+                              const isRet = order.orderType === "retirada" || (order.address?.neighborhood || "").toLowerCase().includes("retirada") || (order.address?.street || "").toLowerCase().includes("retirada");
                               if (isMes) {
                                 const tbl = order.address?.number && order.address?.number !== "N/A" ? `Mesa ${order.address?.number}` : "Na Mesa";
                                 return <span className="bg-teal-100 text-teal-850 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-teal-305 w-fit">Mesa {tbl}</span>;
@@ -4188,8 +4140,8 @@ export default function AdminPanel({
                               if (order.orderType === "estufa") {
                                 return <span className="bg-amber-500 text-slate-950 font-black text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-amber-400 w-fit font-sans">🔥 Estufa</span>;
                               }
-                              const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
-                              const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
+                              const isMes = order.orderType === "mesa" || (order.address?.neighborhood || "").toLowerCase().includes("mesa") || (order.address?.street || "").toLowerCase().includes("mesa");
+                              const isRet = order.orderType === "retirada" || (order.address?.neighborhood || "").toLowerCase().includes("retirada") || (order.address?.street || "").toLowerCase().includes("retirada");
                               if (isMes) {
                                 const tbl = order.address?.number && order.address?.number !== "N/A" ? `Mesa ${order.address?.number}` : "Na Mesa";
                                 return <span className="bg-teal-100 text-teal-850 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-teal-305 w-fit font-sans">🍽️ {tbl}</span>;
@@ -4267,8 +4219,8 @@ export default function AdminPanel({
 
                         {/* Motoboy Assignment Area (Hidden if Pickup or Mesa) */}
                         {(() => {
-                          const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
-                          const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
+                          const isRet = order.orderType === "retirada" || (order.address?.neighborhood || "").toLowerCase().includes("retirada") || (order.address?.street || "").toLowerCase().includes("retirada");
+                          const isMes = order.orderType === "mesa" || (order.address?.neighborhood || "").toLowerCase().includes("mesa") || (order.address?.street || "").toLowerCase().includes("mesa");
                           if (isRet || isMes) return null;
                           return (
                             <div className="bg-slate-50 p-1.5 rounded text-[10px] text-slate-600 mb-2 font-mono border border-slate-100 flex flex-col gap-1">
@@ -4328,8 +4280,8 @@ export default function AdminPanel({
                         </div>
 
                         {(() => {
-                          const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
-                          const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
+                          const isRet = order.orderType === "retirada" || (order.address?.neighborhood || "").toLowerCase().includes("retirada") || (order.address?.street || "").toLowerCase().includes("retirada");
+                          const isMes = order.orderType === "mesa" || (order.address?.neighborhood || "").toLowerCase().includes("mesa") || (order.address?.street || "").toLowerCase().includes("mesa");
                           if (isRet || isMes) {
                             return (
                               <button
@@ -8094,8 +8046,8 @@ export default function AdminPanel({
                               </td>
                               <td className="px-4 py-3.5">
                                 {(() => {
-                                  const isMes = order.orderType === "mesa" || order.address?.neighborhood?.toLowerCase().includes("mesa") || order.address?.street?.toLowerCase().includes("mesa");
-                                  const isRet = order.orderType === "retirada" || order.address?.neighborhood?.toLowerCase().includes("retirada") || order.address?.street?.toLowerCase().includes("retirada");
+                                  const isMes = order.orderType === "mesa" || (order.address?.neighborhood || "").toLowerCase().includes("mesa") || (order.address?.street || "").toLowerCase().includes("mesa");
+                                  const isRet = order.orderType === "retirada" || (order.address?.neighborhood || "").toLowerCase().includes("retirada") || (order.address?.street || "").toLowerCase().includes("retirada");
                                   if (isMes) {
                                     const tableText = order.address?.number && order.address?.number !== "N/A" ? `Mesa ${order.address?.number}` : "Na Mesa";
                                     return <span className="bg-teal-100 text-teal-800 text-[10px] font-extrabold px-2 py-1 rounded border border-teal-300 block text-center uppercase tracking-tight">🍽️ {tableText}</span>;
