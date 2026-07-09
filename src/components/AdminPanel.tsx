@@ -406,6 +406,27 @@ export default function AdminPanel({
 
   const executeIsolatedThermalPrint = () => {
     try {
+      const isIframe = (() => {
+        try {
+          return window.self !== window.top;
+        } catch (e) {
+          return true;
+        }
+      })();
+
+      if (isIframe) {
+        alert("⚠️ Impressão acionada!\nComo você está visualizando o app dentro do painel de desenvolvimento (iframe), o navegador pode bloquear a janela de impressão física.\n\nPara que funcione perfeitamente com a sua impressora térmica de bobina, clique em 'ABRIR EM NOVA ABA' no topo direito ou use a URL direta do aplicativo!");
+      }
+      window.print();
+      return; // Early return to bypass legacy print frame
+    } catch (err) {
+      console.warn("Unified printing exception, using fallback standard print:", err);
+      window.print();
+      return;
+    }
+
+    // Legacy iframe print backup code
+    try {
       const printElement = document.getElementById("receipt-print-root");
       if (!printElement) {
         console.warn("Print element not found in DOM yet. Falling back to standard print...");
@@ -870,7 +891,7 @@ export default function AdminPanel({
         console.warn("Printing is not supported or blocked in this browser context:", err);
         setDirectPrintMarkup(null);
       }
-    }, 1200);
+    }, 200);
   };
 
   // Helper function to detect Bematech printer capability on Windows, pre-format the receipt data, and print
@@ -2104,14 +2125,22 @@ export default function AdminPanel({
     setReceiptPrintType(printType);
     setSelectedReceiptOrder(order);
     playSound("print-beep");
+
+    // Listen for print completion or cancellation to cleanly restore standard dashboard view
+    const handleAfterPrint = () => {
+      setSelectedReceiptOrder(null);
+      window.removeEventListener("afterprint", handleAfterPrint);
+    };
+    window.addEventListener("afterprint", handleAfterPrint);
+
     setTimeout(() => {
       try {
         executeIsolatedThermalPrint();
       } catch (err) {
         console.warn("Printing is not supported or blocked in this browser sandbox context:", err);
+        setSelectedReceiptOrder(null);
       }
-      // Keep selected order active on screen so print layout remains fully hydrated and the user doesn't lose focus
-    }, 1200);
+    }, 150);
   };
 
   // Check if an item is a pizza (used for unified printing)
