@@ -3474,11 +3474,14 @@ export default function AdminPanel({
 
                   <button
                     onClick={() => { playSound("click"); setActiveTab("banco"); }}
-                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
                       activeTab === "banco" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
                     }`}
                   >
-                    <Clock className="w-4 h-4 text-emerald-400" /> Horários & Funcionamento
+                    <span className="flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-emerald-400" /> Financeiro & Sincronização
+                    </span>
+                    <span className="text-[8px] bg-slate-500/20 border border-slate-500/30 text-slate-300 font-normal px-1.5 py-0.5 rounded-full font-mono scale-95 shrink-0 font-bold tracking-tight">HORÁRIOS</span>
                   </button>
                 </div>
 
@@ -3771,6 +3774,90 @@ export default function AdminPanel({
                       </button>
                     </div>
                   </div>
+
+                  {/* Apenas Retirada manual control */}
+                  <div className="flex flex-col gap-1 border-t border-slate-800/80 pt-1.5 text-[10px]">
+                    <div className="flex justify-between items-center">
+                      <span className="text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                        🛍️ Apenas Retirada
+                      </span>
+                      <span className={`text-[8.5px] font-black uppercase font-mono px-1.5 py-0.2 rounded leading-none ${retiradaOnlyMode ? "text-amber-400 bg-amber-950/40" : "text-slate-500 bg-slate-900"}`}>
+                        {retiradaOnlyMode ? "🟢 Ativo" : "⚪ Off"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1 mt-1 text-[8.5px] font-bold font-mono">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          onUpdateRetiradaOnlyMode?.(true);
+                        }}
+                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
+                          retiradaOnlyMode
+                            ? "bg-amber-600 text-white shadow-sm font-black"
+                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
+                        }`}
+                      >
+                        Ativar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          onUpdateRetiradaOnlyMode?.(false);
+                        }}
+                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
+                          !retiradaOnlyMode
+                            ? "bg-slate-700 text-slate-300 shadow-sm font-black"
+                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
+                        }`}
+                      >
+                        Desativar
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Entrega Programada manual control */}
+                  <div className="flex flex-col gap-1 border-t border-slate-800/80 pt-1.5 text-[10px]">
+                    <div className="flex justify-between items-center">
+                      <span className="text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                        📅 Entr. Programada
+                      </span>
+                      <span className={`text-[8.5px] font-black uppercase font-mono px-1.5 py-0.2 rounded leading-none ${scheduledDeliveryMode ? "text-sky-400 bg-sky-950/40" : "text-slate-500 bg-slate-900"}`}>
+                        {scheduledDeliveryMode ? "🟢 Ativo" : "⚪ Off"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1 mt-1 text-[8.5px] font-bold font-mono">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          onUpdateScheduledDeliveryMode?.(true);
+                        }}
+                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
+                          scheduledDeliveryMode
+                            ? "bg-sky-600 text-white shadow-sm font-black"
+                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
+                        }`}
+                      >
+                        Ativar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSound("click");
+                          onUpdateScheduledDeliveryMode?.(false);
+                        }}
+                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
+                          !scheduledDeliveryMode
+                            ? "bg-slate-700 text-slate-300 shadow-sm font-black"
+                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
+                        }`}
+                      >
+                        Desativar
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -3811,7 +3898,7 @@ export default function AdminPanel({
         
         {/* Upper horizontal statistics bar */}
         {activeTab !== "vendas_presenciais" && (
-          <div className="bg-white border-b border-slate-200 p-4 shrink-0 grid grid-cols-2 lg:grid-cols-5 gap-3.5 shadow-xs">
+          <div className="bg-white border-b border-slate-200 p-4 shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3.5 shadow-xs">
             
             <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
               <div className="flex justify-between items-center">
@@ -3858,103 +3945,6 @@ export default function AdminPanel({
                 <span className="text-[8px] text-slate-500 font-bold">
                   ({orders.filter(o => o.status === "completed" && !o.motoboySettled).length} aguardando acerto)
                 </span>
-              </div>
-            </div>
-
-            {/* Operational & Financial shortcut card */}
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-col justify-between text-[10.5px]">
-              <div>
-                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1.5">Opções & Funcionamento</span>
-                
-                {/* Retirada Only Toggle */}
-                <div className="flex justify-between items-center text-[10px]">
-                  <span className="text-slate-500 font-bold uppercase tracking-wide">🛍️ Apenas Retirada</span>
-                  <span className={`text-[8px] font-black uppercase font-mono px-1.5 py-0.5 rounded leading-none ${retiradaOnlyMode ? "text-amber-700 bg-amber-100" : "text-slate-400 bg-slate-150"}`}>
-                    {retiradaOnlyMode ? "ATIVO" : "OFF"}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-1 mt-1 text-[8.5px] font-extrabold font-mono">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSound("click");
-                      onUpdateRetiradaOnlyMode?.(true);
-                    }}
-                    className={`py-0.5 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                      retiradaOnlyMode
-                        ? "bg-amber-600 text-white shadow-sm"
-                        : "bg-slate-200 text-slate-500 hover:bg-slate-250"
-                    }`}
-                  >
-                    Ativar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSound("click");
-                      onUpdateRetiradaOnlyMode?.(false);
-                    }}
-                    className={`py-0.5 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                      !retiradaOnlyMode
-                        ? "bg-slate-300 text-slate-700 shadow-sm"
-                        : "bg-slate-200 text-slate-500 hover:bg-slate-250"
-                    }`}
-                  >
-                    Desativar
-                  </button>
-                </div>
-
-                {/* Entrega Programada Toggle */}
-                <div className="flex justify-between items-center text-[10px] mt-2 border-t border-slate-200/60 pt-1.5">
-                  <span className="text-slate-500 font-bold uppercase tracking-wide">📅 Entr. Programada</span>
-                  <span className={`text-[8px] font-black uppercase font-mono px-1.5 py-0.5 rounded leading-none ${scheduledDeliveryMode ? "text-sky-700 bg-sky-100" : "text-slate-400 bg-slate-150"}`}>
-                    {scheduledDeliveryMode ? "ATIVO" : "OFF"}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-1 mt-1 text-[8.5px] font-extrabold font-mono">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSound("click");
-                      onUpdateScheduledDeliveryMode?.(true);
-                    }}
-                    className={`py-0.5 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                      scheduledDeliveryMode
-                        ? "bg-sky-600 text-white shadow-sm"
-                        : "bg-slate-200 text-slate-500 hover:bg-slate-250"
-                    }`}
-                  >
-                    Ativar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSound("click");
-                      onUpdateScheduledDeliveryMode?.(false);
-                    }}
-                    className={`py-0.5 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                      !scheduledDeliveryMode
-                        ? "bg-slate-300 text-slate-700 shadow-sm"
-                        : "bg-slate-200 text-slate-500 hover:bg-slate-250"
-                    }`}
-                  >
-                    Desativar
-                  </button>
-                </div>
-              </div>
-
-              {/* Financial full view shortcut */}
-              <div className="mt-2 pt-1.5 border-t border-slate-200/60 text-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound("click");
-                    setActiveTab("banco");
-                  }}
-                  className="w-full text-[9px] font-black text-emerald-600 hover:text-emerald-700 flex items-center justify-center gap-1 uppercase transition cursor-pointer"
-                >
-                  📊 Abrir Financeiro & Sincronização
-                </button>
               </div>
             </div>
           </div>
