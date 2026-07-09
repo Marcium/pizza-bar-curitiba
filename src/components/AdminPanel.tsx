@@ -2087,15 +2087,11 @@ export default function AdminPanel({
 
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
-    const isLocalOrPresencial = (type: any) => {
-      const t = String(type || "").toLowerCase().trim();
-      return t === "entrega" || t === "delivery" || t === "retirada" || t === "mesa" || t === "viagem" || t === "balcao" || t === "balcão";
-    };
     return {
-      pending: orders.filter(o => o.status === "pending" && isLocalOrPresencial(o.orderType)),
-      preparing: orders.filter(o => o.status === "preparing" && isLocalOrPresencial(o.orderType)),
-      delivery: orders.filter(o => o.status === "delivery" && (o.orderType as any === "entrega" || o.orderType as any === "delivery")),
-      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && isLocalOrPresencial(o.orderType))
+      pending: orders.filter(o => o.status === "pending" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem")),
+      preparing: orders.filter(o => o.status === "preparing" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem")),
+      delivery: orders.filter(o => o.status === "delivery" && o.orderType === "entrega"),
+      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem"))
     };
   }, [orders]);
 
@@ -2914,7 +2910,7 @@ export default function AdminPanel({
                         <span className="font-black text-[26px]" style={{ fontSize: `${26 * scale}px` }}>R$ {calculatedTotal.toFixed(2)}</span>
                       </div>
 
-                      {(paymentMethod === "dinheiro" || paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao")) || paymentMethod === "pix") && (
+                      {!isDeliveryOrder && (paymentMethod === "dinheiro" || paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao")) || paymentMethod === "pix") && (
                         <div className="mt-2.5 pt-2.5 border-t-2 border-black border-dashed flex flex-col items-center justify-center py-1">
                           <p className="text-[10px] font-black text-black tracking-widest uppercase mb-2">FORMA DE PAGAMENTO</p>
                           <div className="flex items-center gap-4 justify-center w-full">
