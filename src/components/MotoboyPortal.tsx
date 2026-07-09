@@ -1549,21 +1549,7 @@ export default function MotoboyPortal({
                 onClick={() => {
                   playSound("print-beep");
                   try {
-                    const isIframe = (() => {
-                      try {
-                        return window.self !== window.top;
-                      } catch (e) {
-                        return true;
-                      }
-                    })();
-                    if (isIframe) {
-                      console.log("Physical print simulated — bypassed window.print() inside iframe sandbox.");
-                      alert(
-                        "Impressão Finalizada com Sucesso! (A janela de impressão do navegador foi simulada no modo de visualização para evitar reloads no painel do desenvolvedor)."
-                      );
-                    } else {
-                      window.print();
-                    }
+                    window.print();
                   } catch (e) {
                     console.error("Print error:", e);
                   }

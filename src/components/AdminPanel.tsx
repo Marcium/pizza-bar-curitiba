@@ -406,24 +406,6 @@ export default function AdminPanel({
 
   const executeIsolatedThermalPrint = () => {
     try {
-      const isIframe = (() => {
-        try {
-          return window.self !== window.top;
-        } catch (e) {
-          return true;
-        }
-      })();
-
-      if (isIframe) {
-        console.log("Direct print simulated — bypassed window.print() inside iframe sandbox.");
-        addSimLog(
-          "success",
-          "Fila de Impressão (Estufa/Balcão/Mesa)",
-          "A comanda foi gerada e enviada com sucesso para a fila de impressão térmica (dispositivo físico ocultado no iframe para evitar reloads)."
-        );
-        return;
-      }
-
       const printElement = document.getElementById("receipt-print-root");
       if (!printElement) {
         console.warn("Print element not found in DOM yet. Falling back to standard print...");
@@ -2124,21 +2106,7 @@ export default function AdminPanel({
     playSound("print-beep");
     setTimeout(() => {
       try {
-        const isIframe = (() => {
-          try {
-            return window.self !== window.top;
-          } catch (e) {
-            return true;
-          }
-        })();
-        if (isIframe) {
-          console.log("Physical print simulated — bypassed window.print() inside iframe sandbox.");
-          alert(
-            "Impressão Finalizada com Sucesso! (A janela de impressão do navegador foi simulada no modo de visualização para evitar reloads no painel do desenvolvedor)."
-          );
-        } else {
-          executeIsolatedThermalPrint();
-        }
+        executeIsolatedThermalPrint();
       } catch (err) {
         console.warn("Printing is not supported or blocked in this browser sandbox context:", err);
       }
@@ -10730,21 +10698,7 @@ export default function AdminPanel({
                   onClick={() => {
                     playSound("print-beep");
                     try {
-                      const isIframe = (() => {
-                        try {
-                          return window.self !== window.top;
-                        } catch (e) {
-                          return true;
-                        }
-                      })();
-                      if (isIframe) {
-                        console.log("Physical print simulated — bypassed window.print() inside iframe sandbox.");
-                        alert(
-                          "Impressão Finalizada com Sucesso! (A janela de impressão do navegador foi simulada no modo de visualização para evitar reloads no painel do desenvolvedor)."
-                        );
-                      } else {
-                        executeIsolatedThermalPrint();
-                      }
+                      executeIsolatedThermalPrint();
                     } catch (err) {
                       console.warn("Impossível acionar a impressão física neste dispositivo/navegador:", err);
                     }
