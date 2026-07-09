@@ -3896,59 +3896,7 @@ export default function AdminPanel({
           </div>
         )}
         
-        {/* Upper horizontal statistics bar */}
-        {activeTab !== "vendas_presenciais" && (
-          <div className="bg-white border-b border-slate-200 p-4 shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3.5 shadow-xs">
-            
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-              <div className="flex justify-between items-center">
-                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Faturamento Hoje</span>
-                <button
-                  onClick={() => {
-                    playSound("click");
-                    setShowGlobalBilling(!showGlobalBilling);
-                  }}
-                  className="text-[9px] hover:text-slate-900 transition cursor-pointer font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 flex items-center gap-0.5"
-                  title={showGlobalBilling ? "Ocultar faturamento geral" : "Revelar faturamento geral"}
-                >
-                  {showGlobalBilling ? "🙈 Ocultar" : "👁️ Revelar"}
-                </button>
-              </div>
-              <div className="flex items-baseline gap-1 mt-1">
-                <span className="text-base font-extrabold text-slate-800">
-                  {showGlobalBilling ? `R$ ${dashboardStats.totalEarnings.toFixed(2)}` : "R$ ••••••"}
-                </span>
-                <span className="text-[8px] text-green-600 font-bold">({dashboardStats.completedCount} concl.)</span>
-              </div>
-            </div>
 
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Pedidos Pendentes</span>
-              <span className={`text-base font-extrabold block mt-1 ${dashboardStats.pendingCount > 0 ? "text-red-600 font-black animate-pulse" : "text-slate-800"}`}>
-                {dashboardStats.pendingCount} novos pedidos
-              </span>
-            </div>
-
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Itens no Cardápio</span>
-              <span className="text-base font-extrabold text-slate-800 block mt-1">
-                {dashboardStats.itemsCount} disponíveis
-              </span>
-            </div>
-
-            <div className="bg-amber-50/50 p-3 rounded-xl border border-amber-200">
-              <span className="text-[10px] text-amber-800 font-bold uppercase tracking-wider block">Controle de Motoboy (Repasse)</span>
-              <div className="flex items-baseline gap-1 mt-1">
-                <span className="text-base font-extrabold text-amber-700">
-                  R$ {orders.filter(o => o.status === "completed" && !o.motoboySettled).reduce((sum, o) => sum + (o.deliveryFee || 0), 0).toFixed(2)}
-                </span>
-                <span className="text-[8px] text-slate-500 font-bold">
-                  ({orders.filter(o => o.status === "completed" && !o.motoboySettled).length} aguardando acerto)
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* MAIN BODY AREA AREA WITH CORRESPONDING TABS */}
         <div className="flex-grow p-4 min-h-0 overflow-y-auto">
