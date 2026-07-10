@@ -169,6 +169,8 @@ interface AdminPanelProps {
   localOnlyMode?: boolean;
   setLocalOnlyMode?: (val: boolean) => void;
   lastFirebaseError?: string | null;
+  autoContingencyDisabled?: boolean;
+  setAutoContingencyDisabled?: (val: boolean) => void;
 }
 
 export interface ComandaBlock {
@@ -293,6 +295,8 @@ export default function AdminPanel({
   localOnlyMode = false,
   setLocalOnlyMode = () => {},
   lastFirebaseError = null,
+  autoContingencyDisabled = false,
+  setAutoContingencyDisabled = () => {},
 }: AdminPanelProps) {
   
   // Active Management Tab: "pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao"

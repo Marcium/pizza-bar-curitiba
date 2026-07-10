@@ -50,6 +50,7 @@ import {
 import AdminPanel from "./components/AdminPanel";
 import ClientApp from "./components/ClientApp";
 import MotoboyPortal from "./components/MotoboyPortal";
+import PrintPage from "./components/PrintPage";
 import { playSound } from "./sound";
 import PizzaBarLogo from "./components/PizzaBarLogo";
 import { moderateChatMessage } from "./utils/moderation";
@@ -489,9 +490,17 @@ export default function App() {
     return localStorage.getItem("pizza_contingency_local_only") === "true";
   });
 
+  const [autoContingencyDisabled, setAutoContingencyDisabled] = useState<boolean>(() => {
+    return localStorage.getItem("pizza_auto_contingency_disabled") === "true";
+  });
+
   const isFirebaseReady = isFirebaseReadyOriginal && !localOnlyMode;
 
   useEffect(() => {
+    if (autoContingencyDisabled) {
+      return; // Skip automatic switching completely if disabled by admin (e.g. because they have API credits/billing)
+    }
+
     if (lastFirebaseError) {
       const lower = lastFirebaseError.toLowerCase();
       if (
@@ -510,7 +519,7 @@ export default function App() {
         }
       }
     }
-  }, [lastFirebaseError, localOnlyMode]);
+  }, [lastFirebaseError, localOnlyMode, autoContingencyDisabled]);
 
   // Separated Password Authentication States
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
@@ -1962,6 +1971,19 @@ export default function App() {
     alert("Seu pedido foi cancelado com sucesso no sistema!");
   };
 
+  const queryParams = new URLSearchParams(window.location.search);
+  const isPrintMode = queryParams.get("print") === "true";
+
+  if (isPrintMode) {
+    return (
+      <PrintPage
+        orderId={queryParams.get("orderId")}
+        printType={queryParams.get("type")}
+        motoboySettlement={queryParams.get("motoboySettlement")}
+      />
+    );
+  }
+
   return (
     <div 
       id="portal-root-layout" 
@@ -2374,6 +2396,8 @@ export default function App() {
                   localOnlyMode={localOnlyMode}
                   setLocalOnlyMode={setLocalOnlyMode}
                   lastFirebaseError={lastFirebaseError}
+                  autoContingencyDisabled={autoContingencyDisabled}
+                  setAutoContingencyDisabled={setAutoContingencyDisabled}
                 />
               </>
             ) : (
