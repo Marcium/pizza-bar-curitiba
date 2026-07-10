@@ -24,7 +24,6 @@ import {
   collection, 
   doc, 
   setDoc, 
-  onSnapshot, 
   deleteDoc, 
   updateDoc,
   writeBatch,
@@ -37,7 +36,8 @@ import {
   handleFirestoreError, 
   firebaseInitError, 
   registerFirebaseErrorListener,
-  sanitizeForFirestore
+  sanitizeForFirestore,
+  onSnapshotWithRetry
 } from "./firebase";
 import { 
   DEFAULT_CATEGORIES, 
@@ -824,7 +824,7 @@ export default function App() {
     if (!isFirebaseReady || localOnlyMode) return;
 
     // Listen to menu categories
-    const unsubCategories = onSnapshot(collection(db, "categories"), (snapshot) => {
+    const unsubCategories = onSnapshotWithRetry(collection(db, "categories"), (snapshot) => {
       const data: Category[] = [];
       let hasCombos = false;
       snapshot.forEach((doc) => {
@@ -850,7 +850,7 @@ export default function App() {
     });
 
     // Listen to menu items
-    const unsubMenuItems = onSnapshot(collection(db, "menuItems"), (snapshot) => {
+    const unsubMenuItems = onSnapshotWithRetry(collection(db, "menuItems"), (snapshot) => {
       const data: MenuItem[] = [];
       const seenNames = new Set<string>();
       snapshot.forEach((snapDoc) => {
@@ -900,7 +900,7 @@ export default function App() {
     });
 
     // Listen to borders
-    const unsubBorders = onSnapshot(collection(db, "borders"), (snapshot) => {
+    const unsubBorders = onSnapshotWithRetry(collection(db, "borders"), (snapshot) => {
       const data: Border[] = [];
       snapshot.forEach((doc) => {
         data.push(doc.data() as Border);
@@ -911,7 +911,7 @@ export default function App() {
     });
 
     // Listen to coupons with auto-sync fallback to prevent offline/local coupons from being wiped out
-    const unsubCoupons = onSnapshot(collection(db, "coupons"), (snapshot) => {
+    const unsubCoupons = onSnapshotWithRetry(collection(db, "coupons"), (snapshot) => {
       const data: Coupon[] = [];
       snapshot.forEach((doc) => {
         data.push(doc.data() as Coupon);
@@ -1014,7 +1014,7 @@ export default function App() {
     });
 
     // Listen to neighborhoods
-    const unsubNeighborhoods = onSnapshot(collection(db, "neighborhoods"), (snapshot) => {
+    const unsubNeighborhoods = onSnapshotWithRetry(collection(db, "neighborhoods"), (snapshot) => {
       const data: NeighborhoodFee[] = [];
       snapshot.forEach((doc) => {
         data.push(doc.data() as NeighborhoodFee);
@@ -1025,7 +1025,7 @@ export default function App() {
     });
 
     // Listen to ingredients
-    const unsubIngredients = onSnapshot(collection(db, "ingredients"), (snapshot) => {
+    const unsubIngredients = onSnapshotWithRetry(collection(db, "ingredients"), (snapshot) => {
       const data: Ingredient[] = [];
       snapshot.forEach((doc) => {
         data.push(doc.data() as Ingredient);
@@ -1036,7 +1036,7 @@ export default function App() {
     });
 
     // Listen to system settings (store open, beep, motoboys status)
-    const unsubSettings = onSnapshot(doc(db, "systemSettings", "global"), (snapshot) => {
+    const unsubSettings = onSnapshotWithRetry(doc(db, "systemSettings", "global"), (snapshot) => {
       if (snapshot.exists()) {
         const data = snapshot.data();
         if (data.deliveryManualOpen !== undefined) {
@@ -1204,7 +1204,7 @@ export default function App() {
     });
 
     // Listen to orders
-    const unsubOrders = onSnapshot(collection(db, "orders"), (snapshot) => {
+    const unsubOrders = onSnapshotWithRetry(collection(db, "orders"), (snapshot) => {
       const data: Order[] = [];
       snapshot.forEach((doc) => {
         data.push(doc.data() as Order);

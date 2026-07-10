@@ -5,7 +5,7 @@
 
 import { initializeApp, getApp, getApps } from 'firebase/app';
 import { getAuth, signInAnonymously } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { getFirestore, doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
 export enum OperationType {
@@ -213,4 +213,104 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   }
 
   throw new Error(JSON.stringify(errInfo));
+}
+
+/**
+ * Enhanced onSnapshot listener wrapper with Exponential Backoff and Jitter retry logic.
+ * This prevents the application from entering Local Contingency Mode due to transient network drops,
+ * micro-outages, or temporary quota thresholds.
+ */
+export function onSnapshotWithRetry<T>(
+  ref: any,
+  onNext: (snapshot: any) => void,
+  onError: (error: any) => void,
+  maxAttempts: number = 5,
+  baseDelayMs: number = 1500,
+  maxDelayMs: number = 30000
+): () => void {
+  let attempt = 0;
+  let activeUnsubscribe: (() => void) | null = null;
+  let retryTimeoutId: any = null;
+  let isCancelled = false;
+
+  function startListening() {
+    if (isCancelled) return;
+
+    // Clear previous subscription if it exists
+    if (activeUnsubscribe) {
+      try {
+        activeUnsubscribe();
+      } catch (e) {
+        // ignore
+      }
+      activeUnsubscribe = null;
+    }
+
+    activeUnsubscribe = onSnapshot(ref,
+      (snapshot) => {
+        // Reset retry attempts on successful read/connection
+        attempt = 0;
+        if (!isCancelled) {
+          onNext(snapshot);
+        }
+      },
+      (error: any) => {
+        if (isCancelled) return;
+
+        attempt++;
+        const errMsg = error?.message || String(error);
+
+        if (attempt <= maxAttempts) {
+          // Exponential backoff delay calculation
+          const exponentialDelay = baseDelayMs * Math.pow(2, attempt - 1);
+          const cappedDelay = Math.min(maxDelayMs, exponentialDelay);
+          // Decorrelation Jitter (up to 1500ms randomized) to stagger reconnects
+          const jitter = Math.random() * 1500;
+          const finalDelay = cappedDelay + jitter;
+
+          console.warn(
+            `[Firestore Resilient Listener] Temporary drop on "${ref.path || 'collection'}". ` +
+            `Attempt ${attempt}/${maxAttempts}. Re-establishing in ${Math.round(finalDelay)}ms... ` +
+            `Error details: ${errMsg}`
+          );
+
+          // Teardown the failed listener so we can re-open it clean
+          if (activeUnsubscribe) {
+            try {
+              activeUnsubscribe();
+            } catch (e) {}
+            activeUnsubscribe = null;
+          }
+
+          // Schedule reconnection attempt
+          retryTimeoutId = setTimeout(() => {
+            startListening();
+          }, finalDelay);
+        } else {
+          console.error(
+            `[Firestore Resilient Listener] All ${maxAttempts} retry attempts exhausted for "${ref.path || 'collection'}". ` +
+            `Escalating error to activate Local Contingency mode. Error: ${errMsg}`
+          );
+          onError(error);
+        }
+      }
+    );
+  }
+
+  startListening();
+
+  // Return the master unsubscribe method
+  return () => {
+    isCancelled = true;
+    if (retryTimeoutId) {
+      clearTimeout(retryTimeoutId);
+    }
+    if (activeUnsubscribe) {
+      try {
+        activeUnsubscribe();
+      } catch (e) {
+        // ignore
+      }
+    }
+  };
 }
