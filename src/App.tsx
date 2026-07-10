@@ -2422,7 +2422,7 @@ export default function App() {
         /* ========================================================
            RENDER GORGEOUS RESPONSIVE WEBSITE FOR CUSTOMERS (PIZZA BAR)
            ======================================================== */
-        <div className="animate-fade-in flex-grow w-full">
+        <div translate="no" className="animate-fade-in flex-grow w-full notranslate">
           <ClientApp
             categories={categories}
             menuItems={resolvedMenuItems}

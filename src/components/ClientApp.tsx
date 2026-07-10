@@ -2354,7 +2354,7 @@ export default function ClientApp({
   };
 
   return (
-    <div id="customer-view-container" className="flex flex-col bg-slate-50 min-h-screen w-full max-w-5xl mx-auto md:rounded-2xl md:my-6 overflow-hidden md:border border-slate-200 md:shadow-2xl font-sans text-slate-800">
+    <div id="customer-view-container" translate="no" className="notranslate flex flex-col bg-slate-50 min-h-screen w-full max-w-5xl mx-auto md:rounded-2xl md:my-6 overflow-hidden md:border border-slate-200 md:shadow-2xl font-sans text-slate-800">
       
       {/* Customer Responsive Header styled as Pizza Bar Web */}
       <div className="bg-gradient-to-r from-red-700 via-red-600 to-orange-600 text-white p-4 md:p-6 shrink-0 shadow-md">

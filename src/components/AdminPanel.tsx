@@ -422,18 +422,6 @@ export default function AdminPanel({
   }, [unacknowledgedOrderIds, adminSoundTone, adminSoundVolume]);
 
   const executeIsolatedThermalPrint = (overrideElement?: HTMLElement) => {
-    const isIframe = (() => {
-      try {
-        return window.self !== window.top;
-      } catch (e) {
-        return true;
-      }
-    })();
-
-    if (isIframe) {
-      alert("⚠️ Impressão acionada!\nComo você está visualizando o app dentro do painel de desenvolvimento (iframe), o navegador pode bloquear a janela de impressão física.\n\nPara que funcione perfeitamente com a sua impressora térmica de bobina, clique em 'ABRIR EM NOVA ABA' no topo direito ou use a URL direta do aplicativo!");
-    }
-
     try {
       const printElement = overrideElement || document.getElementById("receipt-print-root");
       if (!printElement) {
@@ -450,26 +438,51 @@ export default function AdminPanel({
         oldFrame.parentNode.removeChild(oldFrame);
       }
 
-      // Create isolated hidden printing iframe
+      // Create isolated hidden printing iframe with layout dimensions (absolute position offscreen)
+      // to satisfy modern browser security sandboxes that ignore print() on 0-size elements.
       const printFrame = document.createElement("iframe");
       printFrame.id = "pizzabar-print-iframe";
-      printFrame.style.position = "fixed";
-      printFrame.style.right = "0";
-      printFrame.style.bottom = "0";
-      printFrame.style.width = "0";
-      printFrame.style.height = "0";
+      printFrame.style.position = "absolute";
+      printFrame.style.left = "-9999px";
+      printFrame.style.top = "-9999px";
+      printFrame.style.width = "400px"; // Give it enough width to render correctly
+      printFrame.style.height = "600px";
       printFrame.style.border = "0";
-      printFrame.style.opacity = "0";
+      printFrame.style.opacity = "0.01";
       printFrame.style.pointerEvents = "none";
 
       document.body.appendChild(printFrame);
 
       const frameDoc = printFrame.contentWindow?.document || printFrame.contentDocument;
       if (frameDoc) {
+        // Prepare to execute print as soon as the document is written and loaded
+        const runPrint = () => {
+          try {
+            printFrame.contentWindow?.focus();
+            printFrame.contentWindow?.print();
+          } catch (irr) {
+            console.warn("Iframe isolated print error, using fallback print:", irr);
+            window.print();
+          }
+
+          // Clean up after 60 seconds to ensure the print spooler has loaded the content fully
+          setTimeout(() => {
+            if (document.body.contains(printFrame)) {
+              document.body.removeChild(printFrame);
+            }
+          }, 60000);
+        };
+
+        // Set the onload function before writing so it fires on document closure
+        printFrame.onload = runPrint;
+
         frameDoc.open();
         frameDoc.write(`
-          <html>
+          <!DOCTYPE html>
+          <html lang="pt-BR" class="notranslate" translate="no">
             <head>
+              <meta charset="UTF-8" />
+              <meta name="google" content="notranslate" />
               <title>Comanda - Pizza Bar</title>
               <style>
                 @page {
@@ -840,21 +853,17 @@ export default function AdminPanel({
         `);
         frameDoc.close();
 
+        // Fallback print in case onload didn't fire for some reason
         setTimeout(() => {
-          try {
-            printFrame.contentWindow?.focus();
-            printFrame.contentWindow?.print();
-          } catch (irr) {
-            console.warn("Iframe isolated print error, using fallback print:", irr);
-            window.print();
-          }
-
-          setTimeout(() => {
-            if (document.body.contains(printFrame)) {
-              document.body.removeChild(printFrame);
+          if (printFrame.parentNode && printFrame.contentWindow) {
+            try {
+              printFrame.contentWindow.focus();
+              printFrame.contentWindow.print();
+            } catch (irr) {
+              console.warn("Iframe fallback print error:", irr);
             }
-          }, 60000); // Wait 60 seconds before removing the iframe so the browser print queue is never aborted prematurely
-        }, 500);
+          }
+        }, 650);
       } else {
         window.print();
       }
@@ -3197,7 +3206,7 @@ export default function AdminPanel({
   };
 
   return (
-    <div id="admin-panel-root" className={`w-full bg-slate-100 flex flex-col md:flex-row shadow-2xl rounded-2xl ${pdvOnly ? "overflow-visible md:h-auto" : "overflow-hidden md:h-[880px]"} border border-slate-300 font-sans`}>
+    <div id="admin-panel-root" translate="no" className={`notranslate w-full bg-slate-100 flex flex-col md:flex-row shadow-2xl rounded-2xl ${pdvOnly ? "overflow-visible md:h-auto" : "overflow-hidden md:h-[880px]"} border border-slate-300 font-sans`}>
       
       {/* LEFT SIDEBAR: WINDOW OS BANNER & SUBSECTIONS */}
       {!pdvOnly && (
