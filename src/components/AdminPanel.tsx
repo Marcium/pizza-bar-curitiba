@@ -421,7 +421,7 @@ export default function AdminPanel({
     };
   }, [unacknowledgedOrderIds, adminSoundTone, adminSoundVolume]);
 
-  const executeIsolatedThermalPrint = () => {
+  const executeIsolatedThermalPrint = (overrideElement?: HTMLElement) => {
     const isIframe = (() => {
       try {
         return window.self !== window.top;
@@ -435,7 +435,7 @@ export default function AdminPanel({
     }
 
     try {
-      const printElement = document.getElementById("receipt-print-root");
+      const printElement = overrideElement || document.getElementById("receipt-print-root");
       if (!printElement) {
         console.warn("Print element not found in DOM yet. Falling back to standard print...");
         window.print();
@@ -853,7 +853,7 @@ export default function AdminPanel({
             if (document.body.contains(printFrame)) {
               document.body.removeChild(printFrame);
             }
-          }, 1000);
+          }, 60000); // Wait 60 seconds before removing the iframe so the browser print queue is never aborted prematurely
         }, 500);
       } else {
         window.print();
@@ -868,38 +868,39 @@ export default function AdminPanel({
     playSound("print-beep");
     setDirectPrintMarkup(orderInfo);
 
-    setTimeout(() => {
-      try {
+    let attempts = 0;
+    const checkAndPrint = () => {
+      const printElement = document.getElementById("receipt-print-root");
+      if (printElement) {
         addSimLog(
           "success",
           "Fila de Impressão (Estufa/Balcão/Mesa)",
           "A comanda foi gerada e enviada com sucesso para a impressora física."
         );
-
-        // Listen for print completion or cancellation
-        const handleAfterPrint = () => {
-          setDirectPrintMarkup(null);
-          window.removeEventListener("afterprint", handleAfterPrint);
-        };
-        window.addEventListener("afterprint", handleAfterPrint);
-
-        // Fallback timer (e.g. 40 seconds) in case afterprint is not supported or missed
-        setTimeout(() => {
-          setDirectPrintMarkup(current => {
-            if (current === orderInfo) {
-              window.removeEventListener("afterprint", handleAfterPrint);
-              return null;
-            }
-            return current;
-          });
-        }, 40000);
-
+        executeIsolatedThermalPrint(printElement);
+      } else if (attempts < 15) {
+        attempts++;
+        setTimeout(checkAndPrint, 80);
+      } else {
+        console.warn("receipt-print-root not found in DOM, falling back to execution search...");
         executeIsolatedThermalPrint();
-      } catch (err) {
-        console.warn("Printing is not supported or blocked in this browser context:", err);
-        setDirectPrintMarkup(null);
       }
-    }, 200);
+    };
+
+    // Keep print markup mounted in the hidden DOM for a safe period of 20 seconds,
+    // avoiding instant unmounting on unstable browser events like afterprint.
+    setTimeout(() => {
+      setDirectPrintMarkup(current => {
+        if (current === orderInfo) {
+          return null;
+        }
+        return current;
+      });
+    }, 20000);
+
+    setTimeout(() => {
+      checkAndPrint();
+    }, 150);
   };
 
   // Helper function to detect Bematech printer capability on Windows, pre-format the receipt data, and print
