@@ -409,27 +409,18 @@ export default function AdminPanel({
   }, [unacknowledgedOrderIds, adminSoundTone, adminSoundVolume]);
 
   const executeIsolatedThermalPrint = () => {
-    try {
-      const isIframe = (() => {
-        try {
-          return window.self !== window.top;
-        } catch (e) {
-          return true;
-        }
-      })();
-
-      if (isIframe) {
-        alert("⚠️ Impressão acionada!\nComo você está visualizando o app dentro do painel de desenvolvimento (iframe), o navegador pode bloquear a janela de impressão física.\n\nPara que funcione perfeitamente com a sua impressora térmica de bobina, clique em 'ABRIR EM NOVA ABA' no topo direito ou use a URL direta do aplicativo!");
+    const isIframe = (() => {
+      try {
+        return window.self !== window.top;
+      } catch (e) {
+        return true;
       }
-      window.print();
-      return; // Early return to bypass legacy print frame
-    } catch (err) {
-      console.warn("Unified printing exception, using fallback standard print:", err);
-      window.print();
-      return;
+    })();
+
+    if (isIframe) {
+      alert("⚠️ Impressão acionada!\nComo você está visualizando o app dentro do painel de desenvolvimento (iframe), o navegador pode bloquear a janela de impressão física.\n\nPara que funcione perfeitamente com a sua impressora térmica de bobina, clique em 'ABRIR EM NOVA ABA' no topo direito ou use a URL direta do aplicativo!");
     }
 
-    // Legacy iframe print backup code
     try {
       const printElement = document.getElementById("receipt-print-root");
       if (!printElement) {
@@ -8217,10 +8208,39 @@ export default function AdminPanel({
                       {localOnlyMode ? "🔌 FORÇAR CONEXÃO EM NUVEM" : "🔒 FORÇAR CONTINGÊNCIA LOCAL"}
                     </button>
 
-                    <div className="text-[9px] text-slate-500 font-sans text-center leading-snug">
+                    <div className="text-[9px] text-slate-500 font-sans text-center leading-snug border-b border-slate-900 pb-2">
                       {localOnlyMode 
                         ? "Restabelecer consultas, sincronizar vendas presenciais e pedidos do delivery de volta para todos os dispositivos."
                         : "Testar ou forçar o funcionamento offline local para simular interrupções de internet ou de infraestrutura externa."
+                      }
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        const newVal = !autoContingencyDisabled;
+                        setAutoContingencyDisabled(newVal);
+                        localStorage.setItem("pizza_auto_contingency_disabled", newVal ? "true" : "false");
+                        alert(newVal 
+                          ? "Contingência Automática Desativada! O sistema nunca mudará para offline de forma automática, mantendo-se sempre conectado à Nuvem." 
+                          : "Contingência Automática Ativada! O sistema entrará em modo local de segurança caso o Firebase acuse limites ou erros temporários de cota."
+                        );
+                      }}
+                      className={`w-full py-2 px-3.5 font-bold uppercase text-[9.5px] rounded-xl tracking-wider transition cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98] border ${
+                        autoContingencyDisabled
+                          ? "bg-slate-900 text-amber-500 border-amber-500/20 hover:bg-slate-850"
+                          : "bg-slate-900 text-emerald-400 border-emerald-500/20 hover:bg-slate-850"
+                      }`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${autoContingencyDisabled ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`}></span>
+                      {autoContingencyDisabled ? "DESATIVAR AUTO-CONTINGÊNCIA" : "ATIVAR AUTO-CONTINGÊNCIA"}
+                    </button>
+
+                    <div className="text-[9px] text-slate-500 font-sans text-center leading-snug">
+                      {autoContingencyDisabled
+                        ? "🔴 Desativado. O sistema não mudará para o modo offline sozinho (ideal após inserir créditos na API)."
+                        : "🟢 Ativo. O sistema muda para o modo offline de segurança se houver erro ou cota excedida na API."
                       }
                     </div>
                   </div>
