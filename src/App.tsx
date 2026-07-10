@@ -487,6 +487,16 @@ export default function App() {
   const [lastFirebaseError, setLastFirebaseError] = useState<string | null>(firebaseInitError);
 
   const [localOnlyMode, setLocalOnlyMode] = useState<boolean>(() => {
+    // Os clientes nunca devem ficar presos no modo de contingência local offline, pois precisam enviar pedidos na nuvem.
+    const params = new URLSearchParams(window.location.search);
+    const isPdv = params.get("pdv") === "true";
+    const isMotoboy = params.get("motoboy") || localStorage.getItem("pizza_motoboy_authenticated") === "true";
+    const isAdmin = localStorage.getItem("pizza_admin_authenticated") === "true";
+    
+    if (!isPdv && !isMotoboy && !isAdmin) {
+      localStorage.removeItem("pizza_contingency_local_only");
+      return false;
+    }
     return localStorage.getItem("pizza_contingency_local_only") === "true";
   });
 
@@ -497,8 +507,8 @@ export default function App() {
   const isFirebaseReady = isFirebaseReadyOriginal && !localOnlyMode;
 
   useEffect(() => {
-    if (autoContingencyDisabled) {
-      return; // Skip automatic switching completely if disabled by admin (e.g. because they have API credits/billing)
+    if (autoContingencyDisabled || portalMode === "client") {
+      return; // Pula a ativação automática se estiver desativado pelo administrador ou se for o portal do cliente
     }
 
     if (lastFirebaseError) {
@@ -519,7 +529,16 @@ export default function App() {
         }
       }
     }
-  }, [lastFirebaseError, localOnlyMode, autoContingencyDisabled]);
+  }, [lastFirebaseError, localOnlyMode, autoContingencyDisabled, portalMode]);
+
+  // Garante de forma resiliente que o modo cliente nunca iniciará ou manterá contingência ativa
+  useEffect(() => {
+    if (portalMode === "client" && localOnlyMode) {
+      console.log("[Resiliência] Limpando contingência indevida para o modo Cliente.");
+      setLocalOnlyMode(false);
+      localStorage.removeItem("pizza_contingency_local_only");
+    }
+  }, [portalMode, localOnlyMode]);
 
   // Separated Password Authentication States
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {

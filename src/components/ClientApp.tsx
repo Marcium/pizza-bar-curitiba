@@ -2658,8 +2658,8 @@ export default function ClientApp({
                 <Clock className="w-3.5 h-3.5 text-yellow-300 animate-spin" />
                 STATUS: 
                 <span className="normal-case underline decoration-yellow-300 font-sans">
-                  {activeOrder.status === "pending" && "Pedido foi registrado, assim que estivermos online será analisado pela loja. Enviaremos um lembrete para vc pelo whats."}
-                  {activeOrder.status === "preparing" && "Pedido foi registrado, assim que estivermos online será analisado pela loja. Enviaremos um lembrete para vc pelo whats."}
+                  {activeOrder.status === "pending" && "Seu pedido foi enviado! Aguarde enquanto nossa equipe confirma o recebimento em instantes. 🍕"}
+                  {activeOrder.status === "preparing" && "Pedido CONFIRMADO! Já está em preparação e logo entrará no forno! 🔥"}
                   {activeOrder.status === "delivery" && "O motoboy sairá em instantes com o seu pedido! 🏍️🍕"}
                   {activeOrder.status === "completed" && "Entregue com Sucesso! Aproveite a sua Pizza! 🎉"}
                   {activeOrder.status === "cancelled" && "Seu pedido foi CANCELADO pela loja ou cliente! ❌"}
