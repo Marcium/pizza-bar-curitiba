@@ -8186,6 +8186,7 @@ export default function AdminPanel({
                         playSound("click");
                         if (localOnlyMode) {
                           localStorage.removeItem("pizza_contingency_local_only");
+                          localStorage.setItem("pizza_auto_contingency_disabled", "true");
                           setLocalOnlyMode(false);
                           alert("A Sincronização em Nuvem (Firebase) foi reativada com sucesso! O sistema está se conectando com o banco de dados online do Google e atualizando os pedidos.");
                           window.location.reload();

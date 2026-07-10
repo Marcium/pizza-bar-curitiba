@@ -2299,6 +2299,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       localStorage.removeItem("pizza_contingency_local_only");
+                      localStorage.setItem("pizza_auto_contingency_disabled", "true");
                       setLocalOnlyMode(false);
                       setLastFirebaseError(null);
                       window.location.reload();
@@ -2504,6 +2505,7 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     localStorage.removeItem("pizza_contingency_local_only");
+                    localStorage.setItem("pizza_auto_contingency_disabled", "true");
                     setLocalOnlyMode(false);
                     setLastFirebaseError(null);
                     window.location.reload();
