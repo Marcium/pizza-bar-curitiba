@@ -36,7 +36,7 @@ import {
   MicOff,
   Send
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName, formatItemDisplayName } from "../types";
 import { playSound, playPresetTone, startOrderAlarm, stopOrderAlarm, saveCustomSound, getCustomSound, stopCustomAudio } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
@@ -303,6 +303,19 @@ export default function AdminPanel({
   const [activeTab, setActiveTab] = useState<"pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao">(() => {
     return pdvOnly ? "vendas_presenciais" : "pedidos";
   });
+
+  const formatDisplayName = (name: string, categoryId?: string) => {
+    if (!name) return "";
+    let isPizza = false;
+    if (categoryId) {
+      const cat = categories.find(c => c.id === categoryId);
+      isPizza = !!(cat && (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza") || categoryId === "cat_salgada" || categoryId === "cat_doce"));
+    } else {
+      const lower = name.toLowerCase();
+      isPizza = lower.includes("calabresa") || lower.includes("marg") || lower.includes("frango") || lower.includes("lombo") || lower.includes("strogonoff") || lower.includes("strofonoff") || lower.includes("bacon") || lower.includes("choconana") || lower.includes("chocolate");
+    }
+    return formatItemDisplayName(name, isPizza);
+  };
   
   const [deliveryConfigMode, setDeliveryConfigMode] = useState<"map" | "neighborhoods">("map");
   const [editingCircleId, setEditingCircleId] = useState<string | null>(null);
@@ -2190,6 +2203,9 @@ export default function AdminPanel({
     subtotal?: number;
     couponCode?: string;
     assignedMotoboy?: string;
+    isScheduled?: boolean;
+    scheduledDate?: string;
+    scheduledTime?: string;
   }, isKitchenCopyInput: boolean = false) => {
     const { 
       orderNumber, 
@@ -2209,7 +2225,10 @@ export default function AdminPanel({
       discount,
       subtotal,
       couponCode,
-      assignedMotoboy
+      assignedMotoboy,
+      isScheduled,
+      scheduledDate,
+      scheduledTime
     } = orderInfo;
 
     const finalDiscount = typeof discount === "number" ? discount : 0;
@@ -2394,6 +2413,13 @@ export default function AdminPanel({
                         MESA: {displayTableNumber}
                       </p>
                     )}
+                    {isScheduled && (
+                      <div className="border-4 border-black p-3.5 my-3 bg-white text-black text-center font-bold font-mono uppercase rounded-lg">
+                        <span className="block font-black tracking-widest text-[11px] bg-black text-white px-2 py-1 rounded mb-1 inline-block">📅 INÍCIO PREPARO (ACEITE)</span>
+                        <span className="block text-[19px] font-black">{scheduledDate} às {scheduledTime}</span>
+                        <span className="block text-[9px] font-bold leading-tight mt-1 text-zinc-600 italic">Preparo agendado para este horário. Tempo de entrega padrão somado após início.</span>
+                      </div>
+                    )}
                   </div>
                 );
 
@@ -2411,13 +2437,16 @@ export default function AdminPanel({
 
                         if (!checkPizza) {
                           // Non-pizza item representation - compact size requested!
-                          let name = "";
-                          if (it.type === "combo") {
-                            const flavorList = (it.flavors || []).join(" e ");
-                            name = `${it.menuItem?.name || "Combo"} (${it.targetSize}) - Pizza: ${flavorList || "Metade/Metade"} c/ ${it.border || "S/ Borda"} - Refri: ${it.drink || "S/ Refri"}`;
-                          } else {
-                            name = it.type === "simple" ? (it.menuItem?.name || "Bebida/Extra") : "Item Extra";
-                          }
+                           let name = "";
+                           if (it.type === "combo") {
+                             const flavorList = (it.flavors || []).map((f: any) => String(f?.name || f).toUpperCase()).join(" e ");
+                             const comboTitle = formatDisplayName(it.menuItem?.name || it.comboName || "Combo", "cat_combos");
+                             const borderLabel = it.border || it.selectedBorder || "S/ Borda";
+                             const drinkLabel = formatDisplayName(it.drink || it.selectedDrink || "S/ Refri", "cat_refri");
+                             name = `${comboTitle} (${it.targetSize || it.size || "40cm"}) - Pizza: ${flavorList || "Metade/Metade"} c/ ${borderLabel} - Refri: ${drinkLabel}`;
+                           } else {
+                             name = it.type === "simple" ? formatDisplayName(it.menuItem?.name || it.name || "Bebida/Extra", it.menuItem?.categoryId) : "Item Extra";
+                           }
                           
                           // If it's cooking copy, build a thick bold border-filled block
                           if (isKitchenCopy) {
@@ -3912,7 +3941,7 @@ export default function AdminPanel({
                             })()}
                             {order.isScheduled && (
                               <span className="bg-sky-100 text-sky-850 font-extrabold text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-sky-300 w-fit animate-pulse">
-                                📅 AGENDA: {order.scheduledDate} {order.scheduledTime}
+                                📅 PREPARAR ÀS: {order.scheduledDate} - {order.scheduledTime}
                               </span>
                             )}
                           </div>
@@ -3924,7 +3953,7 @@ export default function AdminPanel({
                           {order.items.map((item, idx) => (
                             <div key={item.id || idx} className="text-[11px] text-slate-700 font-mono">
                               {item.type === "simple" ? (
-                                <span>{item.quantity}x {item.menuItem?.name} {item.menuItem?.category === "pizza" ? "- M" : ""}</span>
+                                <span>{item.quantity}x {formatDisplayName(item.menuItem?.name || item.name || "", item.menuItem?.categoryId)} {item.menuItem?.category === "pizza" ? "- M" : ""}</span>
                               ) : (
                                 <div>
                                   <span className="font-bold">{item.quantity}x Pizza {item.size === "30cm" ? "30 cm(Méd.)" : "40 cm(Fam.)"}:</span>
@@ -3944,7 +3973,7 @@ export default function AdminPanel({
                                       return grouped.map((g, fIdx) => {
                                         const fraction = g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`;
                                         return (
-                                          <li key={fIdx}>• ({fraction}) {g.name}</li>
+                                          <li key={fIdx}>• ({fraction}) {formatDisplayName(g.name)}</li>
                                         );
                                       });
                                     })()}
@@ -4101,7 +4130,7 @@ export default function AdminPanel({
                           {order.items.map((item, idx) => (
                             <div key={item.id || idx} className="text-[11px] text-slate-705 font-mono">
                               {item.type === "simple" ? (
-                                <span>{item.quantity}x {item.menuItem?.name} {item.menuItem?.category === "pizza" ? "- M" : ""}</span>
+                                <span>{item.quantity}x {formatDisplayName(item.menuItem?.name || item.name || "", item.menuItem?.categoryId)} {item.menuItem?.category === "pizza" ? "- M" : ""}</span>
                               ) : (
                                 <div>
                                   <span className="font-bold">{item.quantity}x Pizza {item.size === "30cm" ? "30 cm(Méd.)" : "40 cm(Fam.)"}:</span>
@@ -4121,7 +4150,7 @@ export default function AdminPanel({
                                       return grouped.map((g, fIdx) => {
                                         const fraction = g.count === totalParts ? "1/1" : `${g.count}/${totalParts}`;
                                         return (
-                                          <li key={fIdx}>• ({fraction}) {g.name}</li>
+                                          <li key={fIdx}>• ({fraction}) {formatDisplayName(g.name)}</li>
                                         );
                                       });
                                     })()}
@@ -4761,7 +4790,7 @@ export default function AdminPanel({
                         )}
                         {selectedReceiptOrder.isScheduled && (
                           <p className="text-[9px] font-black uppercase text-black bg-white border border-black p-0.5 mt-0.5">
-                            📅 AGENDA: {selectedReceiptOrder.scheduledDate} - {selectedReceiptOrder.scheduledTime}
+                            📅 INÍCIO PREPARO: {selectedReceiptOrder.scheduledDate} às {selectedReceiptOrder.scheduledTime}
                           </p>
                         )}
                         <p className="text-[8px] text-black font-bold">{new Date(selectedReceiptOrder.createdAt).toLocaleString("pt-BR")}</p>
@@ -5437,7 +5466,14 @@ export default function AdminPanel({
                                 return typeStr === "pizza" || catName.includes("pizza");
                               }
                               if (cardapioFilter === "combos") {
-                                return cat && (cat.id === "cat_combos" || catName.includes("combo") || catName.includes("promo"));
+                                const isCombo = (cat && (cat.id === "cat_combos" || (cat.type as string) === "combo" || catName.includes("combo") || catName.includes("promo"))) ||
+                                                (item.includedSodas && item.includedSodas.length > 0) ||
+                                                (item.allowedFlavorCategories && item.allowedFlavorCategories.length > 0) ||
+                                                item.id.toLowerCase().includes("combo") ||
+                                                item.id.toLowerCase().includes("promo") ||
+                                                item.name.toLowerCase().includes("combo") ||
+                                                item.name.toLowerCase().includes("promo");
+                                return !!isCombo;
                               }
                               if (cardapioFilter === "refri") {
                                 return typeStr === "bebida" || catName.includes("bebida") || catName.includes("refri") || item.name.toLowerCase().includes("coca") || item.name.toLowerCase().includes("guaraná") || item.name.toLowerCase().includes("pepsi") || item.name.toLowerCase().includes("fanta") || item.name.toLowerCase().includes("lata") || item.name.toLowerCase().includes("refri") || item.name.toLowerCase().includes("refrigerante");
@@ -5471,7 +5507,14 @@ export default function AdminPanel({
                                 return typeStr === "pizza" || catName.includes("pizza");
                               }
                               if (cardapioFilter === "combos") {
-                                return cat && (cat.id === "cat_combos" || catName.includes("combo") || catName.includes("promo"));
+                                const isCombo = (cat && (cat.id === "cat_combos" || (cat.type as string) === "combo" || catName.includes("combo") || catName.includes("promo"))) ||
+                                                (item.includedSodas && item.includedSodas.length > 0) ||
+                                                (item.allowedFlavorCategories && item.allowedFlavorCategories.length > 0) ||
+                                                item.id.toLowerCase().includes("combo") ||
+                                                item.id.toLowerCase().includes("promo") ||
+                                                item.name.toLowerCase().includes("combo") ||
+                                                item.name.toLowerCase().includes("promo");
+                                return !!isCombo;
                               }
                               if (cardapioFilter === "refri") {
                                 return typeStr === "bebida" || catName.includes("bebida") || catName.includes("refri") || item.name.toLowerCase().includes("coca") || item.name.toLowerCase().includes("guaraná") || item.name.toLowerCase().includes("pepsi") || item.name.toLowerCase().includes("fanta") || item.name.toLowerCase().includes("lata") || item.name.toLowerCase().includes("refri") || item.name.toLowerCase().includes("refrigerante");
@@ -9547,8 +9590,15 @@ export default function AdminPanel({
                                 const cat = categories.find(c => c.id === i.categoryId);
                                 if (!cat) return false;
                                 const isCombo = cat.id === "cat_combos" || 
+                                                (cat.type as string) === "combo" ||
                                                 cat.name.toLowerCase().includes("combo") || 
-                                                cat.name.toLowerCase().includes("promo");
+                                                cat.name.toLowerCase().includes("promo") ||
+                                                (i.includedSodas && i.includedSodas.length > 0) ||
+                                                (i.allowedFlavorCategories && i.allowedFlavorCategories.length > 0) ||
+                                                i.id.toLowerCase().includes("combo") ||
+                                                i.id.toLowerCase().includes("promo") ||
+                                                i.name.toLowerCase().includes("combo") ||
+                                                i.name.toLowerCase().includes("promo");
                                 return isCombo || (cat.type !== "pizza" && !cat.name.toLowerCase().includes("pizza"));
                               })
                               .map(item => (
@@ -9576,7 +9626,18 @@ export default function AdminPanel({
                                 if (!item) return;
 
                                 const cat = categories.find(c => c.id === item.categoryId);
-                                const isItemCombo = cat && (cat.id === "cat_combos" || cat.name.toLowerCase().includes("combo") || cat.name.toLowerCase().includes("promo"));
+                                const isItemCombo = cat && (
+                                  cat.id === "cat_combos" || 
+                                  (cat.type as string) === "combo" ||
+                                  cat.name.toLowerCase().includes("combo") || 
+                                  cat.name.toLowerCase().includes("promo") ||
+                                  (item.includedSodas && item.includedSodas.length > 0) ||
+                                  (item.allowedFlavorCategories && item.allowedFlavorCategories.length > 0) ||
+                                  item.id.toLowerCase().includes("combo") ||
+                                  item.id.toLowerCase().includes("promo") ||
+                                  item.name.toLowerCase().includes("combo") ||
+                                  item.name.toLowerCase().includes("promo")
+                                );
 
                                 if (isItemCombo) {
                                   setPdvActiveCombo(item);

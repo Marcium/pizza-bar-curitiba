@@ -389,5 +389,24 @@ export function formatPizzaName(rawName: string): string {
   return formatted;
 }
 
+export function formatItemDisplayName(name: string, isPizza: boolean): string {
+  if (!name) return "";
+  if (isPizza) {
+    return formatPizzaName(name); // Always UPPERCASE
+  } else {
+    // For combos, promos, refri, etc. we format as sentence case:
+    // e.g. "Combo pizza calabresa 40cm + refrigerante 2L"
+    const lower = name.toLowerCase();
+    const sentenceCase = lower.charAt(0).toUpperCase() + lower.slice(1);
+    // Replace standard patterns to be neat
+    return sentenceCase
+      .replace(/\b2l\b/g, "2L")
+      .replace(/\b350ml\b/g, "350ml")
+      .replace(/\b600ml\b/g, "600ml")
+      .replace(/\b30cm\b/g, "30cm")
+      .replace(/\b40cm\b/g, "40cm");
+  }
+}
+
 
 

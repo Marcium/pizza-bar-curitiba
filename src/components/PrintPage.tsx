@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { formatPizzaName, formatItemDisplayName } from "../types";
 
 export interface ComandaBlock {
   id: 'logo' | 'title' | 'date' | 'order_info' | 'items' | 'observations' | 'address' | 'totals';
@@ -96,6 +97,19 @@ export default function PrintPage({ orderId, printType, motoboySettlement }: Pri
     return false;
   };
 
+  const formatDisplayName = (name: string, categoryId?: string) => {
+    if (!name) return "";
+    let isPizza = false;
+    if (categoryId) {
+      const cat = categories.find(c => c.id === categoryId);
+      isPizza = !!(cat && (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza") || categoryId === "cat_salgada" || categoryId === "cat_doce"));
+    } else {
+      const lower = name.toLowerCase();
+      isPizza = lower.includes("calabresa") || lower.includes("marg") || lower.includes("frango") || lower.includes("lombo") || lower.includes("strogonoff") || lower.includes("strofonoff") || lower.includes("bacon") || lower.includes("choconana") || lower.includes("chocolate");
+    }
+    return formatItemDisplayName(name, isPizza);
+  };
+
   const renderUniversalComandaMarkup = (orderInfo: any, isKitchenCopyInput: boolean = false) => {
     const { 
       orderNumber, 
@@ -114,7 +128,10 @@ export default function PrintPage({ orderId, printType, motoboySettlement }: Pri
       discount,
       subtotal,
       couponCode,
-      assignedMotoboy
+      assignedMotoboy,
+      isScheduled,
+      scheduledDate,
+      scheduledTime
     } = orderInfo;
 
     const finalDiscount = typeof discount === "number" ? discount : 0;
@@ -288,6 +305,13 @@ export default function PrintPage({ orderId, printType, motoboySettlement }: Pri
                         MESA: {displayTableNumber}
                       </p>
                     )}
+                    {isScheduled && (
+                      <div className="border-4 border-black p-3.5 my-3 bg-white text-black text-center font-bold font-mono uppercase rounded-lg">
+                        <span className="block font-black tracking-widest text-[11px] bg-black text-white px-2 py-1 rounded mb-1 inline-block">📅 INÍCIO PREPARO (ACEITE)</span>
+                        <span className="block text-[19px] font-black">{scheduledDate} às {scheduledTime}</span>
+                        <span className="block text-[9px] font-bold leading-tight mt-1 text-zinc-600 italic">Preparo agendado para este horário. Tempo de entrega padrão somado após início.</span>
+                      </div>
+                    )}
                   </div>
                 );
 
@@ -306,10 +330,13 @@ export default function PrintPage({ orderId, printType, motoboySettlement }: Pri
                         if (!checkPizza) {
                           let name = "";
                           if (it.type === "combo") {
-                            const flavorList = (it.flavors || []).join(" e ");
-                            name = `${it.menuItem?.name || "Combo"} (${it.targetSize}) - Pizza: ${flavorList || "Metade/Metade"} c/ ${it.border || "S/ Borda"} - Refri: ${it.drink || "S/ Refri"}`;
+                            const flavorList = (it.flavors || []).map((f: any) => String(f?.name || f).toUpperCase()).join(" e ");
+                            const comboTitle = formatDisplayName(it.menuItem?.name || it.comboName || "Combo", "cat_combos");
+                            const borderLabel = it.border || it.selectedBorder || "S/ Borda";
+                            const drinkLabel = formatDisplayName(it.drink || it.selectedDrink || "S/ Refri", "cat_refri");
+                            name = `${comboTitle} (${it.targetSize || it.size || "40cm"}) - Pizza: ${flavorList || "Metade/Metade"} c/ ${borderLabel} - Refri: ${drinkLabel}`;
                           } else {
-                            name = it.type === "simple" ? (it.menuItem?.name || "Bebida/Extra") : "Item Extra";
+                            name = it.type === "simple" ? formatDisplayName(it.menuItem?.name || it.name || "Bebida/Extra", it.menuItem?.categoryId) : "Item Extra";
                           }
                           
                           if (isKitchenCopy) {

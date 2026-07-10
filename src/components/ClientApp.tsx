@@ -44,6 +44,25 @@ const safeConfirm = (message: string): boolean => {
   return true; // Return true immediately so critical client-side actions (clear cart, cancel order) always proceed without browser-blocked popups
 };
 
+export function formatItemDisplayName(name: string, isPizza: boolean): string {
+  if (!name) return "";
+  if (isPizza) {
+    return formatPizzaName(name); // Always UPPERCASE
+  } else {
+    // For combos, promos, refri, etc. we format as sentence case:
+    // e.g. "Combo pizza calabresa 40cm + refrigerante 2L"
+    const lower = name.toLowerCase();
+    const sentenceCase = lower.charAt(0).toUpperCase() + lower.slice(1);
+    // Replace standard patterns to be neat
+    return sentenceCase
+      .replace(/\b2l\b/g, "2L")
+      .replace(/\b350ml\b/g, "350ml")
+      .replace(/\b600ml\b/g, "600ml")
+      .replace(/\b30cm\b/g, "30cm")
+      .replace(/\b40cm\b/g, "40cm");
+  }
+}
+
 interface ScratchCardProps {
   couponCode: string;
   couponDescription: string;
@@ -374,6 +393,19 @@ export default function ClientApp({
   
   // Filter by dynamic categories
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
+  
+  const formatDisplayName = (name: string, categoryId?: string) => {
+    if (!name) return "";
+    let isPizza = false;
+    if (categoryId) {
+      const cat = categories.find(c => c.id === categoryId);
+      isPizza = !!(cat && (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza") || categoryId === "cat_salgada" || categoryId === "cat_doce"));
+    } else {
+      const lower = name.toLowerCase();
+      isPizza = lower.includes("calabresa") || lower.includes("marg") || lower.includes("frango") || lower.includes("lombo") || lower.includes("strogonoff") || lower.includes("strofonoff") || lower.includes("bacon") || lower.includes("choconana") || lower.includes("chocolate");
+    }
+    return formatItemDisplayName(name, isPizza);
+  };
   
   // Cart state
   const [cart, setCart] = useState<OrderItem[]>(() => {
@@ -2604,7 +2636,7 @@ export default function ClientApp({
                           <div className="flex flex-col gap-1">
                             <span className="bg-blue-100 text-blue-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-blue-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit">🏍️ Entrega no Endereço</span>
                             {activeOrder.isScheduled && (
-                              <span className="bg-sky-100 text-sky-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-sky-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit animate-pulse">📅 Agendado: {activeOrder.scheduledDate} - {activeOrder.scheduledTime}</span>
+                              <span className="bg-sky-100 text-sky-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-sky-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit animate-pulse">📅 Preparo Agendado: {activeOrder.scheduledDate} às {activeOrder.scheduledTime} (entrega padrão em seguida)</span>
                             )}
                           </div>
                         );
@@ -3290,7 +3322,7 @@ export default function ClientApp({
                       <div className="flex-grow flex flex-col justify-between min-w-0">
                         <div>
                           <div className="flex justify-between items-start gap-1">
-                            <h4 className="font-bold text-xs md:text-sm text-slate-900 leading-tight truncate">{item.name}</h4>
+                            <h4 className="font-bold text-xs md:text-sm text-slate-900 leading-tight truncate">{formatDisplayName(item.name, item.categoryId)}</h4>
                             <span className="text-red-600 font-extrabold text-xs md:text-sm whitespace-nowrap">
                               {item.isCustomPizzaMarker ? "A partir de " : ""}R$ {
                                 item.isCustomPizzaMarker
@@ -3388,21 +3420,21 @@ export default function ClientApp({
                         <div className="min-w-0 flex-grow">
                           {item.type === "combo" ? (
                             <div>
-                              <h4 className="font-bold text-xs text-amber-600 leading-tight">{item.comboName}</h4>
+                              <h4 className="font-bold text-xs text-amber-600 leading-tight">{formatDisplayName(item.comboName || "Combo", "cat_combos")}</h4>
                               <p className="text-[10px] text-slate-500 font-sans italic leading-tight">
-                                Pizza {item.size === "30cm" ? "Média 30cm" : "Família 40cm"} ({item.flavors?.map(f => f.name).join(" / ")}) + {item.selectedDrink}
+                                Pizza {item.size === "30cm" ? "Média 30cm" : "Família 40cm"} ({item.flavors?.map(f => formatDisplayName(f.name, f.categoryId)).join(" / ")}) + {formatDisplayName(item.selectedDrink || "", "cat_refri")}
                               </p>
                             </div>
                           ) : item.type === "simple" ? (
                             <div>
-                              <h4 className="font-bold text-xs text-slate-900 leading-tight">{item.menuItem?.name}</h4>
+                              <h4 className="font-bold text-xs text-slate-900 leading-tight">{formatDisplayName(item.menuItem?.name || "", item.menuItem?.categoryId)}</h4>
                               <p className="text-[9.5px] text-slate-400 font-mono">Item Individual</p>
                             </div>
                           ) : (
                             <div>
                               <h4 className="font-bold text-xs text-red-600 leading-tight">Pizza {item.size === "30cm" ? "30 cm(Méd)" : "40 cm(Fam)"}</h4>
                               <p className="text-[10px] text-slate-500 font-sans italic leading-tight">
-                                Sabores: {item.flavors?.map(f => f.name).join(" / ")}
+                                Sabores: {item.flavors?.map(f => formatDisplayName(f.name, f.categoryId)).join(" / ")}
                               </p>
                             </div>
                           )}
@@ -3665,7 +3697,7 @@ export default function ClientApp({
                         </div>
                         
                         <div>
-                          <label className="text-[9px] uppercase font-bold text-sky-850 block mb-1">Horário de Entrega</label>
+                          <label className="text-[9px] uppercase font-bold text-sky-850 block mb-1">Horário de Preparo (Aceite)</label>
                           <select
                             value={scheduledTime}
                             onChange={(e) => {
@@ -3684,6 +3716,9 @@ export default function ClientApp({
                     
                     {isScheduled && (
                       <div className="text-[9px] font-medium text-sky-750 bg-sky-100/50 p-2 rounded-lg border border-sky-200/50 space-y-1">
+                        <p className="leading-snug">
+                          🕒 <strong>Aviso Importante:</strong> O horário escolhido acima refere-se ao <strong>aceite e início da preparação</strong> do seu pedido, e NÃO ao horário exato que a entrega chegará na sua casa. A entrega com tempo padrão (trânsito) ocorrerá logo em seguida.
+                        </p>
                         <p className="leading-snug">
                           💡 <strong>Regra do Desconto:</strong> O cupom de R$ 15,00 é válido apenas para agendamentos de um dia para o outro ou feitos com pelo menos 5 horas de antecedência da entrega, e o horário escolhido deve bater com o funcionamento da loja.
                         </p>
