@@ -419,8 +419,13 @@ export default function PrintPage({ orderId, printType, motoboySettlement }: Pri
                             </div>
 
                             {it.selectedBorder && it.selectedBorder !== "Sem Borda Recheada" && it.selectedBorder !== "Sem Borda" ? (
-                              <div className="print-item-border-details pl-2 my-1 border-l-3 border-black bg-zinc-100 p-0.5 font-black text-black leading-none uppercase text-xs">
-                                BORDA: {it.selectedBorder.toUpperCase()} {it.selectedBorderPrice > 0 && `(+ R$ ${it.selectedBorderPrice.toFixed(2)})`}
+                              <div className="print-item-border-details my-3 border-4 border-black p-3 bg-white text-black text-center font-black rounded-lg w-full" style={{ fontSize: `${24 * scale}px` }}>
+                                <span className="border-4 border-black px-4 py-1.5 inline-block font-sans bg-black text-white text-center font-black rounded uppercase tracking-widest mb-2" style={{ fontWeight: 1000, fontSize: `${26 * scale}px` }}>
+                                  BORDA
+                                </span>
+                                <span className="block font-black text-black uppercase tracking-wider font-mono" style={{ fontSize: `${22 * scale}px`, fontWeight: 1000 }}>
+                                  {it.selectedBorder.toUpperCase()} {it.selectedBorderPrice > 0 && `(+ R$ ${it.selectedBorderPrice.toFixed(2)})`}
+                                </span>
                               </div>
                             ) : null}
 
@@ -513,35 +518,9 @@ export default function PrintPage({ orderId, printType, motoboySettlement }: Pri
                 return (
                   <div 
                     key="totals" 
-                    className="print-totals-block border-t-2 border-b-2 border-black py-2 my-3 leading-relaxed space-y-2 text-center text-black font-mono w-full"
+                    className="print-totals-block py-2 my-2 leading-relaxed text-center text-black font-mono w-full"
                   >
-                    {!isDeliveryOrder && (
-                      <div className="h-12 bg-white border border-black border-dashed rounded-lg my-2 w-full">
-                      </div>
-                    )}
-
-                    <div className="text-left space-y-1 py-0.5">
-                      {typeof finalSubtotal === "number" && (
-                        <p className="flex justify-between font-bold text-[11px] border-b border-dashed border-zinc-200 pb-0.5 text-black">
-                          <span>SUBTOTAL ITENS:</span> <span>R$ {finalSubtotal.toFixed(2)}</span>
-                        </p>
-                      )}
-                      {isDeliveryOrder && typeof finalDeliveryFee === "number" && (
-                        <p className="flex justify-between font-bold text-[11px] border-b border-dashed border-zinc-200 pb-0.5 text-black">
-                          <span>TAXA ENTREGA:</span> <span>R$ {finalDeliveryFee.toFixed(2)}</span>
-                        </p>
-                      )}
-                      {typeof finalDiscount === "number" && finalDiscount > 0 && (
-                        <p className="flex justify-between font-black text-[11px] text-black border-b border-dashed border-zinc-200 pb-0.5">
-                          <span>DESCONTOS / CUPOM:</span> 
-                          <span>- R$ {finalDiscount.toFixed(2)}</span>
-                        </p>
-                      )}
-                      {couponCode && (
-                        <p className="font-bold text-[9px] text-zinc-600">CUPOM APLICADO: {couponCode.toUpperCase()}</p>
-                      )}
-                    </div>
-
+                    {/* TOTAL BOX (LEAVING ONLY THE TOTAL ON THE LEFT SIDE, REMOVED BLANK NOTES BOX, SUBTOTAL BREAKDOWN AND PAYMENT METHOD ACCORDING TO VISUAL INSTRUCTIONS) */}
                     <div className="print-final-total-box border-2 border-black rounded-xl p-2.5 bg-white text-black select-none mt-1">
                       <div className="flex items-center justify-between">
                         <span className="font-black text-xs uppercase">
@@ -549,35 +528,6 @@ export default function PrintPage({ orderId, printType, motoboySettlement }: Pri
                         </span>
                         <span className="font-black text-xl">R$ {calculatedTotal.toFixed(2)}</span>
                       </div>
-
-                      {(paymentMethod === "dinheiro" || paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao")) || paymentMethod === "pix") && (
-                        <div className="mt-2 pt-2 border-t border-black border-dashed flex flex-col items-center justify-center py-0.5">
-                          <p className="text-[9px] font-black text-black tracking-widest uppercase mb-1">FORMA DE PAGAMENTO</p>
-                          <div className="flex items-center gap-2 justify-center w-full">
-                            {paymentMethod === "dinheiro" && (
-                              <div className="flex items-center justify-center font-black font-sans text-black text-4xl leading-none">
-                                $
-                              </div>
-                            )}
-                            {(paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao"))) && (
-                              <div className="flex items-center justify-center border-4 border-black rounded-full bg-white text-black font-black font-sans shrink-0 w-8 h-8 text-xl">
-                                C
-                              </div>
-                            )}
-                            {paymentMethod === "pix" && (
-                              <div className="flex flex-col items-center justify-center border-2 border-black rounded p-1 font-black font-sans text-black text-center text-sm leading-none">
-                                <span>PIX</span>
-                              </div>
-                            )}
-                            <span className="text-sm font-black uppercase tracking-wider">
-                              {paymentMethod === "dinheiro" ? "DINHEIRO" : 
-                               paymentMethod === "cartao_credito" ? "CARTÃO CRÉDITO" : 
-                               paymentMethod === "cartao_debito" ? "CARTÃO DÉBITO" : 
-                               paymentMethod === "pix" ? "PIX" : String(paymentMethod).toUpperCase()}
-                            </span>
-                          </div>
-                        </div>
-                      )}
                     </div>
 
                     {paymentMethod === "dinheiro" && changeValue && changeValue > 0 ? (
@@ -594,9 +544,7 @@ export default function PrintPage({ orderId, printType, motoboySettlement }: Pri
             }
           })}
 
-        <div className="print-cut-line border-t border-dashed border-zinc-350 pt-3 text-center text-zinc-500 font-extrabold select-none tracking-wider mt-4 text-xs">
-          {isKitchenCopy ? "--- VIA IMPRESSÃO COZINHA ---" : "--- FINAL DE IMPRESSÃO ---"}
-        </div>
+        {/* Removed final cut lines / --- FINAL DE IMPRESSÃO --- as explicitly crossed out in user guidelines */}
       </div>
     );
   };
@@ -874,11 +822,19 @@ export default function PrintPage({ orderId, printType, motoboySettlement }: Pri
             width: 100% !important;
           }
           #receipt-print-root .print-item-border-details {
-            font-size: 32px !important;
+            font-size: 30px !important;
             font-weight: 1000 !important;
-            padding-left: 10px !important;
-            margin-top: 20px !important;
-            text-align: left !important;
+            padding: 15px !important;
+            margin-top: 15px !important;
+            margin-bottom: 15px !important;
+            text-align: center !important;
+            border: 6px solid black !important;
+            border-radius: 8px !important;
+            background-color: white !important;
+            color: black !important;
+            display: block !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
           }
           #receipt-print-root .print-item-obs-details {
             font-size: 32px !important;

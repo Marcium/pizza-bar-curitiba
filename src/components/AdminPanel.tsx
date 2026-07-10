@@ -2688,10 +2688,15 @@ export default function AdminPanel({
                               })()}
                             </div>
 
-                            {/* Borda details left-aligned */}
+                            {/* Borda details highlighted inside a prominent box */}
                             {it.selectedBorder && it.selectedBorder !== "Sem Borda Recheada" && it.selectedBorder !== "Sem Borda" ? (
-                              <div className="print-item-border-details pl-2 my-1.5 border-l-4 border-black bg-zinc-100 p-1 font-black text-black leading-none uppercase" style={{ fontSize: `${22 * scale}px` }}>
-                                BORDA: {it.selectedBorder.toUpperCase()} {it.selectedBorderPrice > 0 && `(+ R$ ${it.selectedBorderPrice.toFixed(2)})`}
+                              <div className="print-item-border-details my-3 border-4 border-black p-3 bg-white text-black text-center font-black rounded-lg w-full" style={{ fontSize: `${24 * scale}px` }}>
+                                <span className="border-4 border-black px-4 py-1.5 inline-block font-sans bg-black text-white text-center font-black rounded uppercase tracking-widest mb-2" style={{ fontWeight: 1000, fontSize: `${26 * scale}px` }}>
+                                  BORDA
+                                </span>
+                                <span className="block font-black text-black uppercase tracking-wider font-mono" style={{ fontSize: `${22 * scale}px`, fontWeight: 1000 }}>
+                                  {it.selectedBorder.toUpperCase()} {it.selectedBorderPrice > 0 && `(+ R$ ${it.selectedBorderPrice.toFixed(2)})`}
+                                </span>
                               </div>
                             ) : null}
 
@@ -2811,39 +2816,9 @@ export default function AdminPanel({
                 return (
                   <div 
                     key="totals" 
-                    className="print-totals-block border-t-4 border-b-4 border-black py-4 my-5 leading-relaxed space-y-3.5 text-center text-black font-mono w-full"
+                    className="print-totals-block py-2 my-2 leading-relaxed text-center text-black font-mono w-full"
                   >
-                    {/* For non-delivery orders (balcão, mesa, etc.), we leave a blank dashed box for notes as requested */}
-                    {!isDeliveryOrder && (
-                      <div className="h-16 bg-white border-2 border-black border-dashed rounded-lg my-3 w-full">
-                        {/* Campo em branco para anotação manual */}
-                      </div>
-                    )}
-
-                    {/* FINANCIAL DETAILS */}
-                    <div className="text-left space-y-1.5 py-1">
-                      {typeof finalSubtotal === "number" && (
-                        <p className="flex justify-between font-bold text-[12px] border-b border-dashed border-zinc-200 pb-0.5 text-black">
-                          <span>SUBTOTAL ITENS:</span> <span>R$ {finalSubtotal.toFixed(2)}</span>
-                        </p>
-                      )}
-                      {isDeliveryOrder && typeof finalDeliveryFee === "number" && (
-                        <p className="flex justify-between font-bold text-[12px] border-b border-dashed border-zinc-200 pb-0.5 text-black">
-                          <span>TAXA ENTREGA:</span> <span>R$ {finalDeliveryFee.toFixed(2)}</span>
-                        </p>
-                      )}
-                      {typeof finalDiscount === "number" && finalDiscount > 0 && (
-                        <p className="flex justify-between font-black text-[12px] text-black border-b border-dashed border-zinc-200 pb-0.5">
-                          <span>DESCONTOS / CUPOM:</span> 
-                          <span>- R$ {finalDiscount.toFixed(2)}</span>
-                        </p>
-                      )}
-                      {couponCode && (
-                        <p className="font-bold text-[10px] text-zinc-600">CUPOM APLICADO: {couponCode.toUpperCase()}</p>
-                      )}
-                    </div>
-
-                    {/* TOTAL BOX WITH GIANT PAYMENT INDICATOR */}
+                    {/* TOTAL BOX (LEAVING ONLY THE TOTAL ON THE LEFT SIDE, REMOVED BLANK NOTES BOX, SUBTOTAL BREAKDOWN AND PAYMENT METHOD ACCORDING TO VISUAL INSTRUCTIONS) */}
                     <div className="print-final-total-box border-4 border-black rounded-xl p-3.5 bg-white text-black select-none mt-2">
                       <div className="flex items-center justify-between">
                         <span className="font-black text-[16px] uppercase">
@@ -2851,35 +2826,6 @@ export default function AdminPanel({
                         </span>
                         <span className="font-black text-[26px]" style={{ fontSize: `${26 * scale}px` }}>R$ {calculatedTotal.toFixed(2)}</span>
                       </div>
-
-                      {(paymentMethod === "dinheiro" || paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao")) || paymentMethod === "pix") && (
-                        <div className="mt-2.5 pt-2.5 border-t-2 border-black border-dashed flex flex-col items-center justify-center py-1">
-                          <p className="text-[10px] font-black text-black tracking-widest uppercase mb-2">FORMA DE PAGAMENTO</p>
-                          <div className="flex items-center gap-4 justify-center w-full">
-                            {paymentMethod === "dinheiro" && (
-                              <div className="flex items-center justify-center font-black font-sans text-black" style={{ fontSize: `${72 * scale}px`, lineHeight: "1", fontWeight: 999 }}>
-                                $
-                              </div>
-                            )}
-                            {(paymentMethod === "cartao_credito" || paymentMethod === "cartao_debito" || (typeof paymentMethod === "string" && paymentMethod.includes("cartao"))) && (
-                              <div className="flex items-center justify-center border-[8px] border-black rounded-full bg-white text-black font-black font-sans shrink-0" style={{ fontSize: `${48 * scale}px`, lineHeight: "1", width: `${75 * scale}px`, height: `${75 * scale}px`, fontWeight: 999 }}>
-                                C
-                              </div>
-                            )}
-                            {paymentMethod === "pix" && (
-                              <div className="flex flex-col items-center justify-center border-4 border-black rounded-lg p-2 font-black font-sans text-black text-center" style={{ fontSize: `${24 * scale}px`, lineHeight: "1" }}>
-                                <span>PIX</span>
-                              </div>
-                            )}
-                            <span className="text-[18px] font-black uppercase tracking-wider">
-                              {paymentMethod === "dinheiro" ? "DINHEIRO" : 
-                               paymentMethod === "cartao_credito" ? "CARTÃO CRÉDITO" : 
-                               paymentMethod === "cartao_debito" ? "CARTÃO DÉBITO" : 
-                               paymentMethod === "pix" ? "PIX" : (paymentMethod ? String(paymentMethod).toUpperCase() : "NÃO INFORMADO")}
-                            </span>
-                          </div>
-                        </div>
-                      )}
                     </div>
 
                     {paymentMethod === "dinheiro" && changeValue && changeValue > 0 ? (
@@ -2896,10 +2842,7 @@ export default function AdminPanel({
             }
           })}
 
-        {/* Decorative Ticket Cut line indicator */}
-        <div className="print-cut-line border-t-2 border-dashed border-zinc-350 pt-5 text-center text-zinc-500 font-extrabold select-none tracking-widest mt-8" style={{ fontSize: `${(printSettings.itemFontSize || 14) - 3}px` }}>
-          {isKitchenCopy ? "--- VIA IMPRESSÃO COZINHA ---" : "--- FINAL DE IMPRESSÃO ---"}
-        </div>
+        {/* Removed final cut lines / --- FINAL DE IMPRESSÃO --- as explicitly crossed out in user guidelines */}
 
         {/* Generous blank space for physical tear-off/cutting on thermal printers */}
         {!isActualEstufa && <div className="h-2 print:block hidden" />}
@@ -3316,21 +3259,22 @@ export default function AdminPanel({
             </div>
           ) : (
             /* ORIGINAL FULL MENU SIDEBAR */
-            <div className="h-full flex flex-col justify-between">
-              <div>
-                {/* OS Title Header */}
-                <div className="bg-slate-950 p-4 border-b border-slate-800 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="h-6 w-6 rounded bg-red-600 flex items-center justify-center text-xs font-black text-white shadow-md">P</span>
-                    <span className="font-mono text-[11px] font-bold tracking-tight text-slate-300">ADMIN-SYS v2.4</span>
-                  </div>
-                  <div className="flex gap-1">
-                    <span className="w-2.5 h-2.5 rounded-full bg-slate-700 block"></span>
-                    <span className="w-2.5 h-2.5 rounded-full bg-slate-700 block"></span>
-                    <span className="w-2.5 h-2.5 rounded-full bg-red-500 block"></span>
-                  </div>
+            <div className="h-full flex flex-col justify-between overflow-hidden">
+              {/* OS Title Header (Pinned at top) */}
+              <div className="bg-slate-950 p-4 border-b border-slate-800 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2">
+                  <span className="h-6 w-6 rounded bg-red-600 flex items-center justify-center text-xs font-black text-white shadow-md">P</span>
+                  <span className="font-mono text-[11px] font-bold tracking-tight text-slate-300">ADMIN-SYS v2.4</span>
                 </div>
+                <div className="flex gap-1">
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-700 block"></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-700 block"></span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-red-500 block"></span>
+                </div>
+              </div>
 
+              {/* Scrollable middle container */}
+              <div className="flex-grow overflow-y-auto scrollbar-thin min-h-0">
                 {/* Quick stats panel left */}
                 <div className="p-4 bg-slate-950/40 text-slate-400 space-y-1.5 border-b border-slate-800/60 font-mono text-[10px]">
                   <p className="font-bold text-slate-200 text-xs">💻 DESKTOP MONITOR</p>
@@ -11065,11 +11009,19 @@ export default function AdminPanel({
           
           /* Extra options and obs details scaling */
           #receipt-print-root .print-item-border-details {
-            font-size: 32px !important;
+            font-size: 30px !important;
             font-weight: 1000 !important;
-            padding-left: 10px !important;
-            margin-top: 20px !important;
-            text-align: left !important;
+            padding: 15px !important;
+            margin-top: 15px !important;
+            margin-bottom: 15px !important;
+            text-align: center !important;
+            border: 6px solid black !important;
+            border-radius: 8px !important;
+            background-color: white !important;
+            color: black !important;
+            display: block !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
           }
           #receipt-print-root .print-item-obs-details {
             font-size: 32px !important;
