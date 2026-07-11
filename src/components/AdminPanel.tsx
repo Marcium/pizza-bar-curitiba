@@ -2158,10 +2158,10 @@ export default function AdminPanel({
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
     return {
-      pending: orders.filter(o => o.status === "pending" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem")),
-      preparing: orders.filter(o => o.status === "preparing" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem")),
+      pending: orders.filter(o => o.status === "pending" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão")),
+      preparing: orders.filter(o => o.status === "preparing" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão")),
       delivery: orders.filter(o => o.status === "delivery" && o.orderType === "entrega"),
-      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem"))
+      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão"))
     };
   }, [orders]);
 

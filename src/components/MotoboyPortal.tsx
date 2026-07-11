@@ -672,8 +672,8 @@ export default function MotoboyPortal({
               <div key={order.id} className="bg-red-900/40 border border-red-500/30 rounded-xl p-3 flex justify-between items-center text-xs text-red-100 font-sans shadow-inner">
                 <div>
                   <span className="font-extrabold text-white block">Pedido #{order.orderNumber}</span>
-                  <span className="text-[10px] text-red-300 block">Cliente: {order.address.clientName}</span>
-                  <span className="text-[10px] text-red-300 block">Bairro: {order.address.neighborhood}</span>
+                  <span className="text-[10px] text-red-300 block">Cliente: {order.address?.clientName || order.clientName || "Não informado"}</span>
+                  <span className="text-[10px] text-red-300 block">Bairro: {order.address?.neighborhood || "N/A"}</span>
                 </div>
                 <button
                   onClick={() => {
@@ -755,7 +755,7 @@ export default function MotoboyPortal({
             ) : (
               myAssignedOrders.map((order, orderIdx) => {
                 const theme = getOrderTheme(orderIdx);
-                const kmDistance = getDistanceKm(order.address.neighborhood, order.motoboyLocation);
+                const kmDistance = getDistanceKm(order.address?.neighborhood || "", order.motoboyLocation);
                 return (
                   <div key={order.id} className={`bg-slate-900/90 border-[3.5px] ${theme.border} rounded-2xl p-4.5 space-y-3.5 shadow-xl hover:scale-[1.01] transition-all duration-200`}>
                     <div className="flex justify-between items-center border-b border-slate-850 pb-2.5">
@@ -776,9 +776,9 @@ export default function MotoboyPortal({
                         `${order.id}-clientName-pending`,
                         <div className="flex justify-between items-center text-[10.5px]">
                           <span className="text-slate-400 font-bold uppercase tracking-wider text-[9px]">👤 Cliente:</span>
-                          <strong className="text-slate-200 font-black">{order.address.clientName}</strong>
+                          <strong className="text-slate-200 font-black">{order.address?.clientName || order.clientName || "Não informado"}</strong>
                         </div>,
-                        order.address.clientName,
+                        order.address?.clientName || order.clientName || "Não informado",
                         "CLIENTE / RECEPTOR"
                       )}
 
@@ -788,10 +788,10 @@ export default function MotoboyPortal({
                         <div className="flex gap-1.5 items-start py-0.5 border-t border-slate-900 pt-1.5">
                           <MapPin className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                           <div>
-                            <p className="font-extrabold text-white text-xs">{order.address.street}, {order.address.number}</p>
+                            <p className="font-extrabold text-white text-xs">{order.address?.street || "Balcão (Consumo Local)"}, {order.address?.number || ""}</p>
                           </div>
                         </div>,
-                        `${order.address.street}, ${order.address.number}`,
+                        `${order.address?.street || "Balcão (Consumo Local)"}, ${order.address?.number || ""}`,
                         "ENDEREÇO (RUA E NÚMERO)"
                       )}
 
@@ -801,18 +801,18 @@ export default function MotoboyPortal({
                         <div className="flex items-center justify-between py-0.5 border-t border-slate-900 pt-1.5 font-sans">
                           <span className="text-slate-400 font-bold uppercase tracking-wider text-[9px]">📍 Bairro / Distância:</span>
                           <div className="flex items-center gap-1.5">
-                            <span className="text-slate-250 font-bold text-xs">{order.address.neighborhood}</span>
+                            <span className="text-slate-250 font-bold text-xs">{order.address?.neighborhood || "N/A"}</span>
                             <span className="text-emerald-400 bg-emerald-950 border border-emerald-500/20 px-2 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap">
                               📍 {kmDistance.toFixed(1)} km
                             </span>
                           </div>
                         </div>,
-                        `${order.address.neighborhood} (${kmDistance.toFixed(1)} km de distância)`,
+                        `${order.address?.neighborhood || "N/A"} (${kmDistance.toFixed(1)} km de distância)`,
                         "BAIRRO DA ENTREGA"
                       )}
 
                       {/* Zoomable Reference */}
-                      {order.address.reference && renderZoomableBlock(
+                      {order.address?.reference && renderZoomableBlock(
                         `${order.id}-reference-pending`,
                         <p className="text-[10px] text-yellow-400 leading-snug italic p-1.5 bg-yellow-500/5 rounded-lg border border-yellow-500/10 mt-1">
                           Ref: "{order.address.reference}"
@@ -825,7 +825,7 @@ export default function MotoboyPortal({
                     {/* Pre-acceptance quick navigation route preview */}
                     <div className="flex justify-end gap-1.5 pt-0.5">
                       <a
-                        href={`https://waze.com/ul?q=${encodeURIComponent(`${order.address.street} ${order.address.number} ${order.address.neighborhood} Curitiba`)}&navigate=yes`}
+                        href={`https://waze.com/ul?q=${encodeURIComponent(`${order.address?.street || ""} ${order.address?.number || ""} ${order.address?.neighborhood || ""} Curitiba`)}&navigate=yes`}
                         target="_blank"
                         rel="noreferrer"
                         onClick={(e) => e.stopPropagation()}
@@ -946,9 +946,10 @@ export default function MotoboyPortal({
 
                 {myActiveOrders.map((order, orderIdx) => {
                   const theme = getOrderTheme(orderIdx);
-                  const mapQuery = `${order.address.street} ${order.address.number} ${order.address.neighborhood}`;
+                  const mapQuery = `${order.address?.street || ""} ${order.address?.number || ""} ${order.address?.neighborhood || ""}`;
                   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
-                  const whatsappUrl = `https://wa.me/55${order.address.phone.replace(/\D/g, "")}`;
+                  const cleanPhone = (order.address?.phone || "").replace(/\D/g, "");
+                  const whatsappUrl = cleanPhone ? `https://wa.me/55${cleanPhone}` : "#";
                   const relevantMessages = (order.chatMessages || []).filter(msg => 
                     msg.sender === "motoboy" || 
                     msg.sender === "admin" || 
@@ -978,9 +979,9 @@ export default function MotoboyPortal({
                           `${order.id}-clientName-active`,
                           <div className="text-xs flex items-center justify-between pb-1.5 text-slate-400 border-b border-slate-900/60">
                             <span className="font-bold text-[9px] uppercase tracking-wider">👤 Destinatário:</span>
-                            <strong className="text-slate-200 text-xs font-black">{order.address.clientName}</strong>
+                            <strong className="text-slate-200 text-xs font-black">{order.address?.clientName || order.clientName || "Não informado"}</strong>
                           </div>,
-                          order.address.clientName,
+                          order.address?.clientName || order.clientName || "Não informado",
                           "CLIENTE / DESTINATÁRIO"
                         )}
 
@@ -990,10 +991,10 @@ export default function MotoboyPortal({
                           <div className="flex items-start gap-2 text-xs py-1">
                             <MapPin className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                             <div className="flex-grow">
-                              <p className="font-extrabold text-white text-xs">Rua: {order.address.street}, Nº {order.address.number}</p>
+                              <p className="font-extrabold text-white text-xs">Rua: {order.address?.street || "Balcão (Consumo Local)"}, Nº {order.address?.number || ""}</p>
                             </div>
                           </div>,
-                          `${order.address.street}, ${order.address.number}`,
+                          `${order.address?.street || "Balcão (Consumo Local)"}, ${order.address?.number || ""}`,
                           "ENDEREÇO (RUA E NÚMERO)"
                         )}
 
@@ -1003,18 +1004,18 @@ export default function MotoboyPortal({
                           <div className="flex items-center justify-between text-xs py-1 border-t border-slate-900 mt-1 font-sans">
                             <span className="text-slate-400 font-semibold uppercase tracking-wider text-[9px]">📍 Bairro/Distância:</span>
                             <div className="flex items-center gap-1.5 font-sans">
-                              <span className="text-slate-105 font-black text-xs">{order.address.neighborhood}</span>
+                              <span className="text-slate-105 font-black text-xs">{order.address?.neighborhood || "N/A"}</span>
                               <span className="text-emerald-400 bg-emerald-950 border border-emerald-500/20 px-2 py-0.5 rounded text-[10px] font-mono font-black whitespace-nowrap">
-                                {getDistanceKm(order.address.neighborhood, order.motoboyLocation).toFixed(1)} km
+                                {getDistanceKm(order.address?.neighborhood || "", order.motoboyLocation).toFixed(1)} km
                               </span>
                             </div>
                           </div>,
-                          `${order.address.neighborhood} (${getDistanceKm(order.address.neighborhood, order.motoboyLocation).toFixed(1)} km)`,
+                          `${order.address?.neighborhood || "N/A"} (${getDistanceKm(order.address?.neighborhood || "", order.motoboyLocation).toFixed(1)} km)`,
                           "BAIRRO DA ENTREGA"
                         )}
 
                         {/* Zoomable Reference */}
-                        {order.address.reference && renderZoomableBlock(
+                        {order.address?.reference && renderZoomableBlock(
                           `${order.id}-reference-active`,
                           <p className="text-[11px] text-yellow-400 leading-snug font-medium p-2 bg-yellow-500/5 rounded-lg border border-yellow-500/10 mt-1">
                             🎯 Ref: <strong className="text-white font-extrabold">"{order.address.reference}"</strong>
@@ -1062,7 +1063,7 @@ export default function MotoboyPortal({
                     {/* Client Contacts */}
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <a
-                        href={`tel:${order.address.phone}`}
+                        href={order.address?.phone ? `tel:${order.address.phone}` : "#"}
                         className="bg-slate-850 hover:bg-slate-800 text-slate-200 border border-slate-800 p-2 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer font-bold py-2 text-center"
                       >
                         <Phone className="w-3.5 h-3.5 text-green-400" />
@@ -1254,7 +1255,7 @@ export default function MotoboyPortal({
                         <Navigation className="w-3.5 h-3.5 text-yellow-200" /> Google Maps
                       </a>
                       <a
-                        href={`https://waze.com/ul?q=${encodeURIComponent(`${order.address.street} ${order.address.number} ${order.address.neighborhood} Curitiba`)}&navigate=yes`}
+                        href={`https://waze.com/ul?q=${encodeURIComponent(`${order.address?.street || ""} ${order.address?.number || ""} ${order.address?.neighborhood || ""} Curitiba`)}&navigate=yes`}
                         target="_blank"
                         rel="noreferrer"
                         className="bg-[#33ccff] hover:bg-[#11bbff] text-slate-950 font-black text-xs py-2.5 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-[#33ccff]/10"
@@ -1388,7 +1389,7 @@ export default function MotoboyPortal({
                 {myCompletedOrders.map(order => (
                   <div key={order.id} className="bg-slate-900/40 p-3 rounded-xl border border-slate-850/80 flex justify-between items-center text-xs">
                     <div>
-                      <p className="font-extrabold text-slate-200">#{order.orderNumber} — {order.address.neighborhood}</p>
+                      <p className="font-extrabold text-slate-200">#{order.orderNumber} — {order.address?.neighborhood || "Consumo Local"}</p>
                       <p className="text-[10px] text-slate-500 font-mono">
                         Concluído às {order.updatedAt ? new Date(order.updatedAt).toLocaleTimeString("pt-BR", {hour: '2-digit', minute:'2-digit'}) : "Agorinha"}
                       </p>
@@ -1507,7 +1508,7 @@ export default function MotoboyPortal({
                   <div key={order.id} className="flex justify-between text-gray-800 font-medium pb-1.5 border-b border-gray-100 last:border-0 last:pb-0">
                     <div>
                       <p className="font-bold text-black">Pedido #{order.orderNumber}</p>
-                      <p className="text-[9.5px] font-mono text-gray-600">{order.address.neighborhood}</p>
+                      <p className="text-[9.5px] font-mono text-gray-600">{order.address?.neighborhood || "Consumo Local"}</p>
                     </div>
                     <span className="font-bold text-black whitespace-nowrap">R$ {order.deliveryFee.toFixed(2)}</span>
                   </div>

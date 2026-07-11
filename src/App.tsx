@@ -36,6 +36,7 @@ import {
   handleFirestoreError, 
   firebaseInitError, 
   registerFirebaseErrorListener,
+  registerFirebaseReadyListener,
   sanitizeForFirestore,
   onSnapshotWithRetry
 } from "./firebase";
@@ -498,7 +499,13 @@ export default function App() {
     return true; // Sempre desabilitado
   });
 
-  const isFirebaseReady = isFirebaseReadyOriginal;
+  const [isFirebaseReady, setIsFirebaseReady] = useState(isFirebaseReadyOriginal);
+
+  useEffect(() => {
+    registerFirebaseReadyListener(() => {
+      setIsFirebaseReady(true);
+    });
+  }, []);
 
   // Separated Password Authentication States
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {

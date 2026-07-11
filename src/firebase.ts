@@ -56,7 +56,6 @@ try {
     }
 
     auth = getAuth(app);
-    isFirebaseReady = true;
 
     // Standard silent anonymous sign-in so security rules work seamlessly if necessary
     signInAnonymously(auth).catch((err) => {
@@ -68,6 +67,10 @@ try {
       try {
         await getDocFromServer(doc(db, 'test', 'connection'));
         console.log("Successfully connected to Firestore database.");
+        isFirebaseReady = true;
+        if (onFirebaseReadyCallback) {
+          try { onFirebaseReadyCallback(); } catch(e) {}
+        }
       } catch (error: any) {
         const errorMsg = error?.message || String(error);
         
@@ -79,6 +82,10 @@ try {
           errorMsg.includes("insufficient")
         ) {
           console.log("Connected to Firestore (read test blocked by security rules, which is normal and secure).");
+          isFirebaseReady = true;
+          if (onFirebaseReadyCallback) {
+            try { onFirebaseReadyCallback(); } catch(e) {}
+          }
           return;
         }
 
@@ -96,6 +103,10 @@ try {
             db = getFirestore(app);
             await getDocFromServer(doc(db, 'test', 'connection'));
             console.log("Connected to default '(default)' Firestore database.");
+            isFirebaseReady = true;
+            if (onFirebaseReadyCallback) {
+              try { onFirebaseReadyCallback(); } catch(e) {}
+            }
           } catch (fallbackError: any) {
             const fallbackMsg = fallbackError?.message || String(fallbackError);
             if (
@@ -105,10 +116,18 @@ try {
               fallbackMsg.includes("insufficient")
             ) {
               console.log("Connected to default Firestore (read test blocked by security rules, which is normal and secure).");
+              isFirebaseReady = true;
+              if (onFirebaseReadyCallback) {
+                try { onFirebaseReadyCallback(); } catch(e) {}
+              }
               return;
             }
             if (fallbackMsg.includes('the client is offline')) {
               console.warn("Firebase is offline. Operating in fallback offline mode.");
+              isFirebaseReady = true;
+              if (onFirebaseReadyCallback) {
+                try { onFirebaseReadyCallback(); } catch(e) {}
+              }
             } else {
               firebaseInitError = `Connection Error: ${fallbackMsg}`;
               if (onFirebaseError) {
@@ -119,6 +138,10 @@ try {
         } else {
           if (errorMsg.includes('the client is offline')) {
             console.warn("Firebase is offline. Operating in fallback offline mode.");
+            isFirebaseReady = true;
+            if (onFirebaseReadyCallback) {
+              try { onFirebaseReadyCallback(); } catch(e) {}
+            }
           } else {
             console.error("Firestore connectivity warning:", errorMsg);
             firebaseInitError = `Connection Error: ${errorMsg}`;
@@ -168,6 +191,14 @@ export function sanitizeForFirestore(obj: any): any {
 }
 
 export let onFirebaseError: ((err: string) => void) | null = null;
+export let onFirebaseReadyCallback: (() => void) | null = null;
+
+export function registerFirebaseReadyListener(listener: () => void) {
+  onFirebaseReadyCallback = listener;
+  if (isFirebaseReady) {
+    try { listener(); } catch(e) {}
+  }
+}
 
 export function registerFirebaseErrorListener(listener: (err: string) => void) {
   onFirebaseError = listener;
