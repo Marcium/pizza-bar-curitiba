@@ -386,6 +386,48 @@ export default function ClientApp({
   localOnlyMode = false
 }: ClientAppProps) {
   
+  const [toasts, setToasts] = useState<{ id: string; message: string; type: "success" | "warning" | "info" }[]>([]);
+
+  useEffect(() => {
+    // Intercept default browser alert to prevent sandbox DOMException in iframe
+    window.alert = (msg: string) => {
+      console.log("Safe Intercepted Alert:", msg);
+      let type: "success" | "warning" | "info" = "info";
+      const upper = msg.toUpperCase();
+      if (upper.includes("SUCESSO") || upper.includes("🏁") || upper.includes("CONFIRMADO") || upper.includes("✓")) {
+        type = "success";
+      } else if (upper.includes("ATENÇÃO") || upper.includes("🚨") || upper.includes("ERRO") || upper.includes("CANCELADO") || upper.includes("RECUSADO") || upper.includes("LIMITE")) {
+        type = "warning";
+      }
+      
+      const event = new CustomEvent("app-toast", { detail: { message: msg, type } });
+      window.dispatchEvent(event);
+    };
+
+    const handleToastEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<{ message: string; type?: string }>;
+      const msg = customEvent.detail?.message || "";
+      const type = customEvent.detail?.type || "info";
+      
+      const newToast = {
+        id: "toast_" + Date.now() + "_" + Math.random().toString(36).substring(2, 5),
+        message: msg,
+        type: (type === "success" || type === "warning") ? type : "info"
+      };
+      
+      setToasts(prev => [...prev, newToast]);
+      
+      setTimeout(() => {
+        setToasts(prev => prev.filter(t => t.id !== newToast.id));
+      }, 7000);
+    };
+
+    window.addEventListener("app-toast", handleToastEvent);
+    return () => {
+      window.removeEventListener("app-toast", handleToastEvent);
+    };
+  }, []);
+
   // Navigation: "browse" | "cart" | "checkout"
   const [view, setView] = useState<"browse" | "cart" | "checkout">("browse");
   const [showHoursHover, setShowHoursHover] = useState(false);
@@ -1177,10 +1219,14 @@ export default function ClientApp({
       const prevStatus = lastStatusRef.current;
       if (prevStatus && prevStatus !== activeOrder.status) {
         if (activeOrder.status === "preparing") {
-          // No notification for the client on 'preparing' (Aceitar/Enviar Motoboy)
+          playSound("new-order");
+          alert("🔥 SEU PEDIDO FOI CONFIRMADO! Ele já entrou em preparação na cozinha e logo estará no forno! 🍕");
         } else if (activeOrder.status === "delivery") {
           playSound("new-order");
           alert("🏁 SUA PIZZA ACABA DE SAIR PARA ENTREGA! O motoboy já está a caminho com o seu pedido quentinho... Fique atento(a)! 🏍️🍕");
+        } else if (activeOrder.status === "completed") {
+          playSound("new-order");
+          alert("🎉 PEDIDO ENTREGUE! Sua pizza foi entregue com sucesso. Bom apetite! 🍕🍻");
         } else if (activeOrder.status === "cancelled") {
           playSound("error");
           const reason = activeOrder.cancelReason || "DIFICULDADES TÉCNICAS";
@@ -2355,6 +2401,35 @@ export default function ClientApp({
 
   return (
     <div id="customer-view-container" translate="no" className="notranslate flex flex-col bg-slate-50 min-h-screen w-full max-w-5xl mx-auto md:rounded-2xl md:my-6 overflow-hidden md:border border-slate-200 md:shadow-2xl font-sans text-slate-800">
+      
+      {/* GORGEOUS IN-APP FLOATING TOASTS */}
+      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] flex flex-col gap-2 w-full max-w-sm px-4 pointer-events-none">
+        {toasts.map(t => (
+          <div
+            key={t.id}
+            className={`pointer-events-auto p-4 rounded-xl shadow-2xl border flex items-start gap-2.5 animate-scale-in text-xs font-sans text-left transition-all duration-300 ${
+              t.type === "success"
+                ? "bg-slate-950/95 border-emerald-500/50 text-emerald-100 shadow-emerald-500/10"
+                : t.type === "warning"
+                ? "bg-slate-950/95 border-red-500/50 text-red-100 shadow-red-500/10"
+                : "bg-slate-950/95 border-slate-800 text-slate-100 shadow-black/40"
+            }`}
+          >
+            <div className="flex-grow">
+              <p className="font-bold uppercase tracking-wider mb-0.5 text-[9px] text-slate-400">
+                {t.type === "success" ? "✨ Notificação" : t.type === "warning" ? "⚠️ Alerta" : "ℹ️ Informativo"}
+              </p>
+              <p className="leading-relaxed whitespace-pre-line text-[11px] font-medium">{t.message}</p>
+            </div>
+            <button
+              onClick={() => setToasts(prev => prev.filter(item => item.id !== t.id))}
+              className="text-slate-500 hover:text-white transition font-mono font-bold text-xs p-0.5 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+      </div>
       
       {/* Customer Responsive Header styled as Pizza Bar Web */}
       <div className="bg-gradient-to-r from-red-700 via-red-600 to-orange-600 text-white p-4 md:p-6 shrink-0 shadow-md">

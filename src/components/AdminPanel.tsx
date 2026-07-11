@@ -300,6 +300,50 @@ export default function AdminPanel({
 }: AdminPanelProps) {
   
   // Active Management Tab: "pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao"
+  const [toasts, setToasts] = useState<{ id: string; message: string; type: "success" | "warning" | "info" }[]>([]);
+  const [refuseOrderId, setRefuseOrderId] = useState<string | null>(null);
+  const [refuseReasonText, setRefuseReasonText] = useState<string>("DIFICULDADES TÉCNICAS");
+
+  useEffect(() => {
+    // Intercept default browser alert to prevent sandbox DOMException in iframe
+    window.alert = (msg: string) => {
+      console.log("Admin Intercepted Alert:", msg);
+      let type: "success" | "warning" | "info" = "info";
+      const upper = msg.toUpperCase();
+      if (upper.includes("SUCESSO") || upper.includes("✓") || upper.includes("CONCLUÍDO") || upper.includes("ZERADO")) {
+        type = "success";
+      } else if (upper.includes("ATENÇÃO") || upper.includes("🚨") || upper.includes("ERRO") || upper.includes("RECUSADO") || upper.includes("LIMIT") || upper.includes("MÁXIMO") || upper.includes("VALIDA") || upper.includes("PREENCHA")) {
+        type = "warning";
+      }
+      
+      const event = new CustomEvent("app-toast", { detail: { message: msg, type } });
+      window.dispatchEvent(event);
+    };
+
+    const handleToastEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<{ message: string; type?: string }>;
+      const msg = customEvent.detail?.message || "";
+      const type = customEvent.detail?.type || "info";
+      
+      const newToast = {
+        id: "admin_toast_" + Date.now() + "_" + Math.random().toString(36).substring(2, 5),
+        message: msg,
+        type: (type === "success" || type === "warning") ? type : "info"
+      };
+      
+      setToasts(prev => [...prev, newToast]);
+      
+      setTimeout(() => {
+        setToasts(prev => prev.filter(t => t.id !== newToast.id));
+      }, 7000);
+    };
+
+    window.addEventListener("app-toast", handleToastEvent);
+    return () => {
+      window.removeEventListener("app-toast", handleToastEvent);
+    };
+  }, []);
+
   const [activeTab, setActiveTab] = useState<"pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao">(() => {
     return pdvOnly ? "vendas_presenciais" : "pedidos";
   });
@@ -3207,6 +3251,87 @@ export default function AdminPanel({
 
   return (
     <div className="w-full flex flex-col gap-4">
+      {/* GORGEOUS IN-APP FLOATING TOASTS (ADMIN) */}
+      <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] flex flex-col gap-2 w-full max-w-sm px-4 pointer-events-none">
+        {toasts.map(t => (
+          <div
+            key={t.id}
+            className={`pointer-events-auto p-4 rounded-xl shadow-2xl border flex items-start gap-2.5 animate-scale-in text-xs font-sans text-left transition-all duration-300 ${
+              t.type === "success"
+                ? "bg-slate-950/95 border-emerald-500/50 text-emerald-100 shadow-emerald-500/10"
+                : t.type === "warning"
+                ? "bg-slate-950/95 border-red-500/50 text-red-100 shadow-red-500/10"
+                : "bg-slate-950/95 border-slate-800 text-slate-100 shadow-black/40"
+            }`}
+          >
+            <div className="flex-grow">
+              <p className="font-bold uppercase tracking-wider mb-0.5 text-[9px] text-slate-400">
+                {t.type === "success" ? "✨ Notificação" : t.type === "warning" ? "⚠️ Alerta" : "ℹ️ Informativo"}
+              </p>
+              <p className="leading-relaxed whitespace-pre-line text-[11px] font-medium">{t.message}</p>
+            </div>
+            <button
+              onClick={() => setToasts(prev => prev.filter(item => item.id !== t.id))}
+              className="text-slate-500 hover:text-white transition font-mono font-bold text-xs p-0.5 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* CUSTOM REFUSE ORDER MODAL (PREVENTS IFRAME PROMPT BLOCKS) */}
+      {refuseOrderId && (
+        <div className="fixed inset-0 bg-black/85 z-[9999] flex justify-center items-center p-4 animate-fade-in font-sans">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-6 text-slate-100 flex flex-col space-y-4 shadow-2xl animate-scale-in">
+            <div className="flex justify-between items-center border-b border-slate-800 pb-3">
+              <span className="text-sm font-black uppercase text-red-500 tracking-wider">🚫 Recusar / Cancelar Pedido</span>
+              <button 
+                onClick={() => { playSound("click"); setRefuseOrderId(null); }} 
+                className="text-slate-400 hover:text-white font-mono text-sm p-1 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="space-y-2 text-left">
+              <p className="text-xs text-slate-400 font-semibold leading-relaxed">
+                Insira o motivo da recusa ou cancelamento do pedido. O cliente será notificado instantaneamente com este motivo:
+              </p>
+              <textarea
+                value={refuseReasonText}
+                onChange={(e) => setRefuseReasonText(e.target.value)}
+                placeholder="Ex: DIFICULDADES TÉCNICAS, PRODUTOS ESGOTADOS..."
+                className="w-full bg-slate-800 text-white border border-slate-700 rounded-xl p-3 text-xs outline-none focus:border-red-500 h-24 font-bold uppercase resize-none"
+              />
+            </div>
+            <div className="flex gap-2.5 justify-end font-bold">
+              <button
+                type="button"
+                onClick={() => { playSound("click"); setRefuseOrderId(null); }}
+                className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs px-4 py-2.5 rounded-xl cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (refuseReasonText.trim()) {
+                    onCancelOrder(refuseOrderId, refuseReasonText.trim().toUpperCase());
+                    playSound("error");
+                    setRefuseOrderId(null);
+                  } else {
+                    alert("Por favor, preencha o motivo do cancelamento.");
+                  }
+                }}
+                className="bg-red-600 hover:bg-red-500 text-white font-black text-xs px-5 py-2.5 rounded-xl cursor-pointer uppercase tracking-wider"
+              >
+                Confirmar Recusa
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {localOnlyMode && (
         <div className="w-full bg-gradient-to-r from-amber-500 via-red-600 to-amber-500 text-white p-4.5 rounded-2xl shadow-xl flex flex-col md:flex-row items-center justify-between gap-4 animate-pulse border-2 border-red-400">
           <div className="flex items-center gap-3 text-left">
@@ -4081,21 +4206,21 @@ export default function AdminPanel({
                         {/* Action buttons */}
                         <div className="grid grid-cols-2 gap-1.5 text-[10px] font-bold">
                           <button
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.stopPropagation();
                               onUpdateOrderStatus(order.id, "preparing");
                               playSound("status-change");
                             }}
                             className="bg-green-600 hover:bg-green-700 text-white rounded py-1.5 uppercase transition shrink-0 cursor-pointer text-center font-black"
                           >
-                            {(order.orderType === "mesa" || order.orderType === "retirada") ? "ACEITAR PEDIDO" : "ENVIAR MOTOBOY"}
+                            {(order.orderType === "mesa" || order.orderType === "retirada") ? "ACEITAR PEDIDO" : "ACEITAR E PREPARAR"}
                           </button>
                           <button
-                            onClick={() => {
-                              const reason = prompt("Digite o motivo da recusa:", "DIFICULDADES TÉCNICAS");
-                              if (reason !== null) {
-                                onCancelOrder(order.id, reason.trim() || "DIFICULDADES TÉCNICAS");
-                                playSound("error");
-                              }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setRefuseOrderId(order.id);
+                              setRefuseReasonText("DIFICULDADES TÉCNICAS");
+                              playSound("click");
                             }}
                             className="bg-slate-200 hover:bg-slate-300 text-slate-700 rounded py-1.5 uppercase transition shrink-0 cursor-pointer text-center"
                           >
@@ -4294,7 +4419,8 @@ export default function AdminPanel({
                           if (isRet || isMes) {
                             return (
                               <button
-                                onClick={() => {
+                                onClick={(e) => {
+                                  e.stopPropagation();
                                   onUpdateOrderStatus(order.id, "completed");
                                   playSound("status-change");
                                 }}
@@ -4306,7 +4432,8 @@ export default function AdminPanel({
                           }
                           return (
                             <button
-                              onClick={() => {
+                              onClick={(e) => {
+                                e.stopPropagation();
                                 onUpdateOrderStatus(order.id, "delivery");
                                 playSound("status-change");
                               }}
@@ -4560,7 +4687,8 @@ export default function AdminPanel({
                         </div>
 
                         <button
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             onUpdateOrderStatus(order.id, "completed");
                             playSound("new-order"); // joy bells
                           }}
