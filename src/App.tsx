@@ -486,59 +486,19 @@ export default function App() {
 
   const [lastFirebaseError, setLastFirebaseError] = useState<string | null>(firebaseInitError);
 
-  const [localOnlyMode, setLocalOnlyMode] = useState<boolean>(() => {
-    // Os clientes nunca devem ficar presos no modo de contingência local offline, pois precisam enviar pedidos na nuvem.
-    const params = new URLSearchParams(window.location.search);
-    const isPdv = params.get("pdv") === "true";
-    const isMotoboy = params.get("motoboy") || localStorage.getItem("pizza_motoboy_authenticated") === "true";
-    const isAdmin = localStorage.getItem("pizza_admin_authenticated") === "true";
-    
-    if (!isPdv && !isMotoboy && !isAdmin) {
-      localStorage.removeItem("pizza_contingency_local_only");
-      return false;
-    }
-    return localStorage.getItem("pizza_contingency_local_only") === "true";
-  });
+  // A contingência local foi removida definitivamente para garantir sincronização total na Nuvem (Firebase)
+  const localOnlyMode = false;
+  const setLocalOnlyMode = (val: boolean) => {};
+
+  useEffect(() => {
+    localStorage.removeItem("pizza_contingency_local_only");
+  }, []);
 
   const [autoContingencyDisabled, setAutoContingencyDisabled] = useState<boolean>(() => {
-    return localStorage.getItem("pizza_auto_contingency_disabled") === "true";
+    return true; // Sempre desabilitado
   });
 
-  const isFirebaseReady = isFirebaseReadyOriginal && !localOnlyMode;
-
-  useEffect(() => {
-    if (autoContingencyDisabled || portalMode === "client") {
-      return; // Pula a ativação automática se estiver desativado pelo administrador ou se for o portal do cliente
-    }
-
-    if (lastFirebaseError) {
-      const lower = lastFirebaseError.toLowerCase();
-      if (
-        lower.includes("quota") ||
-        lower.includes("cota") ||
-        lower.includes("exceeded") ||
-        lower.includes("excedido") ||
-        lower.includes("limit") ||
-        lower.includes("unidades de leitura") ||
-        lower.includes("resource_exhausted")
-      ) {
-        if (!localOnlyMode) {
-          console.warn("Quota exceeded detected. Switching automatically to Local Contingency Mode.");
-          setLocalOnlyMode(true);
-          localStorage.setItem("pizza_contingency_local_only", "true");
-        }
-      }
-    }
-  }, [lastFirebaseError, localOnlyMode, autoContingencyDisabled, portalMode]);
-
-  // Garante de forma resiliente que o modo cliente nunca iniciará ou manterá contingência ativa
-  useEffect(() => {
-    if (portalMode === "client" && localOnlyMode) {
-      console.log("[Resiliência] Limpando contingência indevida para o modo Cliente.");
-      setLocalOnlyMode(false);
-      localStorage.removeItem("pizza_contingency_local_only");
-    }
-  }, [portalMode, localOnlyMode]);
+  const isFirebaseReady = isFirebaseReadyOriginal;
 
   // Separated Password Authentication States
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {

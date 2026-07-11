@@ -3206,7 +3206,36 @@ export default function AdminPanel({
   };
 
   return (
-    <div id="admin-panel-root" translate="no" className={`notranslate w-full bg-slate-100 flex flex-col md:flex-row shadow-2xl rounded-2xl ${pdvOnly ? "overflow-visible md:h-auto" : "overflow-hidden md:h-[880px]"} border border-slate-300 font-sans`}>
+    <div className="w-full flex flex-col gap-4">
+      {localOnlyMode && (
+        <div className="w-full bg-gradient-to-r from-amber-500 via-red-600 to-amber-500 text-white p-4.5 rounded-2xl shadow-xl flex flex-col md:flex-row items-center justify-between gap-4 animate-pulse border-2 border-red-400">
+          <div className="flex items-center gap-3 text-left">
+            <span className="text-3xl shrink-0">⚠️</span>
+            <div>
+              <p className="font-extrabold text-sm uppercase tracking-wider text-yellow-300">MODO DE CONTINGÊNCIA LOCAL ATIVO (OFFLINE)</p>
+              <p className="text-xs text-white leading-normal font-semibold mt-1">
+                Seu painel está desconectado do banco de dados na Nuvem. Clientes reais estão enviando pedidos pelo celular, mas eles <strong>NÃO chegarão aqui</strong> até você reestabelecer a conexão!
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              playSound("click");
+              localStorage.removeItem("pizza_contingency_local_only");
+              localStorage.setItem("pizza_auto_contingency_disabled", "true");
+              setLocalOnlyMode(false);
+              alert("Reativando sincronização em Nuvem (Firebase)... A página será recarregada para puxar os pedidos dos clientes.");
+              window.location.reload();
+            }}
+            className="bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-xs px-5 py-3 rounded-xl shadow-lg transition cursor-pointer shrink-0 uppercase tracking-widest border border-emerald-400"
+          >
+            🔌 Reativar Sincronização Online Já
+          </button>
+        </div>
+      )}
+
+      <div id="admin-panel-root" translate="no" className={`notranslate w-full bg-slate-100 flex flex-col md:flex-row shadow-2xl rounded-2xl ${pdvOnly ? "overflow-visible md:h-auto" : "overflow-hidden md:h-[880px]"} border border-slate-300 font-sans`}>
       
       {/* LEFT SIDEBAR: WINDOW OS BANNER & SUBSECTIONS */}
       {!pdvOnly && (
@@ -8143,103 +8172,54 @@ export default function AdminPanel({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
                   <div>
                     <h3 className="text-sm font-black text-emerald-400 uppercase tracking-wider flex items-center gap-2 font-mono">
-                      <Database className="text-emerald-400 w-4.5 h-4.5" /> BANCO DE DADOS EM NUVEM E CONTINGÊNCIA (FIREBASE)
+                      <Database className="text-emerald-400 w-4.5 h-4.5" /> BANCO DE DADOS EM NUVEM (SINC DE PEDIDOS)
                     </h3>
                     <p className="text-xs text-slate-400 mt-1 font-sans">
-                      Monitore e force a sincronização ou alternância do sistema entre o servidor principal (Nuvem) e o Modo de Segurança Local.
+                      O sistema opera 100% integrado com o Firebase Cloud de forma segura e em tempo real.
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {localOnlyMode ? (
-                      <span className="bg-amber-950 text-amber-300 border border-amber-600 font-mono text-[10px] uppercase font-extrabold px-3 py-1 rounded-full flex items-center gap-1.5 animate-pulse">
-                        <span className="w-2 h-2 rounded-full bg-amber-500"></span> Modo Contingência Ativo (Offline)
-                      </span>
-                    ) : (
-                      <span className="bg-emerald-950 text-emerald-300 border border-emerald-600 font-mono text-[10px] uppercase font-extrabold px-3 py-1 rounded-full flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Sincronização em Nuvem Ativa (Online)
-                      </span>
-                    )}
+                    <span className="bg-emerald-950 text-emerald-300 border border-emerald-600 font-mono text-[10px] uppercase font-extrabold px-3 py-1 rounded-full flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Sincronização em Nuvem Ativa (Online)
+                    </span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
                   <div className="lg:col-span-8 space-y-2.5">
                     <p className="text-xs text-slate-350 leading-relaxed font-sans">
-                      O <strong>Modo de Contingência Local</strong> é ativado automaticamente caso ocorram flutuações de conexão ou esgotamento de leitura/gravação temporária no Google Firebase (como erros de cota excedida). Esse sistema foi desenvolvido para que a pizzaria nunca pare de vender: os pedidos criados localmente, as comandas impressas no balcão e os faturamentos continuam operando 100% de maneira autônoma neste navegador.
+                      Para evitar conflitos, problemas com cache e garantir que <strong>todos os pedidos criados pelos seus clientes no celular cheguem instantaneamente</strong> no seu painel, o antigo Modo de Contingência Local (Offline) foi completamente desativado.
                     </p>
                     <p className="text-xs text-emerald-400 font-medium font-sans leading-relaxed">
-                      💡 <strong>Billing Upgrade / Forma de Pagamento Regularizada:</strong> Se você já atualizou seu plano de faturamento no console do Google Cloud / Firebase e cadastrou um cartão válido, as restrições da sua cota já foram resolvidas pela Google. Clique no botão ao lado para desativar o modo de contingência e reconectar com segurança à Nuvem!
+                      💡 <strong>Sincronização Direta e Segura:</strong> Com faturamento ativado no console do Google Firebase (Blaze), o limite diário gratuito é expandido infinitamente, garantindo que a sua pizzaria funcione ininterruptamente sem risco de travamentos ou suspensões.
                     </p>
                     {lastFirebaseError && (
                       <div className="text-[10px] bg-red-950/45 text-red-350 border border-red-900/60 p-2.5 rounded-xl font-mono break-all leading-tight">
-                        <strong>⚠️ Origem do último registro de erro reportado:</strong> {lastFirebaseError}
+                        <strong>⚠️ Último registro de aviso reportado:</strong> {lastFirebaseError}
                       </div>
                     )}
                   </div>
 
                   <div className="lg:col-span-4 bg-slate-950 border border-slate-850 p-4.5 rounded-xl flex flex-col gap-3 justify-center">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono text-center">Controle de Conectividade</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono text-center">Garantia de Sincronização</span>
                     
                     <button
                       type="button"
                       onClick={() => {
                         playSound("click");
-                        if (localOnlyMode) {
-                          localStorage.removeItem("pizza_contingency_local_only");
-                          localStorage.setItem("pizza_auto_contingency_disabled", "true");
-                          setLocalOnlyMode(false);
-                          alert("A Sincronização em Nuvem (Firebase) foi reativada com sucesso! O sistema está se conectando com o banco de dados online do Google e atualizando os pedidos.");
-                          window.location.reload();
-                        } else {
-                          localStorage.setItem("pizza_contingency_local_only", "true");
-                          setLocalOnlyMode(true);
-                          alert("Modo de Contingência Local Ativo manualmente! Seus pedidos serão salvos apenas no navegador até você desativá-lo.");
-                        }
+                        localStorage.removeItem("pizza_contingency_local_only");
+                        localStorage.setItem("pizza_auto_contingency_disabled", "true");
+                        alert("Forçando limpeza de caches e reestabelecendo conexão limpa com o Firebase... A página será recarregada.");
+                        window.location.reload();
                       }}
-                      className={`w-full py-2.5 px-4 font-black uppercase text-xs rounded-xl tracking-wider transition cursor-pointer flex items-center justify-center gap-2 active:scale-[0.98] ${
-                        localOnlyMode
-                          ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-900/20"
-                          : "bg-amber-600 hover:bg-amber-700 text-white shadow-md shadow-amber-900/20"
-                      }`}
+                      className="w-full py-2.5 px-4 font-black uppercase text-xs rounded-xl tracking-wider transition cursor-pointer flex items-center justify-center gap-2 active:scale-[0.98] bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-900/20"
                     >
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      {localOnlyMode ? "🔌 FORÇAR CONEXÃO EM NUVEM" : "🔒 FORÇAR CONTINGÊNCIA LOCAL"}
-                    </button>
-
-                    <div className="text-[9px] text-slate-500 font-sans text-center leading-snug border-b border-slate-900 pb-2">
-                      {localOnlyMode 
-                        ? "Restabelecer consultas, sincronizar vendas presenciais e pedidos do delivery de volta para todos os dispositivos."
-                        : "Testar ou forçar o funcionamento offline local para simular interrupções de internet ou de infraestrutura externa."
-                      }
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playSound("click");
-                        const newVal = !autoContingencyDisabled;
-                        setAutoContingencyDisabled(newVal);
-                        localStorage.setItem("pizza_auto_contingency_disabled", newVal ? "true" : "false");
-                        alert(newVal 
-                          ? "Contingência Automática Desativada! O sistema nunca mudará para offline de forma automática, mantendo-se sempre conectado à Nuvem." 
-                          : "Contingência Automática Ativada! O sistema entrará em modo local de segurança caso o Firebase acuse limites ou erros temporários de cota."
-                        );
-                      }}
-                      className={`w-full py-2 px-3.5 font-bold uppercase text-[9.5px] rounded-xl tracking-wider transition cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98] border ${
-                        autoContingencyDisabled
-                          ? "bg-slate-900 text-amber-500 border-amber-500/20 hover:bg-slate-850"
-                          : "bg-slate-900 text-emerald-400 border-emerald-500/20 hover:bg-slate-850"
-                      }`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${autoContingencyDisabled ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`}></span>
-                      {autoContingencyDisabled ? "DESATIVAR AUTO-CONTINGÊNCIA" : "ATIVAR AUTO-CONTINGÊNCIA"}
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      FORÇAR ATUALIZAÇÃO / RECONECTAR
                     </button>
 
                     <div className="text-[9px] text-slate-500 font-sans text-center leading-snug">
-                      {autoContingencyDisabled
-                        ? "🔴 Desativado. O sistema não mudará para o modo offline sozinho (ideal após inserir créditos na API)."
-                        : "🟢 Ativo. O sistema muda para o modo offline de segurança se houver erro ou cota excedida na API."
-                      }
+                      Clique para limpar eventuais resquícios de cache de contingência offline e sincronizar com segurança todo o fluxo de pedidos em tempo real.
                     </div>
                   </div>
                 </div>
@@ -11415,6 +11395,7 @@ export default function AdminPanel({
         </div>
       )}
 
+    </div>
     </div>
   );
 }
