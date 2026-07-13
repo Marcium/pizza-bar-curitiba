@@ -466,6 +466,7 @@ export default function AdminPanel({
   }, [unacknowledgedOrderIds, adminSoundTone, adminSoundVolume]);
 
   const executeIsolatedThermalPrint = (overrideElement?: HTMLElement) => {
+    let hasPrinted = false;
     try {
       const printElement = overrideElement || document.getElementById("receipt-print-root");
       if (!printElement) {
@@ -501,6 +502,8 @@ export default function AdminPanel({
       if (frameDoc) {
         // Prepare to execute print as soon as the document is written and loaded
         const runPrint = () => {
+          if (hasPrinted) return;
+          hasPrinted = true;
           try {
             printFrame.contentWindow?.focus();
             printFrame.contentWindow?.print();
@@ -899,7 +902,9 @@ export default function AdminPanel({
 
         // Fallback print in case onload didn't fire for some reason
         setTimeout(() => {
+          if (hasPrinted) return;
           if (printFrame.parentNode && printFrame.contentWindow) {
+            hasPrinted = true;
             try {
               printFrame.contentWindow.focus();
               printFrame.contentWindow.print();
