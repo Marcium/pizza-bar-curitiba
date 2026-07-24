@@ -900,7 +900,12 @@ export default function AdminPanel({
         `);
         frameDoc.close();
 
-        // Fallback print in case onload didn't fire for some reason
+        // Fast trigger right after DOM closure
+        setTimeout(() => {
+          runPrint();
+        }, 30);
+
+        // Fallback safety print in case onload didn't fire
         setTimeout(() => {
           if (hasPrinted) return;
           if (printFrame.parentNode && printFrame.contentWindow) {
@@ -912,7 +917,7 @@ export default function AdminPanel({
               console.warn("Iframe fallback print error:", irr);
             }
           }
-        }, 650);
+        }, 300);
       } else {
         window.print();
       }
@@ -938,7 +943,7 @@ export default function AdminPanel({
         executeIsolatedThermalPrint(printElement);
       } else if (attempts < 15) {
         attempts++;
-        setTimeout(checkAndPrint, 80);
+        setTimeout(checkAndPrint, 25);
       } else {
         console.warn("receipt-print-root not found in DOM, falling back to execution search...");
         executeIsolatedThermalPrint();
@@ -958,7 +963,7 @@ export default function AdminPanel({
 
     setTimeout(() => {
       checkAndPrint();
-    }, 150);
+    }, 10);
   };
 
   // Helper function to detect Bematech printer capability on Windows, pre-format the receipt data, and print
@@ -9965,10 +9970,6 @@ export default function AdminPanel({
                           };
 
                           try {
-                            if (onCreateOrder) {
-                              await onCreateOrder(orderObject, false);
-                            }
-                            
                             const directPrintObj = {
                               orderNumber: parsed.orderType === "mesa" ? "BALCÃO" : "VIAGEM",
                               createdAt: new Date(),
@@ -9980,9 +9981,21 @@ export default function AdminPanel({
                               paymentMethod: "pix"
                             };
 
-                            // Seamless on-the-spot physical ticket printing bypass
+                            // Seamless on-the-spot instant physical ticket printing
                             triggerDirectPrint(directPrintObj);
                             setLastPrintedPresencialOrder(directPrintObj);
+
+                            // Save order in background non-blocking
+                            if (onCreateOrder) {
+                              try {
+                                const p = onCreateOrder(orderObject, false);
+                                if (p && typeof (p as any).catch === "function") {
+                                  (p as any).catch((err: any) => console.error("Erro salvando pedido presencial:", err));
+                                }
+                              } catch (err) {
+                                console.error("Erro salvando pedido presencial:", err);
+                              }
+                            }
 
                             // Reset Interactive Builder state so it's fresh for next customer
                             setPresencialCart([]);
