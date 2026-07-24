@@ -1597,7 +1597,7 @@ export default function ClientApp({
     return neighborhoods.find(n => n.name === selectedNeighborhood) || null;
   }, [neighborhoods, selectedNeighborhood]);
 
-  const deliveryFee = useMemo(() => {
+  const rawDeliveryFee = useMemo(() => {
     if (orderType === "retirada" || orderType === "mesa") return 0;
     if (selectedNeighborhood === "Retirada no Balcão") return 0;
     if (detectedDistance !== null && detectedDistance <= 2.0) return 0;
@@ -1613,6 +1613,15 @@ export default function ClientApp({
     }
     return 0;
   }, [neighborhoodFeeObj, selectedNeighborhood, orderType, customGeocodedFee, detectedDistance]);
+
+  const isAutoFreeDelivery = useMemo(() => {
+    return orderType === "entrega" && cartSubtotal >= 75.00;
+  }, [orderType, cartSubtotal]);
+
+  const deliveryFee = useMemo(() => {
+    if (isAutoFreeDelivery) return 0;
+    return rawDeliveryFee;
+  }, [isAutoFreeDelivery, rawDeliveryFee]);
 
   const isScheduledTimeValid = useMemo(() => {
     if (!isScheduled) return true;
@@ -1680,7 +1689,7 @@ export default function ClientApp({
       let minVal = activeCoupon.minOrderValue || 0;
       const normalizedCode = activeCoupon.code.toUpperCase().replace(/\s+/g, "");
       if (normalizedCode === "TAXALIVRE" || normalizedCode === "TAXALIVER") {
-        minVal = Math.max(minVal, 65.00);
+        minVal = Math.max(minVal, 75.00);
       }
       if (activeCoupon.value === 15 && activeCoupon.discountType !== "percentage") {
         minVal = Math.max(minVal, 60.00);
@@ -1690,7 +1699,7 @@ export default function ClientApp({
       }
       if (cartSubtotal >= minVal) {
         if (activeCoupon.discountType === "free_delivery") {
-          baseDiscount += deliveryFee;
+          baseDiscount += rawDeliveryFee;
         } else if (activeCoupon.discountType === "percentage") {
           baseDiscount += Number(((cartSubtotal * activeCoupon.value) / 100).toFixed(2));
         } else if (activeCoupon.discountType === "fixed") {
@@ -2029,7 +2038,15 @@ export default function ClientApp({
     let minRequired = found.minOrderValue || 0;
     const normalizedFoundCode = found.code.toUpperCase().replace(/\s+/g, "");
     if (normalizedFoundCode === "TAXALIVRE" || normalizedFoundCode === "TAXALIVER") {
-      minRequired = Math.max(minRequired, 65.00);
+      minRequired = Math.max(minRequired, 75.00);
+      if (cartSubtotal >= 75.00) {
+        setCouponSuccess("A Entrega Grátis já é aplicada automaticamente em todos os pedidos acima de R$ 75,00!");
+        return;
+      } else {
+        const diff = (75.00 - cartSubtotal).toFixed(2);
+        setCouponError(`A Entrega Grátis é aplicada automaticamente para pedidos acima de R$ 75,00. Adicione mais R$ ${diff} no seu carrinho!`);
+        return;
+      }
     }
     if (found.value === 15 && found.discountType !== "percentage") {
       minRequired = Math.max(minRequired, 60.00);
@@ -3253,13 +3270,17 @@ export default function ClientApp({
 
                   <div className={`grid gap-1.5 ${activeCoupons.length === 1 ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
                     {activeCoupons.map(c => {
+                      const isTaxaLivre = c.code.toUpperCase().trim() === "TAXA LIVRE" || c.discountType === "free_delivery";
                       const isApplied = appliedCouponCode.toUpperCase() === c.code.toUpperCase() && couponSuccess;
-                      
+                      const cardDesc = isTaxaLivre 
+                        ? "ENTREGA GRATIS EM TODO NOSSO RAIO DE ENTREGA ( Pedidos acima de 75,00 )" 
+                        : c.description;
+
                       return (
                         <div 
                           key={c.code} 
                           className={`p-2 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-left relative ${
-                            isApplied 
+                            isApplied || (isTaxaLivre && isAutoFreeDelivery)
                               ? "bg-red-950/40 border-red-500/50" 
                               : "bg-slate-950/50 border-slate-800 hover:border-slate-700"
                           }`}
@@ -3277,15 +3298,20 @@ export default function ClientApp({
                                 <span className="text-[8px] font-black text-amber-400 uppercase tracking-wider leading-none">
                                   {c.isBalcaoOnly 
                                     ? "🏛️ APENAS BALCÃO" 
-                                    : c.discountType === "free_border" 
-                                      ? "🍕 BORDA GRÁTIS" 
-                                      : c.discountType === "free_delivery" 
-                                        ? "🚚 ENTREGA GRÁTIS" 
+                                    : isTaxaLivre || c.discountType === "free_delivery" 
+                                      ? "🚚 ENTREGA GRÁTIS" 
+                                      : c.discountType === "free_border" 
+                                        ? "🍕 BORDA GRÁTIS" 
                                         : "💰 DESCONTO"}
                                 </span>
                                 {c.isBalcaoOnly && (
                                   <span className="bg-emerald-500 text-white text-[7px] font-extrabold px-1 rounded animate-pulse">
                                     ACUMULÁVEL
+                                  </span>
+                                )}
+                                {isTaxaLivre && (
+                                  <span className="bg-emerald-500 text-white text-[7px] font-extrabold px-1 rounded animate-pulse">
+                                    AUTOMÁTICO
                                   </span>
                                 )}
                                 {c.isSingleUse && (
@@ -3297,10 +3323,10 @@ export default function ClientApp({
                               
                               {/* Highlighted coupon description - highly readable and eye-catching */}
                               <p className="text-[12px] font-black text-amber-100 leading-tight tracking-wide font-sans">
-                                {c.description}
+                                {cardDesc}
                               </p>
                               
-                              {c.minOrderValue && c.minOrderValue > 0 && (
+                              {!isTaxaLivre && c.minOrderValue && c.minOrderValue > 0 && (
                                 <p className="text-[8px] text-slate-400 font-bold font-mono">
                                   Pedido Mínimo: <span className="text-yellow-300">R$ {c.minOrderValue.toFixed(2)}</span>
                                 </p>
@@ -3309,7 +3335,15 @@ export default function ClientApp({
                           </div>
 
                           <div className="shrink-0 flex items-center">
-                            {c.isBalcaoOnly ? (
+                            {isTaxaLivre ? (
+                              <div className={`text-[8px] font-black px-2 py-1 rounded-md uppercase text-center border transition-all ${
+                                isAutoFreeDelivery
+                                  ? "bg-emerald-600 text-white border-emerald-500 shadow"
+                                  : "bg-slate-850/80 text-amber-300 border-amber-500/20"
+                              }`}>
+                                {isAutoFreeDelivery ? "✓ Aplicado Automático" : "⚡ Automático > R$ 75,00"}
+                              </div>
+                            ) : c.isBalcaoOnly ? (
                               <div className="text-[8px] bg-slate-850/80 text-amber-300 font-black border border-amber-500/20 px-2 py-0.5 rounded uppercase leading-none text-center">
                                 Solicite no Balcão!
                               </div>
@@ -5158,29 +5192,42 @@ export default function ClientApp({
                   {coupons.filter(c => c.isActive && !c.isScratchReward).length === 0 ? (
                     <p className="text-[10px] text-slate-400 italic">Nenhum cupom público ativo no momento.</p>
                   ) : (
-                    coupons.filter(c => c.isActive && !c.isScratchReward).map(c => (
-                      <div key={c.code} className="bg-slate-50 border border-slate-150 rounded-2xl p-3 flex items-center justify-between text-left">
-                        <div className="space-y-0.5">
-                          <p className="font-bold text-slate-700 font-mono text-xs uppercase">{c.code}</p>
-                          <p className="text-slate-500 text-[10px] font-medium leading-none uppercase">{c.description.toUpperCase()}</p>
-                          {c.minOrderValue && c.minOrderValue > 0 && (
-                            <p className="text-[9px] text-slate-400 font-mono">Min. Pedido: R$ {c.minOrderValue.toFixed(2)}</p>
+                    coupons.filter(c => c.isActive && !c.isScratchReward).map(c => {
+                      const isTaxaLivre = c.code.toUpperCase().trim() === "TAXA LIVRE" || c.discountType === "free_delivery";
+                      const desc = isTaxaLivre 
+                        ? "ENTREGA GRATIS EM TODO NOSSO RAIO DE ENTREGA ( Pedidos acima de 75,00 )" 
+                        : c.description;
+
+                      return (
+                        <div key={c.code} className="bg-slate-50 border border-slate-150 rounded-2xl p-3 flex items-center justify-between text-left">
+                          <div className="space-y-0.5">
+                            <p className="font-bold text-slate-700 font-mono text-xs uppercase">{c.code}</p>
+                            <p className="text-slate-500 text-[10px] font-medium leading-none uppercase">{desc.toUpperCase()}</p>
+                            {!isTaxaLivre && c.minOrderValue && c.minOrderValue > 0 && (
+                              <p className="text-[9px] text-slate-400 font-mono">Min. Pedido: R$ {c.minOrderValue.toFixed(2)}</p>
+                            )}
+                          </div>
+                          {isTaxaLivre ? (
+                            <span className="bg-emerald-100 text-emerald-800 font-extrabold uppercase text-[8.5px] px-2.5 py-1 rounded-lg shrink-0">
+                              Automático
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSound("click");
+                                setAppliedCouponCode(c.code);
+                                setCouponSuccess(`Cupom ${c.code} aplicado!`);
+                                setIsCouponsModalOpen(false);
+                              }}
+                              className="bg-slate-200 hover:bg-slate-900 hover:text-white text-slate-700 font-bold uppercase text-[9.5px] px-3 py-1.5 rounded-lg transition-all cursor-pointer shrink-0"
+                            >
+                              Usar
+                            </button>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playSound("click");
-                            setAppliedCouponCode(c.code);
-                            setCouponSuccess(`Cupom ${c.code} aplicado!`);
-                            setIsCouponsModalOpen(false);
-                          }}
-                          className="bg-slate-200 hover:bg-slate-900 hover:text-white text-slate-700 font-bold uppercase text-[9.5px] px-3 py-1.5 rounded-lg transition-all cursor-pointer shrink-0"
-                        >
-                          Usar
-                        </button>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>

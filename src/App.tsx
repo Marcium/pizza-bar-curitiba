@@ -903,7 +903,7 @@ export default function App() {
         data.push(doc.data() as Coupon);
       });
 
-      // Migration: Convert TAXALIVER / TAXALIVRE to "TAXA LIVRE" and enforce minOrderValue: 65
+      // Migration: Convert TAXALIVER / TAXALIVRE to "TAXA LIVRE" and enforce minOrderValue: 75
       let hasTaxaliver = false;
       let hasTaxalivre = false;
       let hasTaxaLivreSpace = false;
@@ -933,8 +933,8 @@ export default function App() {
           discountType: "free_delivery",
           value: 0,
           isActive: true,
-          description: "Entrega gratis em todo nosso raio de entrega",
-          minOrderValue: 65
+          description: "ENTREGA GRATIS EM TODO NOSSO RAIO DE ENTREGA ( Pedidos acima de 75,00 )",
+          minOrderValue: 75
         };
         setDoc(doc(db, "coupons", "TAXA LIVRE"), migratedCoupon).catch(err => console.error(err));
         
@@ -947,12 +947,12 @@ export default function App() {
         return;
       }
 
-      if (hasTaxaLivreSpace && existingCouponObj && (existingCouponObj.minOrderValue !== 65 || existingCouponObj.description !== "Entrega gratis em todo nosso raio de entrega")) {
+      if (hasTaxaLivreSpace && existingCouponObj && (existingCouponObj.minOrderValue !== 75 || existingCouponObj.description !== "ENTREGA GRATIS EM TODO NOSSO RAIO DE ENTREGA ( Pedidos acima de 75,00 )")) {
         console.log("Atualizando cupom TAXA LIVRE com novas configurações...");
         setDoc(doc(db, "coupons", "TAXA LIVRE"), { 
           ...existingCouponObj, 
-          minOrderValue: 65, 
-          description: "Entrega gratis em todo nosso raio de entrega" 
+          minOrderValue: 75, 
+          description: "ENTREGA GRATIS EM TODO NOSSO RAIO DE ENTREGA ( Pedidos acima de 75,00 )" 
         }).catch(err => console.error(err));
       }
 

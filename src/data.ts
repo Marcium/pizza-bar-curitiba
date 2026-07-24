@@ -645,8 +645,8 @@ export const DEFAULT_COUPONS: Coupon[] = [
     discountType: "free_delivery",
     value: 0,
     isActive: true,
-    description: "Entrega gratis em todo nosso raio de entrega",
-    minOrderValue: 65
+    description: "ENTREGA GRATIS EM TODO NOSSO RAIO DE ENTREGA ( Pedidos acima de 75,00 )",
+    minOrderValue: 75
   }
 ];
 
