@@ -1191,15 +1191,23 @@ export default function App() {
 
     // Listen to orders
     const unsubOrders = onSnapshotWithRetry(collection(db, "orders"), (snapshot) => {
-      const data: Order[] = [];
+      const firestoreOrders: Order[] = [];
       snapshot.forEach((doc) => {
-        data.push(doc.data() as Order);
+        firestoreOrders.push(doc.data() as Order);
       });
-      // Sort orders by createdAt descending
-      data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      setOrders(data);
+      
+      setOrders(prevOrders => {
+        const firestoreIds = new Set(firestoreOrders.map(o => o.id));
+        // Preserve locally created orders that haven't landed in Firestore query yet
+        const localOnlyOrders = prevOrders.filter(
+          local => !firestoreIds.has(local.id)
+        );
+        const merged = [...firestoreOrders, ...localOnlyOrders];
+        merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return merged;
+      });
     }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, "orders");
+      console.warn("Firestore orders listener error, preserving local state:", error);
     });
 
     return () => {
@@ -1910,43 +1918,49 @@ export default function App() {
       printed: false
     };
 
+    // 1. ALWAYS update React local state immediately (optimistic UI update)
+    setOrders(prev => {
+      if (prev.some(o => o.id === newId)) return prev;
+      return [newOrder, ...prev];
+    });
+
+    if (setAsActive && newOrder.orderType !== "estufa") {
+      setActiveOrderId(newId);
+    }
+
+    // 2. Play notification chime
+    playSound("new-order");
+
+    // 3. Process single-use coupons locally
+    if (newOrder.couponCode) {
+      const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
+      setCoupons(prev => prev.filter(c => {
+        const norm = c.code.toUpperCase().replace(/\s+/g, "");
+        const isUsed = usedCodes.includes(norm);
+        return !(isUsed && c.isSingleUse);
+      }));
+    }
+
+    // 4. Save to Firestore asynchronously without letting network errors throw/cancel the local order
     if (isFirebaseReady) {
-      return setDoc(doc(db, "orders", newId), sanitizeForFirestore(newOrder))
+      setDoc(doc(db, "orders", newId), sanitizeForFirestore(newOrder))
         .then(() => {
-          if (setAsActive && newOrder.orderType !== "estufa") {
-            setActiveOrderId(newId);
-          }
-          // Delete single-use coupons if used
           if (newOrder.couponCode) {
             const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
             usedCodes.forEach(code => {
               const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
               if (matched && matched.isSingleUse) {
-                console.log(`Deletando cupom de uso único: ${matched.code}`);
                 deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
               }
             });
           }
         })
         .catch(err => {
-          handleFirestoreError(err, OperationType.WRITE, `orders/${newId}`);
+          console.warn("Firestore setDoc warning (order preserved locally in state):", err);
         });
-    } else {
-      setOrders(prev => [newOrder, ...prev]);
-      if (setAsActive && newOrder.orderType !== "estufa") {
-        setActiveOrderId(newId);
-      }
-      // Delete single-use coupons locally if used
-      if (newOrder.couponCode) {
-        const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
-        setCoupons(prev => prev.filter(c => {
-          const norm = c.code.toUpperCase().replace(/\s+/g, "");
-          const isUsed = usedCodes.includes(norm);
-          return !(isUsed && c.isSingleUse);
-        }));
-      }
-      return Promise.resolve();
     }
+
+    return Promise.resolve();
   };
 
   // Client cancels their active tracking order

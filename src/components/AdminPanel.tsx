@@ -2167,11 +2167,24 @@ export default function AdminPanel({
 
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
+    const isValType = (otRaw: any) => {
+      const ot = String(otRaw || "entrega").toLowerCase().trim();
+      return (
+        ot === "entrega" ||
+        ot === "retirada" ||
+        ot === "mesa" ||
+        ot === "viagem" ||
+        ot === "balcao" ||
+        ot === "balcão" ||
+        ot === ""
+      );
+    };
+
     return {
-      pending: orders.filter(o => o.status === "pending" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão")),
-      preparing: orders.filter(o => o.status === "preparing" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão")),
-      delivery: orders.filter(o => o.status === "delivery" && o.orderType === "entrega"),
-      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão"))
+      pending: orders.filter(o => o.status === "pending" && isValType(o.orderType)),
+      preparing: orders.filter(o => o.status === "preparing" && isValType(o.orderType)),
+      delivery: orders.filter(o => o.status === "delivery" && String(o.orderType || "entrega").toLowerCase().trim() === "entrega"),
+      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && isValType(o.orderType))
     };
   }, [orders]);
 
