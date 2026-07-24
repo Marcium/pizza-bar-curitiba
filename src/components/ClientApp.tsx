@@ -3374,6 +3374,17 @@ export default function ClientApp({
                       );
                     })}
                   </div>
+
+                  {/* Horizontal special highlight banner */}
+                  <div className="pt-1 border-t border-slate-800/80">
+                    <div className="bg-gradient-to-r from-red-900/60 via-amber-500/25 to-red-900/60 border border-amber-500/40 rounded-xl px-3 py-1.5 flex items-center justify-center gap-2 text-center shadow-inner">
+                      <span className="text-xs animate-bounce">📍</span>
+                      <span className="font-black text-[10px] sm:text-[11px] text-yellow-300 tracking-wide uppercase font-lilita">
+                        ENTREGA GRATIS EM TODA A REGIÃO CENTRAL DE CURITIBA
+                      </span>
+                      <span className="text-xs animate-bounce">🛵</span>
+                    </div>
+                  </div>
                 </div>
               );
             })()}
