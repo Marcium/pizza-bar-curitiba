@@ -3246,26 +3246,19 @@ export default function ClientApp({
               />
             </div>
 
-            {/* ACTIVE PROMOTIONS / STORE ANNOUNCEMENTS CAROUSEL */}
+            {/* ACTIVE PROMOTIONS / STORE ANNOUNCEMENTS */}
             {(() => {
               const activeCoupons = coupons.filter(c => c.isActive && !c.isScratchReward);
               if (activeCoupons.length === 0) return null;
 
               return (
-                <div 
-                  className={`bg-slate-900 border border-slate-850 text-white rounded-2xl relative overflow-hidden shadow-xl text-left ${
-                    activeCoupons.length === 1 ? "p-2 sm:py-2.5 sm:px-3.5 space-y-1" : "p-3 sm:p-3.5 space-y-2"
-                  }`}
-                >
-                  {/* Background decorative element */}
-                  <div className="absolute top-0 right-0 w-24 h-24 bg-red-650/10 rounded-full blur-2xl pointer-events-none"></div>
-                  
-                  <div className="flex items-center justify-between border-b border-slate-800/65 pb-1">
-                    <div className="flex items-center gap-1">
-                      <span className="text-[10px] sm:text-xs">🔥</span>
-                      <h3 className="font-lilita text-[10px] sm:text-[11px] tracking-wide text-yellow-300 uppercase">PROMOÇÕES EM DESTAQUE</h3>
+                <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl p-3 space-y-2 text-left">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs">🔥</span>
+                      <h3 className="font-lilita text-[11px] tracking-wide text-yellow-300 uppercase">PROMOÇÕES EM DESTAQUE</h3>
                     </div>
-                    <span className="text-[7.5px] bg-red-600 font-bold px-1.5 py-0.2 rounded-full uppercase tracking-wider">Ativas Hoje</span>
+                    <span className="text-[8px] bg-red-600 font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">Ativas Hoje</span>
                   </div>
 
                   <div className={`grid gap-1.5 ${activeCoupons.length === 1 ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
@@ -3279,16 +3272,16 @@ export default function ClientApp({
                       return (
                         <div 
                           key={c.code} 
-                          className={`p-2 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-left relative ${
+                          className={`p-2 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-left ${
                             isApplied || (isTaxaLivre && isAutoFreeDelivery)
                               ? "bg-red-950/40 border-red-500/50" 
-                              : "bg-slate-950/50 border-slate-800 hover:border-slate-700"
+                              : "bg-slate-950/60 border-slate-800"
                           }`}
                         >
                           <div className="flex items-start sm:items-center gap-2.5 flex-1 min-w-0">
                             {/* Coupon Code badge */}
                             <div className="shrink-0">
-                              <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[9.5px] px-1.5 py-0.5 rounded uppercase tracking-wider block shadow-md">
+                              <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[9.5px] px-1.5 py-0.5 rounded uppercase tracking-wider block">
                                 {c.code}
                               </span>
                             </div>
@@ -3321,7 +3314,6 @@ export default function ClientApp({
                                 )}
                               </div>
                               
-                              {/* Highlighted coupon description - highly readable and eye-catching */}
                               <p className="text-[12px] font-black text-amber-100 leading-tight tracking-wide font-sans">
                                 {cardDesc}
                               </p>
@@ -3338,13 +3330,13 @@ export default function ClientApp({
                             {isTaxaLivre ? (
                               <div className={`text-[8px] font-black px-2 py-1 rounded-md uppercase text-center border ${
                                 isAutoFreeDelivery
-                                  ? "bg-emerald-600 text-white border-emerald-500 shadow"
-                                  : "bg-slate-850/80 text-amber-300 border-amber-500/20"
+                                  ? "bg-emerald-600 text-white border-emerald-500"
+                                  : "bg-slate-850 text-amber-300 border-amber-500/20"
                               }`}>
                                 {isAutoFreeDelivery ? "✓ Aplicado Automático" : "⚡ Automático > R$ 75,00"}
                               </div>
                             ) : c.isBalcaoOnly ? (
-                              <div className="text-[8px] bg-slate-850/80 text-amber-300 font-black border border-amber-500/20 px-2 py-0.5 rounded uppercase leading-none text-center">
+                              <div className="text-[8px] bg-slate-850 text-amber-300 font-black border border-amber-500/20 px-2 py-0.5 rounded uppercase leading-none text-center">
                                 Solicite no Balcão!
                               </div>
                             ) : (
@@ -3360,10 +3352,10 @@ export default function ClientApp({
                                     setCouponSuccess(`Cupom ${c.code} aplicado!`);
                                   }
                                 }}
-                                className={`w-full sm:w-auto font-black uppercase text-[8px] px-2 py-1 rounded-md transition-all text-center cursor-pointer ${
+                                className={`w-full sm:w-auto font-black uppercase text-[8px] px-2 py-1 rounded-md text-center cursor-pointer ${
                                   isApplied 
-                                    ? "bg-emerald-600 text-white hover:bg-emerald-700 shadow" 
-                                    : "bg-slate-850 hover:bg-slate-750 text-slate-300 hover:text-white border border-slate-700"
+                                    ? "bg-emerald-600 text-white" 
+                                    : "bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
                                 }`}
                               >
                                 {isApplied ? "✓ Aplicado" : "⚡ Ativar"}
@@ -3375,16 +3367,9 @@ export default function ClientApp({
                     })}
                   </div>
 
-                  {/* Horizontal special highlight banner */}
-                  <div className="pt-1 border-t border-slate-800/80">
-                    <div className="bg-gradient-to-r from-red-900/60 via-amber-500/25 to-red-900/60 border border-amber-500/40 rounded-xl px-3 py-1.5 flex items-center justify-center gap-2 text-center shadow-inner">
-                      <span className="text-xs">📍</span>
-                      <span className="font-black text-[10px] sm:text-[11px] text-yellow-300 tracking-wide uppercase font-lilita">
-                        ENTREGA GRATIS EM TODA A REGIÃO CENTRAL DE CURITIBA
-                      </span>
-                      <span className="text-xs">🛵</span>
-                    </div>
-                  </div>
+                  <p className="text-[10px] text-yellow-300 font-bold text-center border-t border-slate-800 pt-2 mt-1">
+                    📍 ENTREGA GRÁTIS EM TODA A REGIÃO CENTRAL DE CURITIBA 🛵
+                  </p>
                 </div>
               );
             })()}
