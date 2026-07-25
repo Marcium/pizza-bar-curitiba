@@ -792,16 +792,6 @@ export default function ClientApp({
     return { code: "QUEROPIZZA", description: "10% de desconto no total dos itens" };
   }, [coupons]);
 
-  // Configurable recommended beverages & drinks state (configured dynamically / manually as requested)
-  const [beverageSuggestions, setBeverageSuggestions] = useState([
-    { id: "s_coca_2l", name: "Pepsi / Guaraná / Coca 2L", price: 12.00 },
-    { id: "s_coca_lata", name: "Coca-Cola Lata", price: 6.00 },
-    { id: "s_heineken_ln", name: "Heineken Long Neck", price: 9.30 },
-    { id: "s_cerveja_lata", name: "Cerveja Lata", price: 6.50 },
-  ]);
-  const [newBeverageName, setNewBeverageName] = useState("");
-  const [newBeveragePrice, setNewBeveragePrice] = useState("");
-
   // Pizzas/Beverages items that are currently active
   const availableCategories = useMemo(() => {
     const list = categories.filter(c => c.isAvailable);
@@ -1780,73 +1770,6 @@ export default function ClientApp({
       }
       return item;
     }).filter(Boolean) as OrderItem[]);
-  };
-
-  const handleAddCustomBeverageSuggestion = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newBeverageName.trim()) return;
-    const priceNum = parseFloat(newBeveragePrice) || 0;
-    if (priceNum <= 0) {
-      alert("Por favor, digite um preço válido para a bebida.");
-      return;
-    }
-    const id = "custom_bev_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
-    setBeverageSuggestions(prev => [...prev, { id, name: newBeverageName.trim(), price: priceNum }]);
-    setNewBeverageName("");
-    setNewBeveragePrice("");
-    playSound("click");
-  };
-
-  const handleAddBeverageToCart = (name: string, price: number) => {
-    playSound("click");
-    const existingIndex = cart.findIndex(item => item.type === "simple" && item.menuItem?.name === name);
-    if (existingIndex !== -1) {
-      setCart(prev => prev.map((item, idx) => {
-        if (idx === existingIndex) {
-          return { ...item, quantity: item.quantity + 1 };
-        }
-        return item;
-      }));
-    } else {
-      const newCartItem: OrderItem = {
-        id: "bev_sug_" + Date.now().toString() + Math.random().toString(36).substring(2, 5),
-        type: "simple",
-        menuItem: {
-          id: "bev_sug_item_" + Date.now().toString(),
-          name: name,
-          description: "Bebida recomendada",
-          price: price,
-          categoryId: "bebida",
-          image: "",
-          isAvailable: true
-        },
-        quantity: 1,
-        selectedBorder: "Sem Borda Recheada",
-        selectedBorderPrice: 0,
-        price: price
-      };
-      setCart(prev => [...prev, newCartItem]);
-    }
-  };
-
-  const handleRemoveBeverageFromCartOne = (name: string) => {
-    playSound("click");
-    const existingIndex = cart.findIndex(item => item.type === "simple" && item.menuItem?.name === name);
-    if (existingIndex !== -1) {
-      setCart(prev => {
-        const item = prev[existingIndex];
-        if (item.quantity > 1) {
-          return prev.map((it, idx) => idx === existingIndex ? { ...it, quantity: it.quantity - 1 } : it);
-        } else {
-          return prev.filter((_, idx) => idx !== existingIndex);
-        }
-      });
-    }
-  };
-
-  const getQtyInCartOfBeverage = (name: string): number => {
-    const item = cart.find(it => it.type === "simple" && it.menuItem?.name === name);
-    return item ? item.quantity : 0;
   };
 
   // Toggle flavor checks inside the custom pizza builders
@@ -4132,76 +4055,6 @@ export default function ClientApp({
                     </span>
                   </div>
                 )}
-              </div>
-
-              {/* BEVERAGE SUGGESTIONS INTERACTIVE CHANGER PANEL (CONVENIENCE ADD-ONS) */}
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 mt-3 text-left space-y-3">
-                <div className="flex flex-col gap-0.5">
-                  <h4 className="text-xs font-black text-amber-400 tracking-tight flex items-center gap-1 uppercase">
-                    🥤 Adicione Bebidas Geladas ao Pedido!
-                  </h4>
-                  <p className="text-[9.5px] text-slate-400">
-                    Aproveite para complementar sua refeição. Adicione itens com apenas um clique!
-                  </p>
-                </div>
-
-                {/* Grid of configurable suggestions */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  {beverageSuggestions.map((bev) => {
-                    const countInCart = getQtyInCartOfBeverage(bev.name);
-                    return (
-                      <div
-                        key={bev.id}
-                        className={`p-2.5 rounded-xl transition duration-150 border flex flex-col justify-between gap-1.5 ${
-                          countInCart > 0
-                            ? "bg-red-950/60 border-red-800 text-white"
-                            : "bg-slate-950 border-slate-850 text-slate-400"
-                        }`}
-                      >
-                        <div className="flex justify-between items-start gap-1">
-                          <span className="font-extrabold text-[10.5px] leading-tight text-slate-200">{bev.name}</span>
-                          <span className="font-mono text-[10.5px] font-black text-amber-500 whitespace-nowrap">
-                            R$ {bev.price.toFixed(2)}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-1.5 pt-0.5">
-                          {/* Indicator badge if count > 0 */}
-                          {countInCart > 0 ? (
-                            <span className="bg-red-600/90 text-white font-extrabold text-[9px] px-1.5 py-0.5 rounded-md shrink-0">
-                              {countInCart} no pedido
-                            </span>
-                          ) : (
-                            <span className="text-[9px] text-slate-500 italic">Disponível</span>
-                          )}
-
-                          {/* Controls to add/remove with one-click */}
-                          <div className="flex items-center gap-1 shrink-0">
-                            {countInCart > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveBeverageFromCartOne(bev.name)}
-                                className="bg-slate-800 hover:bg-slate-700 text-white w-5 h-5 rounded-md text-xs font-extrabold flex items-center justify-center cursor-pointer"
-                                title="Remover uma unidade"
-                              >
-                                -
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => handleAddBeverageToCart(bev.name, bev.price)}
-                              className="bg-red-600 hover:bg-red-500 text-white font-bold h-5 px-2 rounded-md text-[10px] uppercase tracking-wider flex items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap"
-                              title="Adicionar ao carrinho"
-                            >
-                              <span>+</span>
-                              <span className="text-[8.5px] font-mono">1</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
               </div>
 
             </form>
