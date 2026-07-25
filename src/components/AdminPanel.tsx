@@ -403,22 +403,21 @@ export default function AdminPanel({
   useEffect(() => {
     if (orders && orders.length > 0) {
       if (isFirstLoadRef.current) {
-        // No primeiro carregamento, marca pedidos pendentes externos não reconhecidos para alerta
-        const pendingOnLoad = orders.filter(o => o.status === "pending" && !o.isLocalPDV && o.orderType !== "estufa");
-        if (pendingOnLoad.length > 0) {
-          setUnacknowledgedOrderIds(pendingOnLoad.map(o => o.id));
-        }
+        // No primeiro carregamento, apenas popula os IDs existentes sem tocar o som para evitar spam
         lastOrderIdsRef.current = new Set(orders.map(o => o.id));
         isFirstLoadRef.current = false;
         return;
       }
 
       // Procura novos pedidos pendentes ou em preparo (que podem ter sido aceitos automaticamente)
+      // SOMENTE pedidos externos (ignora local PDV, mesa local ou estufa)
       const newOrders = orders.filter(
         order => !lastOrderIdsRef.current.has(order.id) && 
         (order.status === "pending" || order.status === "preparing") &&
         !order.isLocalPDV &&
-        order.orderType !== "estufa"
+        order.orderType !== "estufa" &&
+        order.address?.phone !== "(41) 99999-9999" &&
+        order.address?.phone !== "-"
       );
 
       if (newOrders.length > 0) {
@@ -901,7 +900,7 @@ export default function AdminPanel({
         `);
         frameDoc.close();
 
-        // Immediate print execution: trigger print dialog in ~30ms without waiting indefinitely on iframe onload
+        // Fallback print in case onload didn't fire for some reason
         setTimeout(() => {
           if (hasPrinted) return;
           if (printFrame.parentNode && printFrame.contentWindow) {
@@ -913,7 +912,7 @@ export default function AdminPanel({
               console.warn("Iframe fallback print error:", irr);
             }
           }
-        }, 30);
+        }, 650);
       } else {
         window.print();
       }
@@ -939,14 +938,12 @@ export default function AdminPanel({
         executeIsolatedThermalPrint(printElement);
       } else if (attempts < 15) {
         attempts++;
-        setTimeout(checkAndPrint, 20);
+        setTimeout(checkAndPrint, 80);
       } else {
         console.warn("receipt-print-root not found in DOM, falling back to execution search...");
         executeIsolatedThermalPrint();
       }
     };
-
-    setTimeout(checkAndPrint, 10);
 
     // Keep print markup mounted in the hidden DOM for a safe period of 20 seconds,
     // avoiding instant unmounting on unstable browser events like afterprint.
@@ -1337,6 +1334,14 @@ export default function AdminPanel({
   const [presencialPaymentStatus, setPresencialPaymentStatus] = useState<"pago" | "pendente">("pendente");
   const [presencialPaymentMethod, setPresencialPaymentMethod] = useState<"dinheiro" | "cartao_credito" | "cartao_debito" | "pix">("pix");
   const [lastPrintedPresencialOrder, setLastPrintedPresencialOrder] = useState<any | null>(null);
+  
+  const [liveDateTime, setLiveDateTime] = useState<Date>(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setLiveDateTime(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Clear printed/selected simulation ticket after 2 minutes (120000ms).
   useEffect(() => {
@@ -2158,10 +2163,10 @@ export default function AdminPanel({
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
     return {
-      pending: orders.filter(o => o.status === "pending" && (!o.orderType || o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão" || o.orderType as any === "estufa")),
-      preparing: orders.filter(o => o.status === "preparing" && (!o.orderType || o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão" || o.orderType as any === "estufa")),
-      delivery: orders.filter(o => o.status === "delivery" && (!o.orderType || o.orderType === "entrega")),
-      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (!o.orderType || o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão" || o.orderType as any === "estufa"))
+      pending: orders.filter(o => o.status === "pending" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão")),
+      preparing: orders.filter(o => o.status === "preparing" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão")),
+      delivery: orders.filter(o => o.status === "delivery" && o.orderType === "entrega"),
+      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão"))
     };
   }, [orders]);
 
@@ -3333,14 +3338,15 @@ export default function AdminPanel({
       )}
 
       {localOnlyMode && (
-        <div className="w-full py-2 px-1 flex flex-col md:flex-row md:items-center justify-between gap-2 text-left font-sans border-b border-amber-500/30">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-extrabold text-xs uppercase text-amber-400 tracking-wider">
-              ⚠️ MODO DE CONTINGÊNCIA LOCAL ATIVO (OFFLINE)
-            </span>
-            <span className="text-slate-300 text-[11px] font-bold">
-              — O painel está salvando dados localmente neste navegador.
-            </span>
+        <div className="w-full bg-gradient-to-r from-amber-500 via-red-600 to-amber-500 text-white p-4.5 rounded-2xl shadow-xl flex flex-col md:flex-row items-center justify-between gap-4 animate-pulse border-2 border-red-400">
+          <div className="flex items-center gap-3 text-left">
+            <span className="text-3xl shrink-0">⚠️</span>
+            <div>
+              <p className="font-extrabold text-sm uppercase tracking-wider text-yellow-300">MODO DE CONTINGÊNCIA LOCAL ATIVO (OFFLINE)</p>
+              <p className="text-xs text-white leading-normal font-semibold mt-1">
+                Seu painel está desconectado do banco de dados na Nuvem. Clientes reais estão enviando pedidos pelo celular, mas eles <strong>NÃO chegarão aqui</strong> até você reestabelecer a conexão!
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -3352,7 +3358,7 @@ export default function AdminPanel({
               alert("Reativando sincronização em Nuvem (Firebase)... A página será recarregada para puxar os pedidos dos clientes.");
               window.location.reload();
             }}
-            className="text-emerald-400 hover:text-emerald-300 underline font-black text-xs cursor-pointer shrink-0 uppercase tracking-wider transition"
+            className="bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-xs px-5 py-3 rounded-xl shadow-lg transition cursor-pointer shrink-0 uppercase tracking-widest border border-emerald-400"
           >
             🔌 Reativar Sincronização Online Já
           </button>
@@ -3959,9 +3965,9 @@ export default function AdminPanel({
       {/* RIGHT CONTENT WORKSPACE */}
       <div className="flex-grow flex flex-col min-w-0">
         
-        {/* Notification bar for unacknowledged orders */}
+        {/* Blinking notification banner for unacknowledged orders */}
         {unacknowledgedOrderIds.length > 0 && (
-          <div className="bg-red-600 text-white px-4 py-2.5 shrink-0 flex flex-col sm:flex-row justify-between items-center gap-3 border-b border-red-700 shadow-md z-20">
+          <div className="bg-red-600 text-white px-4 py-3.5 shrink-0 flex flex-col sm:flex-row justify-between items-center gap-3 animate-pulse border-b border-red-700 shadow-xl z-20">
             <div className="flex items-center gap-2">
               <span className="text-xl">🚨</span>
               <div className="text-left">
@@ -4069,7 +4075,7 @@ export default function AdminPanel({
                         className={`bg-white rounded-xl p-3 border-2 transition cursor-pointer hover:shadow-lg ${selectedReceiptOrder?.id === order.id ? 'border-amber-400 ring-2 ring-amber-100 shadow-lg' : 'border-red-500 shadow-md'}`}
                       >
                         {unacknowledgedOrderIds.includes(order.id) && (
-                          <div className="bg-red-600 text-white p-2.5 rounded-lg mb-3 border border-red-700 shadow text-left space-y-1.5 z-20">
+                          <div className="bg-red-600 text-white p-2.5 rounded-lg mb-3 animate-pulse border border-red-700 shadow text-left space-y-1.5 z-20">
                             <p className="text-[10.5px] font-black uppercase tracking-wider flex items-center gap-1">🚨 NOVO PEDIDO RECEBIDO!</p>
                             <p className="text-[9.5px] text-red-100 leading-snug">Este pedido aguarda sua ciência. O som de alerta continua tocando.</p>
                             <button
@@ -4251,7 +4257,7 @@ export default function AdminPanel({
                         className={`bg-white rounded-xl p-3 border transition cursor-pointer hover:shadow-md ${selectedReceiptOrder?.id === order.id ? 'border-orange-500 ring-2 ring-orange-100 shadow' : 'border-orange-200 shadow-xs'}`}
                       >
                         {unacknowledgedOrderIds.includes(order.id) && (
-                          <div className="bg-red-600 text-white p-2.5 rounded-lg mb-3 border border-red-700 shadow text-left space-y-1.5 z-20">
+                          <div className="bg-red-600 text-white p-2.5 rounded-lg mb-3 animate-pulse border border-red-700 shadow text-left space-y-1.5 z-20">
                             <p className="text-[10.5px] font-black uppercase tracking-wider flex items-center gap-1">🚨 NOVO PEDIDO RECEBIDO!</p>
                             <p className="text-[9.5px] text-red-100 leading-snug">Este pedido aguarda sua ciência. O som de alerta continua tocando.</p>
                             <button

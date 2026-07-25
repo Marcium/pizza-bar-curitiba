@@ -851,21 +851,20 @@ export default function ClientApp({
     return Array.from(flavors);
   }, [estufaActiveOrders]);
 
+  const [estufaNowDate, setEstufaNowDate] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setEstufaNowDate(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
   const latestEstufaOrder = useMemo(() => {
     const estufaList = orders.filter(o => o.orderType === "estufa" && o.status !== "cancelled");
     if (estufaList.length === 0) return null;
     return [...estufaList].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
   }, [orders]);
-
-  const [estufaNowDate, setEstufaNowDate] = useState(() => new Date());
-
-  useEffect(() => {
-    if (!latestEstufaOrder) return;
-    const timer = setInterval(() => {
-      setEstufaNowDate(new Date());
-    }, 10000);
-    return () => clearInterval(timer);
-  }, [latestEstufaOrder]);
 
   const estufaTimeState = useMemo(() => {
     if (!latestEstufaOrder) return { showMain: false, showSmall: false, countdownStr: "15:00" };
@@ -2303,7 +2302,6 @@ export default function ClientApp({
       }
 
       await onCreateOrder({
-        clientName: clientName.trim(),
         items: cart,
         subtotal: cartSubtotal,
         deliveryFee: deliveryFee,
@@ -2484,18 +2482,6 @@ export default function ClientApp({
             >
               👤 Meu Cadastro
             </button>
-            {!isClientRestricted && onBackToPortal && (
-              <button 
-                onClick={() => {
-                  playSound("click");
-                  onBackToPortal();
-                }}
-                className="bg-slate-900/80 hover:bg-black hover:scale-105 transform text-yellow-300 font-black text-[10px] md:text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1 border border-yellow-400/30 shadow-md cursor-pointer"
-                title="Acessar o Painel Administrativo"
-              >
-                💻 Painel Admin
-              </button>
-            )}
           </div>
         </div>
 
@@ -2707,7 +2693,7 @@ export default function ClientApp({
             <div className="bg-gradient-to-r from-red-600 to-orange-500 text-white p-3.5 rounded-xl shadow-md space-y-2 relative overflow-hidden">
               <div className="flex justify-between items-start">
                 <div>
-                  <span className="bg-yellow-400 text-red-950 text-[8px] font-black px-1.5 py-0.3 rounded-full uppercase block w-fit mb-1">AO VIVO</span>
+                  <span className="bg-yellow-400 text-red-950 text-[8px] font-black px-1.5 py-0.3 rounded-full uppercase block w-fit animate-bounce mb-1">AO VIVO</span>
                   <h3 className="font-bold text-xs">Acompanhe o Pedido #{activeOrder.orderNumber}!</h3>
                   
                   {/* Highlighted Order Type Badge */}
@@ -2725,7 +2711,7 @@ export default function ClientApp({
                           <div className="flex flex-col gap-1">
                             <span className="bg-blue-100 text-blue-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-blue-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit">🏍️ Entrega no Endereço</span>
                             {activeOrder.isScheduled && (
-                              <span className="bg-sky-100 text-sky-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-sky-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit">📅 Preparo Agendado: {activeOrder.scheduledDate} às {activeOrder.scheduledTime} (entrega padrão em seguida)</span>
+                              <span className="bg-sky-100 text-sky-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-sky-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit animate-pulse">📅 Preparo Agendado: {activeOrder.scheduledDate} às {activeOrder.scheduledTime} (entrega padrão em seguida)</span>
                             )}
                           </div>
                         );
@@ -2744,7 +2730,7 @@ export default function ClientApp({
               </div>
 
               <p className="text-[10.5px] font-bold text-yellow-50 flex items-center gap-1 font-sans">
-                <Clock className="w-3.5 h-3.5 text-yellow-300" />
+                <Clock className="w-3.5 h-3.5 text-yellow-300 animate-spin" />
                 STATUS: 
                 <span className="normal-case underline decoration-yellow-300 font-sans">
                   {activeOrder.status === "pending" && "Seu pedido foi enviado! Aguarde enquanto nossa equipe confirma o recebimento em instantes. 🍕"}
@@ -2796,7 +2782,7 @@ export default function ClientApp({
                         onClearActiveOrder();
                       }
                     }}
-                    className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black px-2.5 py-1 rounded cursor-pointer uppercase tracking-tight text-[9.5px] shadow-sm"
+                    className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black px-2.5 py-1 rounded cursor-pointer uppercase tracking-tight text-[9.5px] shadow-sm animate-pulse"
                   >
                     Fechar e Fazer Novo Pedido
                   </button>
@@ -3055,17 +3041,115 @@ export default function ClientApp({
           <div className="space-y-3.5">
             
 
-            {scheduledDeliveryMode && !isDeliveryOpen && (
-              <div className="bg-gradient-to-r from-sky-600 to-indigo-600 text-white p-4 rounded-xl flex items-start gap-3 text-xs leading-relaxed text-left animate-fade-in shadow-md border border-sky-500">
-                <span className="text-xl shrink-0 animate-bounce">📅</span>
-                <div>
-                  <p className="font-extrabold uppercase text-sm tracking-wide text-sky-50">ENTREGA PROGRAMADA ATIVA!</p>
-                  <p className="text-[11px] text-sky-100 font-medium leading-normal mt-0.5">
-                    No momento o Delivery está fechado, mas você já pode realizar o seu pedido de forma <strong>programada</strong>! Faça o seu agendamento para mais tarde ou para o próximo dia útil e <strong>ganhe um desconto de R$ 15,00 direto no valor total do seu pedido</strong> (válido para agendamentos feitos com no minimo de 5 horas de antecedência ou de um dia para o outro). Escolha a opção "Entrega" no checkout para agendar!
+            {/* BLUE INFORMATIONAL BANNER: ENTREGA PROGRAMADA & CUPONS PROMOCIONAIS */}
+            <div className="bg-gradient-to-r from-sky-700 via-sky-600 to-indigo-700 text-white p-4 sm:p-4.5 rounded-2xl shadow-lg border border-sky-400/40 space-y-3.5 text-left animate-fade-in">
+              {/* Header Section: Entrega Programada */}
+              <div className="flex items-start gap-3">
+                <span className="text-2xl shrink-0">📅</span>
+                <div className="space-y-1 flex-1">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <h3 className="font-extrabold uppercase text-sm tracking-wide text-white flex items-center gap-2">
+                      <span>ENTREGA PROGRAMADA ATIVA!</span>
+                      <span className="bg-yellow-400 text-slate-950 font-black text-[9px] px-2 py-0.5 rounded-full uppercase tracking-wider">
+                        R$ 15,00 OFF
+                      </span>
+                    </h3>
+                  </div>
+                  <p className="text-[11.5px] text-sky-100 font-medium leading-relaxed">
+                    Você pode realizar o seu pedido de forma <strong>programada</strong>! Faça o seu agendamento para mais tarde ou para o próximo dia útil e <strong>ganhe um desconto de R$ 15,00 direto no valor total do seu pedido</strong> (válido para agendamentos com no mínimo 5 horas de antecedência ou de um dia para o outro). Escolha a opção "Entrega" no checkout para agendar!
                   </p>
                 </div>
               </div>
-            )}
+
+              {/* Coupons & Active Promotions Section inside the Blue Banner */}
+              {(() => {
+                const activeCoupons = coupons.filter(c => c.isActive && !c.isScratchReward);
+                if (activeCoupons.length === 0) return null;
+
+                return (
+                  <div className="pt-3 border-t border-sky-400/30 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-yellow-300 flex items-center gap-1.5">
+                        <span>🏷️</span> CUPONS E PROMOÇÕES ATIVAS
+                      </p>
+                      <span className="text-[8px] bg-sky-950/70 border border-sky-400/30 text-sky-200 font-bold px-2 py-0.5 rounded-full uppercase">
+                        Disponíveis Hoje
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {activeCoupons.map(c => {
+                        const isApplied = appliedCouponCode.toUpperCase() === c.code.toUpperCase() && couponSuccess;
+                        return (
+                          <div 
+                            key={c.code}
+                            className={`p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2.5 text-left ${
+                              isApplied
+                                ? "bg-emerald-950/80 border-emerald-400 text-white"
+                                : "bg-sky-950/60 border-sky-400/30 hover:border-sky-300 text-sky-50"
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[9.5px] px-1.5 py-0.5 rounded uppercase tracking-wider shadow-xs">
+                                  {c.code}
+                                </span>
+                                <span className="text-[8px] font-black text-yellow-300 uppercase tracking-wider">
+                                  {c.isBalcaoOnly 
+                                    ? "APENAS BALCÃO" 
+                                    : c.discountType === "free_border" 
+                                      ? "BORDA GRÁTIS" 
+                                      : c.discountType === "free_delivery" 
+                                        ? "ENTREGA GRÁTIS" 
+                                        : "DESCONTO"}
+                                </span>
+                              </div>
+                              <p className="text-[11px] font-extrabold text-white leading-tight">
+                                {c.description}
+                              </p>
+                              {c.minOrderValue && c.minOrderValue > 0 && (
+                                <p className="text-[8.5px] text-sky-200 font-mono font-medium">
+                                  Mínimo: R$ {c.minOrderValue.toFixed(2)}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="shrink-0">
+                              {c.isBalcaoOnly ? (
+                                <span className="text-[8px] bg-sky-900/80 text-yellow-300 font-extrabold border border-yellow-400/30 px-2 py-1 rounded uppercase">
+                                  No Balcão
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playSound("click");
+                                    if (isApplied) {
+                                      setAppliedCouponCode("");
+                                      setCouponSuccess("");
+                                    } else {
+                                      setAppliedCouponCode(c.code);
+                                      setCouponSuccess(`Cupom ${c.code} aplicado!`);
+                                    }
+                                  }}
+                                  className={`font-black uppercase text-[8px] px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                                    isApplied
+                                      ? "bg-emerald-500 text-white shadow-xs"
+                                      : "bg-yellow-400 hover:bg-yellow-300 text-slate-950 shadow-xs"
+                                  }`}
+                                >
+                                  {isApplied ? "✓ Ativo" : "Ativar Cupom"}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
 
 
             {retiradaOnlyMode && (
@@ -3242,71 +3326,6 @@ export default function ClientApp({
                 className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl py-2 pl-8 pr-3 text-xs focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-500"
               />
             </div>
-
-            {/* ACTIVE PROMOTIONS - STATIC TEXT DISPLAY (NO ANIMATED BANNER / NO SHAKING) */}
-            {(() => {
-              const activeCoupons = coupons.filter(c => c.isActive && !c.isScratchReward);
-              if (activeCoupons.length === 0) return null;
-
-              return (
-                <div className="text-left space-y-2 py-1.5 px-0.5 font-sans">
-                  <div className="flex items-center gap-1.5 font-black text-xs text-amber-700 uppercase tracking-wide border-b border-amber-200/80 pb-1">
-                    <span>🔥</span>
-                    <span>PROMOÇÕES ATIVAS HOJE:</span>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    {activeCoupons.map(c => {
-                      const isApplied = appliedCouponCode.toUpperCase() === c.code.toUpperCase() && couponSuccess;
-                      
-                      return (
-                        <div 
-                          key={c.code} 
-                          className="flex flex-wrap items-center justify-between gap-2 text-xs py-1 px-2 rounded-lg bg-amber-50/60 border border-amber-200/70"
-                        >
-                          <div className="flex items-center gap-2 flex-wrap min-w-0">
-                            <span className="font-mono font-black bg-amber-200 text-amber-950 px-1.5 py-0.5 rounded text-[10.5px]">
-                              {c.code}
-                            </span>
-                            <span className="font-extrabold text-slate-800 text-xs">
-                              {c.description}
-                            </span>
-                            {c.isBalcaoOnly && (
-                              <span className="text-[10px] text-amber-800 font-bold bg-amber-100 px-1.5 py-0.2 rounded border border-amber-300">
-                                APENAS BALCÃO
-                              </span>
-                            )}
-                          </div>
-
-                          {!c.isBalcaoOnly && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                playSound("click");
-                                if (isApplied) {
-                                  setAppliedCouponCode("");
-                                  setCouponSuccess("");
-                                } else {
-                                  setAppliedCouponCode(c.code);
-                                  setCouponSuccess(`Cupom ${c.code} aplicado!`);
-                                }
-                              }}
-                              className={`font-extrabold uppercase text-[9.5px] px-2 py-0.5 rounded transition cursor-pointer ${
-                                isApplied 
-                                  ? "bg-emerald-700 text-white" 
-                                  : "bg-slate-800 text-amber-300 hover:bg-slate-900"
-                              }`}
-                            >
-                              {isApplied ? "✓ Aplicado" : "Ativar Cupom"}
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })()}
 
             {/* Scrolling Dynamic Category Chips - Loaded LIVE from Categories list */}
             <div className="flex gap-1.5 overflow-x-auto pb-1 text-[10px] no-scrollbar">
@@ -4138,7 +4157,75 @@ export default function ClientApp({
                 )}
               </div>
 
+              {/* BEVERAGE SUGGESTIONS INTERACTIVE CHANGER PANEL (CONVENIENCE ADD-ONS) */}
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 mt-3 text-left space-y-3">
+                <div className="flex flex-col gap-0.5">
+                  <h4 className="text-xs font-black text-amber-400 tracking-tight flex items-center gap-1 uppercase">
+                    🥤 Adicione Bebidas Geladas ao Pedido!
+                  </h4>
+                  <p className="text-[9.5px] text-slate-400">
+                    Aproveite para complementar sua refeição. Adicione itens com apenas um clique!
+                  </p>
+                </div>
 
+                {/* Grid of configurable suggestions */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  {beverageSuggestions.map((bev) => {
+                    const countInCart = getQtyInCartOfBeverage(bev.name);
+                    return (
+                      <div
+                        key={bev.id}
+                        className={`p-2.5 rounded-xl transition duration-150 border flex flex-col justify-between gap-1.5 ${
+                          countInCart > 0
+                            ? "bg-red-950/60 border-red-800 text-white"
+                            : "bg-slate-950 border-slate-850 text-slate-400"
+                        }`}
+                      >
+                        <div className="flex justify-between items-start gap-1">
+                          <span className="font-extrabold text-[10.5px] leading-tight text-slate-200">{bev.name}</span>
+                          <span className="font-mono text-[10.5px] font-black text-amber-500 whitespace-nowrap">
+                            R$ {bev.price.toFixed(2)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                          {/* Indicator badge if count > 0 */}
+                          {countInCart > 0 ? (
+                            <span className="bg-red-600/90 text-white font-extrabold text-[9px] px-1.5 py-0.5 rounded-md shrink-0">
+                              {countInCart} no pedido
+                            </span>
+                          ) : (
+                            <span className="text-[9px] text-slate-500 italic">Disponível</span>
+                          )}
+
+                          {/* Controls to add/remove with one-click */}
+                          <div className="flex items-center gap-1 shrink-0">
+                            {countInCart > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveBeverageFromCartOne(bev.name)}
+                                className="bg-slate-800 hover:bg-slate-700 text-white w-5 h-5 rounded-md text-xs font-extrabold flex items-center justify-center cursor-pointer"
+                                title="Remover uma unidade"
+                              >
+                                -
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleAddBeverageToCart(bev.name, bev.price)}
+                              className="bg-red-600 hover:bg-red-500 text-white font-bold h-5 px-2 rounded-md text-[10px] uppercase tracking-wider flex items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap"
+                              title="Adicionar ao carrinho"
+                            >
+                              <span>+</span>
+                              <span className="text-[8.5px] font-mono">1</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
 
             </form>
           </div>

@@ -421,6 +421,12 @@ export default function App() {
   // Check if session is a restricted client (opened via exclusive client link - hides admin panel and motoboy features)
   const [isClientRestricted, setIsClientRestricted] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.get("admin") === "true" || params.get("pdv") === "true") {
+      localStorage.removeItem("pizza_client_restricted");
+      localStorage.removeItem("pizza_motoboy_restricted");
+      localStorage.removeItem("pizza_motoboy_active_name");
+      return false;
+    }
     const clientParam = params.get("clientOnly") === "true" || params.get("client") === "true";
     if (clientParam) {
       localStorage.setItem("pizza_client_restricted", "true");
@@ -428,36 +434,53 @@ export default function App() {
       localStorage.removeItem("pizza_motoboy_active_name");
       return true;
     }
-    localStorage.removeItem("pizza_client_restricted");
-    return false;
+    const motoboyParam = params.get("motoboy");
+    if (motoboyParam) {
+      localStorage.removeItem("pizza_client_restricted");
+      return false;
+    }
+    return localStorage.getItem("pizza_client_restricted") === "true";
   });
 
   // Check if session is a restricted motoboy (opened via exclusive delivery link)
   const [isRestrictedMotoboy, setIsRestrictedMotoboy] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.get("admin") === "true" || params.get("pdv") === "true") {
+      localStorage.removeItem("pizza_motoboy_restricted");
+      localStorage.removeItem("pizza_motoboy_active_name");
+      return false;
+    }
+    const clientParam = params.get("clientOnly") === "true" || params.get("client") === "true";
+    if (clientParam) {
+      localStorage.removeItem("pizza_motoboy_restricted");
+      localStorage.removeItem("pizza_motoboy_active_name");
+      return false;
+    }
     const motoboyParam = params.get("motoboy");
     if (motoboyParam) {
       localStorage.setItem("pizza_motoboy_restricted", "true");
       localStorage.removeItem("pizza_client_restricted");
       return true;
     }
-    localStorage.removeItem("pizza_motoboy_restricted");
-    return false;
+    return localStorage.getItem("pizza_motoboy_restricted") === "true";
   });
 
   // Current Interface View: "admin" | "client" | "motoboy"
   const [portalMode, setPortalMode] = useState<"admin" | "client" | "motoboy">(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("pdv") === "true" || params.get("admin") === "true" || params.has("admin") || params.has("pdv")) {
+    if (params.get("pdv") === "true") {
       return "admin";
+    }
+    if (isClientRestricted) {
+      return "client";
+    }
+    if (isRestrictedMotoboy) {
+      return "motoboy";
     }
     const motoboyParam = params.get("motoboy");
     if (motoboyParam) {
       localStorage.setItem("pizza_motoboy_active_name", motoboyParam);
       return "motoboy";
-    }
-    if (params.get("clientOnly") === "true" || params.get("client") === "true") {
-      return "client";
     }
     return "client";
   });
@@ -725,43 +748,59 @@ export default function App() {
       const clientParam = params.get("clientOnly") === "true" || params.get("client") === "true";
       const motoboyParam = params.get("motoboy");
 
-      if (isPdvParam || adminParam) {
+      if (isPdvParam) {
         localStorage.removeItem("pizza_client_restricted");
         localStorage.removeItem("pizza_motoboy_restricted");
         localStorage.removeItem("pizza_motoboy_active_name");
-        setIsClientRestricted(prev => prev === false ? prev : false);
-        setIsRestrictedMotoboy(prev => prev === false ? prev : false);
-        setPortalMode(prev => prev === "admin" ? prev : "admin");
+        setIsClientRestricted(false);
+        setIsRestrictedMotoboy(false);
+        setPortalMode("admin");
+      } else if (adminParam) {
+        localStorage.removeItem("pizza_client_restricted");
+        localStorage.removeItem("pizza_motoboy_restricted");
+        localStorage.removeItem("pizza_motoboy_active_name");
+        setIsClientRestricted(false);
+        setIsRestrictedMotoboy(false);
+        setPortalMode("admin");
       } else if (clientParam) {
         localStorage.setItem("pizza_client_restricted", "true");
         localStorage.removeItem("pizza_motoboy_restricted");
         localStorage.removeItem("pizza_motoboy_active_name");
-        setIsClientRestricted(prev => prev === true ? prev : true);
-        setIsRestrictedMotoboy(prev => prev === false ? prev : false);
-        setPortalMode(prev => prev === "client" ? prev : "client");
+        setIsClientRestricted(true);
+        setIsRestrictedMotoboy(false);
+        setPortalMode("client");
       } else if (motoboyParam) {
         localStorage.setItem("pizza_motoboy_restricted", "true");
         localStorage.removeItem("pizza_client_restricted");
         localStorage.setItem("pizza_motoboy_active_name", motoboyParam);
-        setIsClientRestricted(prev => prev === false ? prev : false);
-        setIsRestrictedMotoboy(prev => prev === true ? prev : true);
-        setPortalMode(prev => prev === "motoboy" ? prev : "motoboy");
+        setIsClientRestricted(false);
+        setIsRestrictedMotoboy(true);
+        setPortalMode("motoboy");
       } else {
-        setIsClientRestricted(prev => prev === false ? prev : false);
-        setIsRestrictedMotoboy(prev => prev === false ? prev : false);
+        // Fallback: load state from localStorage to persist existing user choices
+        const wasClientRestricted = localStorage.getItem("pizza_client_restricted") === "true";
+        const wasMotoboyRestricted = localStorage.getItem("pizza_motoboy_restricted") === "true";
+        
+        setIsClientRestricted(wasClientRestricted);
+        setIsRestrictedMotoboy(wasMotoboyRestricted);
+        
+        if (wasClientRestricted) {
+          setPortalMode("client");
+        } else if (wasMotoboyRestricted) {
+          setPortalMode("motoboy");
+        }
       }
     };
 
-    // Run sync on mount and register navigation listeners
+    // Run sync on mount and register popstate navigation listener
     syncQueryParams();
     window.addEventListener("popstate", syncQueryParams);
-    window.addEventListener("hashchange", syncQueryParams);
 
-    const queryCheckInterval = setInterval(syncQueryParams, 10000);
+    // Watch for internal transitions and URL updates in sandbox container environment
+    const queryCheckInterval = setInterval(syncQueryParams, 1200);
 
     return () => {
       window.removeEventListener("popstate", syncQueryParams);
-      window.removeEventListener("hashchange", syncQueryParams);
       clearInterval(queryCheckInterval);
     };
   }, []);
@@ -1861,32 +1900,22 @@ export default function App() {
     const orderNum = (orders.length + 101).toString();
     const newId = "ord_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
     
-    const derivedClientName = orderData.clientName || orderData.address?.clientName || "Cliente";
-
     const newOrder: Order = {
       ...orderData,
       id: newId,
       orderNumber: orderNum,
-      clientName: derivedClientName,
       status: orderData.status || "pending",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       printed: false
     };
 
-    // Immediate optimistic local update so order is never missing in current memory/UI
-    setOrders(prev => {
-      if (prev.some(o => o.id === newId)) return prev;
-      return [newOrder, ...prev];
-    });
-
-    if (setAsActive && newOrder.orderType !== "estufa") {
-      setActiveOrderId(newId);
-    }
-
     if (isFirebaseReady) {
-      const firestoreWritePromise = setDoc(doc(db, "orders", newId), sanitizeForFirestore(newOrder))
+      return setDoc(doc(db, "orders", newId), sanitizeForFirestore(newOrder))
         .then(() => {
+          if (setAsActive && newOrder.orderType !== "estufa") {
+            setActiveOrderId(newId);
+          }
           // Delete single-use coupons if used
           if (newOrder.couponCode) {
             const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
@@ -1900,20 +1929,14 @@ export default function App() {
           }
         })
         .catch(err => {
-          console.error("Erro ao salvar pedido no Firestore:", err);
           handleFirestoreError(err, OperationType.WRITE, `orders/${newId}`);
         });
-
-      // 6-second timeout race to prevent UI from hanging on "Enviando..."
-      const timeoutPromise = new Promise<void>((resolve) => {
-        setTimeout(() => {
-          resolve();
-        }, 6000);
-      });
-
-      return Promise.race([firestoreWritePromise, timeoutPromise]);
     } else {
-      // Delete single-use coupons locally if used in offline mode
+      setOrders(prev => [newOrder, ...prev]);
+      if (setAsActive && newOrder.orderType !== "estufa") {
+        setActiveOrderId(newId);
+      }
+      // Delete single-use coupons locally if used
       if (newOrder.couponCode) {
         const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
         setCoupons(prev => prev.filter(c => {
@@ -2183,10 +2206,6 @@ export default function App() {
                   <button
                     onClick={() => {
                       playSound("click");
-                      localStorage.removeItem("pizza_client_restricted");
-                      localStorage.removeItem("pizza_motoboy_restricted");
-                      setIsClientRestricted(false);
-                      setIsRestrictedMotoboy(false);
                       setPortalMode("admin");
                     }}
                     className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
@@ -2249,15 +2268,16 @@ export default function App() {
             {/* INTERACTIVE WORKSPACE SCREEN */}
             <div className={`${portalMode === "admin" ? "max-w-[1550px] px-2 md:px-8" : "max-w-6xl px-4"} mx-auto w-full mt-6 flex-grow flex flex-col justify-center animate-fade-in`}>
               {localOnlyMode && (
-                <div className="mb-4 py-2 px-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-left font-sans border-b border-amber-500/30">
-                  <div className="space-y-0.5">
-                    <p className="font-extrabold text-xs uppercase flex items-center gap-1.5 text-amber-400 tracking-wide">
-                      ⚠️ MODO DE CONTINGÊNCIA LOCAL ATIVO (OFFLINE LOCAL)
+                <div className="mb-4 bg-amber-500/15 border-2 border-dashed border-amber-500 text-amber-200 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-md animate-pulse">
+                  <div className="space-y-1 text-left">
+                    <p className="font-black text-xs uppercase flex items-center gap-1.5 text-amber-400">
+                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block animate-ping"></span>
+                      ⚠️ MODO DE CONTINGÊNCIA LOCAL ATIVO (Offline Local)
                     </p>
-                    <p className="text-[11px] font-bold text-amber-200/90 leading-relaxed max-w-3xl">
-                      O sistema está salvando dados localmente neste navegador por limite ou instabilidade no Firebase.
-                      <span className="text-red-400 inline-block font-extrabold ml-1">
-                        (Promoções, cupons e cardápios criados offline não sincronizam com outros aparelhos).
+                    <p className="text-[10.5px] font-semibold leading-relaxed max-w-2xl text-amber-200">
+                      O sistema está salvando dados localmente neste navegador por conta de um erro recente de conexão ou limite de requisições excedido com a nuvem (Firebase). 
+                      <span className="text-white block mt-1 font-extrabold bg-red-900/40 p-1.5 rounded border border-red-500/20">
+                        Aviso: Promoções, cupons e cardápios criados no Painel Admin NÃO serão visíveis em outros celulares ou abas até restabelecer a sincronização em nuvem!
                       </span>
                     </p>
                   </div>
@@ -2270,9 +2290,9 @@ export default function App() {
                       setLastFirebaseError(null);
                       window.location.reload();
                     }}
-                    className="text-amber-400 hover:text-amber-300 underline font-black text-xs cursor-pointer shrink-0 uppercase tracking-wider transition"
+                    className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs px-4 py-2 rounded-xl shrink-0 cursor-pointer active:scale-95 transition-all shadow-sm"
                   >
-                    🔄 RECONECTAR LIVE (NUVEM)
+                    🔄 RECONECTAR LIVE (FIREBASE NUVEM)
                   </button>
                 </div>
               )}
@@ -2452,7 +2472,7 @@ export default function App() {
           {localOnlyMode ? (
             <div className="bg-yellow-50 text-amber-900 border border-amber-300 px-4 py-3 rounded-2xl max-w-xl mx-auto space-y-1.5 text-left shadow-2xs">
               <div className="flex items-center gap-2 font-black uppercase text-xs text-amber-700 font-sans">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse inline-block"></span>
                 🚀 MODO DE CONTINGÊNCIA LOCAL ATIVO
               </div>
               <p className="text-[10px] leading-relaxed font-sans text-amber-800">
@@ -2485,7 +2505,7 @@ export default function App() {
           ) : isFirebaseReadyOriginal ? (
             <div className="flex flex-col items-center gap-1 bg-slate-900/5 dark:bg-slate-100/5 px-3 py-1.5 rounded-lg max-w-lg mx-auto border border-dashed border-slate-200">
               <div className="flex items-center gap-1.5 text-emerald-600 font-extrabold uppercase tracking-wide">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
                 Conectado ao Firebase
               </div>
               {lastFirebaseError ? (
