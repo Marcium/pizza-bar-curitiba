@@ -2147,22 +2147,30 @@ export default function ClientApp({
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
+
+    console.time("envio_pedido");
+    try {
+      console.timeLog("envio_pedido", "1. Clique em Finalizar Pedido recebido");
+    } catch (err) {}
     
     if (cart.length === 0) {
       playSound("error");
       alert("Seu carrinho está vazio!");
+      console.timeEnd("envio_pedido");
       return;
     }
 
     if (cartSubtotal < 35.00) {
       playSound("error");
       alert("O valor mínimo do pedido na pizzaria é de R$ 35,00 (sem contar a taxa de entrega). Adicione mais itens para prosseguir!");
+      console.timeEnd("envio_pedido");
       return;
     }
 
     if (!clientName.trim()) {
       playSound("error");
       alert("Por favor insira o Nome.");
+      console.timeEnd("envio_pedido");
       return;
     }
 
@@ -2171,6 +2179,7 @@ export default function ClientApp({
       if (!phone.trim()) {
         playSound("error");
         alert("Por favor insira o Nome e o Celular.");
+        console.timeEnd("envio_pedido");
         return;
       }
 
@@ -2178,22 +2187,26 @@ export default function ClientApp({
       if (cleanPhoneDigits.length !== 10 && cleanPhoneDigits.length !== 11) {
         playSound("error");
         alert("Por favor, insira um número de WhatsApp válido com DDD (10 ou 11 dígitos, ex: 41999998888) para que possamos confirmar seu agendamento e manter contato direto.");
+        console.timeEnd("envio_pedido");
         return;
       }
       if (/^(\d)\1+$/.test(cleanPhoneDigits)) {
         playSound("error");
         alert("O número de WhatsApp inserido é inválido (todos os dígitos são repetidos). Por favor, forneça um número de telefone real.");
+        console.timeEnd("envio_pedido");
         return;
       }
       const ddd = parseInt(cleanPhoneDigits.slice(0, 2), 10);
       if (ddd < 11 || ddd > 99) {
         playSound("error");
         alert("O DDD do WhatsApp informado é inválido. Por favor, insira um DDD brasileiro válido (entre 11 e 99).");
+        console.timeEnd("envio_pedido");
         return;
       }
       if (cleanPhoneDigits.length === 11 && cleanPhoneDigits[2] !== "9") {
         playSound("error");
         alert("O número informado parece incorreto. Celulares brasileiros de 11 dígitos devem começar com o dígito 9 após o DDD.");
+        console.timeEnd("envio_pedido");
         return;
       }
     }
@@ -2202,27 +2215,32 @@ export default function ClientApp({
       if (isScheduled && !isScheduledTimeValid) {
         playSound("error");
         alert("Atenção: O horário escolhido para agendamento está fora do nosso horário de funcionamento. Por favor, selecione outro horário em que a pizzaria esteja aberta.");
+        console.timeEnd("envio_pedido");
         return;
       }
       if (detectedIsExcluded) {
         playSound("error");
         alert("Desculpe, o endereço inserido está fora da nossa área de entrega! Não é possível enviar o pedido.");
+        console.timeEnd("envio_pedido");
         return;
       }
       if (!selectedNeighborhood) {
         playSound("error");
         alert("Por favor insira um endereço válido para entrega.");
+        console.timeEnd("envio_pedido");
         return;
       }
       if (!street.trim() || !number.trim()) {
         playSound("error");
         alert("Endereço (Rua e Número) são obrigatórios para entrega.");
+        console.timeEnd("envio_pedido");
         return;
       }
     } else if (orderType === "mesa") {
       if (!tableNumber.trim()) {
         playSound("error");
         alert("Por favor informe o número da sua mesa.");
+        console.timeEnd("envio_pedido");
         return;
       }
     }
@@ -2235,6 +2253,7 @@ export default function ClientApp({
       } else if (changeNum < cartTotal) {
         playSound("error");
         alert("O valor de troco não pode ser inferior ao valor total de R$ " + cartTotal.toFixed(2));
+        console.timeEnd("envio_pedido");
         return;
       }
     }
@@ -2242,6 +2261,8 @@ export default function ClientApp({
     // Process creation Order
     setIsSubmitting(true);
     try {
+      console.timeLog("envio_pedido", "2. Validações do formulário concluídas. Disparando gravação de dados...");
+
       const combinedCoupons = [
         couponSuccess ? appliedCouponCode.toUpperCase() : null,
         ...selectedAccumulatedCoupons
@@ -2336,6 +2357,8 @@ export default function ClientApp({
         }
       });
 
+      console.timeLog("envio_pedido", "6. Pedido criado e confirmado com sucesso!");
+
       // Clear client structures
       setCart([]);
       setAppliedCouponCode("");
@@ -2385,6 +2408,7 @@ export default function ClientApp({
       setClientErrorBanner("Não foi possível enviar o seu pedido: " + errMsg);
     } finally {
       setIsSubmitting(false);
+      console.timeEnd("envio_pedido");
     }
   };
 

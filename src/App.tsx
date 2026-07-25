@@ -1935,6 +1935,10 @@ export default function App() {
     orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed"> & { status?: OrderStatus },
     setAsActive: boolean = true
   ) => {
+    try {
+      console.timeLog("envio_pedido", "3. Iniciando handleCreateOrder em App.tsx");
+    } catch (e) {}
+
     const orderNum = (orders.length + 101).toString();
     const newId = "ord_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
     
@@ -1948,28 +1952,46 @@ export default function App() {
       printed: false
     };
 
+    const sanitizedPayload = sanitizeForFirestore(newOrder);
+
     if (isFirebaseReady) {
-      return setDoc(doc(db, "orders", newId), sanitizeForFirestore(newOrder))
+      try {
+        console.timeLog("envio_pedido", "4. Prioridade de Escrita: Disparando setDoc no Firestore para orders/" + newId);
+      } catch (e) {}
+
+      return setDoc(doc(db, "orders", newId), sanitizedPayload)
         .then(() => {
+          try {
+            console.timeLog("envio_pedido", "5. Sucesso: Pedido registrado no Firestore com id " + newId);
+          } catch (e) {}
+
           if (setAsActive && newOrder.orderType !== "estufa") {
             setActiveOrderId(newId);
           }
-          // Delete single-use coupons if used
+          // Processos secundários (ex: apagar cupom de uso único) executados em background sem bloquear retorno imediato
           if (newOrder.couponCode) {
             const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
             usedCodes.forEach(code => {
               const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
               if (matched && matched.isSingleUse) {
-                console.log(`Deletando cupom de uso único: ${matched.code}`);
+                console.log(`Deletando cupom de uso único em segundo plano: ${matched.code}`);
                 deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
               }
             });
           }
         })
         .catch(err => {
+          try {
+            console.timeLog("envio_pedido", "❌ Erro durante setDoc no Firestore:", err);
+          } catch (e) {}
           handleFirestoreError(err, OperationType.WRITE, `orders/${newId}`);
+          throw err;
         });
     } else {
+      try {
+        console.timeLog("envio_pedido", "4. Modo Offline: Gravando pedido no estado local React");
+      } catch (e) {}
+
       setOrders(prev => [newOrder, ...prev]);
       if (setAsActive && newOrder.orderType !== "estufa") {
         setActiveOrderId(newId);
