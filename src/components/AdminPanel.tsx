@@ -3338,15 +3338,14 @@ export default function AdminPanel({
       )}
 
       {localOnlyMode && (
-        <div className="w-full bg-gradient-to-r from-amber-500 via-red-600 to-amber-500 text-white p-4.5 rounded-2xl shadow-xl flex flex-col md:flex-row items-center justify-between gap-4 animate-pulse border-2 border-red-400">
-          <div className="flex items-center gap-3 text-left">
-            <span className="text-3xl shrink-0">⚠️</span>
-            <div>
-              <p className="font-extrabold text-sm uppercase tracking-wider text-yellow-300">MODO DE CONTINGÊNCIA LOCAL ATIVO (OFFLINE)</p>
-              <p className="text-xs text-white leading-normal font-semibold mt-1">
-                Seu painel está desconectado do banco de dados na Nuvem. Clientes reais estão enviando pedidos pelo celular, mas eles <strong>NÃO chegarão aqui</strong> até você reestabelecer a conexão!
-              </p>
-            </div>
+        <div className="w-full py-2 px-1 flex flex-col md:flex-row md:items-center justify-between gap-2 text-left font-sans border-b border-amber-500/30">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-extrabold text-xs uppercase text-amber-400 tracking-wider">
+              ⚠️ MODO DE CONTINGÊNCIA LOCAL ATIVO (OFFLINE)
+            </span>
+            <span className="text-slate-300 text-[11px] font-bold">
+              — O painel está salvando dados localmente neste navegador.
+            </span>
           </div>
           <button
             type="button"
@@ -3358,7 +3357,7 @@ export default function AdminPanel({
               alert("Reativando sincronização em Nuvem (Firebase)... A página será recarregada para puxar os pedidos dos clientes.");
               window.location.reload();
             }}
-            className="bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-xs px-5 py-3 rounded-xl shadow-lg transition cursor-pointer shrink-0 uppercase tracking-widest border border-emerald-400"
+            className="text-emerald-400 hover:text-emerald-300 underline font-black text-xs cursor-pointer shrink-0 uppercase tracking-wider transition"
           >
             🔌 Reativar Sincronização Online Já
           </button>
@@ -3965,9 +3964,9 @@ export default function AdminPanel({
       {/* RIGHT CONTENT WORKSPACE */}
       <div className="flex-grow flex flex-col min-w-0">
         
-        {/* Blinking notification banner for unacknowledged orders */}
+        {/* Notification bar for unacknowledged orders */}
         {unacknowledgedOrderIds.length > 0 && (
-          <div className="bg-red-600 text-white px-4 py-3.5 shrink-0 flex flex-col sm:flex-row justify-between items-center gap-3 animate-pulse border-b border-red-700 shadow-xl z-20">
+          <div className="bg-red-600 text-white px-4 py-2.5 shrink-0 flex flex-col sm:flex-row justify-between items-center gap-3 border-b border-red-700 shadow-md z-20">
             <div className="flex items-center gap-2">
               <span className="text-xl">🚨</span>
               <div className="text-left">
@@ -4075,7 +4074,7 @@ export default function AdminPanel({
                         className={`bg-white rounded-xl p-3 border-2 transition cursor-pointer hover:shadow-lg ${selectedReceiptOrder?.id === order.id ? 'border-amber-400 ring-2 ring-amber-100 shadow-lg' : 'border-red-500 shadow-md'}`}
                       >
                         {unacknowledgedOrderIds.includes(order.id) && (
-                          <div className="bg-red-600 text-white p-2.5 rounded-lg mb-3 animate-pulse border border-red-700 shadow text-left space-y-1.5 z-20">
+                          <div className="bg-red-600 text-white p-2.5 rounded-lg mb-3 border border-red-700 shadow text-left space-y-1.5 z-20">
                             <p className="text-[10.5px] font-black uppercase tracking-wider flex items-center gap-1">🚨 NOVO PEDIDO RECEBIDO!</p>
                             <p className="text-[9.5px] text-red-100 leading-snug">Este pedido aguarda sua ciência. O som de alerta continua tocando.</p>
                             <button
@@ -4257,7 +4256,7 @@ export default function AdminPanel({
                         className={`bg-white rounded-xl p-3 border transition cursor-pointer hover:shadow-md ${selectedReceiptOrder?.id === order.id ? 'border-orange-500 ring-2 ring-orange-100 shadow' : 'border-orange-200 shadow-xs'}`}
                       >
                         {unacknowledgedOrderIds.includes(order.id) && (
-                          <div className="bg-red-600 text-white p-2.5 rounded-lg mb-3 animate-pulse border border-red-700 shadow text-left space-y-1.5 z-20">
+                          <div className="bg-red-600 text-white p-2.5 rounded-lg mb-3 border border-red-700 shadow text-left space-y-1.5 z-20">
                             <p className="text-[10.5px] font-black uppercase tracking-wider flex items-center gap-1">🚨 NOVO PEDIDO RECEBIDO!</p>
                             <p className="text-[9.5px] text-red-100 leading-snug">Este pedido aguarda sua ciência. O som de alerta continua tocando.</p>
                             <button

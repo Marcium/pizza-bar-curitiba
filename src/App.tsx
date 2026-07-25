@@ -2268,16 +2268,15 @@ export default function App() {
             {/* INTERACTIVE WORKSPACE SCREEN */}
             <div className={`${portalMode === "admin" ? "max-w-[1550px] px-2 md:px-8" : "max-w-6xl px-4"} mx-auto w-full mt-6 flex-grow flex flex-col justify-center animate-fade-in`}>
               {localOnlyMode && (
-                <div className="mb-4 bg-amber-500/15 border-2 border-dashed border-amber-500 text-amber-200 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-md animate-pulse">
-                  <div className="space-y-1 text-left">
-                    <p className="font-black text-xs uppercase flex items-center gap-1.5 text-amber-400">
-                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block animate-ping"></span>
-                      ⚠️ MODO DE CONTINGÊNCIA LOCAL ATIVO (Offline Local)
+                <div className="mb-4 py-2 px-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-left font-sans border-b border-amber-500/30">
+                  <div className="space-y-0.5">
+                    <p className="font-extrabold text-xs uppercase flex items-center gap-1.5 text-amber-400 tracking-wide">
+                      ⚠️ MODO DE CONTINGÊNCIA LOCAL ATIVO (OFFLINE LOCAL)
                     </p>
-                    <p className="text-[10.5px] font-semibold leading-relaxed max-w-2xl text-amber-200">
-                      O sistema está salvando dados localmente neste navegador por conta de um erro recente de conexão ou limite de requisições excedido com a nuvem (Firebase). 
-                      <span className="text-white block mt-1 font-extrabold bg-red-900/40 p-1.5 rounded border border-red-500/20">
-                        Aviso: Promoções, cupons e cardápios criados no Painel Admin NÃO serão visíveis em outros celulares ou abas até restabelecer a sincronização em nuvem!
+                    <p className="text-[11px] font-bold text-amber-200/90 leading-relaxed max-w-3xl">
+                      O sistema está salvando dados localmente neste navegador por limite ou instabilidade no Firebase.
+                      <span className="text-red-400 inline-block font-extrabold ml-1">
+                        (Promoções, cupons e cardápios criados offline não sincronizam com outros aparelhos).
                       </span>
                     </p>
                   </div>
@@ -2290,9 +2289,9 @@ export default function App() {
                       setLastFirebaseError(null);
                       window.location.reload();
                     }}
-                    className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs px-4 py-2 rounded-xl shrink-0 cursor-pointer active:scale-95 transition-all shadow-sm"
+                    className="text-amber-400 hover:text-amber-300 underline font-black text-xs cursor-pointer shrink-0 uppercase tracking-wider transition"
                   >
-                    🔄 RECONECTAR LIVE (FIREBASE NUVEM)
+                    🔄 RECONECTAR LIVE (NUVEM)
                   </button>
                 </div>
               )}
@@ -2472,7 +2471,7 @@ export default function App() {
           {localOnlyMode ? (
             <div className="bg-yellow-50 text-amber-900 border border-amber-300 px-4 py-3 rounded-2xl max-w-xl mx-auto space-y-1.5 text-left shadow-2xs">
               <div className="flex items-center gap-2 font-black uppercase text-xs text-amber-700 font-sans">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse inline-block"></span>
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
                 🚀 MODO DE CONTINGÊNCIA LOCAL ATIVO
               </div>
               <p className="text-[10px] leading-relaxed font-sans text-amber-800">
@@ -2505,7 +2504,7 @@ export default function App() {
           ) : isFirebaseReadyOriginal ? (
             <div className="flex flex-col items-center gap-1 bg-slate-900/5 dark:bg-slate-100/5 px-3 py-1.5 rounded-lg max-w-lg mx-auto border border-dashed border-slate-200">
               <div className="flex items-center gap-1.5 text-emerald-600 font-extrabold uppercase tracking-wide">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
                 Conectado ao Firebase
               </div>
               {lastFirebaseError ? (
