@@ -1633,6 +1633,42 @@ export default function App() {
   };
 
   // Order workflow status modifiers
+  /**
+   * Safe helper to update or merge order document in Firestore.
+   * Performs a getDoc check first, falls back to setDoc({ merge: true }) if document doesn't exist,
+   * and wraps in try/catch to ensure frontend stability and connection resilience.
+   */
+  const safeUpdateOrderDoc = async (
+    orderId: string, 
+    updateData: Record<string, any>, 
+    fallbackOrderData?: Partial<Order>
+  ) => {
+    if (!isFirebaseReady || !db) return;
+    const orderRef = doc(db, "orders", orderId);
+    try {
+      const snap = await getDoc(orderRef);
+      if (snap.exists()) {
+        await updateDoc(orderRef, sanitizeForFirestore(updateData));
+      } else {
+        console.warn(`[Firestore SafeUpdate] Document orders/${orderId} missing on update. Merging with setDoc.`);
+        const mergePayload = fallbackOrderData 
+          ? { ...fallbackOrderData, ...updateData, id: orderId } 
+          : { id: orderId, ...updateData };
+        await setDoc(orderRef, sanitizeForFirestore(mergePayload), { merge: true });
+      }
+    } catch (err: any) {
+      console.warn(`[Firestore SafeUpdate Recovery] updateDoc/getDoc failed for orders/${orderId}: ${err?.message}. Executing setDoc fallback.`);
+      try {
+        const mergePayload = fallbackOrderData 
+          ? { ...fallbackOrderData, ...updateData, id: orderId } 
+          : { id: orderId, ...updateData };
+        await setDoc(orderRef, sanitizeForFirestore(mergePayload), { merge: true });
+      } catch (fallbackErr: any) {
+        console.error(`[Firestore SafeUpdate Critical] Emergency setDoc fallback failed for orders/${orderId}:`, fallbackErr);
+      }
+    }
+  };
+
   const handleUpdateOrderStatus = (orderId: string, status: OrderStatus) => {
     let autoMotoboy: string | null = null;
     if (status === "preparing" || status === "delivery") {
@@ -1646,8 +1682,9 @@ export default function App() {
       }
     }
 
+    const existingOrder = orders.find(o => o.id === orderId);
+
     if (isFirebaseReady) {
-      const orderRef = doc(db, "orders", orderId);
       const updateData: any = {
         status,
         updatedAt: new Date().toISOString()
@@ -1655,7 +1692,7 @@ export default function App() {
       if (autoMotoboy) {
         updateData.assignedMotoboy = autoMotoboy;
       }
-      updateDoc(orderRef, updateData).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+      safeUpdateOrderDoc(orderId, updateData, existingOrder);
     } else {
       setOrders(prev => prev.map(order => {
         if (order.id === orderId) {
@@ -1672,12 +1709,12 @@ export default function App() {
   };
 
   const handleUpdateOrderFields = (orderId: string, fields: Partial<Order>) => {
+    const existingOrder = orders.find(o => o.id === orderId);
     if (isFirebaseReady) {
-      const orderRef = doc(db, "orders", orderId);
-      updateDoc(orderRef, {
+      safeUpdateOrderDoc(orderId, {
         ...fields,
         updatedAt: new Date().toISOString()
-      }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+      }, existingOrder);
     } else {
       setOrders(prev => prev.map(order => {
         if (order.id === orderId) {
@@ -1693,12 +1730,12 @@ export default function App() {
   };
 
   const handleAssignMotoboy = (orderId: string, motoboyName: string | undefined) => {
+    const existingOrder = orders.find(o => o.id === orderId);
     if (isFirebaseReady) {
-      const orderRef = doc(db, "orders", orderId);
-      updateDoc(orderRef, {
+      safeUpdateOrderDoc(orderId, {
         assignedMotoboy: motoboyName || null,
         updatedAt: new Date().toISOString()
-      }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+      }, existingOrder);
     } else {
       setOrders(prev => prev.map(order => {
         if (order.id === orderId) {
@@ -1714,16 +1751,16 @@ export default function App() {
   };
 
   const handleUpdateMotoboyLocation = (orderId: string, latitude: number, longitude: number) => {
+    const existingOrder = orders.find(o => o.id === orderId);
     if (isFirebaseReady) {
-      const orderRef = doc(db, "orders", orderId);
-      updateDoc(orderRef, {
+      safeUpdateOrderDoc(orderId, {
         motoboyLocation: {
           latitude,
           longitude,
           updatedAt: new Date().toISOString()
         },
         updatedAt: new Date().toISOString()
-      }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+      }, existingOrder);
     } else {
       setOrders(prev => prev.map(order => {
         if (order.id === orderId) {
@@ -1774,18 +1811,17 @@ export default function App() {
       timestamp: new Date().toISOString()
     };
 
+    const existingOrder = orders.find(o => o.id === orderId);
+    const currentMessages = existingOrder?.chatMessages || [];
+
     if (isFirebaseReady) {
-      const existingOrder = orders.find(o => o.id === orderId);
-      const currentMessages = existingOrder?.chatMessages || [];
-      const orderRef = doc(db, "orders", orderId);
-      updateDoc(orderRef, {
+      safeUpdateOrderDoc(orderId, {
         chatMessages: [...currentMessages, newMessage],
         updatedAt: new Date().toISOString()
-      }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+      }, existingOrder);
     } else {
       setOrders(prev => prev.map(order => {
         if (order.id === orderId) {
-          const currentMessages = order.chatMessages || [];
           return {
             ...order,
             chatMessages: [...currentMessages, newMessage],
@@ -1799,13 +1835,13 @@ export default function App() {
 
   const handleCancelOrder = (orderId: string, reason?: string) => {
     const finalReason = reason || "DIFICULDADES TÉCNICAS";
+    const existingOrder = orders.find(o => o.id === orderId);
     if (isFirebaseReady) {
-      const orderRef = doc(db, "orders", orderId);
-      updateDoc(orderRef, {
+      safeUpdateOrderDoc(orderId, {
         status: "cancelled",
         cancelReason: finalReason,
         updatedAt: new Date().toISOString()
-      }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+      }, existingOrder);
     } else {
       setOrders(prev => prev.map(order => {
         if (order.id === orderId) {
@@ -1824,12 +1860,12 @@ export default function App() {
   const handleSettleOrders = (orderIds: string[]) => {
     if (isFirebaseReady) {
       orderIds.forEach(orderId => {
-        const orderRef = doc(db, "orders", orderId);
-        updateDoc(orderRef, {
+        const existingOrder = orders.find(o => o.id === orderId);
+        safeUpdateOrderDoc(orderId, {
           motoboySettled: true,
           motoboySettledAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
-        }).catch(err => handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`));
+        }, existingOrder);
       });
     } else {
       setOrders(prev => prev.map(order => {
@@ -1856,21 +1892,23 @@ export default function App() {
 
     if (isFirebaseReady) {
       try {
-        const batch = writeBatch(db);
-        activeOrderIds.forEach(id => {
-          const orderRef = doc(db, "orders", id);
+        for (const id of activeOrderIds) {
+          const existingOrder = orders.find(o => o.id === id);
           if (action === "delete") {
-            batch.delete(orderRef);
+            try {
+              await deleteDoc(doc(db, "orders", id));
+            } catch (delErr) {
+              console.warn(`Error deleting order ${id}:`, delErr);
+            }
           } else {
-            batch.update(orderRef, {
+            await safeUpdateOrderDoc(id, {
               status: action === "complete" ? "completed" : "cancelled",
               updatedAt: new Date().toISOString()
-            });
+            }, existingOrder);
           }
-        });
-        await batch.commit();
+        }
       } catch (err: any) {
-        handleFirestoreError(err, OperationType.WRITE, `orders-bulk-${action}`);
+        console.error("Error in bulk updating active orders:", err);
       }
     } else {
       setOrders(prev => {
