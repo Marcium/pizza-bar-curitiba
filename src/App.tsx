@@ -421,12 +421,6 @@ export default function App() {
   // Check if session is a restricted client (opened via exclusive client link - hides admin panel and motoboy features)
   const [isClientRestricted, setIsClientRestricted] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("admin") === "true" || params.get("pdv") === "true") {
-      localStorage.removeItem("pizza_client_restricted");
-      localStorage.removeItem("pizza_motoboy_restricted");
-      localStorage.removeItem("pizza_motoboy_active_name");
-      return false;
-    }
     const clientParam = params.get("clientOnly") === "true" || params.get("client") === "true";
     if (clientParam) {
       localStorage.setItem("pizza_client_restricted", "true");
@@ -434,55 +428,32 @@ export default function App() {
       localStorage.removeItem("pizza_motoboy_active_name");
       return true;
     }
-    const motoboyParam = params.get("motoboy");
-    if (motoboyParam) {
-      localStorage.removeItem("pizza_client_restricted");
-      return false;
-    }
-    return localStorage.getItem("pizza_client_restricted") === "true";
+    localStorage.removeItem("pizza_client_restricted");
+    return false;
   });
 
   // Check if session is a restricted motoboy (opened via exclusive delivery link)
   const [isRestrictedMotoboy, setIsRestrictedMotoboy] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("admin") === "true" || params.get("pdv") === "true") {
-      localStorage.removeItem("pizza_motoboy_restricted");
-      localStorage.removeItem("pizza_motoboy_active_name");
-      return false;
-    }
-    const clientParam = params.get("clientOnly") === "true" || params.get("client") === "true";
-    if (clientParam) {
-      localStorage.removeItem("pizza_motoboy_restricted");
-      localStorage.removeItem("pizza_motoboy_active_name");
-      return false;
-    }
     const motoboyParam = params.get("motoboy");
     if (motoboyParam) {
       localStorage.setItem("pizza_motoboy_restricted", "true");
       localStorage.removeItem("pizza_client_restricted");
       return true;
     }
-    return localStorage.getItem("pizza_motoboy_restricted") === "true";
+    localStorage.removeItem("pizza_motoboy_restricted");
+    return false;
   });
 
   // Current Interface View: "admin" | "client" | "motoboy"
   const [portalMode, setPortalMode] = useState<"admin" | "client" | "motoboy">(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("pdv") === "true" || params.get("admin") === "true") {
-      return "admin";
-    }
     if (params.get("clientOnly") === "true" || params.get("client") === "true") {
       return "client";
     }
     const motoboyParam = params.get("motoboy");
     if (motoboyParam) {
       localStorage.setItem("pizza_motoboy_active_name", motoboyParam);
-      return "motoboy";
-    }
-    if (localStorage.getItem("pizza_client_restricted") === "true") {
-      return "client";
-    }
-    if (localStorage.getItem("pizza_motoboy_restricted") === "true") {
       return "motoboy";
     }
     return "admin";
@@ -773,12 +744,8 @@ export default function App() {
         setIsRestrictedMotoboy(prev => prev === true ? prev : true);
         setPortalMode(prev => prev === "motoboy" ? prev : "motoboy");
       } else {
-        // Fallback: load state from localStorage if restricted flags exist
-        const wasClientRestricted = localStorage.getItem("pizza_client_restricted") === "true";
-        const wasMotoboyRestricted = localStorage.getItem("pizza_motoboy_restricted") === "true";
-        
-        setIsClientRestricted(prev => prev === wasClientRestricted ? prev : wasClientRestricted);
-        setIsRestrictedMotoboy(prev => prev === wasMotoboyRestricted ? prev : wasMotoboyRestricted);
+        setIsClientRestricted(prev => prev === false ? prev : false);
+        setIsRestrictedMotoboy(prev => prev === false ? prev : false);
       }
     };
 
