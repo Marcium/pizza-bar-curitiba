@@ -2988,66 +2988,44 @@ export default function ClientApp({
           <div className="space-y-3.5">
             
 
-            {/* BLUE INFORMATIONAL BANNER: ENTREGA PROGRAMADA, CUPONS E FRETE GRÁTIS */}
+            {/* BLUE INFORMATIONAL BANNER: CUPONS E FRETE GRÁTIS */}
             <div 
               translate="no" 
-              className="notranslate bg-gradient-to-r from-sky-700 via-sky-600 to-indigo-700 text-white p-4 sm:p-4.5 rounded-2xl shadow-lg border border-sky-400/40 text-left overflow-hidden min-h-[250px] space-y-3.5"
-              style={{ minHeight: '250px' }}
+              className="notranslate bg-gradient-to-r from-sky-700 via-sky-600 to-indigo-700 text-white p-3.5 sm:p-4 rounded-2xl shadow-lg border border-sky-400/40 text-left overflow-hidden space-y-3"
             >
-              {/* Header Section: Entrega Programada */}
-              <div className="flex items-start gap-3">
-                <span className="text-2xl shrink-0">📅</span>
-                <div className="space-y-1 flex-1">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <h3 className="font-extrabold uppercase text-sm tracking-wide text-white flex items-center gap-2">
-                      <span>ENTREGA PROGRAMADA ATIVA!</span>
-                      <span className="bg-yellow-400 text-slate-950 font-black text-[9px] px-2 py-0.5 rounded-full uppercase tracking-wider">
-                        R$ 15,00 OFF
-                      </span>
-                    </h3>
+              {/* Cupons Ativos */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="bg-sky-950/60 border border-sky-400/30 p-2.5 rounded-xl flex items-center gap-2 text-xs">
+                  <span className="text-base shrink-0">🏷️</span>
+                  <div className="min-w-0">
+                    <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider">PIZZA10</span>
+                    <p className="text-[11px] font-bold text-sky-100 mt-0.5">(compra mínima R$ 45,00)</p>
                   </div>
-                  <p className="text-[11.5px] text-sky-100 font-medium leading-relaxed">
-                    Você pode realizar o seu pedido de forma <strong>programada</strong>! Faça o seu agendamento para mais tarde ou para o próximo dia útil e <strong>ganhe um desconto de R$ 15,00 direto no valor total do seu pedido</strong> (válido para agendamentos com no mínimo 5 horas de antecedência ou de um dia para o outro). Escolha a opção "Entrega" no checkout para agendar!
-                  </p>
+                </div>
+
+                <div className="bg-sky-950/60 border border-sky-400/30 p-2.5 rounded-xl flex items-center gap-2 text-xs">
+                  <span className="text-base shrink-0">🏷️</span>
+                  <div className="min-w-0">
+                    <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider">PIZZA15</span>
+                    <p className="text-[11px] font-bold text-sky-100 mt-0.5">(compra mínima R$ 60,00)</p>
+                  </div>
+                </div>
+
+                <div className="bg-sky-950/60 border border-sky-400/30 p-2.5 rounded-xl flex items-center gap-2 text-xs">
+                  <span className="text-base shrink-0">🏷️</span>
+                  <div className="min-w-0">
+                    <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider">PIZZA20</span>
+                    <p className="text-[11px] font-bold text-sky-100 mt-0.5">(compra mínima R$ 75,00)</p>
+                  </div>
                 </div>
               </div>
 
-              {/* Coupons & Delivery Section */}
-              <div className="border-t border-sky-400/30 pt-3 space-y-2.5">
-                {/* Cupons Ativos */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div className="bg-sky-950/60 border border-sky-400/30 p-2.5 rounded-xl flex items-center gap-2 text-xs">
-                    <span className="text-base shrink-0">🏷️</span>
-                    <div className="min-w-0">
-                      <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider">PIZZA10</span>
-                      <p className="text-[11px] font-bold text-sky-100 mt-0.5">(compra mínima R$ 45,00)</p>
-                    </div>
-                  </div>
-
-                  <div className="bg-sky-950/60 border border-sky-400/30 p-2.5 rounded-xl flex items-center gap-2 text-xs">
-                    <span className="text-base shrink-0">🏷️</span>
-                    <div className="min-w-0">
-                      <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider">PIZZA15</span>
-                      <p className="text-[11px] font-bold text-sky-100 mt-0.5">(compra mínima R$ 60,00)</p>
-                    </div>
-                  </div>
-
-                  <div className="bg-sky-950/60 border border-sky-400/30 p-2.5 rounded-xl flex items-center gap-2 text-xs">
-                    <span className="text-base shrink-0">🏷️</span>
-                    <div className="min-w-0">
-                      <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider">PIZZA20</span>
-                      <p className="text-[11px] font-bold text-sky-100 mt-0.5">(compra mínima R$ 75,00)</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Taxas Livres Delivery */}
-                <div className="bg-sky-950/70 border border-sky-400/40 p-2.5 rounded-xl flex items-center gap-2.5 text-xs text-yellow-300 font-extrabold">
-                  <span className="text-lg shrink-0">🛵</span>
-                  <p className="text-[11.5px] leading-snug">
-                    TAXAS LIVRES em toda nossa área de entrega para pedidos acima de R$ 65,00.
-                  </p>
-                </div>
+              {/* Taxas Livres Delivery */}
+              <div className="bg-sky-950/70 border border-sky-400/40 p-2.5 rounded-xl flex items-center gap-2.5 text-xs text-yellow-300 font-extrabold">
+                <span className="text-lg shrink-0">🛵</span>
+                <p className="text-[11.5px] leading-snug">
+                  TAXAS LIVRES em toda nossa área de entrega para pedidos acima de R$ 65,00.
+                </p>
               </div>
             </div>
 
