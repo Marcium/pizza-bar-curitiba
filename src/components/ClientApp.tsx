@@ -2710,7 +2710,7 @@ export default function ClientApp({
             <div className="bg-gradient-to-r from-red-600 to-orange-500 text-white p-3.5 rounded-xl shadow-md space-y-2 relative overflow-hidden">
               <div className="flex justify-between items-start">
                 <div>
-                  <span className="bg-yellow-400 text-red-950 text-[8px] font-black px-1.5 py-0.3 rounded-full uppercase block w-fit animate-bounce mb-1">AO VIVO</span>
+                  <span className="bg-yellow-400 text-red-950 text-[8px] font-black px-1.5 py-0.3 rounded-full uppercase block w-fit mb-1">AO VIVO</span>
                   <h3 className="font-bold text-xs">Acompanhe o Pedido #{activeOrder.orderNumber}!</h3>
                   
                   {/* Highlighted Order Type Badge */}
@@ -3059,8 +3059,8 @@ export default function ClientApp({
             
 
             {scheduledDeliveryMode && !isDeliveryOpen && (
-              <div className="bg-gradient-to-r from-sky-600 to-indigo-600 text-white p-4 rounded-xl flex items-start gap-3 text-xs leading-relaxed text-left animate-fade-in shadow-md border border-sky-500">
-                <span className="text-xl shrink-0 animate-bounce">📅</span>
+              <div className="bg-gradient-to-r from-sky-600 to-indigo-600 text-white p-4 rounded-xl flex items-start gap-3 text-xs leading-relaxed text-left shadow-md border border-sky-500">
+                <span className="text-xl shrink-0">📅</span>
                 <div>
                   <p className="font-extrabold uppercase text-sm tracking-wide text-sky-50">ENTREGA PROGRAMADA ATIVA!</p>
                   <p className="text-[11px] text-sky-100 font-medium leading-normal mt-0.5">
@@ -3072,8 +3072,8 @@ export default function ClientApp({
 
 
             {retiradaOnlyMode && (
-              <div className="bg-amber-600 border border-amber-500 text-white p-4 rounded-xl flex items-start gap-3 text-xs leading-relaxed text-left animate-fade-in shadow-md">
-                <span className="text-xl shrink-0 animate-pulse">🛍️</span>
+              <div className="bg-amber-600 border border-amber-500 text-white p-4 rounded-xl flex items-start gap-3 text-xs leading-relaxed text-left shadow-md">
+                <span className="text-xl shrink-0">🛍️</span>
                 <div>
                   <p className="font-extrabold uppercase text-sm tracking-wide text-amber-50">APENAS PEDIDOS PARA RETIRADA ATIVOS!</p>
                   <p className="text-[11px] text-amber-100 font-medium leading-normal mt-0.5">
@@ -3253,7 +3253,7 @@ export default function ClientApp({
 
               return (
                 <div 
-                  className={`bg-slate-900 border border-slate-850 text-white rounded-2xl relative overflow-hidden shadow-xl animate-fade-in text-left transition-all ${
+                  className={`bg-slate-900 border border-slate-850 text-white rounded-2xl relative overflow-hidden shadow-xl text-left ${
                     activeCoupons.length === 1 ? "p-2 sm:py-2.5 sm:px-3.5 space-y-1" : "p-3 sm:p-3.5 space-y-2"
                   }`}
                 >
@@ -3265,7 +3265,7 @@ export default function ClientApp({
                       <span className="text-[10px] sm:text-xs">🔥</span>
                       <h3 className="font-lilita text-[10px] sm:text-[11px] tracking-wide text-yellow-300 uppercase">PROMOÇÕES EM DESTAQUE</h3>
                     </div>
-                    <span className="text-[7.5px] bg-red-600 font-bold px-1.5 py-0.2 rounded-full uppercase tracking-wider animate-pulse">Ativas Hoje</span>
+                    <span className="text-[7.5px] bg-red-600 font-bold px-1.5 py-0.2 rounded-full uppercase tracking-wider">Ativas Hoje</span>
                   </div>
 
                   <div className={`grid gap-1.5 ${activeCoupons.length === 1 ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
@@ -3279,7 +3279,7 @@ export default function ClientApp({
                       return (
                         <div 
                           key={c.code} 
-                          className={`p-2 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-left relative ${
+                          className={`p-2 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-left relative ${
                             isApplied || (isTaxaLivre && isAutoFreeDelivery)
                               ? "bg-red-950/40 border-red-500/50" 
                               : "bg-slate-950/50 border-slate-800 hover:border-slate-700"
@@ -3305,17 +3305,17 @@ export default function ClientApp({
                                         : "💰 DESCONTO"}
                                 </span>
                                 {c.isBalcaoOnly && (
-                                  <span className="bg-emerald-500 text-white text-[7px] font-extrabold px-1 rounded animate-pulse">
+                                  <span className="bg-emerald-500 text-white text-[7px] font-extrabold px-1 rounded">
                                     ACUMULÁVEL
                                   </span>
                                 )}
                                 {isTaxaLivre && (
-                                  <span className="bg-emerald-500 text-white text-[7px] font-extrabold px-1 rounded animate-pulse">
+                                  <span className="bg-emerald-500 text-white text-[7px] font-extrabold px-1 rounded">
                                     AUTOMÁTICO
                                   </span>
                                 )}
                                 {c.isSingleUse && (
-                                  <span className="bg-purple-600 text-white text-[7px] font-extrabold px-1 rounded animate-pulse">
+                                  <span className="bg-purple-600 text-white text-[7px] font-extrabold px-1 rounded">
                                     ✨ USO ÚNICO
                                   </span>
                                 )}
@@ -3336,7 +3336,7 @@ export default function ClientApp({
 
                           <div className="shrink-0 flex items-center">
                             {isTaxaLivre ? (
-                              <div className={`text-[8px] font-black px-2 py-1 rounded-md uppercase text-center border transition-all ${
+                              <div className={`text-[8px] font-black px-2 py-1 rounded-md uppercase text-center border ${
                                 isAutoFreeDelivery
                                   ? "bg-emerald-600 text-white border-emerald-500 shadow"
                                   : "bg-slate-850/80 text-amber-300 border-amber-500/20"
@@ -3378,11 +3378,11 @@ export default function ClientApp({
                   {/* Horizontal special highlight banner */}
                   <div className="pt-1 border-t border-slate-800/80">
                     <div className="bg-gradient-to-r from-red-900/60 via-amber-500/25 to-red-900/60 border border-amber-500/40 rounded-xl px-3 py-1.5 flex items-center justify-center gap-2 text-center shadow-inner">
-                      <span className="text-xs animate-bounce">📍</span>
+                      <span className="text-xs">📍</span>
                       <span className="font-black text-[10px] sm:text-[11px] text-yellow-300 tracking-wide uppercase font-lilita">
                         ENTREGA GRATIS EM TODA A REGIÃO CENTRAL DE CURITIBA
                       </span>
-                      <span className="text-xs animate-bounce">🛵</span>
+                      <span className="text-xs">🛵</span>
                     </div>
                   </div>
                 </div>
