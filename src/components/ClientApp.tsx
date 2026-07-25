@@ -863,7 +863,7 @@ export default function ClientApp({
     if (!latestEstufaOrder) return;
     const timer = setInterval(() => {
       setEstufaNowDate(new Date());
-    }, 1000);
+    }, 10000);
     return () => clearInterval(timer);
   }, [latestEstufaOrder]);
 

@@ -752,15 +752,16 @@ export default function App() {
       }
     };
 
-    // Run sync on mount and register popstate navigation listener
+    // Run sync on mount and register navigation listeners
     syncQueryParams();
     window.addEventListener("popstate", syncQueryParams);
+    window.addEventListener("hashchange", syncQueryParams);
 
-    // Watch for internal transitions and URL updates in sandbox container environment
-    const queryCheckInterval = setInterval(syncQueryParams, 1200);
+    const queryCheckInterval = setInterval(syncQueryParams, 10000);
 
     return () => {
       window.removeEventListener("popstate", syncQueryParams);
+      window.removeEventListener("hashchange", syncQueryParams);
       clearInterval(queryCheckInterval);
     };
   }, []);
