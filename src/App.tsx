@@ -468,21 +468,24 @@ export default function App() {
   // Current Interface View: "admin" | "client" | "motoboy"
   const [portalMode, setPortalMode] = useState<"admin" | "client" | "motoboy">(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("pdv") === "true") {
+    if (params.get("pdv") === "true" || params.get("admin") === "true") {
       return "admin";
     }
-    if (isClientRestricted) {
+    if (params.get("clientOnly") === "true" || params.get("client") === "true") {
       return "client";
-    }
-    if (isRestrictedMotoboy) {
-      return "motoboy";
     }
     const motoboyParam = params.get("motoboy");
     if (motoboyParam) {
       localStorage.setItem("pizza_motoboy_active_name", motoboyParam);
       return "motoboy";
     }
-    return "client";
+    if (localStorage.getItem("pizza_client_restricted") === "true") {
+      return "client";
+    }
+    if (localStorage.getItem("pizza_motoboy_restricted") === "true") {
+      return "motoboy";
+    }
+    return "admin";
   });
 
   const [lastFirebaseError, setLastFirebaseError] = useState<string | null>(firebaseInitError);
@@ -770,20 +773,12 @@ export default function App() {
         setIsRestrictedMotoboy(prev => prev === true ? prev : true);
         setPortalMode(prev => prev === "motoboy" ? prev : "motoboy");
       } else {
-        // Fallback: load state from localStorage to persist existing user choices
+        // Fallback: load state from localStorage if restricted flags exist
         const wasClientRestricted = localStorage.getItem("pizza_client_restricted") === "true";
         const wasMotoboyRestricted = localStorage.getItem("pizza_motoboy_restricted") === "true";
         
         setIsClientRestricted(prev => prev === wasClientRestricted ? prev : wasClientRestricted);
         setIsRestrictedMotoboy(prev => prev === wasMotoboyRestricted ? prev : wasMotoboyRestricted);
-        
-        if (wasClientRestricted) {
-          setPortalMode(prev => prev === "client" ? prev : "client");
-        } else if (wasMotoboyRestricted) {
-          setPortalMode(prev => prev === "motoboy" ? prev : "motoboy");
-        } else {
-          setPortalMode(prev => prev === "admin" ? prev : "admin");
-        }
       }
     };
 
@@ -2201,6 +2196,10 @@ export default function App() {
                   <button
                     onClick={() => {
                       playSound("click");
+                      localStorage.removeItem("pizza_client_restricted");
+                      localStorage.removeItem("pizza_motoboy_restricted");
+                      setIsClientRestricted(false);
+                      setIsRestrictedMotoboy(false);
                       setPortalMode("admin");
                     }}
                     className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
