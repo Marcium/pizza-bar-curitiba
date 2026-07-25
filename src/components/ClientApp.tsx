@@ -2693,7 +2693,7 @@ export default function ClientApp({
             <div className="bg-gradient-to-r from-red-600 to-orange-500 text-white p-3.5 rounded-xl shadow-md space-y-2 relative overflow-hidden">
               <div className="flex justify-between items-start">
                 <div>
-                  <span className="bg-yellow-400 text-red-950 text-[8px] font-black px-1.5 py-0.3 rounded-full uppercase block w-fit animate-bounce mb-1">AO VIVO</span>
+                  <span className="bg-yellow-400 text-red-950 text-[8px] font-black px-1.5 py-0.3 rounded-full uppercase block w-fit mb-1">AO VIVO</span>
                   <h3 className="font-bold text-xs">Acompanhe o Pedido #{activeOrder.orderNumber}!</h3>
                   
                   {/* Highlighted Order Type Badge */}
@@ -2711,7 +2711,7 @@ export default function ClientApp({
                           <div className="flex flex-col gap-1">
                             <span className="bg-blue-100 text-blue-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-blue-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit">🏍️ Entrega no Endereço</span>
                             {activeOrder.isScheduled && (
-                              <span className="bg-sky-100 text-sky-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-sky-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit animate-pulse">📅 Preparo Agendado: {activeOrder.scheduledDate} às {activeOrder.scheduledTime} (entrega padrão em seguida)</span>
+                              <span className="bg-sky-100 text-sky-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-sky-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit">📅 Preparo Agendado: {activeOrder.scheduledDate} às {activeOrder.scheduledTime} (entrega padrão em seguida)</span>
                             )}
                           </div>
                         );
@@ -2730,7 +2730,7 @@ export default function ClientApp({
               </div>
 
               <p className="text-[10.5px] font-bold text-yellow-50 flex items-center gap-1 font-sans">
-                <Clock className="w-3.5 h-3.5 text-yellow-300 animate-spin" />
+                <Clock className="w-3.5 h-3.5 text-yellow-300" />
                 STATUS: 
                 <span className="normal-case underline decoration-yellow-300 font-sans">
                   {activeOrder.status === "pending" && "Seu pedido foi enviado! Aguarde enquanto nossa equipe confirma o recebimento em instantes. 🍕"}
@@ -2782,7 +2782,7 @@ export default function ClientApp({
                         onClearActiveOrder();
                       }
                     }}
-                    className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black px-2.5 py-1 rounded cursor-pointer uppercase tracking-tight text-[9.5px] shadow-sm animate-pulse"
+                    className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black px-2.5 py-1 rounded cursor-pointer uppercase tracking-tight text-[9.5px] shadow-sm"
                   >
                     Fechar e Fazer Novo Pedido
                   </button>
@@ -3229,113 +3229,63 @@ export default function ClientApp({
               />
             </div>
 
-            {/* ACTIVE PROMOTIONS / STORE ANNOUNCEMENTS CAROUSEL */}
+            {/* ACTIVE PROMOTIONS - STATIC TEXT DISPLAY (NO ANIMATED BANNER / NO SHAKING) */}
             {(() => {
               const activeCoupons = coupons.filter(c => c.isActive && !c.isScratchReward);
               if (activeCoupons.length === 0) return null;
 
               return (
-                <div 
-                  className={`bg-slate-900 border border-slate-850 text-white rounded-2xl relative overflow-hidden shadow-xl animate-fade-in text-left transition-all ${
-                    activeCoupons.length === 1 ? "p-2 sm:py-2.5 sm:px-3.5 space-y-1" : "p-3 sm:p-3.5 space-y-2"
-                  }`}
-                >
-                  {/* Background decorative element */}
-                  <div className="absolute top-0 right-0 w-24 h-24 bg-red-650/10 rounded-full blur-2xl pointer-events-none"></div>
-                  
-                  <div className="flex items-center justify-between border-b border-slate-800/65 pb-1">
-                    <div className="flex items-center gap-1">
-                      <span className="text-[10px] sm:text-xs">🔥</span>
-                      <h3 className="font-lilita text-[10px] sm:text-[11px] tracking-wide text-yellow-300 uppercase">PROMOÇÕES EM DESTAQUE</h3>
-                    </div>
-                    <span className="text-[7.5px] bg-red-600 font-bold px-1.5 py-0.2 rounded-full uppercase tracking-wider animate-pulse">Ativas Hoje</span>
+                <div className="text-left space-y-2 py-1.5 px-0.5 font-sans">
+                  <div className="flex items-center gap-1.5 font-black text-xs text-amber-700 uppercase tracking-wide border-b border-amber-200/80 pb-1">
+                    <span>🔥</span>
+                    <span>PROMOÇÕES ATIVAS HOJE:</span>
                   </div>
 
-                  <div className={`grid gap-1.5 ${activeCoupons.length === 1 ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
+                  <div className="space-y-1.5">
                     {activeCoupons.map(c => {
                       const isApplied = appliedCouponCode.toUpperCase() === c.code.toUpperCase() && couponSuccess;
                       
                       return (
                         <div 
                           key={c.code} 
-                          className={`p-2 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-left relative ${
-                            isApplied 
-                              ? "bg-red-950/40 border-red-500/50" 
-                              : "bg-slate-950/50 border-slate-800 hover:border-slate-700"
-                          }`}
+                          className="flex flex-wrap items-center justify-between gap-2 text-xs py-1 px-2 rounded-lg bg-amber-50/60 border border-amber-200/70"
                         >
-                          <div className="flex items-start sm:items-center gap-2.5 flex-1 min-w-0">
-                            {/* Coupon Code badge */}
-                            <div className="shrink-0">
-                              <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[9.5px] px-1.5 py-0.5 rounded uppercase tracking-wider block shadow-md">
-                                {c.code}
+                          <div className="flex items-center gap-2 flex-wrap min-w-0">
+                            <span className="font-mono font-black bg-amber-200 text-amber-950 px-1.5 py-0.5 rounded text-[10.5px]">
+                              {c.code}
+                            </span>
+                            <span className="font-extrabold text-slate-800 text-xs">
+                              {c.description}
+                            </span>
+                            {c.isBalcaoOnly && (
+                              <span className="text-[10px] text-amber-800 font-bold bg-amber-100 px-1.5 py-0.2 rounded border border-amber-300">
+                                APENAS BALCÃO
                               </span>
-                            </div>
-                            
-                            <div className="space-y-0.5 flex-1 min-w-0">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="text-[8px] font-black text-amber-400 uppercase tracking-wider leading-none">
-                                  {c.isBalcaoOnly 
-                                    ? "🏛️ APENAS BALCÃO" 
-                                    : c.discountType === "free_border" 
-                                      ? "🍕 BORDA GRÁTIS" 
-                                      : c.discountType === "free_delivery" 
-                                        ? "🚚 ENTREGA GRÁTIS" 
-                                        : "💰 DESCONTO"}
-                                </span>
-                                {c.isBalcaoOnly && (
-                                  <span className="bg-emerald-500 text-white text-[7px] font-extrabold px-1 rounded animate-pulse">
-                                    ACUMULÁVEL
-                                  </span>
-                                )}
-                                {c.isSingleUse && (
-                                  <span className="bg-purple-600 text-white text-[7px] font-extrabold px-1 rounded animate-pulse">
-                                    ✨ USO ÚNICO
-                                  </span>
-                                )}
-                              </div>
-                              
-                              {/* Highlighted coupon description - highly readable and eye-catching */}
-                              <p className="text-[12px] font-black text-amber-100 leading-tight tracking-wide font-sans">
-                                {c.description}
-                              </p>
-                              
-                              {c.minOrderValue && c.minOrderValue > 0 && (
-                                <p className="text-[8px] text-slate-400 font-bold font-mono">
-                                  Pedido Mínimo: <span className="text-yellow-300">R$ {c.minOrderValue.toFixed(2)}</span>
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="shrink-0 flex items-center">
-                            {c.isBalcaoOnly ? (
-                              <div className="text-[8px] bg-slate-850/80 text-amber-300 font-black border border-amber-500/20 px-2 py-0.5 rounded uppercase leading-none text-center">
-                                Solicite no Balcão!
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  playSound("click");
-                                  if (isApplied) {
-                                    setAppliedCouponCode("");
-                                    setCouponSuccess("");
-                                  } else {
-                                    setAppliedCouponCode(c.code);
-                                    setCouponSuccess(`Cupom ${c.code} aplicado!`);
-                                  }
-                                }}
-                                className={`w-full sm:w-auto font-black uppercase text-[8px] px-2 py-1 rounded-md transition-all text-center cursor-pointer ${
-                                  isApplied 
-                                    ? "bg-emerald-600 text-white hover:bg-emerald-700 shadow" 
-                                    : "bg-slate-850 hover:bg-slate-750 text-slate-300 hover:text-white border border-slate-700"
-                                }`}
-                              >
-                                {isApplied ? "✓ Aplicado" : "⚡ Ativar"}
-                              </button>
                             )}
                           </div>
+
+                          {!c.isBalcaoOnly && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSound("click");
+                                if (isApplied) {
+                                  setAppliedCouponCode("");
+                                  setCouponSuccess("");
+                                } else {
+                                  setAppliedCouponCode(c.code);
+                                  setCouponSuccess(`Cupom ${c.code} aplicado!`);
+                                }
+                              }}
+                              className={`font-extrabold uppercase text-[9.5px] px-2 py-0.5 rounded transition cursor-pointer ${
+                                isApplied 
+                                  ? "bg-emerald-700 text-white" 
+                                  : "bg-slate-800 text-amber-300 hover:bg-slate-900"
+                              }`}
+                            >
+                              {isApplied ? "✓ Aplicado" : "Ativar Cupom"}
+                            </button>
+                          )}
                         </div>
                       );
                     })}

@@ -900,7 +900,7 @@ export default function AdminPanel({
         `);
         frameDoc.close();
 
-        // Fallback print in case onload didn't fire for some reason
+        // Immediate print execution: trigger print dialog in ~30ms without waiting indefinitely on iframe onload
         setTimeout(() => {
           if (hasPrinted) return;
           if (printFrame.parentNode && printFrame.contentWindow) {
@@ -912,7 +912,7 @@ export default function AdminPanel({
               console.warn("Iframe fallback print error:", irr);
             }
           }
-        }, 650);
+        }, 30);
       } else {
         window.print();
       }
@@ -938,12 +938,14 @@ export default function AdminPanel({
         executeIsolatedThermalPrint(printElement);
       } else if (attempts < 15) {
         attempts++;
-        setTimeout(checkAndPrint, 80);
+        setTimeout(checkAndPrint, 20);
       } else {
         console.warn("receipt-print-root not found in DOM, falling back to execution search...");
         executeIsolatedThermalPrint();
       }
     };
+
+    setTimeout(checkAndPrint, 10);
 
     // Keep print markup mounted in the hidden DOM for a safe period of 20 seconds,
     // avoiding instant unmounting on unstable browser events like afterprint.
