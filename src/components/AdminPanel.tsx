@@ -403,21 +403,22 @@ export default function AdminPanel({
   useEffect(() => {
     if (orders && orders.length > 0) {
       if (isFirstLoadRef.current) {
-        // No primeiro carregamento, apenas popula os IDs existentes sem tocar o som para evitar spam
+        // No primeiro carregamento, marca pedidos pendentes externos não reconhecidos para alerta
+        const pendingOnLoad = orders.filter(o => o.status === "pending" && !o.isLocalPDV && o.orderType !== "estufa");
+        if (pendingOnLoad.length > 0) {
+          setUnacknowledgedOrderIds(pendingOnLoad.map(o => o.id));
+        }
         lastOrderIdsRef.current = new Set(orders.map(o => o.id));
         isFirstLoadRef.current = false;
         return;
       }
 
       // Procura novos pedidos pendentes ou em preparo (que podem ter sido aceitos automaticamente)
-      // SOMENTE pedidos externos (ignora local PDV, mesa local ou estufa)
       const newOrders = orders.filter(
         order => !lastOrderIdsRef.current.has(order.id) && 
         (order.status === "pending" || order.status === "preparing") &&
         !order.isLocalPDV &&
-        order.orderType !== "estufa" &&
-        order.address?.phone !== "(41) 99999-9999" &&
-        order.address?.phone !== "-"
+        order.orderType !== "estufa"
       );
 
       if (newOrders.length > 0) {
@@ -2157,10 +2158,10 @@ export default function AdminPanel({
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
     return {
-      pending: orders.filter(o => o.status === "pending" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão")),
-      preparing: orders.filter(o => o.status === "preparing" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão")),
-      delivery: orders.filter(o => o.status === "delivery" && o.orderType === "entrega"),
-      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão"))
+      pending: orders.filter(o => o.status === "pending" && (!o.orderType || o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão" || o.orderType as any === "estufa")),
+      preparing: orders.filter(o => o.status === "preparing" && (!o.orderType || o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão" || o.orderType as any === "estufa")),
+      delivery: orders.filter(o => o.status === "delivery" && (!o.orderType || o.orderType === "entrega")),
+      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (!o.orderType || o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão" || o.orderType as any === "estufa"))
     };
   }, [orders]);
 

@@ -1861,22 +1861,32 @@ export default function App() {
     const orderNum = (orders.length + 101).toString();
     const newId = "ord_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
     
+    const derivedClientName = orderData.clientName || orderData.address?.clientName || "Cliente";
+
     const newOrder: Order = {
       ...orderData,
       id: newId,
       orderNumber: orderNum,
+      clientName: derivedClientName,
       status: orderData.status || "pending",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       printed: false
     };
 
+    // Immediate optimistic local update so order is never missing in current memory/UI
+    setOrders(prev => {
+      if (prev.some(o => o.id === newId)) return prev;
+      return [newOrder, ...prev];
+    });
+
+    if (setAsActive && newOrder.orderType !== "estufa") {
+      setActiveOrderId(newId);
+    }
+
     if (isFirebaseReady) {
-      return setDoc(doc(db, "orders", newId), sanitizeForFirestore(newOrder))
+      const firestoreWritePromise = setDoc(doc(db, "orders", newId), sanitizeForFirestore(newOrder))
         .then(() => {
-          if (setAsActive && newOrder.orderType !== "estufa") {
-            setActiveOrderId(newId);
-          }
           // Delete single-use coupons if used
           if (newOrder.couponCode) {
             const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
@@ -1890,14 +1900,20 @@ export default function App() {
           }
         })
         .catch(err => {
+          console.error("Erro ao salvar pedido no Firestore:", err);
           handleFirestoreError(err, OperationType.WRITE, `orders/${newId}`);
         });
+
+      // 6-second timeout race to prevent UI from hanging on "Enviando..."
+      const timeoutPromise = new Promise<void>((resolve) => {
+        setTimeout(() => {
+          resolve();
+        }, 6000);
+      });
+
+      return Promise.race([firestoreWritePromise, timeoutPromise]);
     } else {
-      setOrders(prev => [newOrder, ...prev]);
-      if (setAsActive && newOrder.orderType !== "estufa") {
-        setActiveOrderId(newId);
-      }
-      // Delete single-use coupons locally if used
+      // Delete single-use coupons locally if used in offline mode
       if (newOrder.couponCode) {
         const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
         setCoupons(prev => prev.filter(c => {

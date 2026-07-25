@@ -2303,6 +2303,7 @@ export default function ClientApp({
       }
 
       await onCreateOrder({
+        clientName: clientName.trim(),
         items: cart,
         subtotal: cartSubtotal,
         deliveryFee: deliveryFee,
