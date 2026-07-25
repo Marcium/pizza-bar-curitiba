@@ -903,7 +903,7 @@ export default function App() {
         data.push(doc.data() as Coupon);
       });
 
-      // Migration: Convert TAXALIVER / TAXALIVRE to "TAXA LIVRE" and enforce minOrderValue: 75
+      // Migration: Convert TAXALIVER / TAXALIVRE to "TAXA LIVRE" and enforce minOrderValue: 65
       let hasTaxaliver = false;
       let hasTaxalivre = false;
       let hasTaxaLivreSpace = false;
@@ -933,8 +933,8 @@ export default function App() {
           discountType: "free_delivery",
           value: 0,
           isActive: true,
-          description: "ENTREGA GRATIS EM TODO NOSSO RAIO DE ENTREGA ( Pedidos acima de 75,00 )",
-          minOrderValue: 75
+          description: "Entrega gratis em todo nosso raio de entrega",
+          minOrderValue: 65
         };
         setDoc(doc(db, "coupons", "TAXA LIVRE"), migratedCoupon).catch(err => console.error(err));
         
@@ -947,12 +947,12 @@ export default function App() {
         return;
       }
 
-      if (hasTaxaLivreSpace && existingCouponObj && (existingCouponObj.minOrderValue !== 75 || existingCouponObj.description !== "ENTREGA GRATIS EM TODO NOSSO RAIO DE ENTREGA ( Pedidos acima de 75,00 )")) {
+      if (hasTaxaLivreSpace && existingCouponObj && (existingCouponObj.minOrderValue !== 65 || existingCouponObj.description !== "Entrega gratis em todo nosso raio de entrega")) {
         console.log("Atualizando cupom TAXA LIVRE com novas configurações...");
         setDoc(doc(db, "coupons", "TAXA LIVRE"), { 
           ...existingCouponObj, 
-          minOrderValue: 75, 
-          description: "ENTREGA GRATIS EM TODO NOSSO RAIO DE ENTREGA ( Pedidos acima de 75,00 )" 
+          minOrderValue: 65, 
+          description: "Entrega gratis em todo nosso raio de entrega" 
         }).catch(err => console.error(err));
       }
 
@@ -1191,23 +1191,15 @@ export default function App() {
 
     // Listen to orders
     const unsubOrders = onSnapshotWithRetry(collection(db, "orders"), (snapshot) => {
-      const firestoreOrders: Order[] = [];
+      const data: Order[] = [];
       snapshot.forEach((doc) => {
-        firestoreOrders.push(doc.data() as Order);
+        data.push(doc.data() as Order);
       });
-      
-      setOrders(prevOrders => {
-        const firestoreIds = new Set(firestoreOrders.map(o => o.id));
-        // Preserve locally created orders that haven't landed in Firestore query yet
-        const localOnlyOrders = prevOrders.filter(
-          local => !firestoreIds.has(local.id)
-        );
-        const merged = [...firestoreOrders, ...localOnlyOrders];
-        merged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        return merged;
-      });
+      // Sort orders by createdAt descending
+      data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      setOrders(data);
     }, (error) => {
-      console.warn("Firestore orders listener error, preserving local state:", error);
+      handleFirestoreError(error, OperationType.LIST, "orders");
     });
 
     return () => {
@@ -1918,49 +1910,43 @@ export default function App() {
       printed: false
     };
 
-    // 1. ALWAYS update React local state immediately (optimistic UI update)
-    setOrders(prev => {
-      if (prev.some(o => o.id === newId)) return prev;
-      return [newOrder, ...prev];
-    });
-
-    if (setAsActive && newOrder.orderType !== "estufa") {
-      setActiveOrderId(newId);
-    }
-
-    // 2. Play notification chime
-    playSound("new-order");
-
-    // 3. Process single-use coupons locally
-    if (newOrder.couponCode) {
-      const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
-      setCoupons(prev => prev.filter(c => {
-        const norm = c.code.toUpperCase().replace(/\s+/g, "");
-        const isUsed = usedCodes.includes(norm);
-        return !(isUsed && c.isSingleUse);
-      }));
-    }
-
-    // 4. Save to Firestore asynchronously without letting network errors throw/cancel the local order
     if (isFirebaseReady) {
-      setDoc(doc(db, "orders", newId), sanitizeForFirestore(newOrder))
+      return setDoc(doc(db, "orders", newId), sanitizeForFirestore(newOrder))
         .then(() => {
+          if (setAsActive && newOrder.orderType !== "estufa") {
+            setActiveOrderId(newId);
+          }
+          // Delete single-use coupons if used
           if (newOrder.couponCode) {
             const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
             usedCodes.forEach(code => {
               const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
               if (matched && matched.isSingleUse) {
+                console.log(`Deletando cupom de uso único: ${matched.code}`);
                 deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
               }
             });
           }
         })
         .catch(err => {
-          console.warn("Firestore setDoc warning (order preserved locally in state):", err);
+          handleFirestoreError(err, OperationType.WRITE, `orders/${newId}`);
         });
+    } else {
+      setOrders(prev => [newOrder, ...prev]);
+      if (setAsActive && newOrder.orderType !== "estufa") {
+        setActiveOrderId(newId);
+      }
+      // Delete single-use coupons locally if used
+      if (newOrder.couponCode) {
+        const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
+        setCoupons(prev => prev.filter(c => {
+          const norm = c.code.toUpperCase().replace(/\s+/g, "");
+          const isUsed = usedCodes.includes(norm);
+          return !(isUsed && c.isSingleUse);
+        }));
+      }
+      return Promise.resolve();
     }
-
-    return Promise.resolve();
   };
 
   // Client cancels their active tracking order

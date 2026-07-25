@@ -900,12 +900,7 @@ export default function AdminPanel({
         `);
         frameDoc.close();
 
-        // Fast trigger right after DOM closure
-        setTimeout(() => {
-          runPrint();
-        }, 30);
-
-        // Fallback safety print in case onload didn't fire
+        // Fallback print in case onload didn't fire for some reason
         setTimeout(() => {
           if (hasPrinted) return;
           if (printFrame.parentNode && printFrame.contentWindow) {
@@ -917,7 +912,7 @@ export default function AdminPanel({
               console.warn("Iframe fallback print error:", irr);
             }
           }
-        }, 300);
+        }, 650);
       } else {
         window.print();
       }
@@ -943,7 +938,7 @@ export default function AdminPanel({
         executeIsolatedThermalPrint(printElement);
       } else if (attempts < 15) {
         attempts++;
-        setTimeout(checkAndPrint, 25);
+        setTimeout(checkAndPrint, 80);
       } else {
         console.warn("receipt-print-root not found in DOM, falling back to execution search...");
         executeIsolatedThermalPrint();
@@ -963,7 +958,7 @@ export default function AdminPanel({
 
     setTimeout(() => {
       checkAndPrint();
-    }, 10);
+    }, 150);
   };
 
   // Helper function to detect Bematech printer capability on Windows, pre-format the receipt data, and print
@@ -2167,24 +2162,11 @@ export default function AdminPanel({
 
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
-    const isValType = (otRaw: any) => {
-      const ot = String(otRaw || "entrega").toLowerCase().trim();
-      return (
-        ot === "entrega" ||
-        ot === "retirada" ||
-        ot === "mesa" ||
-        ot === "viagem" ||
-        ot === "balcao" ||
-        ot === "balcão" ||
-        ot === ""
-      );
-    };
-
     return {
-      pending: orders.filter(o => o.status === "pending" && isValType(o.orderType)),
-      preparing: orders.filter(o => o.status === "preparing" && isValType(o.orderType)),
-      delivery: orders.filter(o => o.status === "delivery" && String(o.orderType || "entrega").toLowerCase().trim() === "entrega"),
-      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && isValType(o.orderType))
+      pending: orders.filter(o => o.status === "pending" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão")),
+      preparing: orders.filter(o => o.status === "preparing" && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão")),
+      delivery: orders.filter(o => o.status === "delivery" && o.orderType === "entrega"),
+      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType as any === "entrega" || o.orderType as any === "retirada" || o.orderType as any === "mesa" || o.orderType as any === "viagem" || o.orderType as any === "balcao" || o.orderType as any === "balcão"))
     };
   }, [orders]);
 
@@ -9983,6 +9965,10 @@ export default function AdminPanel({
                           };
 
                           try {
+                            if (onCreateOrder) {
+                              await onCreateOrder(orderObject, false);
+                            }
+                            
                             const directPrintObj = {
                               orderNumber: parsed.orderType === "mesa" ? "BALCÃO" : "VIAGEM",
                               createdAt: new Date(),
@@ -9994,21 +9980,9 @@ export default function AdminPanel({
                               paymentMethod: "pix"
                             };
 
-                            // Seamless on-the-spot instant physical ticket printing
+                            // Seamless on-the-spot physical ticket printing bypass
                             triggerDirectPrint(directPrintObj);
                             setLastPrintedPresencialOrder(directPrintObj);
-
-                            // Save order in background non-blocking
-                            if (onCreateOrder) {
-                              try {
-                                const p = onCreateOrder(orderObject, false);
-                                if (p && typeof (p as any).catch === "function") {
-                                  (p as any).catch((err: any) => console.error("Erro salvando pedido presencial:", err));
-                                }
-                              } catch (err) {
-                                console.error("Erro salvando pedido presencial:", err);
-                              }
-                            }
 
                             // Reset Interactive Builder state so it's fresh for next customer
                             setPresencialCart([]);
