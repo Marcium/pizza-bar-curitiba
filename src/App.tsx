@@ -748,46 +748,41 @@ export default function App() {
       const clientParam = params.get("clientOnly") === "true" || params.get("client") === "true";
       const motoboyParam = params.get("motoboy");
 
-      if (isPdvParam) {
+      if (isPdvParam || adminParam) {
         localStorage.removeItem("pizza_client_restricted");
         localStorage.removeItem("pizza_motoboy_restricted");
         localStorage.removeItem("pizza_motoboy_active_name");
-        setIsClientRestricted(false);
-        setIsRestrictedMotoboy(false);
-        setPortalMode("admin");
-      } else if (adminParam) {
-        localStorage.removeItem("pizza_client_restricted");
-        localStorage.removeItem("pizza_motoboy_restricted");
-        localStorage.removeItem("pizza_motoboy_active_name");
-        setIsClientRestricted(false);
-        setIsRestrictedMotoboy(false);
-        setPortalMode("admin");
+        setIsClientRestricted(prev => prev === false ? prev : false);
+        setIsRestrictedMotoboy(prev => prev === false ? prev : false);
+        setPortalMode(prev => prev === "admin" ? prev : "admin");
       } else if (clientParam) {
         localStorage.setItem("pizza_client_restricted", "true");
         localStorage.removeItem("pizza_motoboy_restricted");
         localStorage.removeItem("pizza_motoboy_active_name");
-        setIsClientRestricted(true);
-        setIsRestrictedMotoboy(false);
-        setPortalMode("client");
+        setIsClientRestricted(prev => prev === true ? prev : true);
+        setIsRestrictedMotoboy(prev => prev === false ? prev : false);
+        setPortalMode(prev => prev === "client" ? prev : "client");
       } else if (motoboyParam) {
         localStorage.setItem("pizza_motoboy_restricted", "true");
         localStorage.removeItem("pizza_client_restricted");
         localStorage.setItem("pizza_motoboy_active_name", motoboyParam);
-        setIsClientRestricted(false);
-        setIsRestrictedMotoboy(true);
-        setPortalMode("motoboy");
+        setIsClientRestricted(prev => prev === false ? prev : false);
+        setIsRestrictedMotoboy(prev => prev === true ? prev : true);
+        setPortalMode(prev => prev === "motoboy" ? prev : "motoboy");
       } else {
         // Fallback: load state from localStorage to persist existing user choices
         const wasClientRestricted = localStorage.getItem("pizza_client_restricted") === "true";
         const wasMotoboyRestricted = localStorage.getItem("pizza_motoboy_restricted") === "true";
         
-        setIsClientRestricted(wasClientRestricted);
-        setIsRestrictedMotoboy(wasMotoboyRestricted);
+        setIsClientRestricted(prev => prev === wasClientRestricted ? prev : wasClientRestricted);
+        setIsRestrictedMotoboy(prev => prev === wasMotoboyRestricted ? prev : wasMotoboyRestricted);
         
         if (wasClientRestricted) {
-          setPortalMode("client");
+          setPortalMode(prev => prev === "client" ? prev : "client");
         } else if (wasMotoboyRestricted) {
-          setPortalMode("motoboy");
+          setPortalMode(prev => prev === "motoboy" ? prev : "motoboy");
+        } else {
+          setPortalMode(prev => prev === "admin" ? prev : "admin");
         }
       }
     };

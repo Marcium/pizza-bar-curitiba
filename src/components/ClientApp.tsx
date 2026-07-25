@@ -851,20 +851,21 @@ export default function ClientApp({
     return Array.from(flavors);
   }, [estufaActiveOrders]);
 
-  const [estufaNowDate, setEstufaNowDate] = useState(() => new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setEstufaNowDate(new Date());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
   const latestEstufaOrder = useMemo(() => {
     const estufaList = orders.filter(o => o.orderType === "estufa" && o.status !== "cancelled");
     if (estufaList.length === 0) return null;
     return [...estufaList].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
   }, [orders]);
+
+  const [estufaNowDate, setEstufaNowDate] = useState(() => new Date());
+
+  useEffect(() => {
+    if (!latestEstufaOrder) return;
+    const timer = setInterval(() => {
+      setEstufaNowDate(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [latestEstufaOrder]);
 
   const estufaTimeState = useMemo(() => {
     if (!latestEstufaOrder) return { showMain: false, showSmall: false, countdownStr: "15:00" };

@@ -1336,14 +1336,6 @@ export default function AdminPanel({
   const [presencialPaymentStatus, setPresencialPaymentStatus] = useState<"pago" | "pendente">("pendente");
   const [presencialPaymentMethod, setPresencialPaymentMethod] = useState<"dinheiro" | "cartao_credito" | "cartao_debito" | "pix">("pix");
   const [lastPrintedPresencialOrder, setLastPrintedPresencialOrder] = useState<any | null>(null);
-  
-  const [liveDateTime, setLiveDateTime] = useState<Date>(new Date());
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setLiveDateTime(new Date());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Clear printed/selected simulation ticket after 2 minutes (120000ms).
   useEffect(() => {
