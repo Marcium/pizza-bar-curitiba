@@ -2483,6 +2483,18 @@ export default function ClientApp({
             >
               👤 Meu Cadastro
             </button>
+            {!isClientRestricted && onBackToPortal && (
+              <button 
+                onClick={() => {
+                  playSound("click");
+                  onBackToPortal();
+                }}
+                className="bg-slate-900/80 hover:bg-black hover:scale-105 transform text-yellow-300 font-black text-[10px] md:text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1 border border-yellow-400/30 shadow-md cursor-pointer"
+                title="Acessar o Painel Administrativo"
+              >
+                💻 Painel Admin
+              </button>
+            )}
           </div>
         </div>
 

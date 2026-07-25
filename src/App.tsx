@@ -448,15 +448,18 @@ export default function App() {
   // Current Interface View: "admin" | "client" | "motoboy"
   const [portalMode, setPortalMode] = useState<"admin" | "client" | "motoboy">(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("clientOnly") === "true" || params.get("client") === "true") {
-      return "client";
+    if (params.get("pdv") === "true" || params.get("admin") === "true" || params.has("admin") || params.has("pdv")) {
+      return "admin";
     }
     const motoboyParam = params.get("motoboy");
     if (motoboyParam) {
       localStorage.setItem("pizza_motoboy_active_name", motoboyParam);
       return "motoboy";
     }
-    return "admin";
+    if (params.get("clientOnly") === "true" || params.get("client") === "true") {
+      return "client";
+    }
+    return "client";
   });
 
   const [lastFirebaseError, setLastFirebaseError] = useState<string | null>(firebaseInitError);
