@@ -3041,8 +3041,8 @@ export default function ClientApp({
           <div className="space-y-3.5">
             
 
-            {/* BLUE INFORMATIONAL BANNER: ENTREGA PROGRAMADA & CUPONS PROMOCIONAIS */}
-            <div className="bg-gradient-to-r from-sky-700 via-sky-600 to-indigo-700 text-white p-4 sm:p-4.5 rounded-2xl shadow-lg border border-sky-400/40 space-y-3.5 text-left animate-fade-in">
+            {/* BLUE INFORMATIONAL BANNER: ENTREGA PROGRAMADA */}
+            <div className="bg-gradient-to-r from-sky-700 via-sky-600 to-indigo-700 text-white p-4 sm:p-4.5 rounded-2xl shadow-lg border border-sky-400/40 text-left">
               {/* Header Section: Entrega Programada */}
               <div className="flex items-start gap-3">
                 <span className="text-2xl shrink-0">📅</span>
@@ -3060,95 +3060,6 @@ export default function ClientApp({
                   </p>
                 </div>
               </div>
-
-              {/* Coupons & Active Promotions Section inside the Blue Banner */}
-              {(() => {
-                const activeCoupons = coupons.filter(c => c.isActive && !c.isScratchReward);
-                if (activeCoupons.length === 0) return null;
-
-                return (
-                  <div className="pt-3 border-t border-sky-400/30 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-yellow-300 flex items-center gap-1.5">
-                        <span>🏷️</span> CUPONS E PROMOÇÕES ATIVAS
-                      </p>
-                      <span className="text-[8px] bg-sky-950/70 border border-sky-400/30 text-sky-200 font-bold px-2 py-0.5 rounded-full uppercase">
-                        Disponíveis Hoje
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {activeCoupons.map(c => {
-                        const isApplied = appliedCouponCode.toUpperCase() === c.code.toUpperCase() && couponSuccess;
-                        return (
-                          <div 
-                            key={c.code}
-                            className={`p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2.5 text-left ${
-                              isApplied
-                                ? "bg-emerald-950/80 border-emerald-400 text-white"
-                                : "bg-sky-950/60 border-sky-400/30 hover:border-sky-300 text-sky-50"
-                            }`}
-                          >
-                            <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[9.5px] px-1.5 py-0.5 rounded uppercase tracking-wider shadow-xs">
-                                  {c.code}
-                                </span>
-                                <span className="text-[8px] font-black text-yellow-300 uppercase tracking-wider">
-                                  {c.isBalcaoOnly 
-                                    ? "APENAS BALCÃO" 
-                                    : c.discountType === "free_border" 
-                                      ? "BORDA GRÁTIS" 
-                                      : c.discountType === "free_delivery" 
-                                        ? "ENTREGA GRÁTIS" 
-                                        : "DESCONTO"}
-                                </span>
-                              </div>
-                              <p className="text-[11px] font-extrabold text-white leading-tight">
-                                {c.description}
-                              </p>
-                              {c.minOrderValue && c.minOrderValue > 0 && (
-                                <p className="text-[8.5px] text-sky-200 font-mono font-medium">
-                                  Mínimo: R$ {c.minOrderValue.toFixed(2)}
-                                </p>
-                              )}
-                            </div>
-
-                            <div className="shrink-0">
-                              {c.isBalcaoOnly ? (
-                                <span className="text-[8px] bg-sky-900/80 text-yellow-300 font-extrabold border border-yellow-400/30 px-2 py-1 rounded uppercase">
-                                  No Balcão
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    playSound("click");
-                                    if (isApplied) {
-                                      setAppliedCouponCode("");
-                                      setCouponSuccess("");
-                                    } else {
-                                      setAppliedCouponCode(c.code);
-                                      setCouponSuccess(`Cupom ${c.code} aplicado!`);
-                                    }
-                                  }}
-                                  className={`font-black uppercase text-[8px] px-2.5 py-1 rounded-md transition-all cursor-pointer ${
-                                    isApplied
-                                      ? "bg-emerald-500 text-white shadow-xs"
-                                      : "bg-yellow-400 hover:bg-yellow-300 text-slate-950 shadow-xs"
-                                  }`}
-                                >
-                                  {isApplied ? "✓ Ativo" : "Ativar Cupom"}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })()}
             </div>
 
 
