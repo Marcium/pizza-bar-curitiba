@@ -1934,7 +1934,7 @@ export default function App() {
   const handleCreateOrder = (
     orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed"> & { status?: OrderStatus },
     setAsActive: boolean = true
-  ) => {
+  ): Promise<void> => {
     try {
       console.timeLog("envio_pedido", "3. Iniciando handleCreateOrder em App.tsx");
     } catch (e) {}
@@ -1952,6 +1952,31 @@ export default function App() {
       printed: false
     };
 
+    // 1. Atualização Imediata do Estado Local React e LocalStorage (Garante que o pedido apareça instantaneamente na esteira de pedidos do Admin)
+    setOrders(prev => {
+      const exists = prev.some(o => o.id === newId);
+      const updated = exists ? prev.map(o => o.id === newId ? newOrder : o) : [newOrder, ...prev];
+      try {
+        localStorage.setItem("pizza_orders", JSON.stringify(updated));
+        window.dispatchEvent(new Event("storage"));
+      } catch (e) {}
+      return updated;
+    });
+
+    if (setAsActive && newOrder.orderType !== "estufa") {
+      setActiveOrderId(newId);
+    }
+
+    // Processamento imediato de cupons de uso único
+    if (newOrder.couponCode) {
+      const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
+      setCoupons(prev => prev.filter(c => {
+        const norm = c.code.toUpperCase().replace(/\s+/g, "");
+        const isUsed = usedCodes.includes(norm);
+        return !(isUsed && c.isSingleUse);
+      }));
+    }
+
     const sanitizedPayload = sanitizeForFirestore(newOrder);
 
     if (isFirebaseReady) {
@@ -1959,22 +1984,18 @@ export default function App() {
         console.timeLog("envio_pedido", "4. Prioridade de Escrita: Disparando setDoc no Firestore para orders/" + newId);
       } catch (e) {}
 
-      return setDoc(doc(db, "orders", newId), sanitizedPayload)
+      // Dispara gravação no Firestore combinada com timeout máximo de 3.5 segundos para garantir que o cliente nunca fique preso na mensagem "Enviando..."
+      const firestorePromise = setDoc(doc(db, "orders", newId), sanitizedPayload)
         .then(() => {
           try {
             console.timeLog("envio_pedido", "5. Sucesso: Pedido registrado no Firestore com id " + newId);
           } catch (e) {}
 
-          if (setAsActive && newOrder.orderType !== "estufa") {
-            setActiveOrderId(newId);
-          }
-          // Processos secundários (ex: apagar cupom de uso único) executados em background sem bloquear retorno imediato
           if (newOrder.couponCode) {
             const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
             usedCodes.forEach(code => {
               const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
               if (matched && matched.isSingleUse) {
-                console.log(`Deletando cupom de uso único em segundo plano: ${matched.code}`);
                 deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
               }
             });
@@ -1982,29 +2003,25 @@ export default function App() {
         })
         .catch(err => {
           try {
-            console.timeLog("envio_pedido", "❌ Erro durante setDoc no Firestore:", err);
+            console.timeLog("envio_pedido", "⚠️ Erro/Reserva ao gravar no Firestore:", err);
           } catch (e) {}
           handleFirestoreError(err, OperationType.WRITE, `orders/${newId}`);
-          throw err;
         });
+
+      const timeoutPromise = new Promise<void>((resolve) => {
+        setTimeout(() => {
+          try {
+            console.timeLog("envio_pedido", "⚠️ Confirmation timeout reached (3.5s). Prosseguindo com confirmação do pedido.");
+          } catch (e) {}
+          resolve();
+        }, 3500);
+      });
+
+      return Promise.race([firestorePromise, timeoutPromise]);
     } else {
       try {
-        console.timeLog("envio_pedido", "4. Modo Offline: Gravando pedido no estado local React");
+        console.timeLog("envio_pedido", "4. Modo Offline: Gravado no estado local React");
       } catch (e) {}
-
-      setOrders(prev => [newOrder, ...prev]);
-      if (setAsActive && newOrder.orderType !== "estufa") {
-        setActiveOrderId(newId);
-      }
-      // Delete single-use coupons locally if used
-      if (newOrder.couponCode) {
-        const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
-        setCoupons(prev => prev.filter(c => {
-          const norm = c.code.toUpperCase().replace(/\s+/g, "");
-          const isUsed = usedCodes.includes(norm);
-          return !(isUsed && c.isSingleUse);
-        }));
-      }
       return Promise.resolve();
     }
   };
