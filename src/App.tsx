@@ -28,7 +28,8 @@ import {
   updateDoc,
   writeBatch,
   getDoc,
-  getDocs
+  getDocs,
+  onSnapshot
 } from "firebase/firestore";
 import { 
   db, 
@@ -841,7 +842,7 @@ export default function App() {
 
   // Real-time Firestore synchronization and database auto-bootstrapping
   useEffect(() => {
-    if (!isFirebaseReady || localOnlyMode) return;
+    if (!db || localOnlyMode) return;
 
     // Listen to menu categories
     const unsubCategories = onSnapshotWithRetry(collection(db, "categories"), (snapshot) => {
@@ -1351,7 +1352,7 @@ export default function App() {
       unsubSettings();
       unsubOrders();
     };
-  }, [isFirebaseReady, localOnlyMode]);
+  }, [db, localOnlyMode]);
 
   // Helper function to remove order from offline pending queue
   const removeFromPendingQueue = (id: string) => {
@@ -1535,6 +1536,33 @@ export default function App() {
       localStorage.removeItem("pizza_active_order_id");
     }
   }, [activeOrderId]);
+
+  // Sincronização em Tempo Real do Pedido Ativo do Cliente via LocalStorage e Firestore
+  useEffect(() => {
+    if (!activeOrderId || !db || localOnlyMode) return;
+
+    console.log("[PEDIDO ATIVO] Iniciando escuta em tempo real do pedido ativo no Firestore:", activeOrderId);
+    const unsubActiveDoc = onSnapshot(doc(db, "orders", activeOrderId), (docSnap) => {
+      if (docSnap.exists()) {
+        const fetchedOrder = docSnap.data() as Order;
+        console.log("[PEDIDO ATIVO] Atualização recebida do servidor:", fetchedOrder.id, "Status:", fetchedOrder.status);
+        setOrders(prev => {
+          const exists = prev.some(o => o.id === fetchedOrder.id);
+          const updated = exists ? prev.map(o => o.id === fetchedOrder.id ? fetchedOrder : o) : [fetchedOrder, ...prev];
+          try {
+            localStorage.setItem("pizza_orders", JSON.stringify(updated));
+          } catch (e) {}
+          return updated;
+        });
+      } else {
+        console.warn("[PEDIDO ATIVO] Pedido não encontrado no banco:", activeOrderId);
+      }
+    }, (err) => {
+      console.error("[PEDIDO ATIVO] Erro na sincronização do pedido ativo:", err);
+    });
+
+    return () => unsubActiveDoc();
+  }, [activeOrderId, db, localOnlyMode]);
 
   // -------------------------------------------------------------
   // HANDLERS & CALLBACK ACTIONS FOR ADMIN SYNCING
@@ -2289,19 +2317,12 @@ export default function App() {
 
     const sanitizedPayload = sanitizeForFirestore(newOrder);
 
-    // 1. GARANTE A GRAVAÇÃO NO BANCO DE DADOS ANTES DE MARCAR COMO ATIVO NA TELA DO CLIENTE
-    if (isFirebaseReady && db) {
+    // 1. GARANTE A GRAVAÇÃO OBRIGATÓRIA NO BANCO DE DADOS FIRESTORE
+    console.log("[RESULTADO DO ENVIO] Tentando salvar pedido no banco de dados Firestore (orders)...", newId, sanitizedPayload);
+    if (db) {
       try {
-        try {
-          console.timeLog("envio_pedido", "4. Prioridade de Escrita: Disparando setDoc no Firestore para orders/" + newId);
-        } catch (e) {}
-
         await setDoc(doc(db, "orders", newId), sanitizedPayload);
-
-        try {
-          console.timeLog("envio_pedido", "5. Sucesso: Pedido registrado no Firestore com id " + newId);
-        } catch (e) {}
-
+        console.log("[RESULTADO DO ENVIO - SUCESSO] Pedido salvo com sucesso no banco de dados com ID:", newId);
         removeFromPendingQueue(newId);
 
         if (newOrder.couponCode) {
@@ -2314,22 +2335,13 @@ export default function App() {
           });
         }
       } catch (err: any) {
-        console.error("Erro fatal ao gravar pedido no Firestore:", err);
+        console.log("[RESULTADO DO ENVIO - ERRO/RECUSA] Erro/Recusa pelo servidor ao salvar pedido no Firestore:", err);
         handleFirestoreError(err, OperationType.WRITE, `orders/${newId}`);
-        throw new Error("Falha ao salvar o pedido no banco de dados. Por favor, verifique sua conexão com a internet e tente novamente.");
+        throw new Error("Falha ao salvar o pedido no banco de dados. " + (err?.message || "Por favor, verifique sua conexão e tente novamente."));
       }
     } else {
-      // Caso o banco não esteja pronto, registra na fila pendente para o worker de sincronização offline
-      try {
-        const rawPending = localStorage.getItem("pizza_pending_offline_orders");
-        const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
-        if (!pendingList.some(o => o.id === newId)) {
-          pendingList.push(newOrder);
-          localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(pendingList));
-        }
-      } catch (e) {
-        console.warn("Erro ao salvar pedido na fila pendente do localStorage:", e);
-      }
+      console.log("[RESULTADO DO ENVIO - ERRO CRÍTICO] Instância do banco de dados (db) indisponível no cliente.");
+      throw new Error("Banco de dados indisponível no momento. Não foi possível salvar o pedido.");
     }
 
     // 2. Atualização do Estado React Local e Persistência do Pedido Ativo no localStorage

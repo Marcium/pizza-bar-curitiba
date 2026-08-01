@@ -2273,7 +2273,7 @@ export default function ClientApp({
     // Process creation Order
     setIsSubmitting(true);
     try {
-      console.timeLog("envio_pedido", "2. Validações do formulário concluídas. Disparando gravação de dados...");
+      console.log("[CLIENT ORDER SUBMIT] Enviando pedido para processamento...", { clientName, orderType, cartTotal });
 
       const combinedCoupons = [
         couponSuccess ? appliedCouponCode.toUpperCase() : null,
