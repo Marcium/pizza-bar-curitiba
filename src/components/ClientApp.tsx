@@ -1005,26 +1005,28 @@ export default function ClientApp({
           (selectedCat && cat && cat.id.toLowerCase() === selectedCat.id.toLowerCase()) ||
           (selectedCat && cat && cat.name.toLowerCase() === selectedCat.name.toLowerCase());
 
-        // Special case: if selected category is "Bebidas" or type "bebida", match any drink item
+        // Special case: if selected category is a drink/beverage category, match any valid drink item
         if (!matchCategory && selectedCat) {
-          const selectedIsBebida = selectedCat.type === "bebida" || 
-                                   selectedCat.name.toLowerCase().includes("bebida") ||
-                                   selectedCat.name.toLowerCase().includes("refri") ||
-                                   selectedCat.name.toLowerCase().includes("cerveja") ||
-                                   selectedCat.name.toLowerCase().includes("suco");
-          const itemIsBebida = (cat && (cat.type === "bebida" || cat.name.toLowerCase().includes("bebida") || cat.name.toLowerCase().includes("refri") || cat.name.toLowerCase().includes("cerveja") || cat.name.toLowerCase().includes("suco"))) ||
-                               nameLower.includes("coca") || nameLower.includes("guaraná") || nameLower.includes("guarana") || nameLower.includes("pepsi") || nameLower.includes("fanta") || nameLower.includes("suco") || nameLower.includes("cerveja") || nameLower.includes("refri") || nameLower.includes("refrigerante");
+          const normSelectedName = selectedCat.name.toLowerCase();
+          const selectedIsBebida = selectedCat.id.toLowerCase() === "cat_refri" ||
+                                   selectedCat.type === "bebida" || 
+                                   normSelectedName.includes("bebida") ||
+                                   normSelectedName.includes("refri") ||
+                                   normSelectedName.includes("refrigerante") ||
+                                   normSelectedName.includes("cerveja") ||
+                                   normSelectedName.includes("suco");
           
-          if (selectedIsBebida && itemIsBebida) {
-            const normSelectedName = selectedCat.name.toLowerCase();
+          if (selectedIsBebida) {
+            const isBeer = (cat && (cat.name.toLowerCase().includes("cerveja") || cat.name.toLowerCase().includes("chopp"))) || nameLower.includes("cerveja") || nameLower.includes("heineken") || nameLower.includes("brahma") || nameLower.includes("skol") || nameLower.includes("amstel");
+            const isJuice = (cat && cat.name.toLowerCase().includes("suco")) || (nameLower.includes("suco") && !nameLower.includes("refri"));
+
             if (normSelectedName.includes("cerveja")) {
-              matchCategory = (cat && cat.name.toLowerCase().includes("cerveja")) || nameLower.includes("cerveja") || nameLower.includes("heineken") || nameLower.includes("brahma") || nameLower.includes("skol") || nameLower.includes("amstel");
+              matchCategory = isBeer;
             } else if (normSelectedName.includes("suco")) {
-              matchCategory = (cat && cat.name.toLowerCase().includes("suco")) || nameLower.includes("suco") || nameLower.includes("del valle");
-            } else if (normSelectedName.includes("refri") || normSelectedName.includes("refrigerante")) {
-              matchCategory = (cat && (cat.name.toLowerCase().includes("refri") || cat.name.toLowerCase().includes("refrigerante"))) || nameLower.includes("coca") || nameLower.includes("guaraná") || nameLower.includes("guarana") || nameLower.includes("pepsi") || nameLower.includes("fanta") || nameLower.includes("cini") || nameLower.includes("refri") || nameLower.includes("refrigerante") || nameLower.includes("lata");
+              matchCategory = isJuice;
             } else {
-              matchCategory = true;
+              // Refrigerantes / Bebidas geral
+              matchCategory = !isBeer && !isJuice;
             }
           }
         }

@@ -5637,30 +5637,40 @@ export default function AdminPanel({
                               if (!matchesSearch) return false;
 
                               const cat = categories.find(c => c.id === item.categoryId);
-                              const typeStr = cat?.type || "";
+                              const typeStr = (cat?.type || "").toLowerCase();
                               const catName = (cat?.name || "").toLowerCase();
+                              const itemName = (item.name || "").toLowerCase();
+                              const itemDesc = (item.description || "").toLowerCase();
+
+                              const isPizza = typeStr === "pizza" || catName.includes("pizza") || isPizzaName(item.name);
+                              const isCombo = (cat && (cat.id === "cat_combos" || (cat.type as string) === "combo" || catName.includes("combo") || catName.includes("promo"))) ||
+                                              (item.includedSodas && item.includedSodas.length > 0) ||
+                                              (item.allowedFlavorCategories && item.allowedFlavorCategories.length > 0) ||
+                                              item.id.toLowerCase().includes("combo") ||
+                                              item.id.toLowerCase().includes("promo") ||
+                                              itemName.includes("combo") ||
+                                              itemName.includes("promo");
 
                               if (cardapioFilter === "pizza") {
-                                return typeStr === "pizza" || catName.includes("pizza");
+                                return isPizza;
                               }
                               if (cardapioFilter === "combos") {
-                                const isCombo = (cat && (cat.id === "cat_combos" || (cat.type as string) === "combo" || catName.includes("combo") || catName.includes("promo"))) ||
-                                                (item.includedSodas && item.includedSodas.length > 0) ||
-                                                (item.allowedFlavorCategories && item.allowedFlavorCategories.length > 0) ||
-                                                item.id.toLowerCase().includes("combo") ||
-                                                item.id.toLowerCase().includes("promo") ||
-                                                item.name.toLowerCase().includes("combo") ||
-                                                item.name.toLowerCase().includes("promo");
-                                return !!isCombo;
+                                return isCombo;
                               }
                               if (cardapioFilter === "refri") {
-                                return typeStr === "bebida" || catName.includes("bebida") || catName.includes("refri") || item.name.toLowerCase().includes("coca") || item.name.toLowerCase().includes("guaraná") || item.name.toLowerCase().includes("pepsi") || item.name.toLowerCase().includes("fanta") || item.name.toLowerCase().includes("lata") || item.name.toLowerCase().includes("refri") || item.name.toLowerCase().includes("refrigerante");
+                                if (isPizza || isCombo) return false;
+                                const isBeer = catName.includes("cerveja") || catName.includes("chopp") || itemName.includes("cerveja") || itemName.includes("heineken") || itemName.includes("brahma") || itemName.includes("skol") || itemName.includes("amstel") || itemName.includes("budweiser");
+                                const isJuice = catName.includes("suco") || (itemName.includes("suco") && !itemName.includes("refri"));
+                                if (isBeer || isJuice) return false;
+                                return true;
                               }
                               if (cardapioFilter === "suco") {
-                                return catName.includes("suco") || item.name.toLowerCase().includes("suco");
+                                if (isPizza || isCombo) return false;
+                                return catName.includes("suco") || itemName.includes("suco") || itemName.includes("del valle") || itemName.includes("prats") || itemDesc.includes("suco");
                               }
                               if (cardapioFilter === "cerveja") {
-                                return catName.includes("cerveja") || item.name.toLowerCase().includes("cerveja") || item.name.toLowerCase().includes("heineken") || item.name.toLowerCase().includes("brahma") || item.name.toLowerCase().includes("skol");
+                                if (isPizza || isCombo) return false;
+                                return catName.includes("cerveja") || catName.includes("chopp") || itemName.includes("cerveja") || itemName.includes("chopp") || itemName.includes("heineken") || itemName.includes("brahma") || itemName.includes("skol") || itemName.includes("amstel") || itemName.includes("budweiser") || itemName.includes("stella") || itemName.includes("corona");
                               }
                               return true;
                             }).length
@@ -5678,30 +5688,40 @@ export default function AdminPanel({
                               if (!matchesSearch) return false;
 
                               const cat = categories.find(c => c.id === item.categoryId);
-                              const typeStr = cat?.type || "";
+                              const typeStr = (cat?.type || "").toLowerCase();
                               const catName = (cat?.name || "").toLowerCase();
+                              const itemName = (item.name || "").toLowerCase();
+                              const itemDesc = (item.description || "").toLowerCase();
+
+                              const isPizza = typeStr === "pizza" || catName.includes("pizza") || isPizzaName(item.name);
+                              const isCombo = (cat && (cat.id === "cat_combos" || (cat.type as string) === "combo" || catName.includes("combo") || catName.includes("promo"))) ||
+                                              (item.includedSodas && item.includedSodas.length > 0) ||
+                                              (item.allowedFlavorCategories && item.allowedFlavorCategories.length > 0) ||
+                                              item.id.toLowerCase().includes("combo") ||
+                                              item.id.toLowerCase().includes("promo") ||
+                                              itemName.includes("combo") ||
+                                              itemName.includes("promo");
 
                               if (cardapioFilter === "pizza") {
-                                return typeStr === "pizza" || catName.includes("pizza");
+                                return isPizza;
                               }
                               if (cardapioFilter === "combos") {
-                                const isCombo = (cat && (cat.id === "cat_combos" || (cat.type as string) === "combo" || catName.includes("combo") || catName.includes("promo"))) ||
-                                                (item.includedSodas && item.includedSodas.length > 0) ||
-                                                (item.allowedFlavorCategories && item.allowedFlavorCategories.length > 0) ||
-                                                item.id.toLowerCase().includes("combo") ||
-                                                item.id.toLowerCase().includes("promo") ||
-                                                item.name.toLowerCase().includes("combo") ||
-                                                item.name.toLowerCase().includes("promo");
-                                return !!isCombo;
+                                return isCombo;
                               }
                               if (cardapioFilter === "refri") {
-                                return typeStr === "bebida" || catName.includes("bebida") || catName.includes("refri") || item.name.toLowerCase().includes("coca") || item.name.toLowerCase().includes("guaraná") || item.name.toLowerCase().includes("pepsi") || item.name.toLowerCase().includes("fanta") || item.name.toLowerCase().includes("lata") || item.name.toLowerCase().includes("refri") || item.name.toLowerCase().includes("refrigerante");
+                                if (isPizza || isCombo) return false;
+                                const isBeer = catName.includes("cerveja") || catName.includes("chopp") || itemName.includes("cerveja") || itemName.includes("heineken") || itemName.includes("brahma") || itemName.includes("skol") || itemName.includes("amstel") || itemName.includes("budweiser");
+                                const isJuice = catName.includes("suco") || (itemName.includes("suco") && !itemName.includes("refri"));
+                                if (isBeer || isJuice) return false;
+                                return true;
                               }
                               if (cardapioFilter === "suco") {
-                                return catName.includes("suco") || item.name.toLowerCase().includes("suco");
+                                if (isPizza || isCombo) return false;
+                                return catName.includes("suco") || itemName.includes("suco") || itemName.includes("del valle") || itemName.includes("prats") || itemDesc.includes("suco");
                               }
                               if (cardapioFilter === "cerveja") {
-                                return catName.includes("cerveja") || item.name.toLowerCase().includes("cerveja") || item.name.toLowerCase().includes("heineken") || item.name.toLowerCase().includes("brahma") || item.name.toLowerCase().includes("skol");
+                                if (isPizza || isCombo) return false;
+                                return catName.includes("cerveja") || catName.includes("chopp") || itemName.includes("cerveja") || itemName.includes("chopp") || itemName.includes("heineken") || itemName.includes("brahma") || itemName.includes("skol") || itemName.includes("amstel") || itemName.includes("budweiser") || itemName.includes("stella") || itemName.includes("corona");
                               }
                               return true;
                             })
@@ -6101,36 +6121,9 @@ export default function AdminPanel({
                             // Get all active beverages/drinks to select for includedSodas
                             const registeredBeverages = menuItems.filter(item => {
                               const cat = categories.find(c => c.id === item.categoryId);
-                              if (!cat) return false;
-                              const catName = cat.name.toLowerCase();
-                              const itemName = item.name.toLowerCase();
-                              const typeStr = cat.type || "";
-                              
-                              return (
-                                typeStr === "bebida" ||
-                                catName.includes("bebida") ||
-                                catName.includes("refri") ||
-                                catName.includes("suco") ||
-                                catName.includes("cerveja") ||
-                                catName.includes("cini") ||
-                                catName.includes("refrigerante") ||
-                                catName.includes("lata") ||
-                                itemName.includes("coca") ||
-                                itemName.includes("guaraná") ||
-                                itemName.includes("guarana") ||
-                                itemName.includes("pepsi") ||
-                                itemName.includes("fanta") ||
-                                itemName.includes("lata") ||
-                                itemName.includes("refri") ||
-                                itemName.includes("refrigerante") ||
-                                itemName.includes("cini") ||
-                                itemName.includes("suco") ||
-                                itemName.includes("bebida") ||
-                                itemName.includes("água") ||
-                                itemName.includes("agua") ||
-                                itemName.includes("cerveja") ||
-                                itemName.includes("gengibirra")
-                              );
+                              const isPizza = cat ? (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza")) : isPizzaName(item.name);
+                              const isCombo = cat ? (cat.id === "cat_combos" || (cat.type as string) === "combo" || cat.name.toLowerCase().includes("combo")) : false;
+                              return !isPizza && !isCombo;
                             });
 
                             return (
