@@ -1089,16 +1089,18 @@ export default function ClientApp({
       });
     }
 
-    // Return combos, then custom pizza items, then drinks
-    return [...comboOptions, ...pizzaOptions, ...matchedDrinks];
+    // Return combos, then custom pizza items, then drinks (mandatory filter: only active/available items)
+    return [...comboOptions, ...pizzaOptions, ...matchedDrinks].filter(item => item && item.isAvailable !== false);
   }, [menuItems, searchTerm, selectedCategoryId, availableCategories, categories]);
 
   // Separate Pizzas for the multi-flavor builder tool
   const availablePizzaFlavors = useMemo(() => {
     return menuItems.filter(item => {
-      const cat = categories.find(c => c.id === item.categoryId);
+      if (item.isAvailable === false) return false;
+      const cat = categories.find(c => c.id.toLowerCase() === (item.categoryId || "").toLowerCase());
+      if (cat && cat.isAvailable === false) return false;
       const isPizzaCat = cat && (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza"));
-      return isPizzaCat && item.isAvailable;
+      return isPizzaCat;
     }).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   }, [menuItems, categories]);
 

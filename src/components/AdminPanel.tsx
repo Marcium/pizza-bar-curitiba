@@ -3136,7 +3136,7 @@ export default function AdminPanel({
           deliveryPrice: deliveryPriceNum,
           categoryId: (isPizza && isSweetPizzaName(nameTrimmed)) ? "cat_doce" : effectiveCatId,
           image: imageUrl,
-          isAvailable: true,
+          isAvailable: existing.isAvailable !== undefined ? existing.isAvailable : true,
           flavorType: isPizza ? calculatedFlavorType : undefined,
           price30cm: isPizza ? (existing.price30cm || price30cmNum) : (isCombo ? price30cmNum : undefined),
           deliveryPrice30cm: (isPizza || isCombo) ? deliveryPrice30cmNum : undefined,
