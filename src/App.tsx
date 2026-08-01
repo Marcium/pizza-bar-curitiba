@@ -892,10 +892,7 @@ export default function App() {
             // Prefer the item with custom ID or modified price
             let chosen = existing;
             let discardedRef = snapDoc.ref;
-            if (snapDoc.id !== "d3" && existing.id === "d3") {
-              chosen = item;
-              discardedRef = doc(db, "menuItems", "d3");
-            } else if (item.price !== existing.price && item.price !== 13) {
+            if (item.price !== existing.price) {
               chosen = item;
               discardedRef = doc(db, "menuItems", existing.id);
             }
