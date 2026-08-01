@@ -9,6 +9,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: "cat_salgada", name: "Pizzas Salgadas", type: "pizza", isAvailable: true },
   { id: "cat_doce", name: "Pizzas Doces", type: "pizza", isAvailable: true },
   { id: "cat_combos", name: "🔥 COMBOS E PROMOS", type: "outros", isAvailable: true },
+  { id: "cat_refri", name: "Refrigerantes", type: "bebida", isAvailable: true },
   { id: "cat_cerveja", name: "Cervejas", type: "bebida", isAvailable: true },
   { id: "cat_suco", name: "Sucos em Lata", type: "bebida", isAvailable: true }
 ];
@@ -600,6 +601,24 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
     price: 7.00,
     categoryId: "cat_suco",
     image: "https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?w=500&auto=format&fit=crop&q=80",
+    isAvailable: true,
+  },
+  {
+    id: "pepsi_lata_350ml",
+    name: "PEPSI LATA 350ML",
+    description: "Refrigerante de cola lata 350ml bem gelado.",
+    price: 6.00,
+    categoryId: "cat_refri",
+    image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80",
+    isAvailable: true,
+  },
+  {
+    id: "guarana_lata_350ml",
+    name: "GUARANA ANTARCTICA LATA 350ML",
+    description: "Refrigerante de guaraná lata 350ml trincando de gelada.",
+    price: 6.00,
+    categoryId: "cat_refri",
+    image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80",
     isAvailable: true,
   }
 ];

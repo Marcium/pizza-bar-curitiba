@@ -112,32 +112,54 @@ export default function App() {
     } catch (e) {
       console.warn("Error loading pizza_categories:", e);
     }
-    return parsed
-      .filter((c: any) => c.id !== "cat_refri" && (c.name || "").toLowerCase() !== "refrigerantes")
-      .map((c: any) => {
-        if (c.id === "cat_salgada" && c.name !== "Pizzas Salgadas") {
-          return { ...c, name: "Pizzas Salgadas" };
-        }
-        return c;
-      });
+    const hasRefri = parsed.some((c: any) => c.id === "cat_refri" || (c.name || "").toLowerCase().includes("refri"));
+    if (!hasRefri) {
+      parsed.push({ id: "cat_refri", name: "Refrigerantes", type: "bebida", isAvailable: true });
+    }
+    return parsed.map((c: any) => {
+      if (c.id === "cat_salgada" && c.name !== "Pizzas Salgadas") {
+        return { ...c, name: "Pizzas Salgadas" };
+      }
+      return c;
+    });
   });
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => {
     try {
       const saved = localStorage.getItem("pizza_menu_items_v2");
       const list: MenuItem[] = saved ? JSON.parse(saved) : DEFAULT_MENU_ITEMS;
-      return list.filter(item => {
-        if (item.categoryId === "cat_refri" || item.id === "d3" || item.id === "d4" || item.id === "d7" || item.id === "d8") return false;
+      const filtered = list.filter(item => {
         const u = (item.name || "").toUpperCase().replace(/[-_ ]/g, "");
         return !u.includes("COCACOLA") && !u.includes("COCA");
       });
+      const hasPepsi = filtered.some(i => i.name.toUpperCase().includes("PEPSI"));
+      if (!hasPepsi) {
+        filtered.push({
+          id: "pepsi_lata_350ml",
+          name: "PEPSI LATA 350ML",
+          description: "Refrigerante de cola lata 350ml bem gelado.",
+          price: 6.00,
+          categoryId: "cat_refri",
+          image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80",
+          isAvailable: true,
+        });
+      }
+      const hasGuarana = filtered.some(i => i.name.toUpperCase().includes("GUARANA") || i.name.toUpperCase().includes("GUARANÁ"));
+      if (!hasGuarana) {
+        filtered.push({
+          id: "guarana_lata_350ml",
+          name: "GUARANA ANTARCTICA LATA 350ML",
+          description: "Refrigerante de guaraná lata 350ml trincando de gelada.",
+          price: 6.00,
+          categoryId: "cat_refri",
+          image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80",
+          isAvailable: true,
+        });
+      }
+      return filtered;
     } catch (e) {
       console.warn("Error loading pizza_menu_items_v2:", e);
-      return DEFAULT_MENU_ITEMS.filter(item => {
-        if (item.categoryId === "cat_refri" || item.id === "d3" || item.id === "d4" || item.id === "d7" || item.id === "d8") return false;
-        const u = (item.name || "").toUpperCase().replace(/[-_ ]/g, "");
-        return !u.includes("COCACOLA") && !u.includes("COCA");
-      });
+      return DEFAULT_MENU_ITEMS;
     }
   });
 
@@ -824,15 +846,15 @@ export default function App() {
     const unsubCategories = onSnapshotWithRetry(collection(db, "categories"), (snapshot) => {
       const data: Category[] = [];
       let hasCombos = false;
+      let hasRefri = false;
       snapshot.forEach((docSnap) => {
         const cat = docSnap.data() as Category;
-        if (cat.id === "cat_refri" || docSnap.id === "cat_refri" || (cat.name || "").toLowerCase() === "refrigerantes") {
-          deleteDoc(docSnap.ref).catch(() => {});
-          return;
-        }
         data.push(cat);
         if (cat.id === "cat_combos" || (cat.name || "").toLowerCase().includes("combo") || (cat.name || "").toLowerCase().includes("promo")) {
           hasCombos = true;
+        }
+        if (cat.id === "cat_refri" || (cat.name || "").toLowerCase().includes("refri") || (cat.name || "").toLowerCase().includes("refrigerante")) {
+          hasRefri = true;
         }
       });
       if (!hasCombos) {
@@ -844,6 +866,17 @@ export default function App() {
         };
         setDoc(doc(db, "categories", "cat_combos"), defaultCombosCat)
           .catch(err => console.error("Error auto-creating cat_combos in Firestore:", err));
+      }
+      if (!hasRefri) {
+        const defaultRefriCat: Category = {
+          id: "cat_refri",
+          name: "Refrigerantes",
+          type: "bebida",
+          isAvailable: true
+        };
+        setDoc(doc(db, "categories", "cat_refri"), defaultRefriCat)
+          .catch(err => console.error("Error auto-creating cat_refri in Firestore:", err));
+        data.push(defaultRefriCat);
       }
       setCategories(data);
     }, (error) => {
@@ -862,10 +895,9 @@ export default function App() {
           const upper = item.name.toUpperCase().trim();
           const upperNorm = upper.replace(/[-_ ]/g, "");
 
-          // EXCLUDE AND DELETE ALL COCA COLA PRODUCTS AND CAT_REFRI PRODUCTS DEFINITIVELY
+          // EXCLUDE AND DELETE ALL COCA COLA PRODUCTS DEFINITIVELY
           if (
-            upperNorm.includes("COCACOLA") || upper.includes("COCA COLA") || upper.includes("COCA-COLA") || upperNorm.includes("COCA") ||
-            item.categoryId === "cat_refri" || snapDoc.id === "d3" || snapDoc.id === "d4" || snapDoc.id === "d7" || snapDoc.id === "d8"
+            upperNorm.includes("COCACOLA") || upper.includes("COCA COLA") || upper.includes("COCA-COLA") || upperNorm.includes("COCA")
           ) {
             deleteDoc(snapDoc.ref).catch(() => {});
             return;
@@ -924,6 +956,43 @@ export default function App() {
       duplicateRefsToDelete.forEach((ref) => {
         deleteDoc(ref).catch(() => {});
       });
+
+      // Ensure PEPSI LATA and GUARANA LATA exist in Firestore
+      let hasPepsiInFs = false;
+      let hasGuaranaInFs = false;
+      itemsMap.forEach((item) => {
+        const u = item.name.toUpperCase();
+        if (u.includes("PEPSI")) hasPepsiInFs = true;
+        if (u.includes("GUARANA") || u.includes("GUARANÁ")) hasGuaranaInFs = true;
+      });
+
+      if (!hasPepsiInFs) {
+        const pepsiItem: MenuItem = {
+          id: "pepsi_lata_350ml",
+          name: "PEPSI LATA 350ML",
+          description: "Refrigerante de cola lata 350ml bem gelado.",
+          price: 6.00,
+          categoryId: "cat_refri",
+          image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80",
+          isAvailable: true,
+        };
+        setDoc(doc(db, "menuItems", "pepsi_lata_350ml"), pepsiItem).catch(err => console.error(err));
+        itemsMap.set("PEPSI LATA 350ML", pepsiItem);
+      }
+
+      if (!hasGuaranaInFs) {
+        const guaranaItem: MenuItem = {
+          id: "guarana_lata_350ml",
+          name: "GUARANA ANTARCTICA LATA 350ML",
+          description: "Refrigerante de guaraná lata 350ml trincando de gelada.",
+          price: 6.00,
+          categoryId: "cat_refri",
+          image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80",
+          isAvailable: true,
+        };
+        setDoc(doc(db, "menuItems", "guarana_lata_350ml"), guaranaItem).catch(err => console.error(err));
+        itemsMap.set("GUARANA ANTARCTICA LATA 350ML", guaranaItem);
+      }
 
       setMenuItems(Array.from(itemsMap.values()));
     }, (error) => {
