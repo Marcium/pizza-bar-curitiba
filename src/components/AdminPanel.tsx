@@ -42,6 +42,12 @@ import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
 import DeliveryAreaMap from "./DeliveryAreaMap";
 
+const isPizzaName = (name?: string): boolean => {
+  if (!name) return false;
+  const n = name.toLowerCase();
+  return n.includes("pizza") || n.includes("muçarela") || n.includes("calabresa") || n.includes("margherita") || n.includes("portuguesa") || n.includes("quatro queijos") || n.includes("frango") || n.includes("bacon") || n.includes("strogonoff") || n.includes("chocolate");
+};
+
 const FLAVOR_GROUPS: Record<string, { base: string; variations: string[] }> = {
   "Calabresa": {
     base: "Calabresa",
@@ -5631,23 +5637,25 @@ export default function AdminPanel({
                         <span className="text-xs text-slate-500 uppercase font-black tracking-wider">Produtos Cadastrados</span>
                         <span className="text-xs font-bold text-slate-600 bg-white px-2 py-0.5 rounded shadow-xs">
                           {
-                            menuItems.filter(item => {
-                              const matchesSearch = item.name.toLowerCase().includes(cardapioSearch.toLowerCase()) || 
-                                                    item.description.toLowerCase().includes(cardapioSearch.toLowerCase());
+                            (menuItems || []).filter(item => {
+                              const s = (cardapioSearch || "").toLowerCase();
+                              const matchesSearch = (item.name || "").toLowerCase().includes(s) || 
+                                                    (item.description || "").toLowerCase().includes(s);
                               if (!matchesSearch) return false;
 
-                              const cat = categories.find(c => c.id === item.categoryId);
+                              const cat = (categories || []).find(c => c.id === item.categoryId);
                               const typeStr = (cat?.type || "").toLowerCase();
                               const catName = (cat?.name || "").toLowerCase();
                               const itemName = (item.name || "").toLowerCase();
                               const itemDesc = (item.description || "").toLowerCase();
+                              const itemId = (item.id || "").toLowerCase();
 
                               const isPizza = typeStr === "pizza" || catName.includes("pizza") || isPizzaName(item.name);
                               const isCombo = (cat && (cat.id === "cat_combos" || (cat.type as string) === "combo" || catName.includes("combo") || catName.includes("promo"))) ||
                                               (item.includedSodas && item.includedSodas.length > 0) ||
                                               (item.allowedFlavorCategories && item.allowedFlavorCategories.length > 0) ||
-                                              item.id.toLowerCase().includes("combo") ||
-                                              item.id.toLowerCase().includes("promo") ||
+                                              itemId.includes("combo") ||
+                                              itemId.includes("promo") ||
                                               itemName.includes("combo") ||
                                               itemName.includes("promo");
 
@@ -5681,24 +5689,26 @@ export default function AdminPanel({
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-1">
                         {(() => {
                           const { rankings, counts } = getMenuItemRankings();
-                          return menuItems
+                          return (menuItems || [])
                             .filter(item => {
-                              const matchesSearch = item.name.toLowerCase().includes(cardapioSearch.toLowerCase()) || 
-                                                    item.description.toLowerCase().includes(cardapioSearch.toLowerCase());
+                              const s = (cardapioSearch || "").toLowerCase();
+                              const matchesSearch = (item.name || "").toLowerCase().includes(s) || 
+                                                    (item.description || "").toLowerCase().includes(s);
                               if (!matchesSearch) return false;
 
-                              const cat = categories.find(c => c.id === item.categoryId);
+                              const cat = (categories || []).find(c => c.id === item.categoryId);
                               const typeStr = (cat?.type || "").toLowerCase();
                               const catName = (cat?.name || "").toLowerCase();
                               const itemName = (item.name || "").toLowerCase();
                               const itemDesc = (item.description || "").toLowerCase();
+                              const itemId = (item.id || "").toLowerCase();
 
                               const isPizza = typeStr === "pizza" || catName.includes("pizza") || isPizzaName(item.name);
                               const isCombo = (cat && (cat.id === "cat_combos" || (cat.type as string) === "combo" || catName.includes("combo") || catName.includes("promo"))) ||
                                               (item.includedSodas && item.includedSodas.length > 0) ||
                                               (item.allowedFlavorCategories && item.allowedFlavorCategories.length > 0) ||
-                                              item.id.toLowerCase().includes("combo") ||
-                                              item.id.toLowerCase().includes("promo") ||
+                                              itemId.includes("combo") ||
+                                              itemId.includes("promo") ||
                                               itemName.includes("combo") ||
                                               itemName.includes("promo");
 
