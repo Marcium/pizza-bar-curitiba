@@ -1374,6 +1374,40 @@ export default function App() {
     } catch (e) {}
   };
 
+  // 🎯 SELEÇÃO INTELIGENTE DO PEDIDO ATIVO:
+  // Garante que pedidos em andamento (pending, preparing, delivery) sejam sempre priorizados e
+  // evita que pedidos antigos concluídos fiquem presos na tela do cliente.
+  useEffect(() => {
+    if (!orders || orders.length === 0) return;
+
+    const currentActive = orders.find(o => o.id === activeOrderId);
+    
+    // Procura por qualquer pedido do cliente em andamento
+    const inProgressOrder = orders.find(o => 
+      (o.status === "pending" || o.status === "preparing" || o.status === "delivery") && 
+      o.orderType !== "estufa"
+    );
+
+    if (inProgressOrder) {
+      // Se existir pedido em andamento, garante que ele seja o activeOrderId se o atual for inexistente ou concluído
+      if (!currentActive || currentActive.status === "completed" || currentActive.status === "cancelled") {
+        setActiveOrderId(inProgressOrder.id);
+        try {
+          localStorage.setItem("pizza_active_order_id", inProgressOrder.id);
+        } catch (e) {}
+      }
+    } else if (currentActive) {
+      // Se não há pedidos em andamento, verifica se o pedido concluído atual tem mais de 6 horas
+      const createdMs = new Date(currentActive.createdAt).getTime();
+      if (!isNaN(createdMs) && (Date.now() - createdMs) > 6 * 3600 * 1000) {
+        setActiveOrderId(null);
+        try {
+          localStorage.removeItem("pizza_active_order_id");
+        } catch (e) {}
+      }
+    }
+  }, [orders, activeOrderId]);
+
   // 🔄 WORKER DE SINCRONIZAÇÃO AUTOMÁTICA EM SEGUNDO PLANO DE PEDIDOS PENDENTES
   // Garante que nenhum pedido enviado por clientes seja perdido por instabilidade de rede ou fechamento de aba
   const syncPendingOfflineOrders = React.useCallback(async () => {
