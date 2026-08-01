@@ -875,32 +875,62 @@ export default function ClientApp({
 
   // Active items list based on categories
   const filteredMenuItems = useMemo(() => {
-    // 1. Formulate the combos list from items created in the Admin Panel
-    const comboOptions: any[] = [];
-    const selectedCat = categories.find(c => c.id === selectedCategoryId);
-    const isSelectedCatCombo = selectedCat && (selectedCat.id === "cat_combos" || selectedCat.name.toLowerCase().includes("combo") || selectedCat.name.toLowerCase().includes("promo"));
-    const isCombosSelected = selectedCategoryId === "all" || selectedCategoryId === "cat_combos" || isSelectedCatCombo;
-    const hasComboSearchMatch = searchTerm.trim() === "" || 
-                                 "combo".includes(searchTerm.toLowerCase()) || 
-                                 "promos".includes(searchTerm.toLowerCase()) || 
-                                 "refrigerante".includes(searchTerm.toLowerCase()) ||
-                                 "refri".includes(searchTerm.toLowerCase()) ||
-                                 "bebida".includes(searchTerm.toLowerCase());
+    const normSelectedId = (selectedCategoryId || "").trim().toLowerCase();
+
+    // Find the currently selected category object if any (case-insensitive by id or name)
+    const selectedCat = categories.find(c => 
+      c.id.toLowerCase() === normSelectedId || 
+      c.name.toLowerCase() === normSelectedId
+    );
+
+    const isAllSelected = normSelectedId === "all" || normSelectedId === "";
+    
+    // Check if combo category is selected (case-insensitive)
+    const isSelectedCatCombo = !isAllSelected && selectedCat && (
+      selectedCat.id.toLowerCase() === "cat_combos" || 
+      (selectedCat.type as string) === "combo" ||
+      selectedCat.name.toLowerCase().includes("combo") || 
+      selectedCat.name.toLowerCase().includes("promo")
+    );
+    const isCombosSelected = isAllSelected || normSelectedId === "cat_combos" || isSelectedCatCombo;
+    
+    const searchLower = searchTerm.trim().toLowerCase();
+    const hasComboSearchMatch = searchLower === "" || 
+                                 "combo".includes(searchLower) || 
+                                 "promos".includes(searchLower) || 
+                                 "refrigerante".includes(searchLower) ||
+                                 "refri".includes(searchLower) ||
+                                 "bebida".includes(searchLower);
 
     const daysMap = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
     const todayDay = daysMap[new Date().getDay()];
 
+    // 1. Formulate the combos list from items created in the Admin Panel
+    const comboOptions: any[] = [];
+
     const comboItems = menuItems.filter(item => {
-      const cat = categories.find(c => c.id === item.categoryId);
-      if (!cat || !cat.isAvailable) return false;
-      const isComboCat = cat.id === "cat_combos" ||
-                          cat.name.toLowerCase().includes("combo") ||
-                          cat.name.toLowerCase().includes("promo");
+      // Visibility flag: true by default unless explicitly set to false
+      if (item.isAvailable === false) return false;
+
+      const cat = categories.find(c => c.id.toLowerCase() === (item.categoryId || "").toLowerCase());
+      if (cat && cat.isAvailable === false) return false;
+
+      const isComboCat = (cat && (cat.id.toLowerCase() === "cat_combos" || (cat.type as string) === "combo" || cat.name.toLowerCase().includes("combo") || cat.name.toLowerCase().includes("promo"))) ||
+                         (item.includedSodas && item.includedSodas.length > 0) ||
+                         (item.allowedFlavorCategories && item.allowedFlavorCategories.length > 0) ||
+                         (item.id || "").toLowerCase().includes("combo") ||
+                         (item.id || "").toLowerCase().includes("promo") ||
+                         (item.name || "").toLowerCase().includes("combo") ||
+                         (item.name || "").toLowerCase().includes("promo");
+
       if (!isComboCat) return false;
 
-      // If a specific category is selected, make sure item belongs to it
-      if (selectedCategoryId !== "all" && selectedCategoryId !== "cat_combos" && item.categoryId !== selectedCategoryId) {
-        return false;
+      // Category matching (case-insensitive)
+      if (!isAllSelected && normSelectedId !== "cat_combos" && !isSelectedCatCombo) {
+        const itemCatId = (item.categoryId || "").toLowerCase();
+        const matchesCat = itemCatId === normSelectedId || 
+                           (selectedCat && (itemCatId === selectedCat.id.toLowerCase() || (cat && cat.id.toLowerCase() === selectedCat.id.toLowerCase()) || (cat && cat.name.toLowerCase() === selectedCat.name.toLowerCase())));
+        if (!matchesCat) return false;
       }
 
       // Filter by scheduled day
@@ -914,10 +944,6 @@ export default function ClientApp({
 
     if (isCombosSelected && hasComboSearchMatch) {
       comboItems.forEach(item => {
-        const lowerName = item.name.toLowerCase();
-        const lowerDesc = item.description.toLowerCase();
-        
-        // Support one or multiple sizes for the combo item
         const sizes = item.allowedSizes && item.allowedSizes.length > 0 ? item.allowedSizes : ["40cm"];
         
         sizes.forEach(size => {
@@ -939,42 +965,90 @@ export default function ClientApp({
     }
 
     // If only combos is explicitly selected, return only combos!
-    if (selectedCategoryId === "cat_combos" || isSelectedCatCombo) {
+    if (normSelectedId === "cat_combos" || isSelectedCatCombo) {
       return comboOptions;
     }
 
-    // 2. Get all active drinks (excluding combos and pizzas)
+    // 2. Get all active drinks / non-pizza items (excluding combos and pizzas)
     const nonPizzaItems = menuItems.filter(item => {
-      const cat = categories.find(c => c.id === item.categoryId);
-      if (!cat || !cat.isAvailable) return false;
+      // Visibility flag: true by default unless explicitly set to false
+      if (item.isAvailable === false) return false;
+
+      const cat = categories.find(c => c.id.toLowerCase() === (item.categoryId || "").toLowerCase());
+      if (cat && cat.isAvailable === false) return false;
       
-      const isComboCat = cat.id === "cat_combos" || 
-                          cat.name.toLowerCase().includes("combo") || 
-                          cat.name.toLowerCase().includes("promo");
-      return cat.type !== "pizza" && !isComboCat;
+      const isComboCat = cat && (cat.id.toLowerCase() === "cat_combos" || (cat.type as string) === "combo" || cat.name.toLowerCase().includes("combo") || cat.name.toLowerCase().includes("promo"));
+      const isPizzaCat = cat && (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza"));
+      
+      return !isPizzaCat && !isComboCat;
     });
 
-    // Match search term for drinks
+    // Match search term and category for drinks (case-insensitive)
     const matchedDrinks = nonPizzaItems.filter(item => {
-      const matchSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          item.description.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchCategory = selectedCategoryId === "all" || item.categoryId === selectedCategoryId;
+      const nameLower = (item.name || "").toLowerCase();
+      const descLower = (item.description || "").toLowerCase();
+      
+      const matchSearch = searchLower === "" || nameLower.includes(searchLower) || descLower.includes(searchLower);
+      
+      // Case-insensitive category match
+      let matchCategory = isAllSelected;
+      if (!isAllSelected) {
+        const itemCatId = (item.categoryId || "").toLowerCase();
+        const cat = categories.find(c => c.id.toLowerCase() === itemCatId);
+        
+        // Match by ID, Category Name, or Selected Cat ID/Name (all case-insensitive)
+        matchCategory = 
+          itemCatId === normSelectedId ||
+          (cat && cat.id.toLowerCase() === normSelectedId) ||
+          (cat && cat.name.toLowerCase() === normSelectedId) ||
+          (selectedCat && itemCatId === selectedCat.id.toLowerCase()) ||
+          (selectedCat && cat && cat.id.toLowerCase() === selectedCat.id.toLowerCase()) ||
+          (selectedCat && cat && cat.name.toLowerCase() === selectedCat.name.toLowerCase());
+
+        // Special case: if selected category is "Bebidas" or type "bebida", match any drink item
+        if (!matchCategory && selectedCat) {
+          const selectedIsBebida = selectedCat.type === "bebida" || 
+                                   selectedCat.name.toLowerCase().includes("bebida") ||
+                                   selectedCat.name.toLowerCase().includes("refri") ||
+                                   selectedCat.name.toLowerCase().includes("cerveja") ||
+                                   selectedCat.name.toLowerCase().includes("suco");
+          const itemIsBebida = (cat && (cat.type === "bebida" || cat.name.toLowerCase().includes("bebida") || cat.name.toLowerCase().includes("refri") || cat.name.toLowerCase().includes("cerveja") || cat.name.toLowerCase().includes("suco"))) ||
+                               nameLower.includes("coca") || nameLower.includes("guaraná") || nameLower.includes("guarana") || nameLower.includes("pepsi") || nameLower.includes("fanta") || nameLower.includes("suco") || nameLower.includes("cerveja") || nameLower.includes("refri") || nameLower.includes("refrigerante");
+          
+          if (selectedIsBebida && itemIsBebida) {
+            const normSelectedName = selectedCat.name.toLowerCase();
+            if (normSelectedName.includes("cerveja")) {
+              matchCategory = (cat && cat.name.toLowerCase().includes("cerveja")) || nameLower.includes("cerveja") || nameLower.includes("heineken") || nameLower.includes("brahma") || nameLower.includes("skol") || nameLower.includes("amstel");
+            } else if (normSelectedName.includes("suco")) {
+              matchCategory = (cat && cat.name.toLowerCase().includes("suco")) || nameLower.includes("suco") || nameLower.includes("del valle");
+            } else if (normSelectedName.includes("refri") || normSelectedName.includes("refrigerante")) {
+              matchCategory = (cat && (cat.name.toLowerCase().includes("refri") || cat.name.toLowerCase().includes("refrigerante"))) || nameLower.includes("coca") || nameLower.includes("guaraná") || nameLower.includes("guarana") || nameLower.includes("pepsi") || nameLower.includes("fanta") || nameLower.includes("cini") || nameLower.includes("refri") || nameLower.includes("refrigerante") || nameLower.includes("lata");
+            } else {
+              matchCategory = true;
+            }
+          }
+        }
+      }
+
       return matchSearch && matchCategory;
     });
 
     // 3. Formulate the customizable pizza options if matching
     const pizzaOptions: any[] = [];
-    const isPizzaSelected = selectedCategoryId === "all" || selectedCategoryId === "cat_salgada" || selectedCategoryId === "cat_doce";
+    const isPizzaSelected = isAllSelected || 
+                            normSelectedId === "cat_salgada" || 
+                            normSelectedId === "cat_doce" ||
+                            (selectedCat && (selectedCat.type === "pizza" || selectedCat.name.toLowerCase().includes("pizza")));
     
     // Check if search matches "pizza", sizes or custom keywords
-    const hasSearchMatch = searchTerm.trim() === "" || 
-                           "pizza".includes(searchTerm.toLowerCase()) || 
-                           "30".includes(searchTerm.toLowerCase()) || 
-                           "40".includes(searchTerm.toLowerCase()) ||
-                           "sabor".includes(searchTerm.toLowerCase()) ||
-                           "salgada".includes(searchTerm.toLowerCase()) ||
-                           "doce".includes(searchTerm.toLowerCase()) ||
-                           "doces".includes(searchTerm.toLowerCase());
+    const hasSearchMatch = searchLower === "" || 
+                           "pizza".includes(searchLower) || 
+                           "30".includes(searchLower) || 
+                           "40".includes(searchLower) ||
+                           "sabor".includes(searchLower) ||
+                           "salgada".includes(searchLower) ||
+                           "doce".includes(searchLower) ||
+                           "doces".includes(searchLower);
 
     if (isPizzaSelected && hasSearchMatch) {
       pizzaOptions.push({
