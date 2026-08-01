@@ -1214,6 +1214,54 @@ export default function App() {
     };
   }, [isFirebaseReady, localOnlyMode]);
 
+  // 🔄 WORKER DE SINCRONIZAÇÃO AUTOMÁTICA EM SEGUNDO PLANO DE PEDIDOS PENDENTES
+  // Garante que nenhum pedido enviado por clientes seja perdido por instabilidade de rede
+  useEffect(() => {
+    const syncPendingOfflineOrders = async () => {
+      if (!isFirebaseReady) return;
+      try {
+        const rawPending = localStorage.getItem("pizza_pending_offline_orders");
+        if (!rawPending) return;
+        const pendingList: Order[] = JSON.parse(rawPending);
+        if (!Array.isArray(pendingList) || pendingList.length === 0) return;
+
+        console.log(`[Sync Offline] Processando fila de ${pendingList.length} pedido(s) pendente(s)...`);
+        const remaining: Order[] = [];
+
+        for (const order of pendingList) {
+          try {
+            const sanitized = sanitizeForFirestore(order);
+            await setDoc(doc(db, "orders", order.id), sanitized);
+            console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado no Firestore!`);
+          } catch (err) {
+            console.warn(`[Sync Offline] ⏳ Tentativa diferida para pedido #${order.orderNumber}:`, err);
+            remaining.push(order);
+          }
+        }
+
+        if (remaining.length > 0) {
+          localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(remaining));
+        } else {
+          localStorage.removeItem("pizza_pending_offline_orders");
+        }
+      } catch (e) {
+        console.warn("Erro no worker de sincronização offline de pedidos:", e);
+      }
+    };
+
+    const interval = setInterval(syncPendingOfflineOrders, 4000);
+    window.addEventListener("online", syncPendingOfflineOrders);
+    window.addEventListener("focus", syncPendingOfflineOrders);
+
+    syncPendingOfflineOrders();
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("online", syncPendingOfflineOrders);
+      window.removeEventListener("focus", syncPendingOfflineOrders);
+    };
+  }, [isFirebaseReady]);
+
   // Save changes to localStorage on any state modification
   useEffect(() => {
     localStorage.setItem("pizza_store_open", String(isStoreOpen));
@@ -1977,19 +2025,49 @@ export default function App() {
       }));
     }
 
+    // Registra o pedido na fila pendente do localStorage para garantir resiliência caso ocorra queda de conexão
+    try {
+      const rawPending = localStorage.getItem("pizza_pending_offline_orders");
+      const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
+      if (!pendingList.some(o => o.id === newId)) {
+        pendingList.push(newOrder);
+        localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(pendingList));
+      }
+    } catch (e) {
+      console.warn("Erro ao salvar pedido na fila pendente do localStorage:", e);
+    }
+
     const sanitizedPayload = sanitizeForFirestore(newOrder);
+
+    // Função auxiliar para remover pedido confirmado da fila pendente
+    const removeFromPendingQueue = (id: string) => {
+      try {
+        const rawPending = localStorage.getItem("pizza_pending_offline_orders");
+        if (rawPending) {
+          const pendingList: Order[] = JSON.parse(rawPending);
+          const filtered = pendingList.filter(o => o.id !== id);
+          if (filtered.length > 0) {
+            localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(filtered));
+          } else {
+            localStorage.removeItem("pizza_pending_offline_orders");
+          }
+        }
+      } catch (e) {}
+    };
 
     if (isFirebaseReady) {
       try {
         console.timeLog("envio_pedido", "4. Prioridade de Escrita: Disparando setDoc no Firestore para orders/" + newId);
       } catch (e) {}
 
-      // Dispara gravação no Firestore combinada com timeout máximo de 3.5 segundos para garantir que o cliente nunca fique preso na mensagem "Enviando..."
+      // Dispara gravação no Firestore combinada com timeout de 3.5s para resposta rápida na UI do cliente
       const firestorePromise = setDoc(doc(db, "orders", newId), sanitizedPayload)
         .then(() => {
           try {
             console.timeLog("envio_pedido", "5. Sucesso: Pedido registrado no Firestore com id " + newId);
           } catch (e) {}
+
+          removeFromPendingQueue(newId);
 
           if (newOrder.couponCode) {
             const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
@@ -2011,7 +2089,7 @@ export default function App() {
       const timeoutPromise = new Promise<void>((resolve) => {
         setTimeout(() => {
           try {
-            console.timeLog("envio_pedido", "⚠️ Confirmation timeout reached (3.5s). Prosseguindo com confirmação do pedido.");
+            console.timeLog("envio_pedido", "⚠️ Confirmation timeout reached (3.5s). Prosseguindo com confirmação e deixando o worker de background sincronizar.");
           } catch (e) {}
           resolve();
         }, 3500);
@@ -2020,7 +2098,7 @@ export default function App() {
       return Promise.race([firestorePromise, timeoutPromise]);
     } else {
       try {
-        console.timeLog("envio_pedido", "4. Modo Offline: Gravado no estado local React");
+        console.timeLog("envio_pedido", "4. Modo Offline: Gravado no estado local React e fila de pendência");
       } catch (e) {}
       return Promise.resolve();
     }
