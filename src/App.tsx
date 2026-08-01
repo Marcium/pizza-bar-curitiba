@@ -112,12 +112,14 @@ export default function App() {
     } catch (e) {
       console.warn("Error loading pizza_categories:", e);
     }
-    return parsed.map((c: any) => {
-      if (c.id === "cat_salgada" && c.name !== "Pizzas Salgadas") {
-        return { ...c, name: "Pizzas Salgadas" };
-      }
-      return c;
-    });
+    return parsed
+      .filter((c: any) => c.id !== "cat_refri" && (c.name || "").toLowerCase() !== "refrigerantes")
+      .map((c: any) => {
+        if (c.id === "cat_salgada" && c.name !== "Pizzas Salgadas") {
+          return { ...c, name: "Pizzas Salgadas" };
+        }
+        return c;
+      });
   });
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => {
@@ -125,12 +127,14 @@ export default function App() {
       const saved = localStorage.getItem("pizza_menu_items_v2");
       const list: MenuItem[] = saved ? JSON.parse(saved) : DEFAULT_MENU_ITEMS;
       return list.filter(item => {
+        if (item.categoryId === "cat_refri" || item.id === "d3" || item.id === "d4" || item.id === "d7" || item.id === "d8") return false;
         const u = (item.name || "").toUpperCase().replace(/[-_ ]/g, "");
         return !u.includes("COCACOLA") && !u.includes("COCA");
       });
     } catch (e) {
       console.warn("Error loading pizza_menu_items_v2:", e);
       return DEFAULT_MENU_ITEMS.filter(item => {
+        if (item.categoryId === "cat_refri" || item.id === "d3" || item.id === "d4" || item.id === "d7" || item.id === "d8") return false;
         const u = (item.name || "").toUpperCase().replace(/[-_ ]/g, "");
         return !u.includes("COCACOLA") && !u.includes("COCA");
       });
@@ -820,10 +824,14 @@ export default function App() {
     const unsubCategories = onSnapshotWithRetry(collection(db, "categories"), (snapshot) => {
       const data: Category[] = [];
       let hasCombos = false;
-      snapshot.forEach((doc) => {
-        const cat = doc.data() as Category;
+      snapshot.forEach((docSnap) => {
+        const cat = docSnap.data() as Category;
+        if (cat.id === "cat_refri" || docSnap.id === "cat_refri" || (cat.name || "").toLowerCase() === "refrigerantes") {
+          deleteDoc(docSnap.ref).catch(() => {});
+          return;
+        }
         data.push(cat);
-        if (cat.id === "cat_combos" || cat.name.toLowerCase().includes("combo") || cat.name.toLowerCase().includes("promo")) {
+        if (cat.id === "cat_combos" || (cat.name || "").toLowerCase().includes("combo") || (cat.name || "").toLowerCase().includes("promo")) {
           hasCombos = true;
         }
       });
@@ -854,8 +862,11 @@ export default function App() {
           const upper = item.name.toUpperCase().trim();
           const upperNorm = upper.replace(/[-_ ]/g, "");
 
-          // EXCLUDE AND DELETE ALL COCA COLA PRODUCTS DEFINITIVELY
-          if (upperNorm.includes("COCACOLA") || upper.includes("COCA COLA") || upper.includes("COCA-COLA") || upperNorm.includes("COCA")) {
+          // EXCLUDE AND DELETE ALL COCA COLA PRODUCTS AND CAT_REFRI PRODUCTS DEFINITIVELY
+          if (
+            upperNorm.includes("COCACOLA") || upper.includes("COCA COLA") || upper.includes("COCA-COLA") || upperNorm.includes("COCA") ||
+            item.categoryId === "cat_refri" || snapDoc.id === "d3" || snapDoc.id === "d4" || snapDoc.id === "d7" || snapDoc.id === "d8"
+          ) {
             deleteDoc(snapDoc.ref).catch(() => {});
             return;
           }

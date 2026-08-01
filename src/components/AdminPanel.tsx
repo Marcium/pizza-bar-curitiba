@@ -2966,27 +2966,14 @@ export default function AdminPanel({
     const isExplicitDrinkName = nameLower.includes("coca") || nameLower.includes("guaraná") || nameLower.includes("guarana") || nameLower.includes("pepsi") || nameLower.includes("fanta") || nameLower.includes("sprite") || nameLower.includes("cini") || nameLower.includes("sukita") || nameLower.includes("schweppes") || nameLower.includes("refrigerante") || nameLower.includes("refri") || nameLower.includes("suco") || nameLower.includes("cerveja") || nameLower.includes("lata") || nameLower.includes("2l") || nameLower.includes("600ml") || nameLower.includes("1.5l") || nameLower.includes("água") || nameLower.includes("agua");
 
     let effectiveCatId = newItemCategoryId;
-    if (!effectiveCatId || (isExplicitDrinkName && categories.find(c => c.id === effectiveCatId)?.type === "pizza")) {
-      if (nameLower.includes("cerveja") || nameLower.includes("heineken") || nameLower.includes("brahma") || nameLower.includes("skol") || nameLower.includes("amstel") || cardapioFilter === "cerveja") {
-        const found = categories.find(c => c.id === "cat_cerveja" || c.name.toLowerCase().includes("cerveja"));
-        if (found) effectiveCatId = found.id;
-      } else if (nameLower.includes("suco") || cardapioFilter === "suco") {
-        const found = categories.find(c => c.id === "cat_suco" || c.name.toLowerCase().includes("suco"));
-        if (found) effectiveCatId = found.id;
-      } else if (isExplicitDrinkName || cardapioFilter === "refri") {
-        const found = categories.find(c => c.id === "cat_refri" || c.name.toLowerCase().includes("refri") || c.name.toLowerCase().includes("refrigerante") || c.type === "bebida" || (c.type as string) === "refrigerantes");
-        if (found) effectiveCatId = found.id;
-      } else if (cardapioFilter === "pizza") {
-        const found = categories.find(c => c.type === "pizza" || c.id === "cat_salgada");
-        if (found) effectiveCatId = found.id;
-      } else {
-        const refriCat = categories.find(c => c.id === "cat_refri" || c.name.toLowerCase().includes("refri") || c.name.toLowerCase().includes("refrigerante"));
-        effectiveCatId = refriCat ? refriCat.id : (categories[0]?.id || "cat_refri");
-      }
-    }
-
     if (!effectiveCatId) {
-      effectiveCatId = "cat_refri";
+      if (cardapioFilter !== "all" && cardapioFilter !== "pizza") {
+        const found = categories.find(c => c.id === cardapioFilter || c.id.includes(cardapioFilter) || c.name.toLowerCase().includes(cardapioFilter));
+        if (found) effectiveCatId = found.id;
+      }
+      if (!effectiveCatId) {
+        effectiveCatId = categories[0]?.id || "cat_salgada";
+      }
     }
 
     const catObj = categories.find(c => c.id === effectiveCatId);

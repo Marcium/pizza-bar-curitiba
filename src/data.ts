@@ -10,7 +10,6 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: "cat_doce", name: "Pizzas Doces", type: "pizza", isAvailable: true },
   { id: "cat_combos", name: "🔥 COMBOS E PROMOS", type: "outros", isAvailable: true },
   { id: "cat_cerveja", name: "Cervejas", type: "bebida", isAvailable: true },
-  { id: "cat_refri", name: "Refrigerantes", type: "bebida", isAvailable: true },
   { id: "cat_suco", name: "Sucos em Lata", type: "bebida", isAvailable: true }
 ];
 
@@ -583,24 +582,6 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
     price: 6.90,
     categoryId: "cat_cerveja",
     image: "https://images.unsplash.com/photo-1563227812-0ea4c22e6cc8?w=500&auto=format&fit=crop&q=80",
-    isAvailable: true,
-  },
-  {
-    id: "d7",
-    name: "Guaraná Antarctica 2 Litros",
-    description: "Refrigerante de guaraná gelado em garrafa de 2 Litros.",
-    price: 12.00,
-    categoryId: "cat_refri",
-    image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80",
-    isAvailable: true,
-  },
-  {
-    id: "d8",
-    name: "Guaraná Antarctica Lata 350ml",
-    description: "Refrigerante de guaraná lata 350ml trincando de gelada.",
-    price: 6.00,
-    categoryId: "cat_refri",
-    image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80",
     isAvailable: true,
   },
   {
