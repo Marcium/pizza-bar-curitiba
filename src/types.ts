@@ -408,5 +408,12 @@ export function formatItemDisplayName(name: string, isPizza: boolean): string {
   }
 }
 
+export function isPizzaName(name?: string): boolean {
+  if (!name) return false;
+  const n = name.toLowerCase();
+  return n.includes("pizza") || n.includes("muçarela") || n.includes("calabresa") || n.includes("margherita") || n.includes("portuguesa") || n.includes("quatro queijos") || n.includes("frango") || n.includes("bacon") || n.includes("strogonoff") || n.includes("chocolate");
+}
+
+
 
 
