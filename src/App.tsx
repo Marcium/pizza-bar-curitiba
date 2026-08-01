@@ -935,7 +935,7 @@ export default function App() {
             // Prefer the item with custom ID or modified price
             let chosen = existing;
             let discardedRef = snapDoc.ref;
-            if (item.price !== existing.price) {
+            if (item.price !== existing.price || (item.image && item.image !== existing.image && item.image.length !== existing.image?.length)) {
               chosen = item;
               discardedRef = doc(db, "menuItems", existing.id);
             }

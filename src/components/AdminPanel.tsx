@@ -42,6 +42,42 @@ import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
 import DeliveryAreaMap from "./DeliveryAreaMap";
 
+function compressImage(file: File, maxDimension = 600, quality = 0.82): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let width = img.width;
+        let height = img.height;
+        if (width > maxDimension || height > maxDimension) {
+          if (width > height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/jpeg", quality));
+        } else {
+          resolve((e.target?.result as string) || "");
+        }
+      };
+      img.onerror = () => resolve((e.target?.result as string) || "");
+      img.src = (e.target?.result as string) || "";
+    };
+    reader.onerror = () => resolve("");
+    reader.readAsDataURL(file);
+  });
+}
+
 const FLAVOR_GROUPS: Record<string, { base: string; variations: string[] }> = {
   "Calabresa": {
     base: "Calabresa",
@@ -5819,22 +5855,37 @@ export default function AdminPanel({
                                           type="file"
                                           accept="image/*"
                                           className="hidden"
-                                          onChange={(e) => {
+                                          onChange={async (e) => {
                                             const file = e.target.files?.[0];
                                             if (file) {
-                                              const reader = new FileReader();
-                                              reader.onloadend = () => {
-                                                if (typeof reader.result === "string") {
-                                                  onUpdateMenuItem(item.id, { ...item, image: reader.result });
+                                              try {
+                                                const compressed = await compressImage(file, 600, 0.82);
+                                                if (compressed) {
+                                                  onUpdateMenuItem(item.id, { ...item, image: compressed });
                                                   playSound("status-change");
                                                 }
-                                              };
-                                              reader.readAsDataURL(file);
+                                              } catch (err) {
+                                                console.error("Error compressing image:", err);
+                                              }
                                             }
                                           }}
                                         />
                                       </label>
-                                      <img src={item.image} alt={item.name} className="w-14 h-14 rounded-lg object-cover bg-slate-100 border border-slate-200 self-center" referrerPolicy="no-referrer" />
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const url = prompt("Cole a URL ou link da foto para " + item.name + ":", item.image || "");
+                                          if (url !== null && url.trim() !== "") {
+                                            onUpdateMenuItem(item.id, { ...item, image: url.trim() });
+                                            playSound("status-change");
+                                          }
+                                        }}
+                                        title="Clique para alterar foto colando uma URL"
+                                        className="group relative cursor-pointer"
+                                      >
+                                        <img src={item.image} alt={item.name} className="w-14 h-14 rounded-lg object-cover bg-slate-100 border border-slate-200 self-center hover:opacity-80 transition-opacity" referrerPolicy="no-referrer" />
+                                        <span className="absolute bottom-0 inset-x-0 bg-black/75 text-white text-[7px] font-bold text-center py-0.5 rounded-b-lg opacity-0 group-hover:opacity-100 transition-opacity">ALTERAR 🔗</span>
+                                      </button>
                                     </div>
 
                                     <div className="min-w-0 flex-1 space-y-1.5 text-left">
@@ -5902,6 +5953,16 @@ export default function AdminPanel({
                                           placeholder="Nome do Sabor"
                                           title="Clique para editar o nome diretamente. Use as linhas que desejar."
                                         />
+                                        <button
+                                          onClick={() => {
+                                            handleEditItemClick(item);
+                                            window.scrollTo({ top: 300, behavior: "smooth" });
+                                          }}
+                                          className="p-1 px-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition shrink-0 border border-slate-200 hover:border-blue-200 cursor-pointer"
+                                          title="Editar produto no formulário acima"
+                                        >
+                                          <Edit className="w-3.5 h-3.5" />
+                                        </button>
                                         <button
                                           onClick={() => {
                                             if (confirm(`Deseja realmente remover o sabor ${item.name}?`)) {
@@ -6395,14 +6456,45 @@ export default function AdminPanel({
                         })()}
 
                         <div>
-                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">URL da Imagem (Opcional)</label>
-                          <input
-                            type="text"
-                            placeholder="Link https://..."
-                            value={newItemImage}
-                            onChange={(e) => setNewItemImage(e.target.value)}
-                            className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none text-[10px]"
-                          />
+                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Foto do Produto (URL ou Arquivo)</label>
+                          <div className="flex gap-2 items-center">
+                            <input
+                              type="text"
+                              placeholder="Link https://... ou selecione um arquivo"
+                              value={newItemImage}
+                              onChange={(e) => setNewItemImage(e.target.value)}
+                              className="flex-1 bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none text-[10px]"
+                            />
+                            <label className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded px-2.5 py-1.5 text-[10px] font-bold flex items-center gap-1 cursor-pointer shrink-0 transition-all">
+                              <Camera className="w-3 h-3" />
+                              <span>Enviar Foto</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) {
+                                    try {
+                                      const compressed = await compressImage(file, 600, 0.82);
+                                      if (compressed) {
+                                        setNewItemImage(compressed);
+                                        playSound("status-change");
+                                      }
+                                    } catch (err) {
+                                      console.error("Error compressing image:", err);
+                                    }
+                                  }
+                                }}
+                              />
+                            </label>
+                          </div>
+                          {newItemImage && (
+                            <div className="mt-1.5 flex items-center gap-2">
+                              <img src={newItemImage} alt="Prévia" className="w-10 h-10 rounded object-cover border border-slate-200" referrerPolicy="no-referrer" />
+                              <span className="text-[9px] text-slate-500 font-medium">Prévia da foto selecionada</span>
+                            </div>
+                          )}
                         </div>
 
                         <div>
