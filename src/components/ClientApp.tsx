@@ -1294,18 +1294,48 @@ export default function ClientApp({
       if (activeOrder.orderType === "estufa") {
         return;
       }
-      // 1. Alert status changes
-      const prevStatus = lastStatusRef.current;
+      // 1. Alert status changes with persistence across tab reloads & speech synthesis
+      const storageKey = `pizza_last_status_${activeOrder.id}`;
+      const savedStatus = localStorage.getItem(storageKey) || "";
+      const prevStatus = lastStatusRef.current || savedStatus;
+
       if (prevStatus && prevStatus !== activeOrder.status) {
         if (activeOrder.status === "preparing") {
           playSound("new-order");
           alert("🔥 SEU PEDIDO FOI CONFIRMADO! Ele já entrou em preparação na cozinha e logo estará no forno! 🍕");
+          if ("speechSynthesis" in window) {
+            try {
+              window.speechSynthesis.cancel();
+              const utterance = new SpeechSynthesisUtterance("Seu pedido foi confirmado pela pizzaria e já está em preparação!");
+              utterance.lang = "pt-BR";
+              utterance.rate = 1.0;
+              window.speechSynthesis.speak(utterance);
+            } catch (e) {}
+          }
         } else if (activeOrder.status === "delivery") {
           playSound("new-order");
           alert("🏁 SUA PIZZA ACABA DE SAIR PARA ENTREGA! O motoboy já está a caminho com o seu pedido quentinho... Fique atento(a)! 🏍️🍕");
+          if ("speechSynthesis" in window) {
+            try {
+              window.speechSynthesis.cancel();
+              const utterance = new SpeechSynthesisUtterance("Atenção! Seu pedido acabou de sair para entrega com o motoboy!");
+              utterance.lang = "pt-BR";
+              utterance.rate = 1.0;
+              window.speechSynthesis.speak(utterance);
+            } catch (e) {}
+          }
         } else if (activeOrder.status === "completed") {
           playSound("new-order");
           alert("🎉 PEDIDO ENTREGUE! Sua pizza foi entregue com sucesso. Bom apetite! 🍕🍻");
+          if ("speechSynthesis" in window) {
+            try {
+              window.speechSynthesis.cancel();
+              const utterance = new SpeechSynthesisUtterance("Seu pedido foi entregue com sucesso! Bom apetite!");
+              utterance.lang = "pt-BR";
+              utterance.rate = 1.0;
+              window.speechSynthesis.speak(utterance);
+            } catch (e) {}
+          }
         } else if (activeOrder.status === "cancelled") {
           playSound("error");
           const reason = activeOrder.cancelReason || "DIFICULDADES TÉCNICAS";
@@ -1313,6 +1343,9 @@ export default function ClientApp({
         }
       }
       lastStatusRef.current = activeOrder.status;
+      try {
+        localStorage.setItem(storageKey, activeOrder.status);
+      } catch (e) {}
 
       // 2. Client voice or sound announcements
       if (activeOrder.chatMessages) {

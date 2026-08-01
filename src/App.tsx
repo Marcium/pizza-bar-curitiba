@@ -29,6 +29,7 @@ import {
   writeBatch,
   getDoc,
   getDocs,
+  getDocsFromServer,
   onSnapshot
 } from "firebase/firestore";
 import { 
@@ -1374,44 +1375,61 @@ export default function App() {
   };
 
   // 🔄 WORKER DE SINCRONIZAÇÃO AUTOMÁTICA EM SEGUNDO PLANO DE PEDIDOS PENDENTES
-  // Garante que nenhum pedido enviado por clientes seja perdido por instabilidade de rede
-  useEffect(() => {
-    const syncPendingOfflineOrders = async () => {
-      if (!isFirebaseReady || !db) return;
-      try {
-        const rawPending = localStorage.getItem("pizza_pending_offline_orders");
-        if (!rawPending) return;
-        const pendingList: Order[] = JSON.parse(rawPending);
-        if (!Array.isArray(pendingList) || pendingList.length === 0) return;
+  // Garante que nenhum pedido enviado por clientes seja perdido por instabilidade de rede ou fechamento de aba
+  const syncPendingOfflineOrders = React.useCallback(async () => {
+    if (!isFirebaseReady || !db) return;
+    try {
+      const rawPending = localStorage.getItem("pizza_pending_offline_orders");
+      if (!rawPending) return;
+      const pendingList: Order[] = JSON.parse(rawPending);
+      if (!Array.isArray(pendingList) || pendingList.length === 0) return;
 
-        console.log(`[Sync Offline] Processando fila de ${pendingList.length} pedido(s) pendente(s)...`);
-        const remaining: Order[] = [];
+      console.log(`[Sync Offline] Processando fila de ${pendingList.length} pedido(s) pendente(s)...`);
+      const remaining: Order[] = [];
 
-        for (const order of pendingList) {
-          try {
-            const orderRef = doc(db, "orders", order.id);
+      for (const order of pendingList) {
+        try {
+          const orderRef = doc(db, "orders", order.id);
+          // Verifica se o pedido já existe no Firestore
+          const snap = await getDoc(orderRef);
+          if (snap.exists()) {
+            // O pedido já foi salvo no Firestore e pode ter sido atualizado pelo admin. Não sobrescrever com o estado local 'pending'!
+            console.log(`[Sync Offline] ℹ️ Pedido #${order.orderNumber} (${order.id}) já existe no Firestore. Removendo da fila offline.`);
+          } else {
+            // Documento ainda não existe no Firestore, criar pela primeira vez
             const sanitized = sanitizeForFirestore(order);
             await setDoc(orderRef, sanitized);
-            console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado no Firestore!`);
-          } catch (err) {
-            console.warn(`[Sync Offline] ⏳ Tentativa diferida para pedido #${order.orderNumber}:`, err);
-            remaining.push(order);
+            console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado no Firestore com sucesso!`);
           }
+        } catch (err) {
+          console.warn(`[Sync Offline] ⏳ Tentativa diferida para pedido #${order.orderNumber}:`, err);
+          remaining.push(order);
         }
-
-        if (remaining.length > 0) {
-          localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(remaining));
-        } else {
-          localStorage.removeItem("pizza_pending_offline_orders");
-        }
-      } catch (e) {
-        console.warn("Erro no worker de sincronização offline de pedidos:", e);
       }
+
+      if (remaining.length > 0) {
+        localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(remaining));
+      } else {
+        localStorage.removeItem("pizza_pending_offline_orders");
+      }
+    } catch (e) {
+      console.warn("Erro no worker de sincronização offline de pedidos:", e);
+    }
+  }, [isFirebaseReady, db]);
+
+  useEffect(() => {
+    if (!isFirebaseReady) return;
+
+    const interval = setInterval(syncPendingOfflineOrders, 2000);
+    const handleVisOrPageHide = () => {
+      syncPendingOfflineOrders();
     };
 
-    const interval = setInterval(syncPendingOfflineOrders, 4000);
     window.addEventListener("online", syncPendingOfflineOrders);
     window.addEventListener("focus", syncPendingOfflineOrders);
+    window.addEventListener("visibilitychange", handleVisOrPageHide);
+    window.addEventListener("pagehide", handleVisOrPageHide);
+    window.addEventListener("beforeunload", handleVisOrPageHide);
 
     syncPendingOfflineOrders();
 
@@ -1419,16 +1437,26 @@ export default function App() {
       clearInterval(interval);
       window.removeEventListener("online", syncPendingOfflineOrders);
       window.removeEventListener("focus", syncPendingOfflineOrders);
+      window.removeEventListener("visibilitychange", handleVisOrPageHide);
+      window.removeEventListener("pagehide", handleVisOrPageHide);
+      window.removeEventListener("beforeunload", handleVisOrPageHide);
     };
-  }, [isFirebaseReady]);
+  }, [isFirebaseReady, syncPendingOfflineOrders]);
 
-  // 🔄 POLLING DE SEGURANÇA PARA GARANTIR ATUALIZAÇÃO CONSTANTE DE NOVOS PEDIDOS NO PAINEL
+  // 🔄 POLLING DE SEGURANÇA PARA GARANTIR BUSCA DIRETA DO SERVIDOR FIRESTORE A CADA 3 SEGUNDOS
   useEffect(() => {
     if (!isFirebaseReady || !db) return;
 
     const fetchOrdersFromDb = async () => {
       try {
-        const querySnapshot = await getDocs(collection(db, "orders"));
+        let querySnapshot;
+        try {
+          // Força busca direta no Servidor do Firestore (bypassa cache local para garantir recebimento em tempo real)
+          querySnapshot = await getDocsFromServer(collection(db, "orders"));
+        } catch (serverErr) {
+          querySnapshot = await getDocs(collection(db, "orders"));
+        }
+
         const data: Order[] = [];
         querySnapshot.forEach((docSnap) => {
           if (docSnap.exists()) {
@@ -1470,7 +1498,7 @@ export default function App() {
       }
     };
 
-    const interval = setInterval(fetchOrdersFromDb, 4000);
+    const interval = setInterval(fetchOrdersFromDb, 3000);
     return () => clearInterval(interval);
   }, [isFirebaseReady]);
 
@@ -2335,15 +2363,11 @@ export default function App() {
       } catch (e) {}
     }
 
-    // 2. GRAVAÇÃO NO BANCO DE DADOS FIRESTORE COM FALLBACK AUTOMÁTICO PARA FILA OFFLINE
+    // 2. GRAVAÇÃO NO BANCO DE DADOS FIRESTORE
     console.log("[RESULTADO DO ENVIO] Enviando pedido para o banco de dados Firestore (orders)...", newId, sanitizedPayload);
     if (db) {
       try {
-        const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload);
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Timeout de 4s ao gravar no Firestore")), 4000)
-        );
-        await Promise.race([writePromise, timeoutPromise]);
+        await setDoc(doc(db, "orders", newId), sanitizedPayload);
         console.log("[RESULTADO DO ENVIO - SUCESSO] Pedido salvo com sucesso no banco de dados com ID:", newId);
         removeFromPendingQueue(newId);
 
@@ -2366,6 +2390,9 @@ export default function App() {
             localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(pendingList));
           }
         } catch (e) {}
+        setTimeout(() => {
+          syncPendingOfflineOrders();
+        }, 300);
       }
     } else {
       console.warn("[RESULTADO DO ENVIO - OFFLINE] Banco db indisponível, guardando pedido na fila offline local.");
@@ -2377,6 +2404,9 @@ export default function App() {
           localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(pendingList));
         }
       } catch (e) {}
+      setTimeout(() => {
+        syncPendingOfflineOrders();
+      }, 300);
     }
 
     // Processamento de cupons de uso único
