@@ -2204,11 +2204,25 @@ export default function AdminPanel({
       return clean === "entrega" || clean === "retirada" || clean === "mesa" || clean === "viagem" || clean === "balcao" || clean === "balcão" || clean !== "estufa";
     };
 
+    const cleanStatus = (s?: string) => (s || "").toLowerCase().trim();
+
     return {
-      pending: orders.filter(o => o.status === "pending" && isLocalOrDelivery(o.orderType)),
-      preparing: orders.filter(o => o.status === "preparing" && isLocalOrDelivery(o.orderType)),
-      delivery: orders.filter(o => o.status === "delivery" && (o.orderType || "entrega") === "entrega"),
-      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled") && isLocalOrDelivery(o.orderType))
+      pending: orders.filter(o => {
+        const s = cleanStatus(o.status);
+        return (s === "pending" || s === "pendente") && isLocalOrDelivery(o.orderType);
+      }),
+      preparing: orders.filter(o => {
+        const s = cleanStatus(o.status);
+        return (s === "preparing" || s === "preparando" || s === "em_producao") && isLocalOrDelivery(o.orderType);
+      }),
+      delivery: orders.filter(o => {
+        const s = cleanStatus(o.status);
+        return (s === "delivery" || s === "entrega" || s === "a_caminho") && (o.orderType || "entrega") === "entrega";
+      }),
+      finished: orders.filter(o => {
+        const s = cleanStatus(o.status);
+        return (s === "completed" || s === "cancelled" || s === "entregue" || s === "concluido" || s === "finalizado") && isLocalOrDelivery(o.orderType);
+      })
     };
   }, [orders]);
 

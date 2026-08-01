@@ -1328,11 +1328,27 @@ export default function App() {
     };
   }, [isFirebaseReady, localOnlyMode]);
 
+  // Helper function to remove order from offline pending queue
+  const removeFromPendingQueue = (id: string) => {
+    try {
+      const rawPending = localStorage.getItem("pizza_pending_offline_orders");
+      if (rawPending) {
+        const pendingList: Order[] = JSON.parse(rawPending);
+        const filtered = pendingList.filter(o => o.id !== id);
+        if (filtered.length > 0) {
+          localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(filtered));
+        } else {
+          localStorage.removeItem("pizza_pending_offline_orders");
+        }
+      }
+    } catch (e) {}
+  };
+
   // 🔄 WORKER DE SINCRONIZAÇÃO AUTOMÁTICA EM SEGUNDO PLANO DE PEDIDOS PENDENTES
   // Garante que nenhum pedido enviado por clientes seja perdido por instabilidade de rede
   useEffect(() => {
     const syncPendingOfflineOrders = async () => {
-      if (!isFirebaseReady) return;
+      if (!isFirebaseReady || !db) return;
       try {
         const rawPending = localStorage.getItem("pizza_pending_offline_orders");
         if (!rawPending) return;
@@ -1344,9 +1360,16 @@ export default function App() {
 
         for (const order of pendingList) {
           try {
-            const sanitized = sanitizeForFirestore(order);
-            await setDoc(doc(db, "orders", order.id), sanitized);
-            console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado no Firestore!`);
+            const orderRef = doc(db, "orders", order.id);
+            const snap = await getDoc(orderRef);
+            if (snap.exists()) {
+              // Document already exists in Firestore (likely already processed/updated by admin). Do NOT overwrite.
+              console.log(`[Sync Offline] Pedido #${order.orderNumber} (${order.id}) já existe no Firestore. Removendo da fila offline.`);
+            } else {
+              const sanitized = sanitizeForFirestore(order);
+              await setDoc(orderRef, sanitized);
+              console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado no Firestore!`);
+            }
           } catch (err) {
             console.warn(`[Sync Offline] ⏳ Tentativa diferida para pedido #${order.orderNumber}:`, err);
             remaining.push(order);
@@ -1882,7 +1905,7 @@ export default function App() {
     }
   };
 
-  const handleUpdateOrderStatus = (orderId: string, status: OrderStatus) => {
+  const handleUpdateOrderStatus = async (orderId: string, status: OrderStatus): Promise<boolean> => {
     let autoMotoboy: string | null = null;
     if (status === "preparing" || status === "delivery") {
       const order = orders.find(o => o.id === orderId);
@@ -1897,6 +1920,9 @@ export default function App() {
 
     const existingOrder = orders.find(o => o.id === orderId);
 
+    // Remove from offline pending queue so worker won't revert status
+    removeFromPendingQueue(orderId);
+
     if (isFirebaseReady) {
       const updateData: any = {
         status,
@@ -1905,7 +1931,25 @@ export default function App() {
       if (autoMotoboy) {
         updateData.assignedMotoboy = autoMotoboy;
       }
-      safeUpdateOrderDoc(orderId, updateData, existingOrder);
+      try {
+        // Wait for database confirmation
+        await safeUpdateOrderDoc(orderId, updateData, existingOrder);
+        setOrders(prev => prev.map(order => {
+          if (order.id === orderId) {
+            return {
+              ...order,
+              status,
+              ...(autoMotoboy ? { assignedMotoboy: autoMotoboy } : {}),
+              updatedAt: new Date().toISOString()
+            };
+          }
+          return order;
+        }));
+        return true;
+      } catch (err) {
+        console.error(`[handleUpdateOrderStatus] Failed to update status for order ${orderId}:`, err);
+        return false;
+      }
     } else {
       setOrders(prev => prev.map(order => {
         if (order.id === orderId) {
@@ -1918,6 +1962,7 @@ export default function App() {
         }
         return order;
       }));
+      return true;
     }
   };
 
@@ -2103,6 +2148,9 @@ export default function App() {
     
     if (activeOrderIds.length === 0) return;
 
+    // Clear all active orders from offline pending queue
+    activeOrderIds.forEach(id => removeFromPendingQueue(id));
+
     if (isFirebaseReady) {
       try {
         for (const id of activeOrderIds) {
@@ -2123,24 +2171,24 @@ export default function App() {
       } catch (err: any) {
         console.error("Error in bulk updating active orders:", err);
       }
-    } else {
-      setOrders(prev => {
-        if (action === "delete") {
-          return prev.filter(o => !activeOrderIds.includes(o.id));
-        } else {
-          return prev.map(o => {
-            if (activeOrderIds.includes(o.id)) {
-              return {
-                ...o,
-                status: action === "complete" ? "completed" : "cancelled",
-                updatedAt: new Date().toISOString()
-              };
-            }
-            return o;
-          });
-        }
-      });
     }
+
+    setOrders(prev => {
+      if (action === "delete") {
+        return prev.filter(o => !activeOrderIds.includes(o.id));
+      } else {
+        return prev.map(o => {
+          if (activeOrderIds.includes(o.id)) {
+            return {
+              ...o,
+              status: action === "complete" ? "completed" : "cancelled",
+              updatedAt: new Date().toISOString()
+            };
+          }
+          return o;
+        });
+      }
+    });
   };
 
   // Client creates order
@@ -2203,22 +2251,6 @@ export default function App() {
     }
 
     const sanitizedPayload = sanitizeForFirestore(newOrder);
-
-    // Função auxiliar para remover pedido confirmado da fila pendente
-    const removeFromPendingQueue = (id: string) => {
-      try {
-        const rawPending = localStorage.getItem("pizza_pending_offline_orders");
-        if (rawPending) {
-          const pendingList: Order[] = JSON.parse(rawPending);
-          const filtered = pendingList.filter(o => o.id !== id);
-          if (filtered.length > 0) {
-            localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(filtered));
-          } else {
-            localStorage.removeItem("pizza_pending_offline_orders");
-          }
-        }
-      } catch (e) {}
-    };
 
     if (isFirebaseReady) {
       try {
