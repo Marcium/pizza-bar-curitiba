@@ -27,7 +27,8 @@ import {
   deleteDoc, 
   updateDoc,
   writeBatch,
-  getDoc
+  getDoc,
+  getDocs
 } from "firebase/firestore";
 import { 
   db, 
@@ -1311,7 +1312,31 @@ export default function App() {
       });
       // Sort orders by createdAt descending
       data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      setOrders(data);
+      
+      setOrders(prev => {
+        const rawPending = localStorage.getItem("pizza_pending_offline_orders");
+        const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
+        const localActiveId = localStorage.getItem("pizza_active_order_id");
+
+        const extraLocalOrders: Order[] = [];
+        for (const pendingOrder of pendingList) {
+          if (!data.some(d => d.id === pendingOrder.id)) {
+            extraLocalOrders.push(pendingOrder);
+          }
+        }
+        if (localActiveId) {
+          const activeInPrev = prev.find(p => p.id === localActiveId);
+          if (activeInPrev && !data.some(d => d.id === localActiveId) && !extraLocalOrders.some(e => e.id === localActiveId)) {
+            extraLocalOrders.push(activeInPrev);
+          }
+        }
+        const combined = [...extraLocalOrders, ...data];
+        combined.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        try {
+          localStorage.setItem("pizza_orders", JSON.stringify(combined));
+        } catch (e) {}
+        return combined;
+      });
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, "orders");
     });
@@ -1397,6 +1422,55 @@ export default function App() {
       window.removeEventListener("online", syncPendingOfflineOrders);
       window.removeEventListener("focus", syncPendingOfflineOrders);
     };
+  }, [isFirebaseReady]);
+
+  // 🔄 POLLING DE SEGURANÇA PARA GARANTIR ATUALIZAÇÃO CONSTANTE DE NOVOS PEDIDOS NO PAINEL
+  useEffect(() => {
+    if (!isFirebaseReady || !db) return;
+
+    const fetchOrdersFromDb = async () => {
+      try {
+        const querySnapshot = await getDocs(collection(db, "orders"));
+        const data: Order[] = [];
+        querySnapshot.forEach((docSnap) => {
+          if (docSnap.exists()) {
+            data.push(docSnap.data() as Order);
+          }
+        });
+        if (data.length > 0) {
+          data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+          setOrders(prev => {
+            const rawPending = localStorage.getItem("pizza_pending_offline_orders");
+            const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
+            const localActiveId = localStorage.getItem("pizza_active_order_id");
+
+            const extraLocalOrders: Order[] = [];
+            for (const pendingOrder of pendingList) {
+              if (!data.some(d => d.id === pendingOrder.id)) {
+                extraLocalOrders.push(pendingOrder);
+              }
+            }
+            if (localActiveId) {
+              const activeInPrev = prev.find(p => p.id === localActiveId);
+              if (activeInPrev && !data.some(d => d.id === localActiveId) && !extraLocalOrders.some(e => e.id === localActiveId)) {
+                extraLocalOrders.push(activeInPrev);
+              }
+            }
+            const combined = [...extraLocalOrders, ...data];
+            combined.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            try {
+              localStorage.setItem("pizza_orders", JSON.stringify(combined));
+            } catch (e) {}
+            return combined;
+          });
+        }
+      } catch (err) {
+        console.warn("[Polling Orders] Aviso na busca periódica de pedidos:", err);
+      }
+    };
+
+    const interval = setInterval(fetchOrdersFromDb, 4000);
+    return () => clearInterval(interval);
   }, [isFirebaseReady]);
 
   // Save changes to localStorage on any state modification
@@ -2192,7 +2266,7 @@ export default function App() {
   };
 
   // Client creates order
-  const handleCreateOrder = (
+  const handleCreateOrder = async (
     orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed"> & { status?: OrderStatus },
     setAsActive: boolean = true
   ): Promise<void> => {
@@ -2213,7 +2287,52 @@ export default function App() {
       printed: false
     };
 
-    // 1. Atualização Imediata do Estado Local React e LocalStorage (Garante que o pedido apareça instantaneamente na esteira de pedidos do Admin)
+    const sanitizedPayload = sanitizeForFirestore(newOrder);
+
+    // 1. GARANTE A GRAVAÇÃO NO BANCO DE DADOS ANTES DE MARCAR COMO ATIVO NA TELA DO CLIENTE
+    if (isFirebaseReady && db) {
+      try {
+        try {
+          console.timeLog("envio_pedido", "4. Prioridade de Escrita: Disparando setDoc no Firestore para orders/" + newId);
+        } catch (e) {}
+
+        await setDoc(doc(db, "orders", newId), sanitizedPayload);
+
+        try {
+          console.timeLog("envio_pedido", "5. Sucesso: Pedido registrado no Firestore com id " + newId);
+        } catch (e) {}
+
+        removeFromPendingQueue(newId);
+
+        if (newOrder.couponCode) {
+          const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
+          usedCodes.forEach(code => {
+            const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
+            if (matched && matched.isSingleUse) {
+              deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
+            }
+          });
+        }
+      } catch (err: any) {
+        console.error("Erro fatal ao gravar pedido no Firestore:", err);
+        handleFirestoreError(err, OperationType.WRITE, `orders/${newId}`);
+        throw new Error("Falha ao salvar o pedido no banco de dados. Por favor, verifique sua conexão com a internet e tente novamente.");
+      }
+    } else {
+      // Caso o banco não esteja pronto, registra na fila pendente para o worker de sincronização offline
+      try {
+        const rawPending = localStorage.getItem("pizza_pending_offline_orders");
+        const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
+        if (!pendingList.some(o => o.id === newId)) {
+          pendingList.push(newOrder);
+          localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(pendingList));
+        }
+      } catch (e) {
+        console.warn("Erro ao salvar pedido na fila pendente do localStorage:", e);
+      }
+    }
+
+    // 2. Atualização do Estado React Local e Persistência do Pedido Ativo no localStorage
     setOrders(prev => {
       const exists = prev.some(o => o.id === newId);
       const updated = exists ? prev.map(o => o.id === newId ? newOrder : o) : [newOrder, ...prev];
@@ -2226,9 +2345,12 @@ export default function App() {
 
     if (setAsActive && newOrder.orderType !== "estufa") {
       setActiveOrderId(newId);
+      try {
+        localStorage.setItem("pizza_active_order_id", newId);
+      } catch (e) {}
     }
 
-    // Processamento imediato de cupons de uso único
+    // Processamento de cupons de uso único
     if (newOrder.couponCode) {
       const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
       setCoupons(prev => prev.filter(c => {
@@ -2236,68 +2358,6 @@ export default function App() {
         const isUsed = usedCodes.includes(norm);
         return !(isUsed && c.isSingleUse);
       }));
-    }
-
-    // Registra o pedido na fila pendente do localStorage para garantir resiliência caso ocorra queda de conexão
-    try {
-      const rawPending = localStorage.getItem("pizza_pending_offline_orders");
-      const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
-      if (!pendingList.some(o => o.id === newId)) {
-        pendingList.push(newOrder);
-        localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(pendingList));
-      }
-    } catch (e) {
-      console.warn("Erro ao salvar pedido na fila pendente do localStorage:", e);
-    }
-
-    const sanitizedPayload = sanitizeForFirestore(newOrder);
-
-    if (isFirebaseReady) {
-      try {
-        console.timeLog("envio_pedido", "4. Prioridade de Escrita: Disparando setDoc no Firestore para orders/" + newId);
-      } catch (e) {}
-
-      // Dispara gravação no Firestore combinada com timeout de 3.5s para resposta rápida na UI do cliente
-      const firestorePromise = setDoc(doc(db, "orders", newId), sanitizedPayload)
-        .then(() => {
-          try {
-            console.timeLog("envio_pedido", "5. Sucesso: Pedido registrado no Firestore com id " + newId);
-          } catch (e) {}
-
-          removeFromPendingQueue(newId);
-
-          if (newOrder.couponCode) {
-            const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
-            usedCodes.forEach(code => {
-              const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
-              if (matched && matched.isSingleUse) {
-                deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
-              }
-            });
-          }
-        })
-        .catch(err => {
-          try {
-            console.timeLog("envio_pedido", "⚠️ Erro/Reserva ao gravar no Firestore:", err);
-          } catch (e) {}
-          handleFirestoreError(err, OperationType.WRITE, `orders/${newId}`);
-        });
-
-      const timeoutPromise = new Promise<void>((resolve) => {
-        setTimeout(() => {
-          try {
-            console.timeLog("envio_pedido", "⚠️ Confirmation timeout reached (3.5s). Prosseguindo com confirmação e deixando o worker de background sincronizar.");
-          } catch (e) {}
-          resolve();
-        }, 3500);
-      });
-
-      return Promise.race([firestorePromise, timeoutPromise]);
-    } else {
-      try {
-        console.timeLog("envio_pedido", "4. Modo Offline: Gravado no estado local React e fila de pendência");
-      } catch (e) {}
-      return Promise.resolve();
     }
   };
 
