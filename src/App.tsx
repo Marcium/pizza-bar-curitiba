@@ -123,10 +123,17 @@ export default function App() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => {
     try {
       const saved = localStorage.getItem("pizza_menu_items_v2");
-      return saved ? JSON.parse(saved) : DEFAULT_MENU_ITEMS;
+      const list: MenuItem[] = saved ? JSON.parse(saved) : DEFAULT_MENU_ITEMS;
+      return list.filter(item => {
+        const u = (item.name || "").toUpperCase().replace(/[-_ ]/g, "");
+        return !u.includes("COCACOLA") && !u.includes("COCA");
+      });
     } catch (e) {
       console.warn("Error loading pizza_menu_items_v2:", e);
-      return DEFAULT_MENU_ITEMS;
+      return DEFAULT_MENU_ITEMS.filter(item => {
+        const u = (item.name || "").toUpperCase().replace(/[-_ ]/g, "");
+        return !u.includes("COCACOLA") && !u.includes("COCA");
+      });
     }
   });
 
@@ -845,6 +852,14 @@ export default function App() {
         if (item && item.name) {
           item.id = snapDoc.id || item.id;
           const upper = item.name.toUpperCase().trim();
+          const upperNorm = upper.replace(/[-_ ]/g, "");
+
+          // EXCLUDE AND DELETE ALL COCA COLA PRODUCTS DEFINITIVELY
+          if (upperNorm.includes("COCACOLA") || upper.includes("COCA COLA") || upper.includes("COCA-COLA") || upperNorm.includes("COCA")) {
+            deleteDoc(snapDoc.ref).catch(() => {});
+            return;
+          }
+
           let finalName = item.name;
 
           if (upper === "BRANCO DE CHOCOLATE") {
