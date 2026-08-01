@@ -1318,6 +1318,9 @@ export default function App() {
         const rawPending = localStorage.getItem("pizza_pending_offline_orders");
         const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
         const localActiveId = localStorage.getItem("pizza_active_order_id");
+        const rawStored = localStorage.getItem("pizza_orders");
+        let storedOrders: Order[] = [];
+        try { storedOrders = rawStored ? JSON.parse(rawStored) : []; } catch (e) {}
 
         const extraLocalOrders: Order[] = [];
         for (const pendingOrder of pendingList) {
@@ -1326,7 +1329,7 @@ export default function App() {
           }
         }
         if (localActiveId) {
-          const activeInPrev = prev.find(p => p.id === localActiveId);
+          const activeInPrev = prev.find(p => p.id === localActiveId) || storedOrders.find(s => s.id === localActiveId);
           if (activeInPrev && !data.some(d => d.id === localActiveId) && !extraLocalOrders.some(e => e.id === localActiveId)) {
             extraLocalOrders.push(activeInPrev);
           }
@@ -1444,6 +1447,9 @@ export default function App() {
             const rawPending = localStorage.getItem("pizza_pending_offline_orders");
             const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
             const localActiveId = localStorage.getItem("pizza_active_order_id");
+            const rawStored = localStorage.getItem("pizza_orders");
+            let storedOrders: Order[] = [];
+            try { storedOrders = rawStored ? JSON.parse(rawStored) : []; } catch (e) {}
 
             const extraLocalOrders: Order[] = [];
             for (const pendingOrder of pendingList) {
@@ -1452,7 +1458,7 @@ export default function App() {
               }
             }
             if (localActiveId) {
-              const activeInPrev = prev.find(p => p.id === localActiveId);
+              const activeInPrev = prev.find(p => p.id === localActiveId) || storedOrders.find(s => s.id === localActiveId);
               if (activeInPrev && !data.some(d => d.id === localActiveId) && !extraLocalOrders.some(e => e.id === localActiveId)) {
                 extraLocalOrders.push(activeInPrev);
               }
