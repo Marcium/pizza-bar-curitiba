@@ -2961,7 +2961,8 @@ export default function AdminPanel({
   const handleSaveMenuItem = (e: React.FormEvent) => {
     e.preventDefault();
     
-    const nameLower = newItemName.trim().toLowerCase();
+    const nameTrimmed = newItemName.trim();
+    const nameLower = nameTrimmed.toLowerCase();
     const isExplicitDrinkName = nameLower.includes("coca") || nameLower.includes("guaraná") || nameLower.includes("guarana") || nameLower.includes("pepsi") || nameLower.includes("fanta") || nameLower.includes("sprite") || nameLower.includes("cini") || nameLower.includes("sukita") || nameLower.includes("schweppes") || nameLower.includes("refrigerante") || nameLower.includes("refri") || nameLower.includes("suco") || nameLower.includes("cerveja") || nameLower.includes("lata") || nameLower.includes("2l") || nameLower.includes("600ml") || nameLower.includes("1.5l") || nameLower.includes("água") || nameLower.includes("agua");
 
     let effectiveCatId = newItemCategoryId;
@@ -2973,45 +2974,51 @@ export default function AdminPanel({
         const found = categories.find(c => c.id === "cat_suco" || c.name.toLowerCase().includes("suco"));
         if (found) effectiveCatId = found.id;
       } else if (isExplicitDrinkName || cardapioFilter === "refri") {
-        const found = categories.find(c => c.id === "cat_refri" || c.name.toLowerCase().includes("refri") || c.name.toLowerCase().includes("refrigerante") || c.type === "bebida");
+        const found = categories.find(c => c.id === "cat_refri" || c.name.toLowerCase().includes("refri") || c.name.toLowerCase().includes("refrigerante") || c.type === "bebida" || (c.type as string) === "refrigerantes");
         if (found) effectiveCatId = found.id;
       } else if (cardapioFilter === "pizza") {
         const found = categories.find(c => c.type === "pizza" || c.id === "cat_salgada");
         if (found) effectiveCatId = found.id;
       } else {
-        effectiveCatId = categories[0]?.id || "cat_refri";
+        const refriCat = categories.find(c => c.id === "cat_refri" || c.name.toLowerCase().includes("refri") || c.name.toLowerCase().includes("refrigerante"));
+        effectiveCatId = refriCat ? refriCat.id : (categories[0]?.id || "cat_refri");
       }
+    }
+
+    if (!effectiveCatId) {
+      effectiveCatId = "cat_refri";
     }
 
     const catObj = categories.find(c => c.id === effectiveCatId);
     const isPizza = catObj?.type === "pizza" || (catObj?.name || "").toLowerCase().includes("pizza");
 
-    if (!newItemName.trim() || !effectiveCatId) {
+    if (!nameTrimmed) {
       playSound("error");
-      alert("Por favor preencha o Nome e a Categoria.");
+      alert("Por favor preencha o Nome do produto.");
       return;
     }
 
-    if (!isPizza && !newItemPrice.trim()) {
-      playSound("error");
-      alert("Por favor, preencha o Preço Balcão (R$) para esta bebida/item.");
-      return;
-    }
+    // Parse prices cleanly treating comma "18,00" as dot "18.00"
+    const cleanedPriceStr = (newItemPrice || "").toString().replace(/[^\d.,]/g, "").replace(",", ".");
+    let priceVal = parseFloat(cleanedPriceStr);
 
-    let priceVal = 0;
     if (!isPizza) {
-      // Robust price parsing that strips R$, $, spaces and normalizes commas to dots
-      const cleanedPriceStr = (newItemPrice || "").replace(/[^\d.,]/g, "").replace(",", ".");
-      const parsedPrice = parseFloat(cleanedPriceStr);
-      if (isNaN(parsedPrice) || parsedPrice <= 0) {
+      if (isNaN(priceVal) || priceVal <= 0) {
         playSound("error");
-        alert("Insira um preço de Balcão válido maior do que zero.");
+        alert("Insira um preço de Balcão válido maior do que zero (ex: 18,00).");
         return;
       }
-      priceVal = parsedPrice;
     }
 
-    const imageUrl = newItemImage.trim() !== "" ? newItemImage.trim() : "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80";
+    const cleanedDeliveryPriceStr = (newItemDeliveryPrice || "").toString().replace(/[^\d.,]/g, "").replace(",", ".");
+    let deliveryPriceNum = parseFloat(cleanedDeliveryPriceStr);
+    if (isNaN(deliveryPriceNum) || deliveryPriceNum <= 0) {
+      deliveryPriceNum = priceVal;
+    }
+
+    const drinkFallbackImage = "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80";
+    const pizzaFallbackImage = "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80";
+    const imageUrl = newItemImage.trim() !== "" ? newItemImage.trim() : (isPizza ? pizzaFallbackImage : drinkFallbackImage);
 
     const isCombo = catObj?.id === "cat_combos" || 
                     (catObj?.name || "").toLowerCase().includes("combo") || 
@@ -3020,7 +3027,7 @@ export default function AdminPanel({
     // Set pizza pricing defaults or custom values
     let calculatedFlavorType: "tradicional" | "promocional" | "especial" = "tradicional";
     
-    const cleanedPrice30cmStr = (newItemPrice30cm || "").replace(/[^\d.,]/g, "").replace(",", ".");
+    const cleanedPrice30cmStr = (newItemPrice30cm || "").toString().replace(/[^\d.,]/g, "").replace(",", ".");
     let price30cmNum: number | undefined = parseFloat(cleanedPrice30cmStr);
     if (isNaN(price30cmNum) || price30cmNum <= 0) {
       price30cmNum = undefined;
@@ -3042,13 +3049,7 @@ export default function AdminPanel({
       }
     }
 
-    const cleanedDeliveryPriceStr = (newItemDeliveryPrice || "").replace(/[^\d.,]/g, "").replace(",", ".");
-    let deliveryPriceNum = parseFloat(cleanedDeliveryPriceStr);
-    if (isNaN(deliveryPriceNum) || deliveryPriceNum <= 0) {
-      deliveryPriceNum = priceVal; // fallback to balcão
-    }
-
-    const cleanedDeliveryPrice30cmStr = (newItemDeliveryPrice30cm || "").replace(/[^\d.,]/g, "").replace(",", ".");
+    const cleanedDeliveryPrice30cmStr = (newItemDeliveryPrice30cm || "").toString().replace(/[^\d.,]/g, "").replace(",", ".");
     let deliveryPrice30cmNum = parseFloat(cleanedDeliveryPrice30cmStr);
     if (isNaN(deliveryPrice30cmNum) || deliveryPrice30cmNum <= 0) {
       if (isPizza) {
@@ -3067,7 +3068,9 @@ export default function AdminPanel({
     }
 
     if (!isPizza) {
-      deliveryPriceNum = priceVal;
+      if (isNaN(deliveryPriceNum) || deliveryPriceNum <= 0) {
+        deliveryPriceNum = priceVal;
+      }
       if (isCombo) {
         deliveryPrice30cmNum = price30cmNum || priceVal;
       }
@@ -3079,14 +3082,15 @@ export default function AdminPanel({
       if (existing) {
         onUpdateMenuItem(editingMenuItemId, {
           ...existing,
-          name: isPizza ? formatPizzaName(newItemName.trim()) : newItemName.trim(),
+          name: isPizza ? formatPizzaName(nameTrimmed) : nameTrimmed,
           description: newItemDescription.trim(),
           price: priceVal,
-          categoryId: (isPizza && isSweetPizzaName(newItemName)) ? "cat_doce" : effectiveCatId,
+          deliveryPrice: deliveryPriceNum,
+          categoryId: (isPizza && isSweetPizzaName(nameTrimmed)) ? "cat_doce" : effectiveCatId,
           image: imageUrl,
+          isAvailable: true,
           flavorType: isPizza ? calculatedFlavorType : undefined,
           price30cm: isPizza ? (existing.price30cm || price30cmNum) : (isCombo ? price30cmNum : undefined),
-          deliveryPrice: deliveryPriceNum,
           deliveryPrice30cm: (isPizza || isCombo) ? deliveryPrice30cmNum : undefined,
           ingredients: isPizza ? selectedNewItemIngredients : undefined,
           allowedFlavorCategories: newItemAllowedFlavorCategories,
@@ -3099,15 +3103,15 @@ export default function AdminPanel({
       setEditingMenuItemId(null);
     } else {
       onAddMenuItem({
-        name: isPizza ? formatPizzaName(newItemName.trim()) : newItemName.trim(),
+        name: isPizza ? formatPizzaName(nameTrimmed) : nameTrimmed,
         description: newItemDescription.trim(),
         price: priceVal,
-        categoryId: (isPizza && isSweetPizzaName(newItemName)) ? "cat_doce" : effectiveCatId,
+        deliveryPrice: deliveryPriceNum,
+        categoryId: (isPizza && isSweetPizzaName(nameTrimmed)) ? "cat_doce" : effectiveCatId,
         image: imageUrl,
         isAvailable: true,
         flavorType: isPizza ? calculatedFlavorType : undefined,
         price30cm: isPizza ? price30cmNum : (isCombo ? price30cmNum : undefined),
-        deliveryPrice: deliveryPriceNum,
         deliveryPrice30cm: (isPizza || isCombo) ? deliveryPrice30cmNum : undefined,
         ingredients: isPizza ? selectedNewItemIngredients : undefined,
         allowedFlavorCategories: newItemAllowedFlavorCategories,

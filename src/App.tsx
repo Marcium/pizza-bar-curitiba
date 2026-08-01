@@ -837,11 +837,13 @@ export default function App() {
 
     // Listen to menu items
     const unsubMenuItems = onSnapshotWithRetry(collection(db, "menuItems"), (snapshot) => {
-      const data: MenuItem[] = [];
-      const seenNames = new Set<string>();
+      const itemsMap = new Map<string, MenuItem>();
+      const duplicateRefsToDelete: any[] = [];
+
       snapshot.forEach((snapDoc) => {
         const item = snapDoc.data() as MenuItem;
         if (item && item.name) {
+          item.id = snapDoc.id || item.id;
           const upper = item.name.toUpperCase().trim();
           let finalName = item.name;
 
@@ -866,10 +868,25 @@ export default function App() {
           }
           
           const cleanKey = finalName.toUpperCase().trim();
-          if (seenNames.has(cleanKey)) {
-            return; // skip duplicate entry
+          const existing = itemsMap.get(cleanKey);
+
+          if (!existing) {
+            itemsMap.set(cleanKey, item);
+          } else {
+            // Duplicate item found in Firestore!
+            // Prefer the item with custom ID or modified price
+            let chosen = existing;
+            let discardedRef = snapDoc.ref;
+            if (snapDoc.id !== "d3" && existing.id === "d3") {
+              chosen = item;
+              discardedRef = doc(db, "menuItems", "d3");
+            } else if (item.price !== existing.price && item.price !== 13) {
+              chosen = item;
+              discardedRef = doc(db, "menuItems", existing.id);
+            }
+            itemsMap.set(cleanKey, chosen);
+            duplicateRefsToDelete.push(discardedRef);
           }
-          seenNames.add(cleanKey);
 
           // Auto-categorize sweet pizzas to cat_doce exclusively
           if (isSweetPizzaName(finalName) && item.categoryId !== "cat_doce") {
@@ -878,9 +895,14 @@ export default function App() {
               .catch(err => console.error("Error auto-updating sweet pizza category in Firestore:", err));
           }
         }
-        data.push(item);
       });
-      setMenuItems(data);
+
+      // Clean up discarded duplicates from Firestore so they don't linger
+      duplicateRefsToDelete.forEach((ref) => {
+        deleteDoc(ref).catch(() => {});
+      });
+
+      setMenuItems(Array.from(itemsMap.values()));
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, "menuItems");
     });
@@ -1564,6 +1586,14 @@ export default function App() {
 
   // Menu Items management
   const handleAddMenuItem = (newItem: Omit<MenuItem, "id">) => {
+    const targetNameNorm = (newItem.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const existing = menuItems.find(m => (m.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") === targetNameNorm);
+
+    if (existing) {
+      handleUpdateMenuItem(existing.id, { ...newItem, id: existing.id });
+      return;
+    }
+
     const id = "p_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
     const itemDoc = { ...newItem, id };
     setMenuItems(prev => [...prev, itemDoc]);
@@ -1573,16 +1603,59 @@ export default function App() {
   };
 
   const handleUpdateMenuItem = (id: string, updatedItem: MenuItem) => {
-    setMenuItems(prev => prev.map(item => item.id === id ? updatedItem : item));
+    const targetNameNorm = (updatedItem.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+    setMenuItems(prev => prev.map(item => {
+      const norm = (item.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      if (item.id === id || (targetNameNorm && norm === targetNameNorm)) {
+        return { ...updatedItem, id: item.id };
+      }
+      return item;
+    }));
+
     if (isFirebaseReady) {
       setDoc(doc(db, "menuItems", id), sanitizeForFirestore(updatedItem)).catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
+
+      // Sync any duplicate records in Firestore with same normalized name
+      if (targetNameNorm) {
+        menuItems.forEach(m => {
+          if (m.id !== id) {
+            const norm = (m.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            if (norm === targetNameNorm) {
+              setDoc(doc(db, "menuItems", m.id), sanitizeForFirestore({ ...updatedItem, id: m.id }))
+                .catch(err => console.error("Error updating duplicate menuItem in Firestore:", err));
+            }
+          }
+        });
+      }
     }
   };
 
   const handleDeleteMenuItem = (id: string) => {
-    setMenuItems(prev => prev.filter(item => item.id !== id));
+    const itemToDelete = menuItems.find(m => m.id === id);
+    const targetNameNorm = itemToDelete ? (itemToDelete.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") : "";
+
+    setMenuItems(prev => prev.filter(item => {
+      if (item.id === id) return false;
+      if (targetNameNorm) {
+        const norm = (item.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        if (norm === targetNameNorm) return false;
+      }
+      return true;
+    }));
+
     if (isFirebaseReady) {
       deleteDoc(doc(db, "menuItems", id)).catch(err => handleFirestoreError(err, OperationType.DELETE, `menuItems/${id}`));
+      if (targetNameNorm) {
+        menuItems.forEach(m => {
+          if (m.id !== id) {
+            const norm = (m.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            if (norm === targetNameNorm) {
+              deleteDoc(doc(db, "menuItems", m.id)).catch(err => console.error("Error deleting duplicate menuItem in Firestore:", err));
+            }
+          }
+        });
+      }
     }
   };
 
