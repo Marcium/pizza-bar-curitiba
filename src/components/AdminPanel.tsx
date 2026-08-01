@@ -449,26 +449,34 @@ export default function AdminPanel({
 
   useEffect(() => {
     if (orders && orders.length > 0) {
+      // Pedidos pendentes externos que exigem atenção e confirmação da equipe da pizzaria
+      const pendingExternalOrders = orders.filter(
+        order => order.status === "pending" &&
+        !order.isLocalPDV &&
+        order.orderType !== "estufa"
+      );
+
       if (isFirstLoadRef.current) {
-        // No primeiro carregamento, apenas popula os IDs existentes sem tocar o som para evitar spam
         lastOrderIdsRef.current = new Set(orders.map(o => o.id));
         isFirstLoadRef.current = false;
+        if (pendingExternalOrders.length > 0) {
+          console.log("🔔 [Pizzaria] Pedidos pendentes detectados no carregamento inicial! Ativando alertas de atenção:", pendingExternalOrders.map(o => o.id));
+          setUnacknowledgedOrderIds(pendingExternalOrders.map(o => o.id));
+        }
         return;
       }
 
-      // Procura novos pedidos pendentes ou em preparo (que podem ter sido aceitos automaticamente)
-      // SOMENTE pedidos externos (ignora local PDV, mesa local ou estufa)
+      // Procura novos pedidos pendentes ou em preparo
+      // SOMENTE pedidos externos (ignora local PDV ou estufa)
       const newOrders = orders.filter(
         order => !lastOrderIdsRef.current.has(order.id) && 
         (order.status === "pending" || order.status === "preparing") &&
         !order.isLocalPDV &&
-        order.orderType !== "estufa" &&
-        order.address?.phone !== "(41) 99999-9999" &&
-        order.address?.phone !== "-"
+        order.orderType !== "estufa"
       );
 
       if (newOrders.length > 0) {
-        console.log("🔔 [Pizzaria] Novo pedido recebido! Iniciando loop de alerta intermitente...");
+        console.log("🔔 [Pizzaria] Novo pedido recebido! Iniciando loop de alerta intermitente...", newOrders.map(o => o.id));
         setUnacknowledgedOrderIds(prev => {
           const updated = [...prev];
           newOrders.forEach(o => {

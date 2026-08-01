@@ -1390,15 +1390,9 @@ export default function App() {
         for (const order of pendingList) {
           try {
             const orderRef = doc(db, "orders", order.id);
-            const snap = await getDoc(orderRef);
-            if (snap.exists()) {
-              // Document already exists in Firestore (likely already processed/updated by admin). Do NOT overwrite.
-              console.log(`[Sync Offline] Pedido #${order.orderNumber} (${order.id}) já existe no Firestore. Removendo da fila offline.`);
-            } else {
-              const sanitized = sanitizeForFirestore(order);
-              await setDoc(orderRef, sanitized);
-              console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado no Firestore!`);
-            }
+            const sanitized = sanitizeForFirestore(order);
+            await setDoc(orderRef, sanitized);
+            console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado no Firestore!`);
           } catch (err) {
             console.warn(`[Sync Offline] ⏳ Tentativa diferida para pedido #${order.orderNumber}:`, err);
             remaining.push(order);
@@ -2345,7 +2339,11 @@ export default function App() {
     console.log("[RESULTADO DO ENVIO] Enviando pedido para o banco de dados Firestore (orders)...", newId, sanitizedPayload);
     if (db) {
       try {
-        await setDoc(doc(db, "orders", newId), sanitizedPayload);
+        const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload);
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Timeout de 4s ao gravar no Firestore")), 4000)
+        );
+        await Promise.race([writePromise, timeoutPromise]);
         console.log("[RESULTADO DO ENVIO - SUCESSO] Pedido salvo com sucesso no banco de dados com ID:", newId);
         removeFromPendingQueue(newId);
 
