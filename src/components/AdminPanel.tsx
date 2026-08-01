@@ -42,6 +42,17 @@ import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
 import DeliveryAreaMap from "./DeliveryAreaMap";
 
+const isNoImageProduct = (name?: string, id?: string): boolean => {
+  const n = (name || "").toUpperCase();
+  const i = (id || "").toUpperCase();
+  if (n.includes("GUARANA ANTARCTICA LATA 350ML") || n.includes("GUARANÁ ANTARCTICA LATA 350ML")) return true;
+  if (n.includes("PEPSI LATA 350ML")) return true;
+  if (i === "guarana_lata_350ml" || i === "pepsi_lata_350ml") return true;
+  if ((n.includes("GUARANA") || n.includes("GUARANÁ")) && n.includes("350") && n.includes("LATA")) return true;
+  if (n.includes("PEPSI") && n.includes("350") && n.includes("LATA")) return true;
+  return false;
+};
+
 function compressImage(file: File, maxDimension = 600, quality = 0.82): Promise<string> {
   return new Promise((resolve) => {
     const reader = new FileReader();
@@ -5861,46 +5872,48 @@ export default function AdminPanel({
                                 <div key={item.id} className="bg-white rounded-xl p-3 select-text border border-slate-200 flex gap-3 shadow-xs hover:border-slate-350 relative justify-between transition-all">
                                   <div className="flex gap-3 min-w-0 flex-1">
                                     {/* Image block container with Upload Button above the image */}
-                                    <div className="flex flex-col items-center gap-1 shrink-0 select-none">
-                                      <label className="text-[8px] font-black uppercase text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded px-1.5 py-0.5 cursor-pointer text-center select-none transition-all duration-150 active:scale-95 flex items-center justify-center gap-0.5 w-14" title="Upload foto">
-                                        <Camera className="w-2.5 h-2.5 shrink-0" />
-                                        <span>FOTO</span>
-                                        <input
-                                          type="file"
-                                          accept="image/*"
-                                          className="hidden"
-                                          onChange={async (e) => {
-                                            const file = e.target.files?.[0];
-                                            if (file) {
-                                              try {
-                                                const compressed = await compressImage(file, 600, 0.82);
-                                                if (compressed) {
-                                                  onUpdateMenuItem(item.id, { ...item, image: compressed });
-                                                  playSound("status-change");
+                                    {!isNoImageProduct(item.name, item.id) && (
+                                      <div className="flex flex-col items-center gap-1 shrink-0 select-none">
+                                        <label className="text-[8px] font-black uppercase text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded px-1.5 py-0.5 cursor-pointer text-center select-none transition-all duration-150 active:scale-95 flex items-center justify-center gap-0.5 w-14" title="Upload foto">
+                                          <Camera className="w-2.5 h-2.5 shrink-0" />
+                                          <span>FOTO</span>
+                                          <input
+                                            type="file"
+                                            accept="image/*"
+                                            className="hidden"
+                                            onChange={async (e) => {
+                                              const file = e.target.files?.[0];
+                                              if (file) {
+                                                try {
+                                                  const compressed = await compressImage(file, 600, 0.82);
+                                                  if (compressed) {
+                                                    onUpdateMenuItem(item.id, { ...item, image: compressed });
+                                                    playSound("status-change");
+                                                  }
+                                                } catch (err) {
+                                                  console.error("Error compressing image:", err);
                                                 }
-                                              } catch (err) {
-                                                console.error("Error compressing image:", err);
                                               }
+                                            }}
+                                          />
+                                        </label>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const url = prompt("Cole a URL ou link da foto para " + item.name + ":", item.image || "");
+                                            if (url !== null && url.trim() !== "") {
+                                              onUpdateMenuItem(item.id, { ...item, image: url.trim() });
+                                              playSound("status-change");
                                             }
                                           }}
-                                        />
-                                      </label>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          const url = prompt("Cole a URL ou link da foto para " + item.name + ":", item.image || "");
-                                          if (url !== null && url.trim() !== "") {
-                                            onUpdateMenuItem(item.id, { ...item, image: url.trim() });
-                                            playSound("status-change");
-                                          }
-                                        }}
-                                        title="Clique para alterar foto colando uma URL"
-                                        className="group relative cursor-pointer"
-                                      >
-                                        <img src={item.image} alt={item.name} className="w-14 h-14 rounded-lg object-cover bg-slate-100 border border-slate-200 self-center hover:opacity-80 transition-opacity" referrerPolicy="no-referrer" />
-                                        <span className="absolute bottom-0 inset-x-0 bg-black/75 text-white text-[7px] font-bold text-center py-0.5 rounded-b-lg opacity-0 group-hover:opacity-100 transition-opacity">ALTERAR 🔗</span>
-                                      </button>
-                                    </div>
+                                          title="Clique para alterar foto colando uma URL"
+                                          className="group relative cursor-pointer"
+                                        >
+                                          <img src={item.image} alt={item.name} className="w-14 h-14 rounded-lg object-cover bg-slate-100 border border-slate-200 self-center hover:opacity-80 transition-opacity" referrerPolicy="no-referrer" />
+                                          <span className="absolute bottom-0 inset-x-0 bg-black/75 text-white text-[7px] font-bold text-center py-0.5 rounded-b-lg opacity-0 group-hover:opacity-100 transition-opacity">ALTERAR 🔗</span>
+                                        </button>
+                                      </div>
+                                    )}
 
                                     <div className="min-w-0 flex-1 space-y-1.5 text-left">
                                       {/* Badges line: Availability select & Classification select */}

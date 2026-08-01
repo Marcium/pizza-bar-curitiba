@@ -44,6 +44,17 @@ const safeConfirm = (message: string): boolean => {
   return true; // Return true immediately so critical client-side actions (clear cart, cancel order) always proceed without browser-blocked popups
 };
 
+const isNoImageProduct = (name?: string, id?: string): boolean => {
+  const n = (name || "").toUpperCase();
+  const i = (id || "").toUpperCase();
+  if (n.includes("GUARANA ANTARCTICA LATA 350ML") || n.includes("GUARANÁ ANTARCTICA LATA 350ML")) return true;
+  if (n.includes("PEPSI LATA 350ML")) return true;
+  if (i === "guarana_lata_350ml" || i === "pepsi_lata_350ml") return true;
+  if ((n.includes("GUARANA") || n.includes("GUARANÁ")) && n.includes("350") && n.includes("LATA")) return true;
+  if (n.includes("PEPSI") && n.includes("350") && n.includes("LATA")) return true;
+  return false;
+};
+
 export function formatItemDisplayName(name: string, isPizza: boolean): string {
   if (!name) return "";
   if (isPizza) {
@@ -3329,7 +3340,9 @@ export default function ClientApp({
                         !item.isAvailable ? "opacity-60" : "hover:border-red-100 hover:shadow-md"
                       }`}
                     >
-                      <img src={item.image} alt={item.name} className="w-16 h-16 md:w-20 md:h-20 rounded-lg object-cover shrink-0 bg-slate-100" referrerPolicy="no-referrer" />
+                      {!isNoImageProduct(item.name, item.id) && item.image && (
+                        <img src={item.image} alt={item.name} className="w-16 h-16 md:w-20 md:h-20 rounded-lg object-cover shrink-0 bg-slate-100" referrerPolicy="no-referrer" />
+                      )}
                       
                       <div className="flex-grow flex flex-col justify-between min-w-0">
                         <div>
