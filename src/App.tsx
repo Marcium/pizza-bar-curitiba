@@ -504,8 +504,13 @@ export default function App() {
   // Current Interface View: "admin" | "client" | "motoboy"
   const [portalMode, setPortalMode] = useState<"admin" | "client" | "motoboy">(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("pdv") === "true") {
+    const modeParam = params.get("mode");
+    const appParam = params.get("app");
+    if (params.get("pdv") === "true" || modeParam === "admin" || appParam === "store" || appParam === "pizzaria" || appParam === "admin") {
       return "admin";
+    }
+    if (modeParam === "motoboy" || appParam === "motoboy") {
+      return "motoboy";
     }
     if (isClientRestricted) {
       return "client";

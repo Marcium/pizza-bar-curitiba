@@ -1,0 +1,33 @@
+{
+  "short_name": "Pizza Bar Gestão",
+  "name": "Pizza Bar Curitiba - App da Pizzaria",
+  "description": "Aplicativo de gestão de pedidos, cozinha, entregas e balcão para Pizza Bar Curitiba.",
+  "icons": [
+    {
+      "src": "/src/assets/images/pizzabar_logo.webp",
+      "sizes": "192x192 512x512",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "/?mode=admin",
+  "background_color": "#0f172a",
+  "theme_color": "#e11d48",
+  "display": "standalone",
+  "orientation": "any",
+  "scope": "/",
+  "shortcuts": [
+    {
+      "name": "Painel de Pedidos",
+      "short_name": "Pedidos",
+      "description": "Abrir o painel da cozinha e gestão de pedidos",
+      "url": "/?mode=admin"
+    },
+    {
+      "name": "Portal do Motoboy",
+      "short_name": "Motoboys",
+      "description": "Abrir o mapa e portal de entregadores",
+      "url": "/?mode=motoboy"
+    }
+  ]
+}
