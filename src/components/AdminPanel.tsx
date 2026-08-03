@@ -4075,6 +4075,48 @@ export default function AdminPanel({
       {/* RIGHT CONTENT WORKSPACE */}
       <div className="flex-grow flex flex-col min-w-0">
         
+        {/* TOP HEADER BAR OF ADMIN PANEL */}
+        <div className="bg-slate-900 border-b border-slate-800 p-3 px-4 flex flex-wrap items-center justify-between gap-3 text-white shrink-0 shadow-md">
+          <div className="flex items-center gap-3">
+            <span className="text-xl">🍕</span>
+            <div>
+              <h2 className="font-extrabold text-sm uppercase text-yellow-300 tracking-wider font-mono">
+                Painel de Gestão - Pizza Bar
+              </h2>
+              <p className="text-[10px] text-slate-400 font-medium">
+                Controle de Cozinha, Entregas, Balcão & Configurações
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                playSound("click");
+                setIsAppInstallModalOpen(true);
+              }}
+              className="bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-xs px-3.5 py-2 rounded-xl transition shadow-lg flex items-center gap-1.5 border border-yellow-200 cursor-pointer animate-pulse"
+            >
+              <span>📱</span>
+              <span>Instalar App do Painel</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                playSound("click");
+                window.open("/?mode=admin", "_blank");
+              }}
+              className="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs px-3 py-2 rounded-xl transition flex items-center gap-1 border border-slate-700 cursor-pointer"
+              title="Abrir em uma nova janela para instalar o aplicativo no seu dispositivo"
+            >
+              <span>↗️</span>
+              <span className="hidden sm:inline">Abrir em Nova Aba</span>
+            </button>
+          </div>
+        </div>
+
         {/* Blinking notification banner for unacknowledged orders */}
         {unacknowledgedOrderIds.length > 0 && (
           <div className="bg-red-600 text-white px-4 py-3.5 shrink-0 flex flex-col sm:flex-row justify-between items-center gap-3 animate-pulse border-b border-red-700 shadow-xl z-20">
@@ -11789,22 +11831,35 @@ export default function AdminPanel({
                     <span>📲</span> Clique Aqui Para Instalar o App Agora
                   </button>
                 ) : (
-                  <div className="space-y-2.5 bg-white/90 p-3.5 rounded-xl border border-amber-200 text-[10.5px] text-slate-700">
-                    <p className="font-bold text-amber-900 uppercase text-[10px]">Como adicionar à Tela Inicial:</p>
-                    <ul className="space-y-2 text-slate-800 font-medium">
-                      <li className="flex items-start gap-1.5">
-                        <span className="text-xs">🤖</span>
-                        <span><strong>Android (Chrome):</strong> Toque nos 3 pontinhos no canto superior e selecione <strong>"Instalar aplicativo"</strong> ou <strong>"Adicionar à tela inicial"</strong>.</span>
-                      </li>
-                      <li className="flex items-start gap-1.5">
-                        <span className="text-xs">🍏</span>
-                        <span><strong>iPhone / iPad (Safari):</strong> Toque no ícone de <strong>Compartilhar</strong> (quadrado com seta pra cima) e selecione <strong>"Adicionar à Tela de Início"</strong>.</span>
-                      </li>
-                      <li className="flex items-start gap-1.5">
-                        <span className="text-xs">💻</span>
-                        <span><strong>Computador (Chrome/Edge):</strong> Clique no ícone de <strong>Instalar App</strong> (quadrado com seta para baixo) no lado direito da barra de endereço do navegador.</span>
-                      </li>
-                    </ul>
+                  <div className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        window.open("/?mode=admin", "_blank");
+                      }}
+                      className="w-full bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs py-3 px-4 rounded-xl shadow-md transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-red-500"
+                    >
+                      <span>↗️</span> Abrir Painel em Nova Aba Para Instalar
+                    </button>
+
+                    <div className="space-y-2 bg-white/90 p-3.5 rounded-xl border border-amber-200 text-[10.5px] text-slate-700">
+                      <p className="font-bold text-amber-900 uppercase text-[10px]">Ou instale pelo menu do seu navegador:</p>
+                      <ul className="space-y-2 text-slate-800 font-medium">
+                        <li className="flex items-start gap-1.5">
+                          <span className="text-xs">🤖</span>
+                          <span><strong>Android (Chrome):</strong> Toque nos 3 pontinhos no canto superior e selecione <strong>"Instalar aplicativo"</strong> ou <strong>"Adicionar à tela inicial"</strong>.</span>
+                        </li>
+                        <li className="flex items-start gap-1.5">
+                          <span className="text-xs">🍏</span>
+                          <span><strong>iPhone / iPad (Safari):</strong> Toque no ícone de <strong>Compartilhar</strong> (quadrado com seta pra cima) e selecione <strong>"Adicionar à Tela de Início"</strong>.</span>
+                        </li>
+                        <li className="flex items-start gap-1.5">
+                          <span className="text-xs">💻</span>
+                          <span><strong>Computador (Chrome/Edge):</strong> Clique no ícone de <strong>Instalar App</strong> (quadrado com seta no topo da barra de endereço) no seu navegador.</span>
+                        </li>
+                      </ul>
+                    </div>
                   </div>
                 )}
               </div>
