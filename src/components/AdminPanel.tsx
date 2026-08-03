@@ -430,6 +430,17 @@ export default function AdminPanel({
   const [directPrintMarkup, setDirectPrintMarkup] = useState<any | null>(null);
   const [isBalcaoSidebarExpanded, setIsBalcaoSidebarExpanded] = useState<boolean>(false);
   const [settlingMotoboy, setSettlingMotoboy] = useState<string | null>(null);
+  const [isAppInstallModalOpen, setIsAppInstallModalOpen] = useState<boolean>(false);
+  const [adminDeferredPrompt, setAdminDeferredPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const handleBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setAdminDeferredPrompt(e);
+    };
+    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    return () => window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+  }, []);
 
   // Customizable alert sound states (Admin)
   const [adminSoundTone, setAdminSoundTone] = useState<string>(() => {
@@ -3661,6 +3672,17 @@ export default function AdminPanel({
                       <TrendingUp className="w-4 h-4 text-emerald-400" /> Financeiro & Sincronização
                     </span>
                     <span className="text-[8px] bg-slate-500/20 border border-slate-500/30 text-slate-300 font-normal px-1.5 py-0.5 rounded-full font-mono scale-95 shrink-0 font-bold tracking-tight">HORÁRIOS</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => { playSound("click"); setIsAppInstallModalOpen(true); }}
+                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer bg-gradient-to-r from-amber-500/20 to-red-600/20 hover:from-amber-500/30 hover:to-red-600/30 text-yellow-300 border border-amber-500/30 shadow mt-1"
+                  >
+                    <span className="flex items-center gap-2">
+                      📱 Instalar App do Painel
+                    </span>
+                    <span className="text-[8.5px] bg-yellow-400 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full font-mono uppercase tracking-wider animate-pulse shrink-0">PWA</span>
                   </button>
                 </div>
 
@@ -11686,6 +11708,137 @@ export default function AdminPanel({
                 className="px-4 py-2 text-[10px] font-extrabold uppercase bg-slate-800 hover:bg-slate-750 text-slate-300 rounded-xl transition cursor-pointer"
               >
                 Voltar
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          MODAL: INSTALAR APP DO PAINEL DA PIZZARIA (PWA)
+          ======================================================== */}
+      {isAppInstallModalOpen && (
+        <div className="fixed inset-0 bg-slate-950/80 flex items-center justify-center p-4 z-[100] animate-fade-in backdrop-blur-sm text-slate-800">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden border border-slate-100 flex flex-col">
+            
+            {/* Modal Header */}
+            <div className="p-4 bg-gradient-to-r from-red-700 via-red-600 to-orange-600 text-white flex justify-between items-center shrink-0">
+              <div className="flex items-center gap-2.5 text-left">
+                <div className="w-9 h-9 rounded-2xl bg-white/10 flex items-center justify-center border border-white/20 text-xl">
+                  📱
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-sm uppercase text-yellow-300 tracking-wider leading-none font-mono">
+                    Aplicativo do Painel da Pizzaria
+                  </h3>
+                  <p className="text-[10px] text-red-100 font-bold tracking-tight">
+                    Gestão da Loja, Esteira de Pedidos & PDV Balcão
+                  </p>
+                </div>
+              </div>
+              <button 
+                onClick={() => {
+                  playSound("click");
+                  setIsAppInstallModalOpen(false);
+                }}
+                className="p-1.5 hover:bg-white/10 rounded-full transition cursor-pointer"
+              >
+                <X className="w-5 h-5 text-white" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-5 overflow-y-auto space-y-4 flex-grow text-left">
+              
+              {/* Info Box */}
+              <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white p-4 rounded-2xl shadow-md border border-slate-800 space-y-2">
+                <div className="flex items-start gap-3">
+                  <span className="text-3xl shrink-0">🍕</span>
+                  <div>
+                    <h4 className="font-extrabold text-xs text-yellow-300 uppercase tracking-wide">
+                      Aplicativo do Operador da Pizzaria
+                    </h4>
+                    <p className="text-[11px] text-slate-300 mt-0.5 leading-relaxed">
+                      Instale o painel como um aplicativo independente para abrir com 1 clique no celular da cozinha, tablet ou computador do caixa sem barras do navegador!
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* PWA Direct Installation Box */}
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center gap-2 text-amber-900 font-extrabold text-xs uppercase">
+                  <span>📲</span>
+                  <span>Instalar no Seu Dispositivo</span>
+                </div>
+
+                {adminDeferredPrompt ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      adminDeferredPrompt.prompt();
+                      const choiceResult = await adminDeferredPrompt.userChoice;
+                      if (choiceResult.outcome === "accepted") {
+                        setAdminDeferredPrompt(null);
+                        setIsAppInstallModalOpen(false);
+                      }
+                    }}
+                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs py-3 px-4 rounded-xl shadow-lg transition cursor-pointer flex items-center justify-center gap-2 uppercase animate-bounce"
+                  >
+                    <span>📲</span> Clique Aqui Para Instalar o App Agora
+                  </button>
+                ) : (
+                  <div className="space-y-2.5 bg-white/90 p-3.5 rounded-xl border border-amber-200 text-[10.5px] text-slate-700">
+                    <p className="font-bold text-amber-900 uppercase text-[10px]">Como adicionar à Tela Inicial:</p>
+                    <ul className="space-y-2 text-slate-800 font-medium">
+                      <li className="flex items-start gap-1.5">
+                        <span className="text-xs">🤖</span>
+                        <span><strong>Android (Chrome):</strong> Toque nos 3 pontinhos no canto superior e selecione <strong>"Instalar aplicativo"</strong> ou <strong>"Adicionar à tela inicial"</strong>.</span>
+                      </li>
+                      <li className="flex items-start gap-1.5">
+                        <span className="text-xs">🍏</span>
+                        <span><strong>iPhone / iPad (Safari):</strong> Toque no ícone de <strong>Compartilhar</strong> (quadrado com seta pra cima) e selecione <strong>"Adicionar à Tela de Início"</strong>.</span>
+                      </li>
+                      <li className="flex items-start gap-1.5">
+                        <span className="text-xs">💻</span>
+                        <span><strong>Computador (Chrome/Edge):</strong> Clique no ícone de <strong>Instalar App</strong> (quadrado com seta para baixo) no lado direito da barra de endereço do navegador.</span>
+                      </li>
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              {/* Direct Link Info */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-1.5 text-[11px]">
+                <p className="font-bold text-slate-800 uppercase text-[10px] flex items-center gap-1">
+                  <span>🔗</span> Link Direto do Painel da Pizzaria:
+                </p>
+                <div className="bg-white p-2 rounded-xl border border-slate-200 font-mono text-[10px] text-slate-600 break-all select-all flex justify-between items-center gap-2">
+                  <span>{window.location.origin}/?mode=admin</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(`${window.location.origin}/?mode=admin`);
+                      alert("Link do Painel copiado para a área de transferência!");
+                    }}
+                    className="bg-slate-800 text-white text-[9px] font-bold uppercase px-2 py-1 rounded hover:bg-slate-900 cursor-pointer shrink-0"
+                  >
+                    Copiar
+                  </button>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-3.5 bg-slate-50 border-t border-slate-100 flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsAppInstallModalOpen(false)}
+                className="bg-slate-900 text-white font-bold uppercase text-[10.5px] py-2 px-5 rounded-xl cursor-pointer hover:bg-black transition"
+              >
+                Fechar
               </button>
             </div>
 

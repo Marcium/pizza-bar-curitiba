@@ -489,17 +489,6 @@ export default function ClientApp({
   const [scratchChoice, setScratchChoice] = useState<"interactive" | "instant" | "save" | null>(null);
   const [activeScratchCoupon, setActiveScratchCoupon] = useState<{code: string, description: string} | null>(null);
   const [isCouponsModalOpen, setIsCouponsModalOpen] = useState(false);
-  const [isAppModalOpen, setIsAppModalOpen] = useState(false);
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-
-  useEffect(() => {
-    const handleBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-    };
-    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
-    return () => window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
-  }, []);
 
   useEffect(() => {
     if (isScratchModalOpen) {
@@ -2572,15 +2561,6 @@ export default function ClientApp({
               className="bg-black/25 hover:bg-black/45 hover:scale-105 transform text-white font-black text-[10px] md:text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1 border border-white/10 shadow-sm cursor-pointer shrink-0"
             >
               👤 Meu Cadastro
-            </button>
-            <button 
-              onClick={() => {
-                playSound("click");
-                setIsAppModalOpen(true);
-              }}
-              className="bg-yellow-400 hover:bg-yellow-300 hover:scale-105 transform text-slate-950 font-black text-[10px] md:text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 shadow-lg border border-yellow-200 cursor-pointer shrink-0 animate-pulse"
-            >
-              📱 App da Pizzaria
             </button>
           </div>
         </div>
@@ -5221,150 +5201,6 @@ export default function ClientApp({
                 className="bg-slate-900 text-white font-bold uppercase text-[10.5px] py-2 px-5 rounded-xl cursor-pointer hover:bg-black transition"
               >
                 Voltar ao Cardápio
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================
-          MODAL 7: APP DA PIZZARIA & PWA INSTALL
-          ======================================================== */}
-      {isAppModalOpen && (
-        <div className="fixed inset-0 bg-slate-950/80 flex items-center justify-center p-4 z-[100] animate-fade-in backdrop-blur-sm text-slate-800">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden border border-slate-100 flex flex-col">
-            
-            {/* Modal Header */}
-            <div className="p-4 bg-gradient-to-r from-red-700 via-red-600 to-orange-600 text-white flex justify-between items-center shrink-0">
-              <div className="flex items-center gap-2.5 text-left">
-                <div className="w-9 h-9 rounded-2xl bg-white/10 flex items-center justify-center border border-white/20 text-xl">
-                  📱
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-sm uppercase text-yellow-300 tracking-wider leading-none font-mono">
-                    Aplicativo da Pizzaria
-                  </h3>
-                  <p className="text-[10px] text-red-100 font-bold tracking-tight">
-                    Painel de Gestão da Loja, Cozinha & PWA
-                  </p>
-                </div>
-              </div>
-              <button 
-                onClick={() => {
-                  playSound("click");
-                  setIsAppModalOpen(false);
-                }}
-                className="p-1.5 hover:bg-white/10 rounded-full transition cursor-pointer"
-              >
-                <X className="w-5 h-5 text-white" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-5 overflow-y-auto space-y-4 flex-grow text-left">
-              
-              {/* Banner Quick Access */}
-              <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white p-4 rounded-2xl shadow-md border border-slate-800 space-y-3">
-                <div className="flex items-start gap-3">
-                  <span className="text-3xl shrink-0">🍕</span>
-                  <div>
-                    <h4 className="font-extrabold text-xs text-yellow-300 uppercase tracking-wide">
-                      Acessar Painel de Controle da Loja
-                    </h4>
-                    <p className="text-[11px] text-slate-300 mt-0.5 leading-relaxed">
-                      Acesse o gerenciamento de pedidos da cozinha, balcão, entregas e configurações do cardápio em tempo real.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSound("click");
-                      setIsAppModalOpen(false);
-                      if (onBackToPortal) {
-                        onBackToPortal();
-                      } else {
-                        window.location.href = "/?mode=admin";
-                      }
-                    }}
-                    className="w-full bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs py-2.5 px-4 rounded-xl shadow-md transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide"
-                  >
-                    <span>🚪</span> Entrar no Painel da Pizzaria Agora
-                  </button>
-                </div>
-              </div>
-
-              {/* PWA Direct Installation Box */}
-              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
-                <div className="flex items-center gap-2 text-amber-900 font-extrabold text-xs uppercase">
-                  <span>📲</span>
-                  <span>Instalar App na Tela do Celular / Computador</span>
-                </div>
-                
-                <p className="text-[11px] text-amber-950 leading-relaxed font-sans">
-                  Você pode instalar o <strong>App Pizza Bar</strong> como um aplicativo nativo para abrir com 1 clique direto da sua tela inicial do celular ou área de trabalho do computador!
-                </p>
-
-                {deferredPrompt ? (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      deferredPrompt.prompt();
-                      const choiceResult = await deferredPrompt.userChoice;
-                      if (choiceResult.outcome === "accepted") {
-                        setDeferredPrompt(null);
-                        setIsAppModalOpen(false);
-                      }
-                    }}
-                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs py-3 px-4 rounded-xl shadow-lg transition cursor-pointer flex items-center justify-center gap-2 uppercase animate-bounce"
-                  >
-                    <span>📲</span> Clique Aqui Para Instalar o App Agora
-                  </button>
-                ) : (
-                  <div className="space-y-2 bg-white/80 p-3 rounded-xl border border-amber-200 text-[10.5px] text-slate-700">
-                    <p className="font-bold text-amber-900 uppercase text-[10px]">Como instalar manualmente:</p>
-                    <ul className="space-y-1.5 list-disc list-inside text-slate-800">
-                      <li><strong>No iPhone / iPad (Safari):</strong> toque no ícone de <strong>Compartilhar</strong> (quadrado com seta) e escolha <strong>"Adicionar à Tela de Início"</strong>.</li>
-                      <li><strong>No Android (Chrome):</strong> toque nos 3 pontinhos no canto superior e escolha <strong>"Instalar aplicativo"</strong> ou <strong>"Adicionar à Tela Inicial"</strong>.</li>
-                      <li><strong>No Computador (Chrome/Edge):</strong> clique no ícone de <strong>Instalação</strong> no lado direito da barra de endereço do navegador.</li>
-                    </ul>
-                  </div>
-                )}
-              </div>
-
-              {/* Direct Link Info */}
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-1.5 text-[11px]">
-                <p className="font-bold text-slate-800 uppercase text-[10px] flex items-center gap-1">
-                  <span>🔗</span> Link Direto para a Pizzaria:
-                </p>
-                <div className="bg-white p-2 rounded-xl border border-slate-200 font-mono text-[10px] text-slate-600 break-all select-all flex justify-between items-center gap-2">
-                  <span>{window.location.origin}/?mode=admin</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(`${window.location.origin}/?mode=admin`);
-                      alert("Link copiado para a área de transferência!");
-                    }}
-                    className="bg-slate-800 text-white text-[9px] font-bold uppercase px-2 py-1 rounded hover:bg-slate-900 cursor-pointer shrink-0"
-                  >
-                    Copiar
-                  </button>
-                </div>
-              </div>
-
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-3.5 bg-slate-50 border-t border-slate-100 flex justify-end shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsAppModalOpen(false)}
-                className="bg-slate-900 text-white font-bold uppercase text-[10.5px] py-2 px-5 rounded-xl cursor-pointer hover:bg-black transition"
-              >
-                Fechar
               </button>
             </div>
 
