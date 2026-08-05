@@ -391,9 +391,7 @@ export default function AdminPanel({
     };
   }, []);
 
-  const [activeTab, setActiveTab] = useState<"pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao">(() => {
-    return pdvOnly ? "vendas_presenciais" : "pedidos";
-  });
+  const [activeTab, setActiveTab] = useState<"pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "config_impressao">("pedidos");
 
   const formatDisplayName = (name: string, categoryId?: string) => {
     if (!name) return "";
@@ -3468,97 +3466,10 @@ export default function AdminPanel({
       
       {/* LEFT SIDEBAR: WINDOW OS BANNER & SUBSECTIONS */}
       {!pdvOnly && (
-        <div className={`w-full bg-slate-900 text-slate-100 flex flex-col justify-between shrink-0 transition-all duration-200 ${
-          activeTab === "vendas_presenciais"
-            ? (isBalcaoSidebarExpanded ? "md:w-64" : "md:w-16")
-            : "md:w-64"
-        }`}>
-          {activeTab === "vendas_presenciais" ? (
-            /* COLLAPSED SINGLE FUNCTION FOCUS SIDEBAR FOR BALCÃO */
-            <div className="h-full flex flex-col justify-between">
-              <div>
-                {/* OS Title Header */}
-                <div className="bg-slate-950 p-4 border-b border-slate-800 flex items-center justify-between">
-                  {isBalcaoSidebarExpanded ? (
-                    <div className="flex items-center gap-2">
-                      <span className="h-6 w-6 rounded bg-emerald-600 flex items-center justify-center text-xs font-black text-white shadow-md">B</span>
-                      <span className="font-mono text-[11px] font-bold tracking-tight text-slate-300">BALCÃO ACTIVE</span>
-                    </div>
-                  ) : (
-                    <div className="flex justify-center w-full">
-                      <span className="h-6 w-6 rounded bg-emerald-600 flex items-center justify-center text-xs font-black text-white shadow-md" title="Modo Balcão Ativo">B</span>
-                    </div>
-                  )}
-                </div>
-
-                {isBalcaoSidebarExpanded && (
-                  <div className="p-4 bg-slate-950/40 text-slate-400 space-y-1.5 border-b border-slate-800/60 font-mono text-[10px]">
-                    <p className="font-bold text-slate-200 text-xs">💻 MODO BALCÃO ATIVO</p>
-                    <p>Operador: <span className="text-emerald-400 font-semibold">CAIXA LOCAL</span></p>
-                    <p>Foco: <span className="text-slate-200 font-semibold">Vendas Presenciais</span></p>
-                  </div>
-                )}
-
-                <div className="p-2 md:p-3 space-y-3 font-sans text-center flex flex-col items-center">
-                  {isBalcaoSidebarExpanded && (
-                    <h4 className="text-[10px] text-slate-500 font-black tracking-widest uppercase mb-1">Navegação</h4>
-                  )}
-                  
-                  {isBalcaoSidebarExpanded ? (
-                    <button
-                      onClick={() => {
-                        playSound("click");
-                        setActiveTab("pedidos");
-                      }}
-                      className="w-full flex items-center justify-center gap-2 px-3 py-3 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-lg hover:shadow-red-600/20 active:scale-95 cursor-pointer border border-red-500"
-                    >
-                      ⬅️ Voltar às Opções
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => {
-                        playSound("click");
-                        setActiveTab("pedidos");
-                      }}
-                      className="flex flex-col items-center justify-center bg-red-600 hover:bg-red-500 text-white rounded-xl py-3 px-1.5 font-black uppercase text-[9.5px] tracking-wider cursor-pointer border border-red-500 hover:border-red-400 active:scale-95 transition"
-                      title="Voltar às Opções"
-                    >
-                      <span className="mb-1.5 text-xs">⬅️</span>
-                      <span>V</span>
-                      <span>O</span>
-                      <span>L</span>
-                      <span>T</span>
-                      <span>A</span>
-                      <span>R</span>
-                    </button>
-                  )}
-
-                  {/* Toggle button to expand/minimize */}
-                  <button
-                    onClick={() => {
-                      playSound("click");
-                      setIsBalcaoSidebarExpanded(!isBalcaoSidebarExpanded);
-                    }}
-                    className="mt-4 p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-[10px] font-bold cursor-pointer flex items-center justify-center w-full"
-                    title={isBalcaoSidebarExpanded ? "Minimizar Menu" : "Maximizar Menu"}
-                  >
-                    {isBalcaoSidebarExpanded ? "◀ Minimizar" : "▶"}
-                  </button>
-                </div>
-              </div>
-
-              {/* Collapsed Info label in footer */}
-              {isBalcaoSidebarExpanded && (
-                <div className="p-4 bg-slate-950 border-t border-slate-800 text-[10px] text-slate-400 font-mono space-y-1">
-                  <p className="text-[9px] text-slate-500 leading-snug">Painéis recolhidos para um fluxo de balcão mais limpo e livre de distrações.</p>
-                </div>
-              )}
-            </div>
-          ) : (
-            /* ORIGINAL FULL MENU SIDEBAR */
-            <div className="h-full flex flex-col justify-between overflow-hidden">
-              {/* OS Title Header (Pinned at top) */}
-              <div className="bg-slate-950 p-4 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div className="w-full md:w-64 bg-slate-900 text-slate-100 flex flex-col justify-between shrink-0 transition-all duration-200">
+          <div className="h-full flex flex-col justify-between overflow-hidden">
+            {/* OS Title Header (Pinned at top) */}
+            <div className="bg-slate-950 p-4 border-b border-slate-800 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2">
                   <span className="h-6 w-6 rounded bg-red-600 flex items-center justify-center text-xs font-black text-white shadow-md">P</span>
                   <span className="font-mono text-[11px] font-bold tracking-tight text-slate-300">ADMIN-SYS v2.4</span>
@@ -3598,22 +3509,6 @@ export default function AdminPanel({
                         {dashboardStats.pendingCount}
                       </span>
                     )}
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      playSound("click");
-                      setActiveTab("vendas_presenciais");
-                      setPresencialType("retirada");
-                    }}
-                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
-                      activeTab === "vendas_presenciais" && presencialType === "retirada" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      <Store className="w-4 h-4 text-emerald-400" /> Balcão
-                    </span>
-                    <span className="text-[8.5px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-normal px-1 md:px-1.5 py-0.2 rounded-full font-mono scale-95 shrink-0 font-bold">PDV LOCAL</span>
                   </button>
 
                   <button
@@ -4068,7 +3963,6 @@ export default function AdminPanel({
                 <p>Dispositivo: <span className="text-light-200">Terminal01_Windows</span></p>
               </div>
             </div>
-          )}
         </div>
       )}
 
@@ -9435,7 +9329,7 @@ export default function AdminPanel({
           {/* ========================================================
               TAB: VENDAS PRESENCIAIS (BALCÃO, MESA, ESTUFA PDV)
               ======================================================== */}
-          {activeTab === "vendas_presenciais" && (
+          {false && (
             <div className="space-y-6">
               
               {/* TWO COLUMN GRID LAYOUT (12 cols) */}
