@@ -8524,7 +8524,7 @@ export default function AdminPanel({
                           onUpdateDeliveryManualOpen?.("auto");
                         }}
                         className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
-                          deliveryManualOpen === "auto" || deliveryManualOpen === true
+                          deliveryManualOpen === "auto" || deliveryManualOpen === undefined || deliveryManualOpen === null
                             ? "bg-sky-600 text-white"
                             : "text-slate-400 hover:text-white"
                         }`}
@@ -8537,7 +8537,7 @@ export default function AdminPanel({
                           onUpdateDeliveryManualOpen?.("open");
                         }}
                         className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
-                          deliveryManualOpen === "open"
+                          deliveryManualOpen === "open" || deliveryManualOpen === true || deliveryManualOpen === "true"
                             ? "bg-green-600 text-white"
                             : "text-slate-400 hover:text-white"
                         }`}
@@ -8550,7 +8550,7 @@ export default function AdminPanel({
                           onUpdateDeliveryManualOpen?.("closed");
                         }}
                         className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
-                          deliveryManualOpen === "closed" || deliveryManualOpen === false
+                          deliveryManualOpen === "closed" || deliveryManualOpen === false || deliveryManualOpen === "false"
                             ? "bg-red-600 text-white"
                             : "text-slate-400 hover:text-white"
                         }`}
@@ -8577,7 +8577,7 @@ export default function AdminPanel({
                           onUpdateBalcaoManualOpen?.("auto");
                         }}
                         className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
-                          balcaoManualOpen === "auto" || balcaoManualOpen === true
+                          balcaoManualOpen === "auto" || balcaoManualOpen === undefined || balcaoManualOpen === null
                             ? "bg-sky-600 text-white"
                             : "text-slate-400 hover:text-white"
                         }`}
@@ -8590,7 +8590,7 @@ export default function AdminPanel({
                           onUpdateBalcaoManualOpen?.("open");
                         }}
                         className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
-                          balcaoManualOpen === "open"
+                          balcaoManualOpen === "open" || balcaoManualOpen === true || balcaoManualOpen === "true"
                             ? "bg-green-600 text-white"
                             : "text-slate-400 hover:text-white"
                         }`}
@@ -8603,7 +8603,7 @@ export default function AdminPanel({
                           onUpdateBalcaoManualOpen?.("closed");
                         }}
                         className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
-                          balcaoManualOpen === "closed" || balcaoManualOpen === false
+                          balcaoManualOpen === "closed" || balcaoManualOpen === false || balcaoManualOpen === "false"
                             ? "bg-red-600 text-white"
                             : "text-slate-400 hover:text-white"
                         }`}

@@ -317,25 +317,28 @@ export default function App() {
 
   const setIsStoreOpen = (val: boolean) => {
     const mapped = val ? "open" : "closed";
+    const now = Date.now();
     setDeliveryManualOpen(mapped);
     setBalcaoManualOpen(mapped);
     setRetiradaOnlyMode(false);
     localStorage.setItem("pizza_delivery_manual_open", mapped);
     localStorage.setItem("pizza_balcao_manual_open", mapped);
     localStorage.setItem("pizza_retirada_only_mode", "false");
+    localStorage.setItem("pizza_settings_updated_at", String(now));
     if (isFirebaseReady) {
       updateDoc(doc(db, "systemSettings", "global"), {
         deliveryManualOpen: mapped,
         balcaoManualOpen: mapped,
         retiradaOnlyMode: false,
-        isStoreOpen: val
+        isStoreOpen: val,
+        settingsUpdatedAt: now
       }).catch(err => console.error("Error setting overall open status:", err));
     }
     try {
       if (typeof window !== "undefined" && "BroadcastChannel" in window) {
         const bc = new BroadcastChannel("pizza_app_orders_channel");
-        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_delivery_manual_open", value: mapped });
-        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_balcao_manual_open", value: mapped });
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_delivery_manual_open", value: mapped, updatedAt: now });
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_balcao_manual_open", value: mapped, updatedAt: now });
         bc.close();
       }
     } catch (e) {}
@@ -769,16 +772,40 @@ export default function App() {
       bc.onmessage = (msg) => {
         if (!msg.data) return;
         if (msg.data.type === "ORDER_CREATED" || msg.data.type === "ORDERS_UPDATED") {
-          const rawOrders = localStorage.getItem("pizza_orders");
-          if (rawOrders) {
-            try { setOrders(JSON.parse(rawOrders)); } catch (err) {}
+          if (msg.data.order) {
+            const newOrd = msg.data.order;
+            setOrders(prev => {
+              if (prev.some(o => o.id === newOrd.id)) {
+                return prev.map(o => o.id === newOrd.id ? newOrd : o);
+              }
+              const updated = [newOrd, ...prev];
+              try { localStorage.setItem("pizza_orders", JSON.stringify(updated)); } catch (e) {}
+              return updated;
+            });
+          } else {
+            const rawOrders = localStorage.getItem("pizza_orders");
+            if (rawOrders) {
+              try { setOrders(JSON.parse(rawOrders)); } catch (err) {}
+            }
           }
         } else if (msg.data.type === "SETTINGS_UPDATED") {
           const { key, value } = msg.data;
-          if (key === "pizza_delivery_manual_open") setDeliveryManualOpen(value);
-          if (key === "pizza_balcao_manual_open") setBalcaoManualOpen(value);
-          if (key === "pizza_retirada_only_mode") setRetiradaOnlyMode(value);
-          if (key === "pizza_scheduled_delivery_mode") setScheduledDeliveryMode(value);
+          if (key === "pizza_delivery_manual_open") {
+            setDeliveryManualOpen(value);
+            try { localStorage.setItem("pizza_delivery_manual_open", String(value)); } catch (e) {}
+          }
+          if (key === "pizza_balcao_manual_open") {
+            setBalcaoManualOpen(value);
+            try { localStorage.setItem("pizza_balcao_manual_open", String(value)); } catch (e) {}
+          }
+          if (key === "pizza_retirada_only_mode") {
+            setRetiradaOnlyMode(Boolean(value));
+            try { localStorage.setItem("pizza_retirada_only_mode", String(value)); } catch (e) {}
+          }
+          if (key === "pizza_scheduled_delivery_mode") {
+            setScheduledDeliveryMode(Boolean(value));
+            try { localStorage.setItem("pizza_scheduled_delivery_mode", String(value)); } catch (e) {}
+          }
         }
       };
     }
@@ -1205,29 +1232,41 @@ export default function App() {
     const unsubSettings = onSnapshotWithRetry(doc(db, "systemSettings", "global"), (snapshot) => {
       if (snapshot.exists()) {
         const data = snapshot.data();
-        if (data.deliveryManualOpen !== undefined) {
-          setDeliveryManualOpen(data.deliveryManualOpen);
-          localStorage.setItem("pizza_delivery_manual_open", String(data.deliveryManualOpen));
-        }
-        if (data.balcaoManualOpen !== undefined) {
-          setBalcaoManualOpen(data.balcaoManualOpen);
-          localStorage.setItem("pizza_balcao_manual_open", String(data.balcaoManualOpen));
-        }
-        if (data.retiradaOnlyMode !== undefined) {
-          setRetiradaOnlyMode(data.retiradaOnlyMode);
-          localStorage.setItem("pizza_retirada_only_mode", String(data.retiradaOnlyMode));
-        }
-        if (data.scheduledDeliveryMode !== undefined) {
-          setScheduledDeliveryMode(data.scheduledDeliveryMode);
-          localStorage.setItem("pizza_scheduled_delivery_mode", String(data.scheduledDeliveryMode));
-        }
-        if (data.deliverySchedule !== undefined) {
-          setDeliverySchedule(data.deliverySchedule);
-          localStorage.setItem("pizza_delivery_schedule", JSON.stringify(data.deliverySchedule));
-        }
-        if (data.balcaoSchedule !== undefined) {
-          setBalcaoSchedule(data.balcaoSchedule);
-          localStorage.setItem("pizza_balcao_schedule", JSON.stringify(data.balcaoSchedule));
+        const firestoreUpdatedAt = data.settingsUpdatedAt || 0;
+        const localUpdatedAt = Number(localStorage.getItem("pizza_settings_updated_at") || 0);
+
+        // Only overwrite store open status if Firestore data is as new or newer than local timestamp
+        if (firestoreUpdatedAt >= localUpdatedAt || !localUpdatedAt) {
+          if (data.deliveryManualOpen !== undefined) {
+            setDeliveryManualOpen(data.deliveryManualOpen);
+            localStorage.setItem("pizza_delivery_manual_open", String(data.deliveryManualOpen));
+          } else if (data.isStoreOpen === false) {
+            setDeliveryManualOpen("closed");
+            localStorage.setItem("pizza_delivery_manual_open", "closed");
+          }
+          if (data.balcaoManualOpen !== undefined) {
+            setBalcaoManualOpen(data.balcaoManualOpen);
+            localStorage.setItem("pizza_balcao_manual_open", String(data.balcaoManualOpen));
+          } else if (data.isStoreOpen === false) {
+            setBalcaoManualOpen("closed");
+            localStorage.setItem("pizza_balcao_manual_open", "closed");
+          }
+          if (data.retiradaOnlyMode !== undefined) {
+            setRetiradaOnlyMode(data.retiradaOnlyMode);
+            localStorage.setItem("pizza_retirada_only_mode", String(data.retiradaOnlyMode));
+          }
+          if (data.scheduledDeliveryMode !== undefined) {
+            setScheduledDeliveryMode(data.scheduledDeliveryMode);
+            localStorage.setItem("pizza_scheduled_delivery_mode", String(data.scheduledDeliveryMode));
+          }
+          if (data.deliverySchedule !== undefined) {
+            setDeliverySchedule(data.deliverySchedule);
+            localStorage.setItem("pizza_delivery_schedule", JSON.stringify(data.deliverySchedule));
+          }
+          if (data.balcaoSchedule !== undefined) {
+            setBalcaoSchedule(data.balcaoSchedule);
+            localStorage.setItem("pizza_balcao_schedule", JSON.stringify(data.balcaoSchedule));
+          }
         }
 
         if (data.motoboys !== undefined) setMotoboys(data.motoboys);
@@ -1762,17 +1801,20 @@ export default function App() {
 
   const handleUpdateDeliveryManualOpen = (val: any) => {
     const cleanVal = val === true ? "open" : val === false ? "closed" : val;
+    const now = Date.now();
     setDeliveryManualOpen(cleanVal);
     localStorage.setItem("pizza_delivery_manual_open", String(cleanVal));
+    localStorage.setItem("pizza_settings_updated_at", String(now));
     if (isFirebaseReady) {
       updateDoc(doc(db, "systemSettings", "global"), {
-        deliveryManualOpen: cleanVal
+        deliveryManualOpen: cleanVal,
+        settingsUpdatedAt: now
       }).catch(err => console.error("Error updating system settings:", err));
     }
     try {
       if (typeof window !== "undefined" && "BroadcastChannel" in window) {
         const bc = new BroadcastChannel("pizza_app_orders_channel");
-        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_delivery_manual_open", value: cleanVal });
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_delivery_manual_open", value: cleanVal, updatedAt: now });
         bc.close();
       }
     } catch (e) {}
@@ -1780,51 +1822,60 @@ export default function App() {
 
   const handleUpdateBalcaoManualOpen = (val: any) => {
     const cleanVal = val === true ? "open" : val === false ? "closed" : val;
+    const now = Date.now();
     setBalcaoManualOpen(cleanVal);
     localStorage.setItem("pizza_balcao_manual_open", String(cleanVal));
+    localStorage.setItem("pizza_settings_updated_at", String(now));
     if (isFirebaseReady) {
       updateDoc(doc(db, "systemSettings", "global"), {
-        balcaoManualOpen: cleanVal
+        balcaoManualOpen: cleanVal,
+        settingsUpdatedAt: now
       }).catch(err => console.error("Error updating system settings:", err));
     }
     try {
       if (typeof window !== "undefined" && "BroadcastChannel" in window) {
         const bc = new BroadcastChannel("pizza_app_orders_channel");
-        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_balcao_manual_open", value: cleanVal });
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_balcao_manual_open", value: cleanVal, updatedAt: now });
         bc.close();
       }
     } catch (e) {}
   };
 
   const handleUpdateRetiradaOnlyMode = (val: boolean) => {
+    const now = Date.now();
     setRetiradaOnlyMode(val);
     localStorage.setItem("pizza_retirada_only_mode", String(val));
+    localStorage.setItem("pizza_settings_updated_at", String(now));
     if (isFirebaseReady) {
       updateDoc(doc(db, "systemSettings", "global"), {
-        retiradaOnlyMode: val
+        retiradaOnlyMode: val,
+        settingsUpdatedAt: now
       }).catch(err => console.error("Error updating system settings:", err));
     }
     try {
       if (typeof window !== "undefined" && "BroadcastChannel" in window) {
         const bc = new BroadcastChannel("pizza_app_orders_channel");
-        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_retirada_only_mode", value: val });
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_retirada_only_mode", value: val, updatedAt: now });
         bc.close();
       }
     } catch (e) {}
   };
 
   const handleUpdateScheduledDeliveryMode = (val: boolean) => {
+    const now = Date.now();
     setScheduledDeliveryMode(val);
     localStorage.setItem("pizza_scheduled_delivery_mode", String(val));
+    localStorage.setItem("pizza_settings_updated_at", String(now));
     if (isFirebaseReady) {
       updateDoc(doc(db, "systemSettings", "global"), {
-        scheduledDeliveryMode: val
+        scheduledDeliveryMode: val,
+        settingsUpdatedAt: now
       }).catch(err => console.error("Error updating system settings:", err));
     }
     try {
       if (typeof window !== "undefined" && "BroadcastChannel" in window) {
         const bc = new BroadcastChannel("pizza_app_orders_channel");
-        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_scheduled_delivery_mode", value: val });
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_scheduled_delivery_mode", value: val, updatedAt: now });
         bc.close();
       }
     } catch (e) {}
