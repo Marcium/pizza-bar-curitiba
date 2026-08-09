@@ -29,7 +29,6 @@ import {
   writeBatch,
   getDoc,
   getDocs,
-  getDocsFromServer,
   onSnapshot
 } from "firebase/firestore";
 import { 
@@ -250,18 +249,18 @@ export default function App() {
 
   const [deliveryManualOpen, setDeliveryManualOpen] = useState<any>(() => {
     const saved = localStorage.getItem("pizza_delivery_manual_open");
-    if (!saved) return "open";
-    if (saved === "true" || saved === "auto") return "open";
+    if (!saved) return "auto";
+    if (saved === "true") return "open";
     if (saved === "false") return "closed";
-    return saved; // "open" | "closed" | "auto"
+    return saved; // "auto" | "open" | "closed"
   });
 
   const [balcaoManualOpen, setBalcaoManualOpen] = useState<any>(() => {
     const saved = localStorage.getItem("pizza_balcao_manual_open");
-    if (!saved) return "open";
-    if (saved === "true" || saved === "auto") return "open";
+    if (!saved) return "auto";
+    if (saved === "true") return "open";
     if (saved === "false") return "closed";
-    return saved; // "open" | "closed" | "auto"
+    return saved; // "auto" | "open" | "closed"
   });
 
   const [retiradaOnlyMode, setRetiradaOnlyMode] = useState<boolean>(() => {
@@ -309,14 +308,12 @@ export default function App() {
   }, [deliveryManualOpen, deliverySchedule, nowDate, retiradaOnlyMode]);
 
   const isBalcaoOpen = React.useMemo(() => {
-    if (retiradaOnlyMode) return false;
     return checkStoreStatus(balcaoManualOpen, balcaoSchedule, nowDate);
-  }, [balcaoManualOpen, balcaoSchedule, nowDate, retiradaOnlyMode]);
+  }, [balcaoManualOpen, balcaoSchedule, nowDate]);
 
   const isStoreOpen = React.useMemo(() => {
-    if (retiradaOnlyMode) return true;
     return isDeliveryOpen || isBalcaoOpen;
-  }, [isDeliveryOpen, isBalcaoOpen, retiradaOnlyMode]);
+  }, [isDeliveryOpen, isBalcaoOpen]);
 
   const setIsStoreOpen = (val: boolean) => {
     const mapped = val ? "open" : "closed";
@@ -674,48 +671,78 @@ export default function App() {
   // 🔄 REAL-TIME LOCAL STORAGE SYNC: Permite sincronização instantânea em tempo real entre abas/iframe do mesmo navegador
   // quando o sistema está em Modo de Contingência Local (Offline / Salvando em Cache)
   useEffect(() => {
-    const handleStorageChange = (e: StorageEvent) => {
-      if (!e.newValue) return;
+    const handleStorageChange = (e: StorageEvent | any) => {
       try {
+        if (!e.key || e.key === "pizza_orders") {
+          const rawOrders = localStorage.getItem("pizza_orders");
+          if (rawOrders) {
+            try { setOrders(JSON.parse(rawOrders)); } catch (err) {}
+          }
+        }
+        if (!e.key) return;
         switch (e.key) {
           case "pizza_coupons":
-            setCoupons(JSON.parse(e.newValue));
+            if (e.newValue) setCoupons(JSON.parse(e.newValue));
             break;
           case "pizza_categories":
-            setCategories(JSON.parse(e.newValue));
+            if (e.newValue) setCategories(JSON.parse(e.newValue));
             break;
           case "pizza_menu_items_v2":
-            setMenuItems(JSON.parse(e.newValue));
+            if (e.newValue) setMenuItems(JSON.parse(e.newValue));
             break;
           case "pizza_borders_v2":
-            setBorders(JSON.parse(e.newValue));
+            if (e.newValue) setBorders(JSON.parse(e.newValue));
             break;
           case "pizza_orders":
-            setOrders(JSON.parse(e.newValue));
+            if (e.newValue) setOrders(JSON.parse(e.newValue));
             break;
           case "pizza_neighborhoods":
-            setNeighborhoods(JSON.parse(e.newValue));
+            if (e.newValue) setNeighborhoods(JSON.parse(e.newValue));
             break;
           case "pizza_ingredients":
-            setIngredients(JSON.parse(e.newValue));
+            if (e.newValue) setIngredients(JSON.parse(e.newValue));
             break;
           case "pizza_delivery_circles":
-            setDeliveryCircles(JSON.parse(e.newValue));
+            if (e.newValue) setDeliveryCircles(JSON.parse(e.newValue));
             break;
           case "pizza_excluded_neighborhoods":
-            setExcludedNeighborhoods(JSON.parse(e.newValue));
+            if (e.newValue) setExcludedNeighborhoods(JSON.parse(e.newValue));
             break;
           case "pizza_delivery_time_estimate":
-            setDeliveryTimeEstimate(e.newValue);
+            if (e.newValue) setDeliveryTimeEstimate(e.newValue);
             break;
           case "pizza_preparation_time_estimate":
-            setPreparationTimeEstimate(e.newValue);
+            if (e.newValue) setPreparationTimeEstimate(e.newValue);
             break;
           case "pizza_category_prices":
-            setPizzaCategoryPrices(JSON.parse(e.newValue));
+            if (e.newValue) setPizzaCategoryPrices(JSON.parse(e.newValue));
             break;
           case "pizza_print_settings":
-            setPrintSettings(JSON.parse(e.newValue));
+            if (e.newValue) setPrintSettings(JSON.parse(e.newValue));
+            break;
+          case "pizza_delivery_manual_open":
+            if (e.newValue) {
+              const val = e.newValue === "true" ? "open" : e.newValue === "false" ? "closed" : e.newValue;
+              setDeliveryManualOpen(val);
+            }
+            break;
+          case "pizza_balcao_manual_open":
+            if (e.newValue) {
+              const val = e.newValue === "true" ? "open" : e.newValue === "false" ? "closed" : e.newValue;
+              setBalcaoManualOpen(val);
+            }
+            break;
+          case "pizza_retirada_only_mode":
+            if (e.newValue) setRetiradaOnlyMode(e.newValue === "true");
+            break;
+          case "pizza_scheduled_delivery_mode":
+            if (e.newValue) setScheduledDeliveryMode(e.newValue === "true");
+            break;
+          case "pizza_delivery_schedule":
+            if (e.newValue) setDeliverySchedule(JSON.parse(e.newValue));
+            break;
+          case "pizza_balcao_schedule":
+            if (e.newValue) setBalcaoSchedule(JSON.parse(e.newValue));
             break;
           default:
             break;
@@ -726,8 +753,30 @@ export default function App() {
     };
 
     window.addEventListener("storage", handleStorageChange);
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+      bc = new BroadcastChannel("pizza_app_orders_channel");
+      bc.onmessage = (msg) => {
+        if (!msg.data) return;
+        if (msg.data.type === "ORDER_CREATED" || msg.data.type === "ORDERS_UPDATED") {
+          const rawOrders = localStorage.getItem("pizza_orders");
+          if (rawOrders) {
+            try { setOrders(JSON.parse(rawOrders)); } catch (err) {}
+          }
+        } else if (msg.data.type === "SETTINGS_UPDATED") {
+          const { key, value } = msg.data;
+          if (key === "pizza_delivery_manual_open") setDeliveryManualOpen(value);
+          if (key === "pizza_balcao_manual_open") setBalcaoManualOpen(value);
+          if (key === "pizza_retirada_only_mode") setRetiradaOnlyMode(value);
+          if (key === "pizza_scheduled_delivery_mode") setScheduledDeliveryMode(value);
+        }
+      };
+    }
+
     return () => {
       window.removeEventListener("storage", handleStorageChange);
+      if (bc) bc.close();
     };
   }, []);
 
@@ -1329,17 +1378,36 @@ export default function App() {
         try { storedOrders = rawStored ? JSON.parse(rawStored) : []; } catch (e) {}
 
         const extraLocalOrders: Order[] = [];
+        const dataIds = new Set(data.map(d => d.id));
+
         for (const pendingOrder of pendingList) {
-          if (!data.some(d => d.id === pendingOrder.id)) {
+          if (!dataIds.has(pendingOrder.id)) {
             extraLocalOrders.push(pendingOrder);
+            dataIds.add(pendingOrder.id);
           }
         }
+
         if (localActiveId) {
           const activeInPrev = prev.find(p => p.id === localActiveId) || storedOrders.find(s => s.id === localActiveId);
-          if (activeInPrev && !data.some(d => d.id === localActiveId) && !extraLocalOrders.some(e => e.id === localActiveId)) {
+          if (activeInPrev && !dataIds.has(activeInPrev.id)) {
             extraLocalOrders.push(activeInPrev);
+            dataIds.add(activeInPrev.id);
           }
         }
+
+        // Also preserve any recent local order in prev or storedOrders not yet returned by Firestore
+        const candidateList = [...prev, ...storedOrders];
+        for (const cand of candidateList) {
+          if (!dataIds.has(cand.id)) {
+            const isRecent = cand.createdAt && (Date.now() - new Date(cand.createdAt).getTime() < 48 * 3600 * 1000);
+            const isActiveStatus = cand.status === "pending" || cand.status === "preparing" || cand.status === "delivery";
+            if (isRecent && isActiveStatus) {
+              extraLocalOrders.push(cand);
+              dataIds.add(cand.id);
+            }
+          }
+        }
+
         const combined = [...extraLocalOrders, ...data];
         combined.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         try {
@@ -1459,7 +1527,7 @@ export default function App() {
   useEffect(() => {
     if (!isFirebaseReady) return;
 
-    const interval = setInterval(syncPendingOfflineOrders, 2000);
+    const interval = setInterval(syncPendingOfflineOrders, 15000);
     const handleVisOrPageHide = () => {
       syncPendingOfflineOrders();
     };
@@ -1482,7 +1550,7 @@ export default function App() {
     };
   }, [isFirebaseReady, syncPendingOfflineOrders]);
 
-  // 🔄 POLLING DE SEGURANÇA PARA GARANTIR BUSCA DIRETA DO SERVIDOR FIRESTORE A CADA 3 SEGUNDOS
+  // 🔄 BUSCA DE SEGURANÇA PARA GARANTIR RECONCILIAÇÃO DE PEDIDOS
   useEffect(() => {
     if (!isFirebaseReady || !db) return;
 
@@ -1490,10 +1558,9 @@ export default function App() {
       try {
         let querySnapshot;
         try {
-          // Força busca direta no Servidor do Firestore (bypassa cache local para garantir recebimento em tempo real)
-          querySnapshot = await getDocsFromServer(collection(db, "orders"));
-        } catch (serverErr) {
           querySnapshot = await getDocs(collection(db, "orders"));
+        } catch (serverErr) {
+          return;
         }
 
         const data: Order[] = [];
@@ -1513,17 +1580,36 @@ export default function App() {
             try { storedOrders = rawStored ? JSON.parse(rawStored) : []; } catch (e) {}
 
             const extraLocalOrders: Order[] = [];
+            const dataIds = new Set(data.map(d => d.id));
+
             for (const pendingOrder of pendingList) {
-              if (!data.some(d => d.id === pendingOrder.id)) {
+              if (!dataIds.has(pendingOrder.id)) {
                 extraLocalOrders.push(pendingOrder);
+                dataIds.add(pendingOrder.id);
               }
             }
+
             if (localActiveId) {
               const activeInPrev = prev.find(p => p.id === localActiveId) || storedOrders.find(s => s.id === localActiveId);
-              if (activeInPrev && !data.some(d => d.id === localActiveId) && !extraLocalOrders.some(e => e.id === localActiveId)) {
+              if (activeInPrev && !dataIds.has(activeInPrev.id)) {
                 extraLocalOrders.push(activeInPrev);
+                dataIds.add(activeInPrev.id);
               }
             }
+
+            // Preserve recent local orders in prev/storedOrders
+            const candidateList = [...prev, ...storedOrders];
+            for (const cand of candidateList) {
+              if (!dataIds.has(cand.id)) {
+                const isRecent = cand.createdAt && (Date.now() - new Date(cand.createdAt).getTime() < 48 * 3600 * 1000);
+                const isActiveStatus = cand.status === "pending" || cand.status === "preparing" || cand.status === "delivery";
+                if (isRecent && isActiveStatus) {
+                  extraLocalOrders.push(cand);
+                  dataIds.add(cand.id);
+                }
+              }
+            }
+
             const combined = [...extraLocalOrders, ...data];
             combined.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
             try {
@@ -1533,11 +1619,12 @@ export default function App() {
           });
         }
       } catch (err) {
-        console.warn("[Polling Orders] Aviso na busca periódica de pedidos:", err);
+        // Silently catch quota or offline errors
       }
     };
 
-    const interval = setInterval(fetchOrdersFromDb, 3000);
+    fetchOrdersFromDb();
+    const interval = setInterval(fetchOrdersFromDb, 60000);
     return () => clearInterval(interval);
   }, [isFirebaseReady]);
 
@@ -1672,6 +1759,13 @@ export default function App() {
         deliveryManualOpen: val
       }).catch(err => console.error("Error updating system settings:", err));
     }
+    try {
+      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+        const bc = new BroadcastChannel("pizza_app_orders_channel");
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_delivery_manual_open", value: val });
+        bc.close();
+      }
+    } catch (e) {}
   };
 
   const handleUpdateBalcaoManualOpen = (val: any) => {
@@ -1682,6 +1776,13 @@ export default function App() {
         balcaoManualOpen: val
       }).catch(err => console.error("Error updating system settings:", err));
     }
+    try {
+      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+        const bc = new BroadcastChannel("pizza_app_orders_channel");
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_balcao_manual_open", value: val });
+        bc.close();
+      }
+    } catch (e) {}
   };
 
   const handleUpdateRetiradaOnlyMode = (val: boolean) => {
@@ -1692,6 +1793,13 @@ export default function App() {
         retiradaOnlyMode: val
       }).catch(err => console.error("Error updating system settings:", err));
     }
+    try {
+      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+        const bc = new BroadcastChannel("pizza_app_orders_channel");
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_retirada_only_mode", value: val });
+        bc.close();
+      }
+    } catch (e) {}
   };
 
   const handleUpdateScheduledDeliveryMode = (val: boolean) => {
@@ -1702,6 +1810,13 @@ export default function App() {
         scheduledDeliveryMode: val
       }).catch(err => console.error("Error updating system settings:", err));
     }
+    try {
+      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+        const bc = new BroadcastChannel("pizza_app_orders_channel");
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_scheduled_delivery_mode", value: val });
+        bc.close();
+      }
+    } catch (e) {}
   };
 
   const handleUpdateDeliverySchedule = (newSched: WeeklySchedule) => {
@@ -2384,7 +2499,16 @@ export default function App() {
 
     const sanitizedPayload = sanitizeForFirestore(newOrder);
 
-    // 1. ATUALIZAÇÃO IMEDIATA OPTIMÍSTICA DO ESTADO LOCAL E DO ATIVO TRACKING
+    // 1. ATUALIZAÇÃO IMEDIATA OPTIMÍSTICA DO ESTADO LOCAL, FILA PENDENTE E CANAL MULTI-ABA
+    try {
+      const rawPending = localStorage.getItem("pizza_pending_offline_orders");
+      const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
+      if (!pendingList.some(o => o.id === newOrder.id)) {
+        pendingList.push(newOrder);
+        localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(pendingList));
+      }
+    } catch (e) {}
+
     setOrders(prev => {
       const exists = prev.some(o => o.id === newId);
       const updated = exists ? prev.map(o => o.id === newId ? newOrder : o) : [newOrder, ...prev];
@@ -2394,6 +2518,14 @@ export default function App() {
       } catch (e) {}
       return updated;
     });
+
+    try {
+      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+        const bc = new BroadcastChannel("pizza_app_orders_channel");
+        bc.postMessage({ type: "ORDER_CREATED", order: newOrder });
+        bc.close();
+      }
+    } catch (e) {}
 
     if (setAsActive && newOrder.orderType !== "estufa") {
       setActiveOrderId(newId);

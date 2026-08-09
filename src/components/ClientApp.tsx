@@ -1300,16 +1300,8 @@ export default function ClientApp({
       const prevStatus = lastStatusRef.current || savedStatus;
 
       if (!savedStatus && activeOrder.status === "pending") {
-        playSound("new-order");
-        if ("speechSynthesis" in window) {
-          try {
-            window.speechSynthesis.cancel();
-            const utterance = new SpeechSynthesisUtterance(`A pizzaria recebeu o seu pedido número ${activeOrder.orderNumber}! Ele já está no painel da cozinha aguardando confirmação.`);
-            utterance.lang = "pt-BR";
-            utterance.rate = 1.0;
-            window.speechSynthesis.speak(utterance);
-          } catch (e) {}
-        }
+        localStorage.setItem(storageKey, "pending");
+        lastStatusRef.current = "pending";
       } else if (prevStatus && prevStatus !== activeOrder.status) {
         if (activeOrder.status === "preparing") {
           playSound("new-order");
@@ -1317,7 +1309,7 @@ export default function ClientApp({
           if ("speechSynthesis" in window) {
             try {
               window.speechSynthesis.cancel();
-              const utterance = new SpeechSynthesisUtterance("Notícia boa! A pizzaria aceitou o seu pedido e ele já está em preparação!");
+              const utterance = new SpeechSynthesisUtterance("Notícia boa! A pizzaria confirmou o seu pedido e ele já está em preparação!");
               utterance.lang = "pt-BR";
               utterance.rate = 1.0;
               window.speechSynthesis.speak(utterance);
@@ -2447,7 +2439,7 @@ export default function ClientApp({
 
       setView("browse");
       playSound("new-order");
-      setClientSuccessBanner("Pedido enviado com sucesso para a plataforma!");
+      setClientSuccessBanner("Pedido enviado com sucesso! Aguardando confirmação da pizzaria...");
       setTimeout(() => setClientSuccessBanner(null), 5000);
     } catch (err: any) {
       console.error("Order creation error:", err);
@@ -2813,7 +2805,7 @@ export default function ClientApp({
                 <Clock className="w-3.5 h-3.5 text-yellow-300 animate-spin" />
                 STATUS: 
                 <span className="normal-case underline decoration-yellow-300 font-sans">
-                  {activeOrder.status === "pending" && "✅ PEDIDO RECEBIDO PELA PIZZARIA! Estamos com o seu pedido no sistema. Fique tranquilo(a)! 🍕"}
+                  {activeOrder.status === "pending" && "⏳ PEDIDO ENVIADO! Aguardando confirmação da pizzaria..."}
                   {activeOrder.status === "preparing" && "🔥 Pedido CONFIRMADO! Já está em preparação e logo entrará no forno! 🔥"}
                   {activeOrder.status === "delivery" && "🏍️ O motoboy sairá em instantes com o seu pedido quentinho! 🍕"}
                   {activeOrder.status === "completed" && "🎉 Entregue com Sucesso! Aproveite a sua Pizza! 🎉"}
@@ -2822,12 +2814,12 @@ export default function ClientApp({
               </p>
 
               {activeOrder.status === "pending" && (
-                <div className="bg-yellow-400 text-red-950 p-2.5 rounded-xl border border-yellow-300 shadow flex items-center gap-2.5 my-1.5">
-                  <span className="text-xl shrink-0 animate-bounce">✅</span>
+                <div className="bg-amber-500 text-slate-950 p-2.5 rounded-xl border border-amber-400 shadow flex items-center gap-2.5 my-1.5 font-sans">
+                  <span className="text-xl shrink-0 animate-pulse">⏳</span>
                   <div className="space-y-0.5">
-                    <p className="font-black text-[11px] uppercase tracking-wide">ESTAMOS COM O SEU PEDIDO!</p>
-                    <p className="text-[10px] font-bold text-red-900 leading-tight">
-                      A pizzaria já recebeu o pedido #{activeOrder.orderNumber} no painel de controle e a cozinha foi notificada.
+                    <p className="font-black text-[11px] uppercase tracking-wide">PEDIDO ENVIADO COM SUCESSO</p>
+                    <p className="text-[10px] font-bold text-slate-900 leading-tight">
+                      Seu pedido #{activeOrder.orderNumber} foi enviado e aguarda a pizzaria confirmar o recebimento.
                     </p>
                   </div>
                 </div>

@@ -2227,7 +2227,7 @@ export default function AdminPanel({
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
     const isLocalOrDelivery = (ot?: string) => {
-      if (!ot) return true; // Default to true if orderType is omitted
+      if (!ot) return true;
       const clean = ot.toLowerCase().trim();
       return clean === "entrega" || clean === "retirada" || clean === "mesa" || clean === "viagem" || clean === "balcao" || clean === "balcão" || clean !== "estufa";
     };
@@ -2235,22 +2235,10 @@ export default function AdminPanel({
     const cleanStatus = (s?: string) => (s || "").toLowerCase().trim();
 
     return {
-      pending: orders.filter(o => {
-        const s = cleanStatus(o.status);
-        return (s === "pending" || s === "pendente") && isLocalOrDelivery(o.orderType);
-      }),
-      preparing: orders.filter(o => {
-        const s = cleanStatus(o.status);
-        return (s === "preparing" || s === "preparando" || s === "em_producao") && isLocalOrDelivery(o.orderType);
-      }),
-      delivery: orders.filter(o => {
-        const s = cleanStatus(o.status);
-        return (s === "delivery" || s === "entrega" || s === "a_caminho") && (o.orderType || "entrega") === "entrega";
-      }),
-      finished: orders.filter(o => {
-        const s = cleanStatus(o.status);
-        return (s === "completed" || s === "cancelled" || s === "entregue" || s === "concluido" || s === "finalizado") && isLocalOrDelivery(o.orderType);
-      })
+      pending: orders.filter(o => (o.status === "pending" || cleanStatus(o.status) === "pendente") && isLocalOrDelivery(o.orderType)),
+      preparing: orders.filter(o => (o.status === "preparing" || cleanStatus(o.status) === "preparando" || cleanStatus(o.status) === "em_producao") && isLocalOrDelivery(o.orderType)),
+      delivery: orders.filter(o => (o.status === "delivery" || cleanStatus(o.status) === "a_caminho") && (o.orderType || "entrega") === "entrega"),
+      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled" || cleanStatus(o.status) === "entregue" || cleanStatus(o.status) === "concluido" || cleanStatus(o.status) === "finalizado") && isLocalOrDelivery(o.orderType))
     };
   }, [orders]);
 

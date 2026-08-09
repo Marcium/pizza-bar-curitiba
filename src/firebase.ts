@@ -214,6 +214,7 @@ export function registerFirebaseErrorListener(listener: (err: string) => void) {
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
   const currentAuth = auth;
   const errMsg = error instanceof Error ? error.message : String(error);
+  const isQuotaError = errMsg.includes("resource-exhausted") || errMsg.includes("Quota limit exceeded");
   
   const errInfo: FirestoreErrorInfo = {
     error: errMsg,
@@ -232,6 +233,14 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
     path,
   };
   
+  if (isQuotaError) {
+    console.warn(`[Firestore Quota] [${operationType.toUpperCase()} ${path || ""}] Cota gratuita do Firestore atingida. Operando normalmente via armazenamento local (localStorage / BroadcastChannel).`);
+    if (onFirebaseError) {
+      try { onFirebaseError("Operando em modo contingência local (Cota Firestore atingida)"); } catch (e) {}
+    }
+    return;
+  }
+
   const formattedError = `[${operationType.toUpperCase()} ${path || ""}] ${errMsg}`;
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   
@@ -290,6 +299,13 @@ export function onSnapshotWithRetry<T>(
 
         attempt++;
         const errMsg = error?.message || String(error);
+        const isQuota = error?.code === "resource-exhausted" || errMsg.includes("resource-exhausted") || errMsg.includes("Quota limit exceeded");
+
+        if (isQuota) {
+          console.warn(`[Firestore Listener] Cota do Firestore excedida em "${ref.path || 'collection'}". Ativando modo contingência local.`);
+          onError(error);
+          return;
+        }
 
         if (attempt <= maxAttempts) {
           // Exponential backoff delay calculation
