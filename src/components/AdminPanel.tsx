@@ -3760,13 +3760,13 @@ export default function AdminPanel({
                         playSound("click");
                         setIsStoreOpen?.(true);
                       }}
-                      className={`py-1.5 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                        isStoreOpen
-                          ? "bg-green-600 text-white shadow-sm font-black"
-                          : "bg-slate-900 text-slate-400 hover:bg-slate-850"
+                      className={`py-2 px-3 rounded-lg cursor-pointer text-center uppercase tracking-wider text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
+                        isStoreOpen && isDeliveryOpen
+                          ? "bg-emerald-600 text-white shadow-md ring-2 ring-emerald-400 font-black"
+                          : "bg-slate-900 text-slate-300 hover:bg-emerald-950 hover:text-emerald-300"
                       }`}
                     >
-                      🔓 ABRIR TUDO
+                      🟢 ABRIR LOJA
                     </button>
                     <button
                       type="button"
@@ -3774,210 +3774,14 @@ export default function AdminPanel({
                         playSound("click");
                         setIsStoreOpen?.(false);
                       }}
-                      className={`py-1.5 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                        !isStoreOpen
-                          ? "bg-red-600 text-white shadow-sm font-black"
-                          : "bg-slate-900 text-slate-400 hover:bg-slate-850"
+                      className={`py-2 px-3 rounded-lg cursor-pointer text-center uppercase tracking-wider text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
+                        !isStoreOpen || (!isDeliveryOpen && !isBalcaoOpen)
+                          ? "bg-red-600 text-white shadow-md ring-2 ring-red-400 font-black"
+                          : "bg-slate-900 text-slate-300 hover:bg-red-950 hover:text-red-300"
                       }`}
                     >
-                      🔒 FECHAR TUDO
+                      🔒 FECHAR LOJA
                     </button>
-                  </div>
-                  
-                  {/* Delivery manual control */}
-                  <div className="flex flex-col gap-1 border-t border-slate-800/80 pt-1.5 text-[10px]">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                        🛵 Delivery
-                      </span>
-                      <span className={`text-[8.5px] font-black uppercase font-mono px-1.5 py-0.2 rounded leading-none ${isDeliveryOpen ? "text-green-400 bg-green-950/40" : "text-red-400 bg-red-950/40"}`}>
-                        {isDeliveryOpen ? "🟢 Aberto" : "🔴 Fechado"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1 mt-1 text-[8.5px] font-bold font-mono">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateDeliveryManualOpen?.("auto");
-                        }}
-                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          deliveryManualOpen === "auto"
-                            ? "bg-sky-600 text-white shadow-sm font-black"
-                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
-                        }`}
-                      >
-                        Auto
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateDeliveryManualOpen?.("open");
-                        }}
-                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          deliveryManualOpen === "open" || deliveryManualOpen === true || deliveryManualOpen === "true"
-                            ? "bg-green-600 text-white shadow-sm font-black"
-                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
-                        }`}
-                      >
-                        Abri
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateDeliveryManualOpen?.("closed");
-                        }}
-                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          deliveryManualOpen === "closed" || deliveryManualOpen === false || deliveryManualOpen === "false"
-                            ? "bg-red-600 text-white shadow-sm font-black"
-                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
-                        }`}
-                      >
-                        Fech
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Balcão manual control */}
-                  <div className="flex flex-col gap-1 border-t border-slate-800/80 pt-1.5 text-[10px]">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                        🏪 Balcão
-                      </span>
-                      <span className={`text-[8.5px] font-black uppercase font-mono px-1.5 py-0.2 rounded leading-none ${isBalcaoOpen ? "text-green-400 bg-green-950/40" : "text-red-400 bg-red-950/40"}`}>
-                        {isBalcaoOpen ? "🟢 Aberto" : "🔴 Fechado"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1 mt-1 text-[8.5px] font-bold font-mono">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateBalcaoManualOpen?.("auto");
-                        }}
-                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          balcaoManualOpen === "auto"
-                            ? "bg-sky-600 text-white shadow-sm font-black"
-                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
-                        }`}
-                      >
-                        Auto
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateBalcaoManualOpen?.("open");
-                        }}
-                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          balcaoManualOpen === "open" || balcaoManualOpen === true || balcaoManualOpen === "true"
-                            ? "bg-green-600 text-white shadow-sm font-black"
-                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
-                        }`}
-                      >
-                        Abri
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateBalcaoManualOpen?.("closed");
-                        }}
-                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          balcaoManualOpen === "closed" || balcaoManualOpen === false || balcaoManualOpen === "false"
-                            ? "bg-red-600 text-white shadow-sm font-black"
-                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
-                        }`}
-                      >
-                        Fech
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Apenas Retirada manual control */}
-                  <div className="flex flex-col gap-1 border-t border-slate-800/80 pt-1.5 text-[10px]">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                        🛍️ Apenas Retirada
-                      </span>
-                      <span className={`text-[8.5px] font-black uppercase font-mono px-1.5 py-0.2 rounded leading-none ${retiradaOnlyMode ? "text-amber-400 bg-amber-950/40" : "text-slate-500 bg-slate-900"}`}>
-                        {retiradaOnlyMode ? "🟢 Ativo" : "⚪ Off"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-1 mt-1 text-[8.5px] font-bold font-mono">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateRetiradaOnlyMode?.(true);
-                        }}
-                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          retiradaOnlyMode
-                            ? "bg-amber-600 text-white shadow-sm font-black"
-                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
-                        }`}
-                      >
-                        Ativar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateRetiradaOnlyMode?.(false);
-                        }}
-                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          !retiradaOnlyMode
-                            ? "bg-slate-700 text-slate-300 shadow-sm font-black"
-                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
-                        }`}
-                      >
-                        Desativar
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Entrega Programada manual control */}
-                  <div className="flex flex-col gap-1 border-t border-slate-800/80 pt-1.5 text-[10px]">
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
-                        📅 Entr. Programada
-                      </span>
-                      <span className={`text-[8.5px] font-black uppercase font-mono px-1.5 py-0.2 rounded leading-none ${scheduledDeliveryMode ? "text-sky-400 bg-sky-950/40" : "text-slate-500 bg-slate-900"}`}>
-                        {scheduledDeliveryMode ? "🟢 Ativo" : "⚪ Off"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-1 mt-1 text-[8.5px] font-bold font-mono">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateScheduledDeliveryMode?.(true);
-                        }}
-                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          scheduledDeliveryMode
-                            ? "bg-sky-600 text-white shadow-sm font-black"
-                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
-                        }`}
-                      >
-                        Ativar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateScheduledDeliveryMode?.(false);
-                        }}
-                        className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          !scheduledDeliveryMode
-                            ? "bg-slate-700 text-slate-300 shadow-sm font-black"
-                            : "bg-slate-900 text-slate-400 hover:bg-slate-850"
-                        }`}
-                      >
-                        Desativar
-                      </button>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -8507,154 +8311,56 @@ export default function AdminPanel({
               </div>
 
               {/* Overrides / Quick Switches Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-slate-900 border border-slate-800 p-5 rounded-xl shadow-lg text-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-widest font-mono block">🛵 LOJA ONLINE DELIVERY</span>
-                    <span className="text-sm font-extrabold font-sans block">
-                      {isDeliveryOpen ? "🟢 Aberto e Recebendo" : "🔴 Fechado no momento"}
+              <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl text-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div className="space-y-1.5">
+                  <span className="text-xs font-bold text-slate-400 uppercase tracking-widest font-mono block">🟢 STATUS PRINCIPAL DA LOJA</span>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-base font-black tracking-tight ${isStoreOpen && isDeliveryOpen ? "text-emerald-400" : "text-red-400"}`}>
+                      {isStoreOpen && isDeliveryOpen ? "🟢 LOJA ABERTA (RECEBENDO PEDIDOS)" : "🔴 LOJA FECHADA (PEDIDOS BLOQUEADOS)"}
                     </span>
                   </div>
-                  <div className="flex flex-col gap-1 shrink-0">
-                    <span className="text-[9px] text-slate-400 font-bold uppercase text-left sm:text-right">Controle Manual:</span>
-                    <div className="flex gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
-                      <button
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateDeliveryManualOpen?.("auto");
-                        }}
-                        className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
-                          deliveryManualOpen === "auto" || deliveryManualOpen === undefined || deliveryManualOpen === null
-                            ? "bg-sky-600 text-white"
-                            : "text-slate-400 hover:text-white"
-                        }`}
-                      >
-                        Auto (Agenda)
-                      </button>
-                      <button
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateDeliveryManualOpen?.("open");
-                        }}
-                        className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
-                          deliveryManualOpen === "open" || deliveryManualOpen === true || deliveryManualOpen === "true"
-                            ? "bg-green-600 text-white"
-                            : "text-slate-400 hover:text-white"
-                        }`}
-                      >
-                        Aberto
-                      </button>
-                      <button
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateDeliveryManualOpen?.("closed");
-                        }}
-                        className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
-                          deliveryManualOpen === "closed" || deliveryManualOpen === false || deliveryManualOpen === "false"
-                            ? "bg-red-600 text-white"
-                            : "text-slate-400 hover:text-white"
-                        }`}
-                      >
-                        Fechado
-                      </button>
-                    </div>
-                  </div>
+                  <p className="text-xs text-slate-400 max-w-lg leading-relaxed">
+                    Controle direto e unificado da loja. Ao abrir a loja, o cardápio aceita novos pedidos. Ao fechar, o cliente é impedido de enviar novos pedidos no aplicativo instantaneamente.
+                  </p>
                 </div>
 
-                <div className="bg-slate-900 border border-slate-800 p-5 rounded-xl shadow-lg text-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-widest font-mono block">🏪 LOJA BALCÃO E CONSUMO</span>
-                    <span className="text-sm font-extrabold font-sans block">
-                      {isBalcaoOpen ? "🟢 Aberto e Recebendo" : "🔴 Fechado no momento"}
-                    </span>
-                  </div>
-                  <div className="flex flex-col gap-1 shrink-0">
-                    <span className="text-[9px] text-slate-400 font-bold uppercase text-left sm:text-right">Controle Manual:</span>
-                    <div className="flex gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
-                      <button
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateBalcaoManualOpen?.("auto");
-                        }}
-                        className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
-                          balcaoManualOpen === "auto" || balcaoManualOpen === undefined || balcaoManualOpen === null
-                            ? "bg-sky-600 text-white"
-                            : "text-slate-400 hover:text-white"
-                        }`}
-                      >
-                        Auto (Agenda)
-                      </button>
-                      <button
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateBalcaoManualOpen?.("open");
-                        }}
-                        className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
-                          balcaoManualOpen === "open" || balcaoManualOpen === true || balcaoManualOpen === "true"
-                            ? "bg-green-600 text-white"
-                            : "text-slate-400 hover:text-white"
-                        }`}
-                      >
-                        Aberto
-                      </button>
-                      <button
-                        onClick={() => {
-                          playSound("click");
-                          onUpdateBalcaoManualOpen?.("closed");
-                        }}
-                        className={`px-3 py-1 text-[9px] font-black rounded uppercase tracking-wider transition cursor-pointer ${
-                          balcaoManualOpen === "closed" || balcaoManualOpen === false || balcaoManualOpen === "false"
-                            ? "bg-red-600 text-white"
-                            : "text-slate-400 hover:text-white"
-                        }`}
-                      >
-                        Fechado
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Modo de Contingência: Apenas Retirada */}
-                <div className="bg-slate-900 border border-slate-800 p-5 rounded-xl shadow-lg text-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4 mt-4 animate-fade-in">
-                  <div className="space-y-1 md:max-w-xl text-left">
-                    <span className="text-xs font-bold text-amber-400 uppercase tracking-widest font-mono block">🛍️ MODO CONTINGÊNCIA: APENAS RETIRADA / CONSUMO ATIVO (SEM MOTOBOY)</span>
-                    <p className="text-sm font-extrabold font-sans">
-                      {retiradaOnlyMode 
-                        ? "🟢 ATIVADO: Somente pedidos de Retirada / Consumo Local estão habilitados" 
-                        : "⚪ DESATIVADO: Funcionamento normal conforme agenda de Delivery/Balcão"}
-                    </p>
-                    <p className="text-[10px] text-slate-400 font-sans leading-normal">
-                      Use esta opção quando estiver sem motoboys para entrega, mas ainda desejar receber pedidos para os clientes buscarem no balcão ou consumirem no local. Isso desativa automaticamente a opção de Entrega (Delivery) para o cliente, exibindo um aviso informativo claro no site.
-                    </p>
-                  </div>
-                  <div className="flex gap-2 shrink-0">
-                    <button
-                      onClick={() => {
-                        playSound("click");
-                        onUpdateRetiradaOnlyMode?.(true);
-                      }}
-                      className={`px-4 py-2 text-xs font-black rounded-lg uppercase tracking-wider transition cursor-pointer ${
-                        retiradaOnlyMode
-                          ? "bg-amber-600 text-white shadow-md shadow-amber-900/40 border border-amber-500"
-                          : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-white hover:bg-slate-900"
-                      }`}
-                    >
-                      Ativar Apenas Retirada
-                    </button>
-                    <button
-                      onClick={() => {
-                        playSound("click");
-                        onUpdateRetiradaOnlyMode?.(false);
-                      }}
-                      className={`px-4 py-2 text-xs font-black rounded-lg uppercase tracking-wider transition cursor-pointer ${
-                        !retiradaOnlyMode
-                          ? "bg-slate-800 text-slate-300 border border-slate-750"
-                          : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-white hover:bg-slate-900"
-                      }`}
-                    >
-                      Desativar
-                    </button>
-                  </div>
+                <div className="flex flex-col sm:flex-row gap-2 shrink-0 bg-slate-950 p-2 rounded-xl border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("click");
+                      setIsStoreOpen?.(true);
+                      onUpdateDeliveryManualOpen?.("open");
+                      onUpdateBalcaoManualOpen?.("open");
+                      onUpdateRetiradaOnlyMode?.(false);
+                      onUpdateScheduledDeliveryMode?.(false);
+                    }}
+                    className={`px-6 py-3 font-black text-xs uppercase rounded-lg tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                      isStoreOpen && isDeliveryOpen
+                        ? "bg-emerald-600 text-white shadow-lg shadow-emerald-950/50 ring-2 ring-emerald-400"
+                        : "text-slate-400 hover:text-white hover:bg-slate-900"
+                    }`}
+                  >
+                    🟢 ABRIR LOJA
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("click");
+                      setIsStoreOpen?.(false);
+                      onUpdateDeliveryManualOpen?.("closed");
+                      onUpdateBalcaoManualOpen?.("closed");
+                      onUpdateRetiradaOnlyMode?.(false);
+                      onUpdateScheduledDeliveryMode?.(false);
+                    }}
+                    className={`px-6 py-3 font-black text-xs uppercase rounded-lg tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                      !isStoreOpen || (!isDeliveryOpen && !isBalcaoOpen)
+                        ? "bg-red-600 text-white shadow-lg shadow-red-950/50 ring-2 ring-red-400"
+                        : "text-slate-400 hover:text-white hover:bg-slate-900"
+                    }`}
+                  >
+                    🔒 FECHAR LOJA
+                  </button>
                 </div>
               </div>
 

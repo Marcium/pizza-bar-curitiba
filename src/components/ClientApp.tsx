@@ -1404,27 +1404,9 @@ export default function ClientApp({
   const [scheduledDate, setScheduledDate] = useState("");
   const [scheduledTime, setScheduledTime] = useState("");
 
-  // Enforce "retirada" order type when store is in pickup contingency mode (retiradaOnlyMode)
+  // Clean simple order state handling
   useEffect(() => {
-    if (retiradaOnlyMode) {
-      setOrderType("retirada");
-    }
-  }, [retiradaOnlyMode]);
-
-  // Enforce scheduled order when delivery is closed, scheduledDeliveryMode is active and store is closed
-  useEffect(() => {
-    if (orderType === "entrega" && !isDeliveryOpen && scheduledDeliveryMode && !isStoreOpen) {
-      if (!isScheduled) {
-        setIsScheduled(true);
-        setScheduledDate("amanha");
-        setScheduledTime("19:00");
-      }
-    }
-  }, [orderType, isDeliveryOpen, scheduledDeliveryMode, isScheduled, isStoreOpen]);
-
-  // Cancel/disable scheduled delivery if the store is open (pleno funcionamento)
-  useEffect(() => {
-    if (isStoreOpen && isScheduled) {
+    if (!isStoreOpen && isScheduled) {
       setIsScheduled(false);
       setScheduledDate("");
       setScheduledTime("");
@@ -2196,6 +2178,12 @@ export default function ClientApp({
     e.preventDefault();
     if (isSubmitting) return;
 
+    if (!isStoreOpen) {
+      playSound("error");
+      alert("A loja está fechada no momento. Não é possível enviar novos pedidos!");
+      return;
+    }
+
     console.time("envio_pedido");
     try {
       console.timeLog("envio_pedido", "1. Clique em Finalizar Pedido recebido");
@@ -2572,58 +2560,22 @@ export default function ClientApp({
           
           <div className="flex flex-col sm:items-end gap-1.5 self-start sm:self-auto">
             <div className="flex flex-wrap gap-1.5 items-center justify-start sm:justify-end">
-              {/* Delivery Indicator */}
-              <span className="text-[9.5px] px-2.5 py-1 rounded-full font-black uppercase shrink-0 text-center text-white bg-slate-900 border border-slate-800 flex items-center gap-1.5 shadow-md">
-                Delivery {isDeliveryOpen ? "Aberto" : "Fechado"}{" "}
-                {isDeliveryOpen ? (
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500 border border-green-300 shadow-[0_0_10px_#22c55e,0_0_20px_#22c55e]"></span>
-                  </span>
-                ) : (deliveryManualOpen === "closed" || deliveryManualOpen === false) ? (
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border border-red-300 shadow-[0_0_10px_#ef4444,0_0_20px_#ef4444]"></span>
-                  </span>
-                ) : (
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-yellow-500 border border-yellow-300 shadow-[0_0_10px_#facc15,0_0_20px_#facc15]"></span>
-                  </span>
-                )}
-              </span>
-
-              {/* Balcao Indicator */}
-              <span className="text-[9.5px] px-2.5 py-1 rounded-full font-black uppercase shrink-0 text-center text-white bg-slate-900 border border-slate-800 flex items-center gap-1.5 shadow-md">
-                Balcão {isBalcaoOpen ? "Aberto" : "Fechado"}{" "}
-                {isBalcaoOpen ? (
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500 border border-green-300 shadow-[0_0_10px_#22c55e,0_0_20px_#22c55e]"></span>
-                  </span>
-                ) : (balcaoManualOpen === "closed" || balcaoManualOpen === false) ? (
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border border-red-300 shadow-[0_0_10px_#ef4444,0_0_20px_#ef4444]"></span>
-                  </span>
-                ) : (
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-yellow-500 border border-yellow-300 shadow-[0_0_10px_#facc15,0_0_20px_#facc15]"></span>
-                  </span>
-                )}
-              </span>
-
-              {/* Retirada Only Contingency Mode Badge */}
-              {retiradaOnlyMode && (
-                <span className="text-[9.5px] px-2.5 py-1 rounded-full font-black uppercase shrink-0 text-center text-white bg-amber-950 border border-amber-600/50 flex items-center gap-1.5 shadow-md">
-                  🛍️ Apenas Retirada{" "}
-                  <span className="relative flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 border border-amber-300 shadow-[0_0_10px_#f59e0b,0_0_20px_#f59e0b]"></span>
-                  </span>
+              {/* Unified Store Status Indicator */}
+              <span className={`text-[10px] px-3 py-1 rounded-full font-black uppercase shrink-0 text-center text-white flex items-center gap-1.5 shadow-md border ${
+                isStoreOpen && (isDeliveryOpen || isBalcaoOpen)
+                  ? "bg-emerald-950 border-emerald-600/50 text-emerald-200"
+                  : "bg-red-950 border-red-600/50 text-red-200"
+              }`}>
+                {isStoreOpen && (isDeliveryOpen || isBalcaoOpen) ? "🟢 LOJA ABERTA" : "🔒 LOJA FECHADA"}
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${
+                    isStoreOpen && (isDeliveryOpen || isBalcaoOpen) ? "bg-green-400" : "bg-red-400"
+                  } opacity-75`}></span>
+                  <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                    isStoreOpen && (isDeliveryOpen || isBalcaoOpen) ? "bg-green-500 border border-green-300 shadow-[0_0_10px_#22c55e]" : "bg-red-500 border border-red-300 shadow-[0_0_10px_#ef4444]"
+                  }`}></span>
                 </span>
-              )}
+              </span>
             </div>
             
             {/* Hover Tooltip/Dropdown for Business Hours */}
@@ -3179,16 +3131,13 @@ export default function ClientApp({
               </div>
             )}
 
-            {!retiradaOnlyMode && !isStoreOpen && (
+            {!isStoreOpen && (
               <div className="bg-red-50 border border-red-200 text-red-850 p-3.5 rounded-xl flex items-start gap-2.5 text-xs leading-relaxed text-left animate-fade-in shadow-sm">
-                <span className="text-xl shrink-0">🔴</span>
+                <span className="text-xl shrink-0">🔒</span>
                 <div>
                   <p className="font-black text-red-900 uppercase tracking-wide text-sm">LOJA FECHADA NO MOMENTO!</p>
                   <p className="text-xs text-slate-700 font-medium leading-relaxed mt-0.5">
-                    Ambos os canais de Delivery e Balcão estão desativados no momento.
-                    {scheduledDeliveryMode 
-                      ? " Pedidos imediatos estão pausados, mas você pode agendar para entrega futura no carrinho." 
-                      : " Sinta-se livre para olhar nosso cardápio, mas novas compras estão temporariamente bloqueadas."}
+                    A loja está fechada no momento. Sinta-se livre para olhar nosso cardápio, mas novos pedidos estão temporariamente bloqueados.
                   </p>
                 </div>
               </div>
@@ -3611,19 +3560,14 @@ export default function ClientApp({
 
                   {!isStoreOpen && (
                     <div className="bg-red-50 border border-red-200 text-red-850 font-sans p-3 rounded-xl mt-3 text-center text-xs leading-normal font-bold">
-                      ⚠️ RECEBIMENTO DESATIVADO!<br/>
+                      🔒 RECEBIMENTO DESATIVADO!<br/>
                       <span className="text-[10.5px] text-slate-500 font-normal block mt-1">
-                        A loja está pausada para novos pedidos digitais no momento.
-                        {scheduledDeliveryMode && (
-                          <span className="block mt-1 font-bold text-sky-700 text-[11px]">
-                            📅 Mas você pode realizar uma ENTREGA PROGRAMADA clicando abaixo!
-                          </span>
-                        )}
+                        A loja está fechada para novos pedidos no momento.
                       </span>
                     </div>
                   )}
 
-                  {(isStoreOpen || scheduledDeliveryMode) && (
+                  {isStoreOpen && (
                     <button 
                       onClick={() => { 
                         if (cartSubtotal < 35.00) {
@@ -3632,22 +3576,11 @@ export default function ClientApp({
                           return;
                         }
                         playSound("click"); 
-                        // If store is closed, pre-activate isScheduled
-                        if (!isStoreOpen) {
-                          setIsScheduled(true);
-                          setScheduledDate("amanha");
-                          setScheduledTime("19:00");
-                          setOrderType("entrega");
-                        }
                         setView("checkout"); 
                       }}
-                      className={`w-full text-white text-[11px] font-bold py-2.5 rounded-lg mt-3 uppercase tracking-wider flex items-center justify-center gap-1 cursor-pointer transition-all ${
-                        !isStoreOpen 
-                          ? "bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 shadow-md" 
-                          : "bg-red-600 hover:bg-red-700"
-                      }`}
+                      className="w-full text-white text-[11px] font-bold py-2.5 rounded-lg mt-3 uppercase tracking-wider flex items-center justify-center gap-1 cursor-pointer transition-all bg-red-600 hover:bg-red-700"
                     >
-                      {!isStoreOpen ? "📅 REALIZAR ENTREGA PROGRAMADA..." : "CONFIRMAR DETALHES DO PEDIDO..."} <ChevronRight className="w-3.5 h-3.5" />
+                      CONFIRMAR DETALHES DO PEDIDO... <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
@@ -3676,10 +3609,10 @@ export default function ClientApp({
                 <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
-                    disabled={retiradaOnlyMode || (!isDeliveryOpen && !scheduledDeliveryMode)}
+                    disabled={!isDeliveryOpen || !isStoreOpen}
                     onClick={() => { playSound("click"); setOrderType("entrega"); }}
                     className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-[10.5px] flex flex-col items-center justify-center gap-1 transition ${
-                      retiradaOnlyMode || (!isDeliveryOpen && !scheduledDeliveryMode)
+                      !isDeliveryOpen || !isStoreOpen
                         ? "opacity-40 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400" 
                         : orderType === "entrega" 
                           ? "bg-red-50 border-red-500 text-red-750 font-black shadow-xs" 
@@ -3688,32 +3621,31 @@ export default function ClientApp({
                   >
                     <Bike className="w-4 h-4" />
                     <span>Entrega</span>
-                    {retiradaOnlyMode && <span className="text-[8px] text-red-500 font-extrabold uppercase">Apenas Retirada</span>}
-                    {!isDeliveryOpen && !retiradaOnlyMode && (
-                      <span className="text-[8px] text-sky-600 font-extrabold uppercase">
-                        {scheduledDeliveryMode ? "Agendar 📅" : "Fechado"}
-                      </span>
+                    {(!isDeliveryOpen || !isStoreOpen) && (
+                      <span className="text-[8px] text-red-500 font-extrabold uppercase">Fechado</span>
                     )}
                   </button>
                   <button
                     type="button"
+                    disabled={!isStoreOpen}
                     onClick={() => { playSound("click"); setOrderType("retirada"); }}
                     className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-[10.5px] cursor-pointer flex flex-col items-center justify-center gap-1 transition ${
-                      orderType === "retirada" 
-                        ? "bg-amber-50 border-amber-500 text-amber-850 font-black shadow-xs" 
-                        : "bg-white border-slate-100 text-slate-500 hover:bg-slate-50"
+                      !isStoreOpen
+                        ? "opacity-40 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400"
+                        : orderType === "retirada" 
+                          ? "bg-amber-50 border-amber-500 text-amber-850 font-black shadow-xs" 
+                          : "bg-white border-slate-100 text-slate-500 hover:bg-slate-50"
                     }`}
                   >
                     <MapPin className="w-4 h-4" />
                     <span>Retirada</span>
-                    {retiradaOnlyMode && <span className="text-[8px] text-emerald-600 font-black uppercase">Ativo ✅</span>}
                   </button>
                   <button
                     type="button"
-                    disabled={retiradaOnlyMode || !isBalcaoOpen}
+                    disabled={!isBalcaoOpen || !isStoreOpen}
                     onClick={() => { playSound("click"); setOrderType("mesa"); }}
                     className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-[10.5px] flex flex-col items-center justify-center gap-1 transition ${
-                      retiradaOnlyMode || !isBalcaoOpen 
+                      !isBalcaoOpen || !isStoreOpen
                         ? "opacity-40 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400" 
                         : orderType === "mesa" 
                           ? "bg-teal-50 border-teal-500 text-teal-850 font-black shadow-xs" 
@@ -3722,102 +3654,9 @@ export default function ClientApp({
                   >
                     <User className="w-4 h-4" />
                     <span>Consumo na Mesa</span>
-                    {(retiradaOnlyMode || !isBalcaoOpen) && <span className="text-[8px] text-red-500 font-extrabold uppercase">Fechado</span>}
+                    {(!isBalcaoOpen || !isStoreOpen) && <span className="text-[8px] text-red-500 font-extrabold uppercase">Fechado</span>}
                   </button>
                 </div>
-
-                {scheduledDeliveryMode && !isStoreOpen && orderType === "entrega" && (
-                  <div className="mt-3 bg-sky-50 border border-sky-200 rounded-xl p-3 space-y-2 animate-fade-in text-slate-800">
-                    <label className="flex items-center gap-2 cursor-pointer font-bold text-sky-950 text-[10.5px]">
-                      <input
-                        type="checkbox"
-                        checked={isScheduled}
-                        onChange={(e) => {
-                          playSound("click");
-                          if (!e.target.checked && !isDeliveryOpen) {
-                            alert("No momento, o Delivery imediato está fechado. Para pedir nesta modalidade, você precisa agendar seu pedido!");
-                            return;
-                          }
-                          setIsScheduled(e.target.checked);
-                          if (e.target.checked) {
-                            setScheduledDate("amanha");
-                            setScheduledTime("19:00");
-                            if (couponSuccess) {
-                              setAppliedCouponCode("");
-                              setCouponSuccess("");
-                              alert("O desconto de agendamento de R$ 15,00 foi aplicado. Seu cupom anterior foi removido, pois somente um cupom pode ser usado de cada vez.");
-                            }
-                          } else {
-                            setScheduledDate("");
-                            setScheduledTime("");
-                          }
-                        }}
-                        className="w-4 h-4 text-sky-600 rounded border-slate-300 focus:ring-sky-500"
-                      />
-                      <span>📅 Desejo Agendar a Entrega (Ganhe R$ 15,00 de Desconto!)</span>
-                    </label>
-                    
-                    {isScheduled && (
-                      <div className="grid grid-cols-2 gap-2 mt-2 animate-fade-in">
-                        <div>
-                          <label className="text-[9px] uppercase font-bold text-sky-850 block mb-1">Dia do Envio</label>
-                          <select
-                            value={scheduledDate}
-                            onChange={(e) => {
-                              playSound("click");
-                              setScheduledDate(e.target.value);
-                            }}
-                            className="w-full p-1.5 rounded-lg border border-sky-200 bg-white text-[10.5px] font-medium text-slate-800"
-                          >
-                            <option value="hoje">Hoje</option>
-                            <option value="amanha">Amanhã</option>
-                          </select>
-                        </div>
-                        
-                        <div>
-                          <label className="text-[9px] uppercase font-bold text-sky-850 block mb-1">Horário de Preparo (Aceite)</label>
-                          <select
-                            value={scheduledTime}
-                            onChange={(e) => {
-                              playSound("click");
-                              setScheduledTime(e.target.value);
-                            }}
-                            className="w-full p-1.5 rounded-lg border border-sky-200 bg-white text-[10.5px] font-medium text-slate-800"
-                          >
-                            {["18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00", "21:30", "22:00", "22:30", "23:00", "23:30"].map(t => {
-                              return <option key={t} value={t}>{t}</option>;
-                            })}
-                          </select>
-                        </div>
-                      </div>
-                    )}
-                    
-                    {isScheduled && (
-                      <div className="text-[9px] font-medium text-sky-750 bg-sky-100/50 p-2 rounded-lg border border-sky-200/50 space-y-1">
-                        <p className="leading-snug">
-                          🕒 <strong>Aviso Importante:</strong> O horário escolhido acima refere-se ao <strong>aceite e início da preparação</strong> do seu pedido, e NÃO ao horário exato que a entrega chegará na sua casa. A entrega com tempo padrão (trânsito) ocorrerá logo em seguida.
-                        </p>
-                        <p className="leading-snug">
-                          💡 <strong>Regra do Desconto:</strong> O cupom de R$ 15,00 é válido apenas para agendamentos de um dia para o outro ou feitos com pelo menos 5 horas de antecedência da entrega, e o horário escolhido deve bater com o funcionamento da loja.
-                        </p>
-                        {scheduledDiscount > 0 ? (
-                          <p className="text-emerald-700 font-extrabold flex items-center gap-1">
-                            🎉 Desconto de R$ 15,00 ATIVADO com sucesso!
-                          </p>
-                        ) : (
-                          <p className="text-amber-700 font-extrabold">
-                            ⚠️ Agendamento para hoje requer 5 horas de antecedência para ativar o desconto de R$ 15,00.
-                          </p>
-                        )}
-                        {!isScheduledTimeValid && (
-                          <p className="text-red-600 font-extrabold text-[9px] bg-red-50 p-2 rounded-lg border border-red-200 mt-1">
-                            ❌ Atenção: A pizzaria estará FECHADA neste horário ou dia! Por favor, escolha um horário correspondente ao nosso período de funcionamento.
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
 
               {/* Form client info */}
@@ -4136,17 +3975,15 @@ export default function ClientApp({
                   </div>
                 )}
 
-                {((retiradaOnlyMode && orderType === "retirada") || 
-                  (orderType === "entrega" && (isDeliveryOpen || (scheduledDeliveryMode && isScheduled))) || 
-                  ((orderType === "retirada" || orderType === "mesa") && isBalcaoOpen)) ? (
+                {(isStoreOpen && ((orderType === "entrega" && isDeliveryOpen) || ((orderType === "retirada" || orderType === "mesa") && (isBalcaoOpen || isDeliveryOpen)))) ? (
                   <div className="space-y-2 mt-3">
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className={`w-full text-white font-extrabold text-xs py-3 rounded-xl shadow-lg transition duration-200 uppercase letter tracking-wider cursor-pointer ${
+                      className={`w-full text-white font-extrabold text-xs py-3.5 rounded-xl shadow-lg transition duration-200 uppercase tracking-wider cursor-pointer ${
                         isSubmitting
                           ? "bg-slate-500 cursor-not-allowed opacity-80"
-                          : "bg-green-600 hover:bg-green-700"
+                          : "bg-green-600 hover:bg-green-700 shadow-green-950/40"
                       }`}
                     >
                       {isSubmitting ? "⏳ Enviando..." : "🚀 ENVIAR PEDIDO E AGUARDAR CONFIRMAÇÃO"}
@@ -4166,12 +4003,10 @@ export default function ClientApp({
                     )}
                   </div>
                 ) : (
-                  <div className="bg-red-950/80 border border-red-500/40 text-red-100 p-3 rounded-xl text-center text-xs mt-3 leading-normal font-sans text-left">
-                    <strong>⚠️ ENVIO IMPOSSIBILITADO ({retiradaOnlyMode ? "APENAS RETIRADA" : orderType === "entrega" ? "DELIVERY FECHADO" : "BALCÃO FECHADO"})</strong><br/>
-                    <span className="text-[10px] text-slate-300">
-                      {retiradaOnlyMode 
-                        ? "No momento a pizzaria está operando EXCLUSIVAMENTE para pedidos de Retirada Balcão. Por favor, mude a sua opção acima para Retirada para enviar o pedido." 
-                        : `Você escolheu a opção ${orderType === "entrega" ? "Entrega (Delivery)" : "Retirada/Consumo (Balcão)"}, mas essa modalidade de pedidos está offline no momento.`}
+                  <div className="bg-red-950/90 border border-red-500/60 text-red-100 p-4 rounded-xl text-center text-xs mt-3 leading-snug font-sans shadow-lg space-y-1">
+                    <strong className="text-red-400 uppercase tracking-wider font-extrabold block text-sm">🔒 LOJA FECHADA NO MOMENTO</strong>
+                    <span className="text-[11px] text-slate-300 block">
+                      A loja está fechada e não está recebendo novos pedidos no momento. Por favor, tente novamente durante o horário de funcionamento.
                     </span>
                   </div>
                 )}
