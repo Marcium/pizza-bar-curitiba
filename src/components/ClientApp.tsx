@@ -3179,13 +3179,16 @@ export default function ClientApp({
               </div>
             )}
 
-            {!retiradaOnlyMode && !isStoreOpen && !scheduledDeliveryMode && (
-              <div className="bg-red-50 border border-red-200 text-red-850 p-3 rounded-xl flex items-start gap-2.5 text-xs leading-relaxed text-left">
-                <span className="text-lg shrink-0">⚠️</span>
+            {!retiradaOnlyMode && !isStoreOpen && (
+              <div className="bg-red-50 border border-red-200 text-red-850 p-3.5 rounded-xl flex items-start gap-2.5 text-xs leading-relaxed text-left animate-fade-in shadow-sm">
+                <span className="text-xl shrink-0">🔴</span>
                 <div>
-                  <p className="font-extrabold text-red-900 uppercase">LOJA INTEGRALMENTE FECHADA!</p>
-                  <p className="text-[10px] text-slate-600 font-normal leading-normal">
-                    Ambos os canais de Delivery e Balcão estão desativados no momento. Sinta-se livre para olhar nosso cardápio, mas novas compras estão bloqueadas.
+                  <p className="font-black text-red-900 uppercase tracking-wide text-sm">LOJA FECHADA NO MOMENTO!</p>
+                  <p className="text-xs text-slate-700 font-medium leading-relaxed mt-0.5">
+                    Ambos os canais de Delivery e Balcão estão desativados no momento.
+                    {scheduledDeliveryMode 
+                      ? " Pedidos imediatos estão pausados, mas você pode agendar para entrega futura no carrinho." 
+                      : " Sinta-se livre para olhar nosso cardápio, mas novas compras estão temporariamente bloqueadas."}
                   </p>
                 </div>
               </div>

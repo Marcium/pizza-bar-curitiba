@@ -59,10 +59,10 @@ import PizzaBarLogo from "./components/PizzaBarLogo";
 import { moderateChatMessage } from "./utils/moderation";
 
 export function checkStoreStatus(manualOpen: boolean | string, schedule: WeeklySchedule, date: Date = new Date()): boolean {
-  if (manualOpen === "closed" || manualOpen === false) {
+  if (manualOpen === "closed" || manualOpen === false || manualOpen === "false") {
     return false;
   }
-  if (manualOpen === "open" || manualOpen === true) {
+  if (manualOpen === "open" || manualOpen === true || manualOpen === "true") {
     return true;
   }
   
@@ -327,9 +327,18 @@ export default function App() {
       updateDoc(doc(db, "systemSettings", "global"), {
         deliveryManualOpen: mapped,
         balcaoManualOpen: mapped,
-        retiradaOnlyMode: false
+        retiradaOnlyMode: false,
+        isStoreOpen: val
       }).catch(err => console.error("Error setting overall open status:", err));
     }
+    try {
+      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+        const bc = new BroadcastChannel("pizza_app_orders_channel");
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_delivery_manual_open", value: mapped });
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_balcao_manual_open", value: mapped });
+        bc.close();
+      }
+    } catch (e) {}
   };
 
   const [motoboys, setMotoboys] = useState<string[]>(() => {
@@ -1752,34 +1761,36 @@ export default function App() {
   };
 
   const handleUpdateDeliveryManualOpen = (val: any) => {
-    setDeliveryManualOpen(val);
-    localStorage.setItem("pizza_delivery_manual_open", String(val));
+    const cleanVal = val === true ? "open" : val === false ? "closed" : val;
+    setDeliveryManualOpen(cleanVal);
+    localStorage.setItem("pizza_delivery_manual_open", String(cleanVal));
     if (isFirebaseReady) {
       updateDoc(doc(db, "systemSettings", "global"), {
-        deliveryManualOpen: val
+        deliveryManualOpen: cleanVal
       }).catch(err => console.error("Error updating system settings:", err));
     }
     try {
       if (typeof window !== "undefined" && "BroadcastChannel" in window) {
         const bc = new BroadcastChannel("pizza_app_orders_channel");
-        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_delivery_manual_open", value: val });
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_delivery_manual_open", value: cleanVal });
         bc.close();
       }
     } catch (e) {}
   };
 
   const handleUpdateBalcaoManualOpen = (val: any) => {
-    setBalcaoManualOpen(val);
-    localStorage.setItem("pizza_balcao_manual_open", String(val));
+    const cleanVal = val === true ? "open" : val === false ? "closed" : val;
+    setBalcaoManualOpen(cleanVal);
+    localStorage.setItem("pizza_balcao_manual_open", String(cleanVal));
     if (isFirebaseReady) {
       updateDoc(doc(db, "systemSettings", "global"), {
-        balcaoManualOpen: val
+        balcaoManualOpen: cleanVal
       }).catch(err => console.error("Error updating system settings:", err));
     }
     try {
       if (typeof window !== "undefined" && "BroadcastChannel" in window) {
         const bc = new BroadcastChannel("pizza_app_orders_channel");
-        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_balcao_manual_open", value: val });
+        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_balcao_manual_open", value: cleanVal });
         bc.close();
       }
     } catch (e) {}

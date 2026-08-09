@@ -3743,9 +3743,46 @@ export default function AdminPanel({
 
                 {/* STORE STATUS CONTROLS (ABERTO/FECHADO) */}
                 <div id="sidebar-status-controls" className="p-3 mx-3 mb-3 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2.5">
-                  <span className="text-[10px] text-yellow-500 font-extrabold uppercase tracking-wider flex items-center gap-1 font-mono">
-                    🚦 STATUS DA LOJA
-                  </span>
+                  <div className="flex items-center justify-between gap-1 pb-1 border-b border-slate-800/80">
+                    <span className="text-[10px] text-yellow-500 font-extrabold uppercase tracking-wider flex items-center gap-1 font-mono">
+                      🚦 GERAL DA LOJA
+                    </span>
+                    <span className={`text-[8.5px] font-black uppercase font-mono px-1.5 py-0.5 rounded leading-none ${isStoreOpen ? "text-green-400 bg-green-950/60 border border-green-800/50" : "text-red-400 bg-red-950/60 border border-red-800/50"}`}>
+                      {isStoreOpen ? "🟢 ABERTA" : "🔴 FECHADA"}
+                    </span>
+                  </div>
+
+                  {/* Master Switch Buttons */}
+                  <div className="grid grid-cols-2 gap-1 font-mono text-[8.5px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        setIsStoreOpen?.(true);
+                      }}
+                      className={`py-1.5 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
+                        isStoreOpen
+                          ? "bg-green-600 text-white shadow-sm font-black"
+                          : "bg-slate-900 text-slate-400 hover:bg-slate-850"
+                      }`}
+                    >
+                      🔓 ABRIR TUDO
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        setIsStoreOpen?.(false);
+                      }}
+                      className={`py-1.5 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
+                        !isStoreOpen
+                          ? "bg-red-600 text-white shadow-sm font-black"
+                          : "bg-slate-900 text-slate-400 hover:bg-slate-850"
+                      }`}
+                    >
+                      🔒 FECHAR TUDO
+                    </button>
+                  </div>
                   
                   {/* Delivery manual control */}
                   <div className="flex flex-col gap-1 border-t border-slate-800/80 pt-1.5 text-[10px]">
@@ -3765,7 +3802,7 @@ export default function AdminPanel({
                           onUpdateDeliveryManualOpen?.("auto");
                         }}
                         className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          deliveryManualOpen === "auto" || deliveryManualOpen === true
+                          deliveryManualOpen === "auto"
                             ? "bg-sky-600 text-white shadow-sm font-black"
                             : "bg-slate-900 text-slate-400 hover:bg-slate-850"
                         }`}
@@ -3779,7 +3816,7 @@ export default function AdminPanel({
                           onUpdateDeliveryManualOpen?.("open");
                         }}
                         className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          deliveryManualOpen === "open"
+                          deliveryManualOpen === "open" || deliveryManualOpen === true || deliveryManualOpen === "true"
                             ? "bg-green-600 text-white shadow-sm font-black"
                             : "bg-slate-900 text-slate-400 hover:bg-slate-850"
                         }`}
@@ -3793,7 +3830,7 @@ export default function AdminPanel({
                           onUpdateDeliveryManualOpen?.("closed");
                         }}
                         className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          deliveryManualOpen === "closed" || deliveryManualOpen === false
+                          deliveryManualOpen === "closed" || deliveryManualOpen === false || deliveryManualOpen === "false"
                             ? "bg-red-600 text-white shadow-sm font-black"
                             : "bg-slate-900 text-slate-400 hover:bg-slate-850"
                         }`}
@@ -3821,7 +3858,7 @@ export default function AdminPanel({
                           onUpdateBalcaoManualOpen?.("auto");
                         }}
                         className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          balcaoManualOpen === "auto" || balcaoManualOpen === true
+                          balcaoManualOpen === "auto"
                             ? "bg-sky-600 text-white shadow-sm font-black"
                             : "bg-slate-900 text-slate-400 hover:bg-slate-850"
                         }`}
@@ -3835,7 +3872,7 @@ export default function AdminPanel({
                           onUpdateBalcaoManualOpen?.("open");
                         }}
                         className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          balcaoManualOpen === "open"
+                          balcaoManualOpen === "open" || balcaoManualOpen === true || balcaoManualOpen === "true"
                             ? "bg-green-600 text-white shadow-sm font-black"
                             : "bg-slate-900 text-slate-400 hover:bg-slate-850"
                         }`}
@@ -3849,7 +3886,7 @@ export default function AdminPanel({
                           onUpdateBalcaoManualOpen?.("closed");
                         }}
                         className={`py-1 rounded cursor-pointer text-center uppercase tracking-wider transition-all ${
-                          balcaoManualOpen === "closed" || balcaoManualOpen === false
+                          balcaoManualOpen === "closed" || balcaoManualOpen === false || balcaoManualOpen === "false"
                             ? "bg-red-600 text-white shadow-sm font-black"
                             : "bg-slate-900 text-slate-400 hover:bg-slate-850"
                         }`}
