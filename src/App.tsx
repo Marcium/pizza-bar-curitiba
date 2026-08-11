@@ -38,6 +38,7 @@ import {
   handleFirestoreError, 
   firebaseInitError, 
   registerFirebaseErrorListener,
+  registerFirebaseConnectionSuccessListener,
   registerFirebaseReadyListener,
   sanitizeForFirestore,
   onSnapshotWithRetry
@@ -613,10 +614,13 @@ export default function App() {
     localStorage.removeItem("pizza_motoboy_authenticated");
   };
 
-  // Register real-time database connection error listener on mount
+  // Register real-time database connection error and success listeners on mount
   useEffect(() => {
     registerFirebaseErrorListener((err) => {
       setLastFirebaseError(err);
+    });
+    registerFirebaseConnectionSuccessListener(() => {
+      setLastFirebaseError(null);
     });
   }, []);
 
@@ -2596,47 +2600,42 @@ export default function App() {
       } catch (e) {}
     }
 
-    // 2. GRAVAÇÃO NO BANCO DE DADOS FIRESTORE
+    // 2. GRAVAÇÃO EM SEGUNDO PLANO NO BANCO DE DADOS FIRESTORE
     console.log("[RESULTADO DO ENVIO] Enviando pedido para o banco de dados Firestore (orders)...", newId, sanitizedPayload);
     if (db) {
-      try {
-        await setDoc(doc(db, "orders", newId), sanitizedPayload);
-        console.log("[RESULTADO DO ENVIO - SUCESSO] Pedido salvo com sucesso no banco de dados com ID:", newId);
-        removeFromPendingQueue(newId);
-
-        if (newOrder.couponCode) {
-          const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
-          usedCodes.forEach(code => {
-            const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
-            if (matched && matched.isSingleUse) {
-              deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
-            }
-          });
-        }
-      } catch (err: any) {
-        console.warn("[RESULTADO DO ENVIO - MODO CONTINGÊNCIA] Falha/Atraso ao gravar direto no Firestore, adicionando à fila offline de sincronização automática:", err);
+      const saveOrderTask = async () => {
         try {
-          const rawPending = localStorage.getItem("pizza_pending_offline_orders");
-          const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
-          if (!pendingList.some(o => o.id === newOrder.id)) {
-            pendingList.push(newOrder);
-            localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(pendingList));
+          await setDoc(doc(db, "orders", newId), sanitizedPayload);
+          console.log("[RESULTADO DO ENVIO - SUCESSO] Pedido salvo com sucesso no banco de dados com ID:", newId);
+          removeFromPendingQueue(newId);
+
+          if (newOrder.couponCode) {
+            const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
+            usedCodes.forEach(code => {
+              const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
+              if (matched && matched.isSingleUse) {
+                deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
+              }
+            });
           }
-        } catch (e) {}
-        setTimeout(() => {
+        } catch (err: any) {
+          console.warn("[RESULTADO DO ENVIO - REENTRADA] Falha temporária no envio direto ao Firestore, acionando worker de sincronização:", err);
           syncPendingOfflineOrders();
-        }, 300);
-      }
+        }
+      };
+
+      // Executa a gravação em paralelo sem congelar a interface do cliente por latência mobile
+      Promise.race([
+        saveOrderTask(),
+        new Promise((resolve) => setTimeout(resolve, 1500))
+      ]).catch(() => {});
+      
+      // Dispara a sincronização de retentativa em segundo plano
+      setTimeout(() => {
+        syncPendingOfflineOrders();
+      }, 500);
     } else {
       console.warn("[RESULTADO DO ENVIO - OFFLINE] Banco db indisponível, guardando pedido na fila offline local.");
-      try {
-        const rawPending = localStorage.getItem("pizza_pending_offline_orders");
-        const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
-        if (!pendingList.some(o => o.id === newOrder.id)) {
-          pendingList.push(newOrder);
-          localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(pendingList));
-        }
-      } catch (e) {}
       setTimeout(() => {
         syncPendingOfflineOrders();
       }, 300);

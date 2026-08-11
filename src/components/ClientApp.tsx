@@ -4228,7 +4228,7 @@ export default function ClientApp({
                     <p className="font-extrabold text-amber-400 uppercase tracking-tight flex items-center gap-1">
                       ⚠️ MODO DE CONTINGÊNCIA ATIVO
                     </p>
-                    <p>O sistema automático de banco de dados online da pizzaria está operando localmente no momento devido a limites temporários de cota da nuvem do Google. <strong>Para garantir o recebimento imediato e sem atrasos do seu pedido, envie pelo WhatsApp no botão abaixo!</strong></p>
+                    <p>O sistema de pedidos da pizzaria está operando em modo de sincronização acelerada. <strong>Você também pode enviar a confirmação direta do seu pedido pelo WhatsApp no botão abaixo!</strong></p>
                   </div>
                 )}
 

@@ -192,6 +192,11 @@ export function sanitizeForFirestore(obj: any): any {
 
 export let onFirebaseError: ((err: string) => void) | null = null;
 export let onFirebaseReadyCallback: (() => void) | null = null;
+export let onFirebaseConnectionSuccess: (() => void) | null = null;
+
+export function registerFirebaseConnectionSuccessListener(listener: () => void) {
+  onFirebaseConnectionSuccess = listener;
+}
 
 export function registerFirebaseReadyListener(listener: () => void) {
   onFirebaseReadyCallback = listener;
@@ -290,6 +295,9 @@ export function onSnapshotWithRetry<T>(
       (snapshot) => {
         // Reset retry attempts on successful read/connection
         attempt = 0;
+        if (onFirebaseConnectionSuccess) {
+          try { onFirebaseConnectionSuccess(); } catch (e) {}
+        }
         if (!isCancelled) {
           onNext(snapshot);
         }
