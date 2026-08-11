@@ -1114,58 +1114,15 @@ export default function App() {
         data.push(doc.data() as Coupon);
       });
 
-      // Migration: Convert TAXALIVER / TAXALIVRE to "TAXA LIVRE" and enforce minOrderValue: 65
-      let hasTaxaliver = false;
-      let hasTaxalivre = false;
-      let hasTaxaLivreSpace = false;
-      let existingCouponObj: any = null;
-
-      data.forEach(c => {
-        const upCode = (c.code || "").toUpperCase().trim();
-        if (upCode === "TAXALIVER") {
-          hasTaxaliver = true;
-          existingCouponObj = c;
-        } else if (upCode === "TAXALIVRE") {
-          hasTaxalivre = true;
-          existingCouponObj = c;
-        } else if (upCode === "TAXA LIVRE") {
-          hasTaxaLivreSpace = true;
-          existingCouponObj = c;
+      // Ensure default promotional coupons (PIZZA10, PIZZA15, PIZZA20) exist in Firestore
+      DEFAULT_COUPONS.forEach(defCoupon => {
+        const hasIt = data.some(c => (c.code || "").toUpperCase().trim() === defCoupon.code.toUpperCase());
+        if (!hasIt) {
+          console.log(`Seeding missing default coupon ${defCoupon.code} to Firestore...`);
+          setDoc(doc(db, "coupons", defCoupon.code), defCoupon).catch(err => console.error(err));
+          data.push(defCoupon);
         }
       });
-
-      if (hasTaxaliver || hasTaxalivre || !hasTaxaLivreSpace) {
-        console.log("Migrando cupom TAXALIVER/TAXALIVRE para TAXA LIVRE...");
-        if (hasTaxaliver) deleteDoc(doc(db, "coupons", "TAXALIVER")).catch(err => console.error(err));
-        if (hasTaxalivre) deleteDoc(doc(db, "coupons", "TAXALIVRE")).catch(err => console.error(err));
-        
-        const migratedCoupon: Coupon = {
-          code: "TAXA LIVRE",
-          discountType: "free_delivery",
-          value: 0,
-          isActive: true,
-          description: "Entrega gratis em todo nosso raio de entrega",
-          minOrderValue: 65
-        };
-        setDoc(doc(db, "coupons", "TAXA LIVRE"), migratedCoupon).catch(err => console.error(err));
-        
-        const filteredData = data.filter(c => {
-          const up = (c.code || "").toUpperCase().trim();
-          return up !== "TAXALIVER" && up !== "TAXALIVRE" && up !== "TAXA LIVRE";
-        });
-        filteredData.push(migratedCoupon);
-        setCoupons(filteredData);
-        return;
-      }
-
-      if (hasTaxaLivreSpace && existingCouponObj && (existingCouponObj.minOrderValue !== 65 || existingCouponObj.description !== "Entrega gratis em todo nosso raio de entrega")) {
-        console.log("Atualizando cupom TAXA LIVRE com novas configurações...");
-        setDoc(doc(db, "coupons", "TAXA LIVRE"), { 
-          ...existingCouponObj, 
-          minOrderValue: 65, 
-          description: "Entrega gratis em todo nosso raio de entrega" 
-        }).catch(err => console.error(err));
-      }
 
       // Ensure BALCAO20 and BALCA020 are deleted from Firestore so they don't appear unless manually created
       const hasBalcao20 = data.some(c => (c.code || "").toUpperCase().trim() === "BALCAO20");

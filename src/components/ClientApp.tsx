@@ -44,6 +44,33 @@ const safeConfirm = (message: string): boolean => {
   return true; // Return true immediately so critical client-side actions (clear cart, cancel order) always proceed without browser-blocked popups
 };
 
+const BUILTIN_PROMO_COUPONS: Record<string, Coupon> = {
+  PIZZA10: {
+    code: "PIZZA10",
+    discountType: "fixed",
+    value: 10,
+    isActive: true,
+    description: "Desconto de R$ 10,00 em pedidos a partir de R$ 45,00",
+    minOrderValue: 45
+  },
+  PIZZA15: {
+    code: "PIZZA15",
+    discountType: "fixed",
+    value: 15,
+    isActive: true,
+    description: "Desconto de R$ 15,00 em pedidos a partir de R$ 60,00",
+    minOrderValue: 60
+  },
+  PIZZA20: {
+    code: "PIZZA20",
+    discountType: "fixed",
+    value: 20,
+    isActive: true,
+    description: "Desconto de R$ 20,00 em pedidos a partir de R$ 75,00",
+    minOrderValue: 75
+  }
+};
+
 const isNoImageProduct = (name?: string, id?: string): boolean => {
   const n = (name || "").toUpperCase();
   const i = (id || "").toUpperCase();
@@ -1752,6 +1779,10 @@ export default function ClientApp({
   const deliveryFee = useMemo(() => {
     if (orderType === "retirada" || orderType === "mesa") return 0;
     if (selectedNeighborhood === "Retirada no Balcão") return 0;
+
+    // TAXA LIVRE AUTOMÁTICA: Pedidos a partir de R$ 65,00 possuem taxa de entrega grátis (0.00)
+    if (cartSubtotal >= 65.00) return 0;
+
     if (detectedDistance !== null && detectedDistance <= 2.0) return 0;
     if (customGeocodedFee !== null) return customGeocodedFee;
     if (neighborhoodFeeObj) {
@@ -1764,7 +1795,7 @@ export default function ClientApp({
       return neighborhoodFeeObj.fee;
     }
     return 0;
-  }, [neighborhoodFeeObj, selectedNeighborhood, orderType, customGeocodedFee, detectedDistance]);
+  }, [neighborhoodFeeObj, selectedNeighborhood, orderType, customGeocodedFee, detectedDistance, cartSubtotal]);
 
   const isScheduledTimeValid = useMemo(() => {
     if (!isScheduled) return true;
@@ -1819,18 +1850,26 @@ export default function ClientApp({
   }, [orderType, isScheduled, scheduledDate, scheduledTime]);
 
   const activeCouponsList = useMemo(() => {
-    if (!coupons || coupons.length === 0) return [];
-    return coupons.filter(c => c.isActive !== false);
+    const list = [...(coupons || [])];
+    Object.values(BUILTIN_PROMO_COUPONS).forEach(builtin => {
+      if (!list.some(c => (c.code || "").trim().toUpperCase() === builtin.code)) {
+        list.push(builtin);
+      }
+    });
+    return list.filter(c => c.isActive !== false);
   }, [coupons]);
 
   const activeCoupon = useMemo(() => {
     if (!couponSuccess || !appliedCouponCode) return null;
     const cleanApplied = appliedCouponCode.trim().toUpperCase().replace(/\s+/g, "");
     if (!cleanApplied) return null;
-    return coupons.find(c => {
+    const foundInState = coupons.find(c => {
       const cleanC = (c.code || "").trim().toUpperCase().replace(/\s+/g, "");
       return cleanC === cleanApplied && c.isActive !== false;
-    }) || null;
+    });
+    if (foundInState) return foundInState;
+    if (BUILTIN_PROMO_COUPONS[cleanApplied]) return BUILTIN_PROMO_COUPONS[cleanApplied];
+    return null;
   }, [coupons, couponSuccess, appliedCouponCode]);
 
   const couponDiscount = useMemo(() => {
@@ -2092,10 +2131,21 @@ export default function ClientApp({
       return;
     }
 
+    if (code === "TAXALIVRE" || code === "TAXALIVER" || code === "TAXALIVR") {
+      if (cartSubtotal >= 65.00) {
+        setCouponSuccess("A Entrega Grátis já está ativada automaticamente no seu pedido (acima de R$ 65,00)!");
+        return;
+      } else {
+        setCouponError("A Entrega Grátis é ativada automaticamente para pedidos a partir de R$ 65,00!");
+        return;
+      }
+    }
+
     const found = coupons.find(c => {
       const cmp = (c.code || "").trim().toUpperCase().replace(/\s+/g, "");
       return cmp === code;
-    });
+    }) || BUILTIN_PROMO_COUPONS[code];
+
     if (!found) {
       setCouponError("Cupom inválido ou inexistente.");
       return;
@@ -2113,7 +2163,7 @@ export default function ClientApp({
 
     const minRequired = found.minOrderValue || 0;
     if (minRequired > 0 && cartSubtotal < minRequired) {
-      setCouponError(`Este cupom requer um valor mínimo de compra de R$ ${minRequired.toFixed(2)}.`);
+      setCouponError(`Este cupom requer um valor mínimo de compra de R$ ${minRequired.toFixed(2)} (seu subtotal atual é R$ ${cartSubtotal.toFixed(2)}).`);
       return;
     }
 
@@ -4181,7 +4231,13 @@ export default function ClientApp({
                 {orderType === "entrega" && (
                   <div className="flex justify-between text-slate-400">
                     <span>Taxa de Entrega:</span>
-                    <span>R$ {deliveryFee.toFixed(2)}</span>
+                    <span>
+                      {deliveryFee === 0 ? (
+                        <span className="text-emerald-400 font-bold">Grátis (Taxa Livre)</span>
+                      ) : (
+                        `R$ ${deliveryFee.toFixed(2)}`
+                      )}
+                    </span>
                   </div>
                 )}
                 {couponDiscount > 0 && (

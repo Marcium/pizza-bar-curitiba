@@ -641,12 +641,28 @@ export const DEFAULT_BORDERS: Border[] = [
 
 export const DEFAULT_COUPONS: Coupon[] = [
   {
-    code: "TAXA LIVRE",
-    discountType: "free_delivery",
-    value: 0,
+    code: "PIZZA10",
+    discountType: "fixed",
+    value: 10,
     isActive: true,
-    description: "Entrega gratis em todo nosso raio de entrega",
-    minOrderValue: 65
+    description: "Desconto de R$ 10,00 em pedidos a partir de R$ 45,00",
+    minOrderValue: 45
+  },
+  {
+    code: "PIZZA15",
+    discountType: "fixed",
+    value: 15,
+    isActive: true,
+    description: "Desconto de R$ 15,00 em pedidos a partir de R$ 60,00",
+    minOrderValue: 60
+  },
+  {
+    code: "PIZZA20",
+    discountType: "fixed",
+    value: 20,
+    isActive: true,
+    description: "Desconto de R$ 20,00 em pedidos a partir de R$ 75,00",
+    minOrderValue: 75
   }
 ];
 
