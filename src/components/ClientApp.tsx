@@ -850,7 +850,7 @@ export default function ClientApp({
 
   const featuredCoupon = useMemo(() => {
     if (coupons && coupons.length > 0) {
-      const activeCoupons = coupons.filter(c => c.isActive);
+      const activeCoupons = coupons.filter(c => c.isActive !== false);
       if (activeCoupons.length > 0) {
         return activeCoupons[0];
       }
@@ -864,7 +864,7 @@ export default function ClientApp({
     const hasAnyCombo = menuItems.some(item => {
       const cat = categories.find(c => c.id === item.categoryId);
       return cat && (cat.id === "cat_combos" || cat.name.toLowerCase().includes("combo") || cat.name.toLowerCase().includes("promo"));
-    }) || coupons.some(c => c.isActive && !c.isScratchReward);
+    }) || coupons.some(c => c.isActive !== false && !c.isScratchReward);
 
     if (hasAnyCombo) {
       const listWithoutCombos = list.filter(c => c.id !== "cat_combos");
@@ -1818,9 +1818,19 @@ export default function ClientApp({
     return 0;
   }, [orderType, isScheduled, scheduledDate, scheduledTime]);
 
+  const activeCouponsList = useMemo(() => {
+    if (!coupons || coupons.length === 0) return [];
+    return coupons.filter(c => c.isActive !== false);
+  }, [coupons]);
+
   const activeCoupon = useMemo(() => {
-    if (!couponSuccess) return null;
-    return coupons.find(c => c.code.toUpperCase() === appliedCouponCode.toUpperCase() && c.isActive) || null;
+    if (!couponSuccess || !appliedCouponCode) return null;
+    const cleanApplied = appliedCouponCode.trim().toUpperCase().replace(/\s+/g, "");
+    if (!cleanApplied) return null;
+    return coupons.find(c => {
+      const cleanC = (c.code || "").trim().toUpperCase().replace(/\s+/g, "");
+      return cleanC === cleanApplied && c.isActive !== false;
+    }) || null;
   }, [coupons, couponSuccess, appliedCouponCode]);
 
   const couponDiscount = useMemo(() => {
@@ -1829,17 +1839,7 @@ export default function ClientApp({
       return 0;
     }
     if (activeCoupon) {
-      let minVal = activeCoupon.minOrderValue || 0;
-      const normalizedCode = activeCoupon.code.toUpperCase().replace(/\s+/g, "");
-      if (normalizedCode === "TAXALIVRE" || normalizedCode === "TAXALIVER") {
-        minVal = Math.max(minVal, 65.00);
-      }
-      if (activeCoupon.value === 15 && activeCoupon.discountType !== "percentage") {
-        minVal = Math.max(minVal, 60.00);
-      }
-      if (activeCoupon.code.toUpperCase().includes("15")) {
-        minVal = Math.max(minVal, 60.00);
-      }
+      const minVal = activeCoupon.minOrderValue || 0;
       if (cartSubtotal >= minVal) {
         if (activeCoupon.discountType === "free_delivery") {
           baseDiscount += deliveryFee;
@@ -1858,7 +1858,7 @@ export default function ClientApp({
     // Add cumulative cash vouchers
     baseDiscount += selectedCashCouponsTotal;
     return Number(Math.min(cartSubtotal, baseDiscount).toFixed(2));
-  }, [activeCoupon, cartSubtotal, deliveryFee, selectedCashCouponsTotal, cart]);
+  }, [activeCoupon, cartSubtotal, deliveryFee, selectedCashCouponsTotal, cart, isScheduled, scheduledDiscount]);
 
   const cartTotal = useMemo(() => {
     const total = (cartSubtotal + deliveryFee) - (couponDiscount + scheduledDiscount);
@@ -2093,7 +2093,7 @@ export default function ClientApp({
     }
 
     const found = coupons.find(c => {
-      const cmp = c.code.toUpperCase().replace(/\s+/g, "");
+      const cmp = (c.code || "").trim().toUpperCase().replace(/\s+/g, "");
       return cmp === code;
     });
     if (!found) {
@@ -2101,33 +2101,23 @@ export default function ClientApp({
       return;
     }
     
-    if (!found.isActive) {
-      setCouponError("Este cupom já expirou.");
+    if (found.isActive === false) {
+      setCouponError("Este cupom já expirou ou está inativo.");
       return;
     }
 
     if (found.isBalcaoOnly) {
-      setCouponError("Este cupom é exclusivo para consumo de R$ 100,00 no balcão presencial e não pode ser ativado online.");
+      setCouponError("Este cupom é exclusivo para consumo no balcão presencial e não pode ser ativado online.");
       return;
     }
 
-    let minRequired = found.minOrderValue || 0;
-    const normalizedFoundCode = found.code.toUpperCase().replace(/\s+/g, "");
-    if (normalizedFoundCode === "TAXALIVRE" || normalizedFoundCode === "TAXALIVER") {
-      minRequired = Math.max(minRequired, 65.00);
-    }
-    if (found.value === 15 && found.discountType !== "percentage") {
-      minRequired = Math.max(minRequired, 60.00);
-    }
-    if (found.code.toUpperCase().includes("15")) {
-      minRequired = Math.max(minRequired, 60.00);
-    }
-
+    const minRequired = found.minOrderValue || 0;
     if (minRequired > 0 && cartSubtotal < minRequired) {
       setCouponError(`Este cupom requer um valor mínimo de compra de R$ ${minRequired.toFixed(2)}.`);
       return;
     }
 
+    setAppliedCouponCode(found.code);
     setCouponSuccess(`Cupom ${found.code} aplicado com sucesso!`);
   };
 
@@ -5248,10 +5238,10 @@ export default function ClientApp({
                 </h4>
 
                 <div className="space-y-2">
-                  {coupons.filter(c => c.isActive && !c.isScratchReward).length === 0 ? (
+                  {coupons.filter(c => c.isActive !== false && !c.isScratchReward).length === 0 ? (
                     <p className="text-[10px] text-slate-400 italic">Nenhum cupom público ativo no momento.</p>
                   ) : (
-                    coupons.filter(c => c.isActive && !c.isScratchReward).map(c => (
+                    coupons.filter(c => c.isActive !== false && !c.isScratchReward).map(c => (
                       <div key={c.code} className="bg-slate-50 border border-slate-150 rounded-2xl p-3 flex items-center justify-between text-left">
                         <div className="space-y-0.5">
                           <p className="font-bold text-slate-700 font-mono text-xs uppercase">{c.code}</p>
