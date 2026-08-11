@@ -775,14 +775,14 @@ export default function App() {
       bc = new BroadcastChannel("pizza_app_orders_channel");
       bc.onmessage = (msg) => {
         if (!msg.data) return;
-        if (msg.data.type === "ORDER_CREATED" || msg.data.type === "ORDERS_UPDATED") {
+        if (msg.data.type === "ORDER_CREATED" || msg.data.type === "ORDERS_UPDATED" || msg.data.type === "ORDER_STATUS_UPDATED") {
           if (msg.data.order) {
             const newOrd = msg.data.order;
             setOrders(prev => {
-              if (prev.some(o => o.id === newOrd.id)) {
-                return prev.map(o => o.id === newOrd.id ? newOrd : o);
-              }
-              const updated = [newOrd, ...prev];
+              const exists = prev.some(o => o.id === newOrd.id);
+              const updated = exists 
+                ? prev.map(o => o.id === newOrd.id ? { ...o, ...newOrd } : o) 
+                : [newOrd, ...prev];
               try { localStorage.setItem("pizza_orders", JSON.stringify(updated)); } catch (e) {}
               return updated;
             });
@@ -1633,7 +1633,7 @@ export default function App() {
     };
 
     fetchOrdersFromDb();
-    const interval = setInterval(fetchOrdersFromDb, 60000);
+    const interval = setInterval(fetchOrdersFromDb, 4000);
     return () => clearInterval(interval);
   }, [isFirebaseReady]);
 
@@ -2229,6 +2229,25 @@ export default function App() {
 
     // Remove from offline pending queue so worker won't revert status
     removeFromPendingQueue(orderId);
+
+    // Broadcast status change immediately to all open tabs/windows
+    try {
+      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+        const bc = new BroadcastChannel("pizza_app_orders_channel");
+        bc.postMessage({
+          type: "ORDER_STATUS_UPDATED",
+          orderId,
+          status,
+          order: {
+            ...existingOrder,
+            status,
+            ...(autoMotoboy ? { assignedMotoboy: autoMotoboy } : {}),
+            updatedAt: new Date().toISOString()
+          }
+        });
+        bc.close();
+      }
+    } catch (e) {}
 
     if (isFirebaseReady) {
       const updateData: any = {

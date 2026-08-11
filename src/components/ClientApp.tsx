@@ -510,6 +510,14 @@ export default function ClientApp({
   const [couponSuccess, setCouponSuccess] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Status alert modal for order progress updates
+  const [statusAlertModal, setStatusAlertModal] = useState<{
+    title: string;
+    message: string;
+    type: "preparing" | "delivery" | "completed" | "cancelled";
+  } | null>(null);
+  const lastNotifiedStatusRef = useRef<{ orderId: string; status: string } | null>(null);
+
   // Scratchcard promotional coupon state
   const [isScratchModalOpen, setIsScratchModalOpen] = useState(false);
   const [scratchRewardClaimed, setScratchRewardClaimed] = useState(false);
@@ -1376,18 +1384,28 @@ export default function ClientApp({
       if (activeOrder.orderType === "estufa") {
         return;
       }
-      // 1. Alert status changes with persistence across tab reloads & speech synthesis
-      const storageKey = `pizza_last_status_${activeOrder.id}`;
-      const savedStatus = localStorage.getItem(storageKey) || "";
-      const prevStatus = lastStatusRef.current || savedStatus;
+      
+      const currentStatus = activeOrder.status;
+      const currentOrderId = activeOrder.id;
+      const storageKey = `pizza_last_status_${currentOrderId}`;
 
-      if (!savedStatus && activeOrder.status === "pending") {
-        localStorage.setItem(storageKey, "pending");
-        lastStatusRef.current = "pending";
-      } else if (prevStatus && prevStatus !== activeOrder.status) {
-        if (activeOrder.status === "preparing") {
+      // Initial attachment for this order
+      if (!lastNotifiedStatusRef.current || lastNotifiedStatusRef.current.orderId !== currentOrderId) {
+        lastNotifiedStatusRef.current = { orderId: currentOrderId, status: currentStatus };
+        try { localStorage.setItem(storageKey, currentStatus); } catch (e) {}
+      } else if (lastNotifiedStatusRef.current.status !== currentStatus) {
+        const prevStatus = lastNotifiedStatusRef.current.status;
+        console.log(`[STATUS UPDATED REALTIME] Order #${activeOrder.orderNumber}: ${prevStatus} -> ${currentStatus}`);
+        lastNotifiedStatusRef.current = { orderId: currentOrderId, status: currentStatus };
+        try { localStorage.setItem(storageKey, currentStatus); } catch (e) {}
+
+        if (currentStatus === "preparing") {
           playSound("new-order");
-          alert("🔥 SEU PEDIDO FOI CONFIRMADO E ACEITO PELA PIZZARIA! Ele já entrou em preparação na cozinha e logo estará no forno! 🍕");
+          setStatusAlertModal({
+            title: "🔥 SEU PEDIDO FOI CONFIRMADO!",
+            message: "A pizzaria aceitou seu pedido e ele já entrou em preparação na cozinha! Em breve estará no forno! 🍕",
+            type: "preparing"
+          });
           if ("speechSynthesis" in window) {
             try {
               window.speechSynthesis.cancel();
@@ -1397,9 +1415,13 @@ export default function ClientApp({
               window.speechSynthesis.speak(utterance);
             } catch (e) {}
           }
-        } else if (activeOrder.status === "delivery") {
+        } else if (currentStatus === "delivery") {
           playSound("new-order");
-          alert("🏁 SUA PIZZA ACABA DE SAIR PARA ENTREGA! O motoboy já está a caminho com o seu pedido quentinho... Fique atento(a)! 🏍️🍕");
+          setStatusAlertModal({
+            title: "🏁 SEU PEDIDO SAIU PARA ENTREGA!",
+            message: "O motoboy já está a caminho com o seu pedido quentinho... Fique atento(a)! 🏍️🍕",
+            type: "delivery"
+          });
           if ("speechSynthesis" in window) {
             try {
               window.speechSynthesis.cancel();
@@ -1409,9 +1431,13 @@ export default function ClientApp({
               window.speechSynthesis.speak(utterance);
             } catch (e) {}
           }
-        } else if (activeOrder.status === "completed") {
+        } else if (currentStatus === "completed") {
           playSound("new-order");
-          alert("🎉 PEDIDO ENTREGUE! Sua pizza foi entregue com sucesso. Bom apetite! 🍕🍻");
+          setStatusAlertModal({
+            title: "🎉 PEDIDO ENTREGUE!",
+            message: "Sua pizza foi entregue com sucesso. Bom apetite! 🍕🍻",
+            type: "completed"
+          });
           if ("speechSynthesis" in window) {
             try {
               window.speechSynthesis.cancel();
@@ -1421,16 +1447,16 @@ export default function ClientApp({
               window.speechSynthesis.speak(utterance);
             } catch (e) {}
           }
-        } else if (activeOrder.status === "cancelled") {
+        } else if (currentStatus === "cancelled") {
           playSound("error");
           const reason = activeOrder.cancelReason || "DIFICULDADES TÉCNICAS";
-          alert(`🚨 ATENÇÃO: Seu pedido #${activeOrder.orderNumber} foi recusado.\n\nMotivo: ${reason}\n\nPedimos desculpas pelo ocorrido. Por favor, entre em contato via WhatsApp ou chat.`);
+          setStatusAlertModal({
+            title: "🚨 PEDIDO RECUSADO OU CANCELADO",
+            message: `Seu pedido #${activeOrder.orderNumber} foi recusado.\n\nMotivo: ${reason}\n\nPedimos desculpas pelo ocorrido. Por favor, entre em contato via WhatsApp ou chat.`,
+            type: "cancelled"
+          });
         }
       }
-      lastStatusRef.current = activeOrder.status;
-      try {
-        localStorage.setItem(storageKey, activeOrder.status);
-      } catch (e) {}
 
       // 2. Client voice or sound announcements
       if (activeOrder.chatMessages) {
@@ -5337,6 +5363,35 @@ export default function ClientApp({
               </button>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* Realtime Status Alert Popup Modal */}
+      {statusAlertModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-300">
+          <div className="bg-slate-900 border-2 border-emerald-500/50 rounded-2xl p-6 max-w-md w-full shadow-2xl text-center relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-500 animate-pulse" />
+            <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mx-auto mb-4 text-3xl shadow-inner">
+              {statusAlertModal.type === "preparing" && "🔥"}
+              {statusAlertModal.type === "delivery" && "🏍️"}
+              {statusAlertModal.type === "completed" && "🎉"}
+              {statusAlertModal.type === "cancelled" && "🚨"}
+            </div>
+            <h3 className="text-xl font-extrabold text-white mb-2 tracking-tight">
+              {statusAlertModal.title}
+            </h3>
+            <p className="text-slate-300 text-sm leading-relaxed mb-6 whitespace-pre-line">
+              {statusAlertModal.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => setStatusAlertModal(null)}
+              className="w-full py-3 px-4 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black rounded-xl shadow-lg transition-all transform active:scale-98 cursor-pointer flex items-center justify-center gap-2"
+            >
+              <span>ENTENDI / ACOMPANHAR PEDIDO</span>
+              <span className="text-lg">➔</span>
+            </button>
           </div>
         </div>
       )}
