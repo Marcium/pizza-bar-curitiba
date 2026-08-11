@@ -2226,19 +2226,15 @@ export default function AdminPanel({
 
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
-    const isLocalOrDelivery = (ot?: string) => {
-      if (!ot) return true;
-      const clean = ot.toLowerCase().trim();
-      return clean === "entrega" || clean === "retirada" || clean === "mesa" || clean === "viagem" || clean === "balcao" || clean === "balcão" || clean !== "estufa";
+    const sortByDateDesc = (list: Order[]) => {
+      return [...list].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
     };
 
-    const cleanStatus = (s?: string) => (s || "").toLowerCase().trim();
-
     return {
-      pending: orders.filter(o => (o.status === "pending" || cleanStatus(o.status) === "pendente") && isLocalOrDelivery(o.orderType)),
-      preparing: orders.filter(o => (o.status === "preparing" || cleanStatus(o.status) === "preparando" || cleanStatus(o.status) === "em_producao") && isLocalOrDelivery(o.orderType)),
-      delivery: orders.filter(o => (o.status === "delivery" || cleanStatus(o.status) === "a_caminho") && (o.orderType || "entrega") === "entrega"),
-      finished: orders.filter(o => (o.status === "completed" || o.status === "cancelled" || cleanStatus(o.status) === "entregue" || cleanStatus(o.status) === "concluido" || cleanStatus(o.status) === "finalizado") && isLocalOrDelivery(o.orderType))
+      pending: sortByDateDesc(orders.filter(o => o.status === "pending" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem"))),
+      preparing: sortByDateDesc(orders.filter(o => o.status === "preparing" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem"))),
+      delivery: sortByDateDesc(orders.filter(o => o.status === "delivery" && o.orderType === "entrega")),
+      finished: sortByDateDesc(orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem")))
     };
   }, [orders]);
 
@@ -3934,7 +3930,33 @@ export default function AdminPanel({
                     Fluxo dos Motoboys
                   </button>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      playSound("click");
+                      try {
+                        localStorage.removeItem("pizza_orders");
+                        if (db) {
+                          const snap = await getDocs(collection(db, "orders"));
+                          const fresh: Order[] = [];
+                          snap.forEach(d => fresh.push(d.data() as Order));
+                          fresh.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+                          if (onUpdateOrders) {
+                            onUpdateOrders(fresh);
+                          }
+                          localStorage.setItem("pizza_orders", JSON.stringify(fresh));
+                        }
+                      } catch (e) {
+                        console.error("Error force syncing orders:", e);
+                      }
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1.5 text-[9.5px] font-extrabold uppercase tracking-widest bg-slate-800 hover:bg-slate-900 text-slate-100 rounded-lg transition-all cursor-pointer shadow-sm border border-slate-700"
+                    title="Forçar sincronização e limpar cache residual local"
+                  >
+                    <span>🔄</span>
+                    <span>Sincronizar Banco</span>
+                  </button>
                   {pedidosSubTab === "esteira" && (ordersByStatus.pending.length > 0 || ordersByStatus.preparing.length > 0 || ordersByStatus.delivery.length > 0) && (
                     <button
                       onClick={() => {

@@ -1375,20 +1375,18 @@ export default function App() {
       snapshot.forEach((doc) => {
         data.push(doc.data() as Order);
       });
-      // Sort orders by createdAt descending
-      data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      // Sort orders strictly by createdAt descending (newest first)
+      data.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
       
       setOrders(prev => {
         const rawPending = localStorage.getItem("pizza_pending_offline_orders");
         const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
         const localActiveId = localStorage.getItem("pizza_active_order_id");
-        const rawStored = localStorage.getItem("pizza_orders");
-        let storedOrders: Order[] = [];
-        try { storedOrders = rawStored ? JSON.parse(rawStored) : []; } catch (e) {}
 
         const extraLocalOrders: Order[] = [];
         const dataIds = new Set(data.map(d => d.id));
 
+        // Include offline pending orders created on this device that haven't reached Firestore yet
         for (const pendingOrder of pendingList) {
           if (!dataIds.has(pendingOrder.id)) {
             extraLocalOrders.push(pendingOrder);
@@ -1396,29 +1394,20 @@ export default function App() {
           }
         }
 
-        if (localActiveId) {
-          const activeInPrev = prev.find(p => p.id === localActiveId) || storedOrders.find(s => s.id === localActiveId);
-          if (activeInPrev && !dataIds.has(activeInPrev.id)) {
-            extraLocalOrders.push(activeInPrev);
-            dataIds.add(activeInPrev.id);
-          }
-        }
-
-        // Also preserve any recent local order in prev or storedOrders not yet returned by Firestore
-        const candidateList = [...prev, ...storedOrders];
-        for (const cand of candidateList) {
-          if (!dataIds.has(cand.id)) {
-            const isRecent = cand.createdAt && (Date.now() - new Date(cand.createdAt).getTime() < 48 * 3600 * 1000);
-            const isActiveStatus = cand.status === "pending" || cand.status === "preparing" || cand.status === "delivery";
-            if (isRecent && isActiveStatus) {
-              extraLocalOrders.push(cand);
-              dataIds.add(cand.id);
+        // Only include local active order if it was created in the last 15 minutes and is still pending sync
+        if (localActiveId && !dataIds.has(localActiveId)) {
+          const activeInPrev = prev.find(p => p.id === localActiveId);
+          if (activeInPrev && activeInPrev.createdAt) {
+            const isVeryRecent = Date.now() - new Date(activeInPrev.createdAt).getTime() < 15 * 60 * 1000;
+            if (isVeryRecent && (activeInPrev.status === "pending" || activeInPrev.status === "preparing")) {
+              extraLocalOrders.push(activeInPrev);
+              dataIds.add(activeInPrev.id);
             }
           }
         }
 
         const combined = [...extraLocalOrders, ...data];
-        combined.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        combined.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
         try {
           localStorage.setItem("pizza_orders", JSON.stringify(combined));
         } catch (e) {}
@@ -1536,7 +1525,7 @@ export default function App() {
   useEffect(() => {
     if (!isFirebaseReady) return;
 
-    const interval = setInterval(syncPendingOfflineOrders, 15000);
+    const interval = setInterval(syncPendingOfflineOrders, 3000);
     const handleVisOrPageHide = () => {
       syncPendingOfflineOrders();
     };
@@ -1578,15 +1567,12 @@ export default function App() {
             data.push(docSnap.data() as Order);
           }
         });
-        if (data.length > 0) {
-          data.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        if (data.length >= 0) {
+          data.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
           setOrders(prev => {
             const rawPending = localStorage.getItem("pizza_pending_offline_orders");
             const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
             const localActiveId = localStorage.getItem("pizza_active_order_id");
-            const rawStored = localStorage.getItem("pizza_orders");
-            let storedOrders: Order[] = [];
-            try { storedOrders = rawStored ? JSON.parse(rawStored) : []; } catch (e) {}
 
             const extraLocalOrders: Order[] = [];
             const dataIds = new Set(data.map(d => d.id));
@@ -1598,29 +1584,19 @@ export default function App() {
               }
             }
 
-            if (localActiveId) {
-              const activeInPrev = prev.find(p => p.id === localActiveId) || storedOrders.find(s => s.id === localActiveId);
-              if (activeInPrev && !dataIds.has(activeInPrev.id)) {
-                extraLocalOrders.push(activeInPrev);
-                dataIds.add(activeInPrev.id);
-              }
-            }
-
-            // Preserve recent local orders in prev/storedOrders
-            const candidateList = [...prev, ...storedOrders];
-            for (const cand of candidateList) {
-              if (!dataIds.has(cand.id)) {
-                const isRecent = cand.createdAt && (Date.now() - new Date(cand.createdAt).getTime() < 48 * 3600 * 1000);
-                const isActiveStatus = cand.status === "pending" || cand.status === "preparing" || cand.status === "delivery";
-                if (isRecent && isActiveStatus) {
-                  extraLocalOrders.push(cand);
-                  dataIds.add(cand.id);
+            if (localActiveId && !dataIds.has(localActiveId)) {
+              const activeInPrev = prev.find(p => p.id === localActiveId);
+              if (activeInPrev && activeInPrev.createdAt) {
+                const isVeryRecent = Date.now() - new Date(activeInPrev.createdAt).getTime() < 15 * 60 * 1000;
+                if (isVeryRecent && (activeInPrev.status === "pending" || activeInPrev.status === "preparing")) {
+                  extraLocalOrders.push(activeInPrev);
+                  dataIds.add(activeInPrev.id);
                 }
               }
             }
 
             const combined = [...extraLocalOrders, ...data];
-            combined.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            combined.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
             try {
               localStorage.setItem("pizza_orders", JSON.stringify(combined));
             } catch (e) {}
