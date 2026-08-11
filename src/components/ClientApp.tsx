@@ -2220,12 +2220,70 @@ export default function ClientApp({
       }
     }
 
-    text += `\n⚠️ *Aviso de Contingência:* Tentei enviar este pedido pelo site, mas houve uma falha de conexão/cota com o servidor do banco de dados do Google. Por favor, confirme o recebimento e o tempo estimado de produção por aqui! Obrigado!`;
+    if (localOnlyMode) {
+      text += `\n⚠️ *Aviso:* Pedido enviado via WhatsApp. Por favor, confirme o recebimento e o tempo estimado de produção por aqui! Obrigado!`;
+    } else {
+      text += `\n📌 *Por favor, confirme o recebimento do meu pedido! Obrigado!*`;
+    }
 
     const cleanPhone = (printSettings?.storeWhatsApp || "41991234567").replace(/\D/g, "");
     const whatsappUrl = `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(text)}`;
     
     window.open(whatsappUrl, "_blank");
+  };
+
+  const sendActiveOrderWhatsApp = (order: Order) => {
+    const cleanStorePhone = (printSettings?.storeWhatsApp || "41991234567").replace(/\D/g, "");
+    const formattedNum = (val: number) => "R$ " + (val || 0).toFixed(2);
+    
+    let text = `🍕 *RESUMO DO PEDIDO #${order.orderNumber}* 🍕\n\n`;
+    text += `👤 *Cliente:* ${order.address?.clientName || order.clientName || "Cliente"}\n`;
+    if (order.address?.phone || order.phone) {
+      text += `📞 *Telefone:* ${order.address?.phone || order.phone}\n`;
+    }
+    text += `📦 *Modalidade:* ${order.orderType === "entrega" ? "🚚 Delivery" : order.orderType === "retirada" ? "🛍️ Retirada no Balcão" : "🍽️ Consumo na Mesa"}\n`;
+    
+    if (order.orderType === "entrega") {
+      text += `📍 *Endereço:* ${order.address?.street || ""}, ${order.address?.number || ""}\n`;
+      if (order.address?.neighborhood) text += `🏘️ *Bairro:* ${order.address.neighborhood}\n`;
+      if (order.address?.reference) text += `📌 *Referência:* ${order.address.reference}\n`;
+    } else if (order.orderType === "mesa") {
+      text += `🪑 *Mesa:* ${order.address?.number || "N/A"}\n`;
+    }
+    
+    text += `\n🛒 *ITENS DO PEDIDO:*\n`;
+    order.items?.forEach((item, idx) => {
+      text += `*${idx + 1}.* ${item.quantity}x `;
+      if (item.type === "combo") {
+        text += `*${item.comboName}*\n`;
+        text += `   ↳ Pizza: ${item.size === "30cm" ? "Média" : "Gigante"} (${item.flavors?.map(f => f.name).join(" / ")})`;
+        if (item.selectedDrink) text += `\n   ↳ Bebida: *${item.selectedDrink}*`;
+      } else if (item.flavors && item.flavors.length > 0) {
+        text += `Pizza ${item.size === "30cm" ? "Média" : "Gigante"} (${item.flavors.map(f => f.name).join(" / ")})`;
+      } else {
+        text += `${item.menuItem?.name || item.name || ""}`;
+      }
+      if (item.selectedBorder && item.selectedBorder !== "Sem Borda Recheada") {
+        text += `\n   ↳ Borda: *${item.selectedBorder}*`;
+      }
+      if (item.observations?.trim() || item.observation?.trim()) {
+        text += `\n   ↳ Obs: _"${(item.observations || item.observation || "").trim()}"_`;
+      }
+      text += `\n   Valor: *${formattedNum(item.price * item.quantity)}*\n\n`;
+    });
+    
+    text += `💰 *Subtotal:* ${formattedNum(order.subtotal || order.total)}\n`;
+    if (order.deliveryFee) text += `🛵 *Taxa de Entrega:* ${formattedNum(order.deliveryFee)}\n`;
+    if (order.discount) text += `🏷️ *Desconto:* -${formattedNum(order.discount)}\n`;
+    text += `⭐ *TOTAL DO PEDIDO:* *${formattedNum(order.total)}*\n\n`;
+    
+    const paymentLabel = order.paymentMethod === "dinheiro" ? "💵 Dinheiro" : order.paymentMethod === "cartao_debito" ? "💳 Cartão de Débito" : order.paymentMethod === "cartao_credito" ? "💳 Cartão de Crédito" : "📱 Pix";
+    text += `💳 *Forma de Pagamento:* ${paymentLabel}\n`;
+    if (order.changeValue) text += `💵 *Troco para:* R$ ${order.changeValue.toFixed(2)}\n`;
+    text += `\n📌 *Confirmação de recebimento do pedido #${order.orderNumber}. Obrigado!*`;
+    
+    const url = `https://wa.me/55${cleanStorePhone}?text=${encodeURIComponent(text)}`;
+    window.open(url, "_blank");
   };
 
   // Submit delivery form
@@ -2950,9 +3008,21 @@ export default function ClientApp({
                   </div>
                 ))}
               </div>
-              <div className="pt-1.5 border-t border-slate-800 flex flex-wrap justify-between items-center text-[10px] text-slate-400">
-                <span>Pagamento: <strong className="text-slate-200">{activeOrder.paymentMethod === "dinheiro" ? "Dinheiro" : activeOrder.paymentMethod === "cartao_debito" ? "Débito" : activeOrder.paymentMethod === "cartao_credito" ? "Crédito" : "Pix"}</strong></span>
-                <span>Cliente: <strong className="text-slate-200">{activeOrder.address?.clientName || activeOrder.clientName || "Não informado"}</strong></span>
+              <div className="pt-2 border-t border-slate-800 flex flex-col gap-2 text-[10px] text-slate-400">
+                <div className="flex flex-wrap justify-between items-center">
+                  <span>Pagamento: <strong className="text-slate-200">{activeOrder.paymentMethod === "dinheiro" ? "Dinheiro" : activeOrder.paymentMethod === "cartao_debito" ? "Débito" : activeOrder.paymentMethod === "cartao_credito" ? "Crédito" : "Pix"}</strong></span>
+                  <span>Cliente: <strong className="text-slate-200">{activeOrder.address?.clientName || activeOrder.clientName || "Não informado"}</strong></span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound("click");
+                    sendActiveOrderWhatsApp(activeOrder);
+                  }}
+                  className="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-black text-xs py-2 px-3 rounded-lg shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-400/40 mt-1"
+                >
+                  <span className="text-sm">📲</span> Enviar Resumo deste Pedido no WhatsApp da Pizzaria
+                </button>
               </div>
             </div>
 

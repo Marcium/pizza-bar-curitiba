@@ -3450,6 +3450,34 @@ export default function AdminPanel({
         </div>
       )}
 
+      {/* BANNER GLOBAL DE ATENÇÃO: PEDIDOS PENDENTES FORA DA ESTEIRA */}
+      {ordersByStatus.pending.length > 0 && (activeTab !== "pedidos" || pedidosSubTab !== "esteira") && (
+        <div className="mb-3 bg-red-600 text-white p-3.5 rounded-2xl border-2 border-yellow-400 shadow-xl flex items-center justify-between gap-3 animate-pulse">
+          <div className="flex items-center gap-3">
+            <span className="text-2xl animate-bounce">🚨</span>
+            <div>
+              <p className="font-black text-sm uppercase tracking-wide text-yellow-300">
+                NOVO PEDIDO RECEBIDO DA CLIENTELA!
+              </p>
+              <p className="text-xs text-white font-semibold">
+                Existe(m) <strong className="text-yellow-300 underline font-extrabold">{ordersByStatus.pending.length} pedido(s) pendente(s)</strong> aguardando confirmação e preparo na Esteira de Pedidos.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              playSound("click");
+              setActiveTab("pedidos");
+              setPedidosSubTab("esteira");
+            }}
+            className="bg-yellow-400 hover:bg-yellow-300 active:scale-95 text-slate-950 font-black text-xs px-4 py-2.5 rounded-xl shadow-lg transition cursor-pointer shrink-0 uppercase tracking-wider border border-yellow-200"
+          >
+            👀 Ver Pedidos na Esteira Agora
+          </button>
+        </div>
+      )}
+
       <div id="admin-panel-root" translate="no" className={`notranslate w-full bg-slate-100 flex flex-col md:flex-row shadow-2xl rounded-2xl ${pdvOnly ? "overflow-visible md:h-auto" : "overflow-hidden md:h-[880px]"} border border-slate-300 font-sans`}>
       
       {/* LEFT SIDEBAR: WINDOW OS BANNER & SUBSECTIONS */}
