@@ -3157,15 +3157,28 @@ export default function App() {
                 </button>
               </div>
             </div>
-          ) : isFirebaseReadyOriginal ? (
+          ) : isFirebaseReady ? (
             <div className="flex flex-col items-center gap-1 bg-slate-900/5 dark:bg-slate-100/5 px-3 py-1.5 rounded-lg max-w-lg mx-auto border border-dashed border-slate-200">
               <div className="flex items-center gap-1.5 text-emerald-600 font-extrabold uppercase tracking-wide">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
                 Conectado ao Firebase
               </div>
               {lastFirebaseError ? (
-                <div className="text-[9.5px] text-red-500 font-bold bg-white p-1 rounded border border-red-200 mt-1 max-w-md break-all leading-snug">
-                  ⚠️ Alerta de Conexão: {lastFirebaseError}
+                <div className="flex flex-col items-center gap-1.5 w-full mt-1">
+                  <div className="text-[9.5px] text-amber-800 font-bold bg-amber-50/80 p-2 rounded border border-amber-200 w-full break-all leading-snug text-center">
+                    ⚠️ Registro de Conexão: {lastFirebaseError}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLastFirebaseError(null);
+                      syncPendingOfflineOrders();
+                      window.location.reload();
+                    }}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[9.5px] px-3 py-1.5 rounded-md cursor-pointer transition shadow-xs active:scale-[0.97]"
+                  >
+                    🔄 Recarregar e Sincronizar com Firebase
+                  </button>
                 </div>
               ) : (
                 <p className="text-[9px] text-slate-500">Banco de dados ativo, sincronização de pedidos em tempo real operacional.</p>

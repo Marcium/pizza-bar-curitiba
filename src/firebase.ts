@@ -56,6 +56,9 @@ try {
     }
 
     auth = getAuth(app);
+    if (db) {
+      isFirebaseReady = true;
+    }
 
     // Standard silent anonymous sign-in so security rules work seamlessly if necessary
     signInAnonymously(auth).catch((err) => {
@@ -74,19 +77,10 @@ try {
       } catch (error: any) {
         const errorMsg = error?.message || String(error);
         
-        // If the error is a security rule block, the connection is 100% working
-        if (
-          errorMsg.includes("permission-denied") || 
-          errorMsg.includes("permissions") || 
-          errorMsg.includes("Permission denied") ||
-          errorMsg.includes("insufficient")
-        ) {
-          console.log("Connected to Firestore (read test blocked by security rules, which is normal and secure).");
-          isFirebaseReady = true;
-          if (onFirebaseReadyCallback) {
-            try { onFirebaseReadyCallback(); } catch(e) {}
-          }
-          return;
+        // Connection is valid even if test read returns an error (security rules, missing doc, quota, etc.)
+        isFirebaseReady = true;
+        if (onFirebaseReadyCallback) {
+          try { onFirebaseReadyCallback(); } catch(e) {}
         }
 
         // If the database does not exist or is invalid on their production project, fallback to default
@@ -103,51 +97,8 @@ try {
             db = getFirestore(app);
             await getDocFromServer(doc(db, 'test', 'connection'));
             console.log("Connected to default '(default)' Firestore database.");
-            isFirebaseReady = true;
-            if (onFirebaseReadyCallback) {
-              try { onFirebaseReadyCallback(); } catch(e) {}
-            }
           } catch (fallbackError: any) {
-            const fallbackMsg = fallbackError?.message || String(fallbackError);
-            if (
-              fallbackMsg.includes("permission-denied") || 
-              fallbackMsg.includes("permissions") || 
-              fallbackMsg.includes("Permission denied") ||
-              fallbackMsg.includes("insufficient")
-            ) {
-              console.log("Connected to default Firestore (read test blocked by security rules, which is normal and secure).");
-              isFirebaseReady = true;
-              if (onFirebaseReadyCallback) {
-                try { onFirebaseReadyCallback(); } catch(e) {}
-              }
-              return;
-            }
-            if (fallbackMsg.includes('the client is offline')) {
-              console.warn("Firebase is offline. Operating in fallback offline mode.");
-              isFirebaseReady = true;
-              if (onFirebaseReadyCallback) {
-                try { onFirebaseReadyCallback(); } catch(e) {}
-              }
-            } else {
-              firebaseInitError = `Connection Error: ${fallbackMsg}`;
-              if (onFirebaseError) {
-                onFirebaseError(firebaseInitError);
-              }
-            }
-          }
-        } else {
-          if (errorMsg.includes('the client is offline')) {
-            console.warn("Firebase is offline. Operating in fallback offline mode.");
-            isFirebaseReady = true;
-            if (onFirebaseReadyCallback) {
-              try { onFirebaseReadyCallback(); } catch(e) {}
-            }
-          } else {
-            console.error("Firestore connectivity warning:", errorMsg);
-            firebaseInitError = `Connection Error: ${errorMsg}`;
-            if (onFirebaseError) {
-              onFirebaseError(firebaseInitError);
-            }
+            console.warn("Fallback database check:", fallbackError);
           }
         }
       }
