@@ -1495,17 +1495,9 @@ export default function App() {
       for (const order of pendingList) {
         try {
           const orderRef = doc(db, "orders", order.id);
-          // Verifica se o pedido já existe no Firestore
-          const snap = await getDoc(orderRef);
-          if (snap.exists()) {
-            // O pedido já foi salvo no Firestore e pode ter sido atualizado pelo admin. Não sobrescrever com o estado local 'pending'!
-            console.log(`[Sync Offline] ℹ️ Pedido #${order.orderNumber} (${order.id}) já existe no Firestore. Removendo da fila offline.`);
-          } else {
-            // Documento ainda não existe no Firestore, criar pela primeira vez
-            const sanitized = sanitizeForFirestore(order);
-            await setDoc(orderRef, sanitized);
-            console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado no Firestore com sucesso!`);
-          }
+          const sanitized = sanitizeForFirestore(order);
+          await setDoc(orderRef, sanitized, { merge: true });
+          console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado no Firestore com sucesso!`);
         } catch (err) {
           console.warn(`[Sync Offline] ⏳ Tentativa diferida para pedido #${order.orderNumber}:`, err);
           remaining.push(order);
@@ -1525,7 +1517,6 @@ export default function App() {
   useEffect(() => {
     if (!isFirebaseReady) return;
 
-    const interval = setInterval(syncPendingOfflineOrders, 3000);
     const handleVisOrPageHide = () => {
       syncPendingOfflineOrders();
     };
@@ -1539,7 +1530,6 @@ export default function App() {
     syncPendingOfflineOrders();
 
     return () => {
-      clearInterval(interval);
       window.removeEventListener("online", syncPendingOfflineOrders);
       window.removeEventListener("focus", syncPendingOfflineOrders);
       window.removeEventListener("visibilitychange", handleVisOrPageHide);
@@ -1547,71 +1537,6 @@ export default function App() {
       window.removeEventListener("beforeunload", handleVisOrPageHide);
     };
   }, [isFirebaseReady, syncPendingOfflineOrders]);
-
-  // 🔄 BUSCA DE SEGURANÇA PARA GARANTIR RECONCILIAÇÃO DE PEDIDOS
-  useEffect(() => {
-    if (!isFirebaseReady || !db) return;
-
-    const fetchOrdersFromDb = async () => {
-      try {
-        let querySnapshot;
-        try {
-          querySnapshot = await getDocs(collection(db, "orders"));
-        } catch (serverErr) {
-          return;
-        }
-
-        const data: Order[] = [];
-        querySnapshot.forEach((docSnap) => {
-          if (docSnap.exists()) {
-            data.push(docSnap.data() as Order);
-          }
-        });
-        if (data.length >= 0) {
-          data.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-          setOrders(prev => {
-            const rawPending = localStorage.getItem("pizza_pending_offline_orders");
-            const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
-            const localActiveId = localStorage.getItem("pizza_active_order_id");
-
-            const extraLocalOrders: Order[] = [];
-            const dataIds = new Set(data.map(d => d.id));
-
-            for (const pendingOrder of pendingList) {
-              if (!dataIds.has(pendingOrder.id)) {
-                extraLocalOrders.push(pendingOrder);
-                dataIds.add(pendingOrder.id);
-              }
-            }
-
-            if (localActiveId && !dataIds.has(localActiveId)) {
-              const activeInPrev = prev.find(p => p.id === localActiveId);
-              if (activeInPrev && activeInPrev.createdAt) {
-                const isVeryRecent = Date.now() - new Date(activeInPrev.createdAt).getTime() < 15 * 60 * 1000;
-                if (isVeryRecent && (activeInPrev.status === "pending" || activeInPrev.status === "preparing")) {
-                  extraLocalOrders.push(activeInPrev);
-                  dataIds.add(activeInPrev.id);
-                }
-              }
-            }
-
-            const combined = [...extraLocalOrders, ...data];
-            combined.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-            try {
-              localStorage.setItem("pizza_orders", JSON.stringify(combined));
-            } catch (e) {}
-            return combined;
-          });
-        }
-      } catch (err) {
-        // Silently catch quota or offline errors
-      }
-    };
-
-    fetchOrdersFromDb();
-    const interval = setInterval(fetchOrdersFromDb, 4000);
-    return () => clearInterval(interval);
-  }, [isFirebaseReady]);
 
   // Save changes to localStorage on any state modification
   useEffect(() => {
