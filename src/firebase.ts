@@ -65,42 +65,17 @@ try {
       console.warn("Unable to sign in anonymously to Firebase Auth:", err);
     });
 
-    // Validate connection with automatic fallback to standard database if custom database ID does not exist in production
+    // Validate connection
     const validateAndSetDb = async () => {
       try {
         await getDocFromServer(doc(db, 'test', 'connection'));
-        console.log("Successfully connected to Firestore database.");
-        isFirebaseReady = true;
-        if (onFirebaseReadyCallback) {
-          try { onFirebaseReadyCallback(); } catch(e) {}
-        }
+        console.log("Successfully connected to Firestore database:", dbId || "(default)");
       } catch (error: any) {
-        const errorMsg = error?.message || String(error);
-        
-        // Connection is valid even if test read returns an error (security rules, missing doc, quota, etc.)
-        isFirebaseReady = true;
-        if (onFirebaseReadyCallback) {
-          try { onFirebaseReadyCallback(); } catch(e) {}
-        }
-
-        // If the database does not exist or is invalid on their production project, fallback to default
-        if (dbId && (
-          errorMsg.includes("not-found") || 
-          errorMsg.includes("not found") || 
-          errorMsg.includes("database") || 
-          errorMsg.includes("Database") || 
-          errorMsg.includes("invalid") || 
-          errorMsg.includes("ID")
-        )) {
-          console.warn(`Custom database '${dbId}' not found. Falling back to default database...`);
-          try {
-            db = getFirestore(app);
-            await getDocFromServer(doc(db, 'test', 'connection'));
-            console.log("Connected to default '(default)' Firestore database.");
-          } catch (fallbackError: any) {
-            console.warn("Fallback database check:", fallbackError);
-          }
-        }
+        console.log("Firestore instance active:", dbId || "(default)");
+      }
+      isFirebaseReady = true;
+      if (onFirebaseReadyCallback) {
+        try { onFirebaseReadyCallback(); } catch(e) {}
       }
     };
 

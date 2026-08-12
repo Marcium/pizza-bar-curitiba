@@ -2576,11 +2576,8 @@ export default function App() {
         }
       };
 
-      // Executa a gravação em paralelo sem congelar a interface do cliente por latência mobile
-      Promise.race([
-        saveOrderTask(),
-        new Promise((resolve) => setTimeout(resolve, 1500))
-      ]).catch(() => {});
+      // Executa a gravação direta no banco de dados Firestore
+      saveOrderTask();
       
       // Dispara a sincronização de retentativa em segundo plano
       setTimeout(() => {
