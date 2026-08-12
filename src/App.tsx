@@ -2461,102 +2461,12 @@ export default function App() {
     <div 
       id="portal-root-layout" 
       className={`min-h-screen flex flex-col font-sans selection:bg-red-500 selection:text-white ${
-        portalMode === "admin" || portalMode === "motoboy" ? "bg-slate-900 text-slate-100 pb-8" : "bg-slate-50 text-slate-800"
+        portalMode === "admin" ? "bg-slate-900 text-slate-100 pb-8" : "bg-slate-50 text-slate-800"
       }`}
     >
       
-      {isRestrictedMotoboy ? (
-        !isMotoboyAuthenticated ? (
-          <div className="flex-grow flex flex-col justify-center items-center px-4 py-12 bg-slate-950 animate-fade-in text-slate-100">
-            <div className="bg-slate-900 border border-slate-800 p-8 rounded-3xl w-full max-w-sm shadow-2xl space-y-6 text-center animate-scale-in">
-              <div className="w-16 h-16 rounded-2xl bg-red-600/10 border border-red-500/20 text-red-500 flex items-center justify-center mx-auto text-2xl animate-pulse">
-                🏍️
-              </div>
-              <div className="space-y-1.5">
-                <h2 className="text-xl font-black uppercase tracking-wider text-white">Portal do Motoboy</h2>
-                <p className="text-xs text-slate-400 font-medium leading-relaxed">
-                  Digite a senha de segurança do Pizza Bar Curitiba para ver e despachar corridas.
-                </p>
-              </div>
-              
-              <form onSubmit={handleMotoboyLogin} className="space-y-4">
-                <div className="space-y-1 text-left">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Senha do Motoboy</label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 font-mono">
-                      <Lock className="w-4 h-4" />
-                    </span>
-                    <input
-                      type="password"
-                      placeholder="Senha do motoboy..."
-                      value={motoboyPasswordInput}
-                      onChange={(e) => setMotoboyPasswordInput(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 focus:border-red-500 outline-none text-white text-sm py-3 pl-10 pr-4 rounded-xl transition duration-250 font-medium font-mono"
-                      autoFocus
-                    />
-                  </div>
-                  {motoboyLoginError && (
-                    <p className="text-[10.5px] text-red-500 font-bold mt-1.5 animate-pulse">❌ {motoboyLoginError}</p>
-                  )}
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-extrabold text-xs py-3.5 uppercase tracking-widest rounded-xl transition cursor-pointer shadow-lg shadow-red-600/10"
-                >
-                  🔐 Acessar Painel
-                </button>
-              </form>
-
-              <div className="text-[10px] text-slate-500 font-medium border-t border-slate-800/80 pt-4 flex flex-col gap-1">
-                <span>Dica de senha padrão: <strong className="text-slate-400 font-bold">motoboy</strong> ou <strong className="text-slate-400 font-bold">123</strong></span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound("click");
-                    localStorage.removeItem("pizza_motoboy_restricted");
-                    localStorage.removeItem("pizza_motoboy_active_name");
-                    const url = new URL(window.location.href);
-                    url.searchParams.delete("motoboy");
-                    window.history.replaceState({}, "", url.toString());
-                    setIsRestrictedMotoboy(false);
-                    setPortalMode("client");
-                  }}
-                  className="text-slate-400 hover:text-white underline font-bold mt-2 text-[11px] bg-none border-none cursor-pointer"
-                >
-                  Voltar para o Cardápio (Cliente)
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div id="restrito-motoboy-portal" className="max-w-md mx-auto w-full px-4 mt-6 flex-grow flex flex-col justify-center animate-fade-in pb-12">
-            <div className="flex justify-end mb-2">
-              <button
-                onClick={handleLogoutMotoboy}
-                className="bg-slate-800 hover:bg-red-900 border border-slate-700 hover:border-red-800 px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-heavy text-[10px] transition flex items-center gap-1 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" /> Sair do Portal
-              </button>
-            </div>
-            <MotoboyPortal
-              orders={orders}
-              onUpdateOrderStatus={handleUpdateOrderStatus}
-              onUpdateOrderFields={handleUpdateOrderFields}
-              onAssignMotoboy={handleAssignMotoboy}
-              onUpdateMotoboyLocation={handleUpdateMotoboyLocation}
-              onSendOrderChatMessage={handleSendOrderChatMessage}
-              onSettleOrders={handleSettleOrders}
-              onBackToPortal={() => {}}
-              isRestricted={
-                !["true", "portal", "login", "select", "all"].includes(new URLSearchParams(window.location.search).get("motoboy") || "")
-              }
-              motoboys={motoboys}
-            />
-          </div>
-        )
-      ) : portalMode !== "client" ? (
-        portalMode === "admin" && !isAdminAuthenticated ? (
+      {portalMode === "admin" ? (
+        !isAdminAuthenticated ? (
           <div className="flex-grow flex flex-col justify-center items-center px-4 py-12 bg-slate-950 animate-fade-in text-slate-100">
             <div className="bg-slate-900 border border-slate-800 p-8 rounded-3xl w-full max-w-sm shadow-2xl space-y-6 text-center animate-scale-in">
               <div className="w-16 h-16 rounded-2xl bg-red-600/10 border border-red-500/20 text-red-500 flex items-center justify-center mx-auto text-2xl animate-pulse">
@@ -2600,63 +2510,6 @@ export default function App() {
 
               <div className="text-[10px] text-slate-500 font-medium border-t border-slate-800/80 pt-4 flex flex-col gap-1">
                 <span>Dica de senha padrão: <strong className="text-slate-400 font-bold">admin</strong> ou <strong className="text-slate-400 font-bold">123</strong></span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound("click");
-                    setPortalMode("client");
-                  }}
-                  className="text-slate-400 hover:text-white underline font-bold mt-2 text-[11px] bg-none border-none cursor-pointer"
-                >
-                  Voltar para o Cardápio (Cliente)
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : portalMode === "motoboy" && !isMotoboyAuthenticated ? (
-          <div className="flex-grow flex flex-col justify-center items-center px-4 py-12 bg-slate-950 animate-fade-in text-slate-100">
-            <div className="bg-slate-900 border border-slate-800 p-8 rounded-3xl w-full max-w-sm shadow-2xl space-y-6 text-center animate-scale-in">
-              <div className="w-16 h-16 rounded-2xl bg-red-600/10 border border-red-500/20 text-red-500 flex items-center justify-center mx-auto text-2xl animate-pulse">
-                🏍️
-              </div>
-              <div className="space-y-1.5">
-                <h2 className="text-xl font-black uppercase tracking-wider text-white">Área do Motoboy</h2>
-                <p className="text-xs text-slate-400 font-medium leading-relaxed">
-                  Digite a senha de acesso para visualizar e despachar as entregas do Pizza Bar Curitiba.
-                </p>
-              </div>
-              
-              <form onSubmit={handleMotoboyLogin} className="space-y-4">
-                <div className="space-y-1 text-left">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Senha do Motoboy</label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 font-mono">
-                      <Lock className="w-4 h-4" />
-                    </span>
-                    <input
-                      type="password"
-                      placeholder="Senha do motoboy..."
-                      value={motoboyPasswordInput}
-                      onChange={(e) => setMotoboyPasswordInput(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 focus:border-red-500 outline-none text-white text-sm py-3 pl-10 pr-4 rounded-xl transition duration-250 font-medium font-mono"
-                      autoFocus
-                    />
-                  </div>
-                  {motoboyLoginError && (
-                    <p className="text-[10.5px] text-red-500 font-bold mt-1.5 animate-pulse">❌ {motoboyLoginError}</p>
-                  )}
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-extrabold text-xs py-3.5 uppercase tracking-widest rounded-xl transition cursor-pointer shadow-lg shadow-red-600/10"
-                >
-                  🔐 Acessar Painel
-                </button>
-              </form>
-
-              <div className="text-[10px] text-slate-500 font-medium border-t border-slate-800/80 pt-4 flex flex-col gap-1">
-                <span>Dica de senha padrão: <strong className="text-slate-400 font-bold">motoboy</strong> ou <strong className="text-slate-400 font-bold">123</strong></span>
                 <button
                   type="button"
                   onClick={() => {

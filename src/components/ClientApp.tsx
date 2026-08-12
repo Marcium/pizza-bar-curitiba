@@ -2304,8 +2304,8 @@ export default function ClientApp({
     
     let text = `🍕 *RESUMO DO PEDIDO #${order.orderNumber}* 🍕\n\n`;
     text += `👤 *Cliente:* ${order.address?.clientName || order.clientName || "Cliente"}\n`;
-    if (order.address?.phone || order.phone) {
-      text += `📞 *Telefone:* ${order.address?.phone || order.phone}\n`;
+    if (order.address?.phone || (order as any).phone) {
+      text += `📞 *Telefone:* ${order.address?.phone || (order as any).phone}\n`;
     }
     text += `📦 *Modalidade:* ${order.orderType === "entrega" ? "🚚 Delivery" : order.orderType === "retirada" ? "🛍️ Retirada no Balcão" : "🍽️ Consumo na Mesa"}\n`;
     
@@ -2327,13 +2327,13 @@ export default function ClientApp({
       } else if (item.flavors && item.flavors.length > 0) {
         text += `Pizza ${item.size === "30cm" ? "Média" : "Gigante"} (${item.flavors.map(f => f.name).join(" / ")})`;
       } else {
-        text += `${item.menuItem?.name || item.name || ""}`;
+        text += `${item.menuItem?.name || (item as any).name || ""}`;
       }
       if (item.selectedBorder && item.selectedBorder !== "Sem Borda Recheada") {
         text += `\n   ↳ Borda: *${item.selectedBorder}*`;
       }
-      if (item.observations?.trim() || item.observation?.trim()) {
-        text += `\n   ↳ Obs: _"${(item.observations || item.observation || "").trim()}"_`;
+      if (item.observations?.trim() || (item as any).observation?.trim()) {
+        text += `\n   ↳ Obs: _"${(item.observations || (item as any).observation || "").trim()}"_`;
       }
       text += `\n   Valor: *${formattedNum(item.price * item.quantity)}*\n\n`;
     });
