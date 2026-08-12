@@ -3783,6 +3783,10 @@ export default function AdminPanel({
                       onClick={() => {
                         playSound("click");
                         setIsStoreOpen?.(true);
+                        onUpdateDeliveryManualOpen?.("open");
+                        onUpdateBalcaoManualOpen?.("open");
+                        onUpdateRetiradaOnlyMode?.(false);
+                        onUpdateScheduledDeliveryMode?.(false);
                       }}
                       className={`py-2 px-3 rounded-lg cursor-pointer text-center uppercase tracking-wider text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
                         isStoreOpen && isDeliveryOpen
@@ -3797,6 +3801,10 @@ export default function AdminPanel({
                       onClick={() => {
                         playSound("click");
                         setIsStoreOpen?.(false);
+                        onUpdateDeliveryManualOpen?.("closed");
+                        onUpdateBalcaoManualOpen?.("closed");
+                        onUpdateRetiradaOnlyMode?.(false);
+                        onUpdateScheduledDeliveryMode?.(false);
                       }}
                       className={`py-2 px-3 rounded-lg cursor-pointer text-center uppercase tracking-wider text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
                         !isStoreOpen || (!isDeliveryOpen && !isBalcaoOpen)

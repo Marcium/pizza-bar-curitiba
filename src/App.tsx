@@ -327,13 +327,13 @@ export default function App() {
     localStorage.setItem("pizza_retirada_only_mode", "false");
     localStorage.setItem("pizza_settings_updated_at", String(now));
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         deliveryManualOpen: mapped,
         balcaoManualOpen: mapped,
         retiradaOnlyMode: false,
         isStoreOpen: val,
         settingsUpdatedAt: now
-      }).catch(err => console.error("Error setting overall open status:", err));
+      }, { merge: true }).catch(err => console.error("Error setting overall open status:", err));
     }
     try {
       if (typeof window !== "undefined" && "BroadcastChannel" in window) {
@@ -1711,9 +1711,9 @@ export default function App() {
   const handleAddMotoboy = (name: string) => {
     const nextMotoboys = motoboys.includes(name) ? motoboys : [...motoboys, name];
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         motoboys: nextMotoboys
-      }).catch(err => handleFirestoreError(err, OperationType.WRITE, "systemSettings/global"));
+      }, { merge: true }).catch(err => handleFirestoreError(err, OperationType.WRITE, "systemSettings/global"));
     } else {
       setMotoboys(nextMotoboys);
     }
@@ -1727,10 +1727,10 @@ export default function App() {
       setFixedMotoboy(nextFixed);
     }
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         motoboys: nextMotoboys,
         fixedMotoboy: nextFixed
-      }).catch(err => handleFirestoreError(err, OperationType.WRITE, "systemSettings/global"));
+      }, { merge: true }).catch(err => handleFirestoreError(err, OperationType.WRITE, "systemSettings/global"));
     } else {
       setMotoboys(nextMotoboys);
     }
@@ -1743,10 +1743,10 @@ export default function App() {
     localStorage.setItem("pizza_delivery_manual_open", String(cleanVal));
     localStorage.setItem("pizza_settings_updated_at", String(now));
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         deliveryManualOpen: cleanVal,
         settingsUpdatedAt: now
-      }).catch(err => console.error("Error updating system settings:", err));
+      }, { merge: true }).catch(err => console.error("Error updating system settings:", err));
     }
     try {
       if (typeof window !== "undefined" && "BroadcastChannel" in window) {
@@ -1764,10 +1764,10 @@ export default function App() {
     localStorage.setItem("pizza_balcao_manual_open", String(cleanVal));
     localStorage.setItem("pizza_settings_updated_at", String(now));
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         balcaoManualOpen: cleanVal,
         settingsUpdatedAt: now
-      }).catch(err => console.error("Error updating system settings:", err));
+      }, { merge: true }).catch(err => console.error("Error updating system settings:", err));
     }
     try {
       if (typeof window !== "undefined" && "BroadcastChannel" in window) {
@@ -1784,10 +1784,10 @@ export default function App() {
     localStorage.setItem("pizza_retirada_only_mode", String(val));
     localStorage.setItem("pizza_settings_updated_at", String(now));
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         retiradaOnlyMode: val,
         settingsUpdatedAt: now
-      }).catch(err => console.error("Error updating system settings:", err));
+      }, { merge: true }).catch(err => console.error("Error updating system settings:", err));
     }
     try {
       if (typeof window !== "undefined" && "BroadcastChannel" in window) {
@@ -1804,10 +1804,10 @@ export default function App() {
     localStorage.setItem("pizza_scheduled_delivery_mode", String(val));
     localStorage.setItem("pizza_settings_updated_at", String(now));
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         scheduledDeliveryMode: val,
         settingsUpdatedAt: now
-      }).catch(err => console.error("Error updating system settings:", err));
+      }, { merge: true }).catch(err => console.error("Error updating system settings:", err));
     }
     try {
       if (typeof window !== "undefined" && "BroadcastChannel" in window) {
@@ -1822,9 +1822,9 @@ export default function App() {
     setDeliverySchedule(newSched);
     localStorage.setItem("pizza_delivery_schedule", JSON.stringify(newSched));
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         deliverySchedule: sanitizeForFirestore(newSched)
-      }).catch(err => console.error("Error updating system settings:", err));
+      }, { merge: true }).catch(err => console.error("Error updating system settings:", err));
     }
   };
 
@@ -1832,18 +1832,18 @@ export default function App() {
     setBalcaoSchedule(newSched);
     localStorage.setItem("pizza_balcao_schedule", JSON.stringify(newSched));
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         balcaoSchedule: sanitizeForFirestore(newSched)
-      }).catch(err => console.error("Error updating system settings:", err));
+      }, { merge: true }).catch(err => console.error("Error updating system settings:", err));
     }
   };
 
   const handleSetFixedMotoboy = (name: string | null) => {
     setFixedMotoboy(name);
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         fixedMotoboy: name
-      }).catch(err => console.error("Error updating fixedMotoboy in Firestore:", err));
+      }, { merge: true }).catch(err => console.error("Error updating fixedMotoboy in Firestore:", err));
     }
   };
 
@@ -1851,10 +1851,10 @@ export default function App() {
     setDeliveryTimeEstimate(delivery);
     setPreparationTimeEstimate(preparation);
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         deliveryTimeEstimate: delivery,
         preparationTimeEstimate: preparation,
-      }).catch(err => console.error("Error updating estimates in Firestore:", err));
+      }, { merge: true }).catch(err => console.error("Error updating estimates in Firestore:", err));
     }
   };
 
@@ -1862,9 +1862,9 @@ export default function App() {
     setPrintSettings(newSettings);
     localStorage.setItem("pizza_print_settings", JSON.stringify(newSettings));
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         printSettings: newSettings
-      }).catch(err => console.error("Error updating printSettings in Firestore:", err));
+      }, { merge: true }).catch(err => console.error("Error updating printSettings in Firestore:", err));
     }
   };
 
@@ -1907,7 +1907,7 @@ export default function App() {
       if (enabledMesa !== undefined) {
         updateData.scratchCardEnabledMesa = enabledMesa;
       }
-      updateDoc(doc(db, "systemSettings", "global"), updateData).catch(err => console.error("Error updating scratchcard settings in Firestore:", err));
+      setDoc(doc(db, "systemSettings", "global"), updateData, { merge: true }).catch(err => console.error("Error updating scratchcard settings in Firestore:", err));
     }
   };
 
@@ -1915,10 +1915,10 @@ export default function App() {
     setScratchCardPrizesWonToday(wonTodayCount);
     setScratchCardLastPrizeDate(todayStr);
     if (isFirebaseReady) {
-      updateDoc(doc(db, "systemSettings", "global"), {
+      setDoc(doc(db, "systemSettings", "global"), {
         scratchCardPrizesWonToday: wonTodayCount,
         scratchCardLastPrizeDate: todayStr
-      }).catch(err => console.error("Error updating scratchcard prize tracking in Firestore:", err));
+      }, { merge: true }).catch(err => console.error("Error updating scratchcard prize tracking in Firestore:", err));
     }
   };
 
