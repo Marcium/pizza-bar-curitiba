@@ -53,7 +53,6 @@ import {
 } from "./data";
 import AdminPanel from "./components/AdminPanel";
 import ClientApp from "./components/ClientApp";
-import MotoboyPortal from "./components/MotoboyPortal";
 import PrintPage from "./components/PrintPage";
 import { playSound } from "./sound";
 import PizzaBarLogo from "./components/PizzaBarLogo";
@@ -488,50 +487,16 @@ export default function App() {
     return localStorage.getItem("pizza_client_restricted") === "true";
   });
 
-  // Check if session is a restricted motoboy (opened via exclusive delivery link)
-  const [isRestrictedMotoboy, setIsRestrictedMotoboy] = useState<boolean>(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("admin") === "true" || params.get("pdv") === "true") {
-      localStorage.removeItem("pizza_motoboy_restricted");
-      localStorage.removeItem("pizza_motoboy_active_name");
-      return false;
-    }
-    const clientParam = params.get("clientOnly") === "true" || params.get("client") === "true";
-    if (clientParam) {
-      localStorage.removeItem("pizza_motoboy_restricted");
-      localStorage.removeItem("pizza_motoboy_active_name");
-      return false;
-    }
-    const motoboyParam = params.get("motoboy");
-    if (motoboyParam) {
-      localStorage.setItem("pizza_motoboy_restricted", "true");
-      localStorage.removeItem("pizza_client_restricted");
-      return true;
-    }
-    return localStorage.getItem("pizza_motoboy_restricted") === "true";
-  });
-
-  // Current Interface View: "admin" | "client" | "motoboy"
-  const [portalMode, setPortalMode] = useState<"admin" | "client" | "motoboy">(() => {
+  // Current Interface View: "admin" | "client"
+  const [portalMode, setPortalMode] = useState<"admin" | "client">(() => {
     const params = new URLSearchParams(window.location.search);
     const modeParam = params.get("mode");
     const appParam = params.get("app");
     if (params.get("pdv") === "true" || modeParam === "admin" || appParam === "store" || appParam === "pizzaria" || appParam === "admin") {
       return "admin";
     }
-    if (modeParam === "motoboy" || appParam === "motoboy") {
-      return "motoboy";
-    }
     if (isClientRestricted) {
       return "client";
-    }
-    if (isRestrictedMotoboy) {
-      return "motoboy";
-    }
-    const motoboyParam = params.get("motoboy");
-    if (motoboyParam) {
-      localStorage.setItem("pizza_motoboy_active_name", motoboyParam);
-      return "motoboy";
     }
     return "client";
   });
@@ -558,19 +523,13 @@ export default function App() {
     });
   }, []);
 
-  // Separated Password Authentication States
+  // Password Authentication State for Admin
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
     return localStorage.getItem("pizza_admin_authenticated") === "true";
-  });
-  const [isMotoboyAuthenticated, setIsMotoboyAuthenticated] = useState<boolean>(() => {
-    return localStorage.getItem("pizza_motoboy_authenticated") === "true";
   });
 
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
   const [adminLoginError, setAdminLoginError] = useState("");
-
-  const [motoboyPasswordInput, setMotoboyPasswordInput] = useState("");
-  const [motoboyLoginError, setMotoboyLoginError] = useState("");
 
   const handleAdminLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -587,31 +546,10 @@ export default function App() {
     }
   };
 
-  const handleMotoboyLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    setMotoboyLoginError("");
-    const cleaned = motoboyPasswordInput.trim();
-    if (cleaned === "motoboy" || cleaned === "123") {
-      playSound("click");
-      setIsMotoboyAuthenticated(true);
-      localStorage.setItem("pizza_motoboy_authenticated", "true");
-      setMotoboyPasswordInput("");
-    } else {
-      playSound("error");
-      setMotoboyLoginError("Senha de motoboy incorreta. Tente novamente.");
-    }
-  };
-
   const handleLogoutAdmin = () => {
     playSound("click");
     setIsAdminAuthenticated(false);
     localStorage.removeItem("pizza_admin_authenticated");
-  };
-
-  const handleLogoutMotoboy = () => {
-    playSound("click");
-    setIsMotoboyAuthenticated(false);
-    localStorage.removeItem("pizza_motoboy_authenticated");
   };
 
   // Register real-time database connection error and success listeners on mount
@@ -876,48 +814,20 @@ export default function App() {
       const isPdvParam = params.get("pdv") === "true";
       const adminParam = params.get("admin") === "true";
       const clientParam = params.get("clientOnly") === "true" || params.get("client") === "true";
-      const motoboyParam = params.get("motoboy");
 
-      if (isPdvParam) {
+      if (isPdvParam || adminParam) {
         localStorage.removeItem("pizza_client_restricted");
-        localStorage.removeItem("pizza_motoboy_restricted");
-        localStorage.removeItem("pizza_motoboy_active_name");
         setIsClientRestricted(false);
-        setIsRestrictedMotoboy(false);
-        setPortalMode("admin");
-      } else if (adminParam) {
-        localStorage.removeItem("pizza_client_restricted");
-        localStorage.removeItem("pizza_motoboy_restricted");
-        localStorage.removeItem("pizza_motoboy_active_name");
-        setIsClientRestricted(false);
-        setIsRestrictedMotoboy(false);
         setPortalMode("admin");
       } else if (clientParam) {
         localStorage.setItem("pizza_client_restricted", "true");
-        localStorage.removeItem("pizza_motoboy_restricted");
-        localStorage.removeItem("pizza_motoboy_active_name");
         setIsClientRestricted(true);
-        setIsRestrictedMotoboy(false);
         setPortalMode("client");
-      } else if (motoboyParam) {
-        localStorage.setItem("pizza_motoboy_restricted", "true");
-        localStorage.removeItem("pizza_client_restricted");
-        localStorage.setItem("pizza_motoboy_active_name", motoboyParam);
-        setIsClientRestricted(false);
-        setIsRestrictedMotoboy(true);
-        setPortalMode("motoboy");
       } else {
-        // Fallback: load state from localStorage to persist existing user choices
         const wasClientRestricted = localStorage.getItem("pizza_client_restricted") === "true";
-        const wasMotoboyRestricted = localStorage.getItem("pizza_motoboy_restricted") === "true";
-        
         setIsClientRestricted(wasClientRestricted);
-        setIsRestrictedMotoboy(wasMotoboyRestricted);
-        
         if (wasClientRestricted) {
           setPortalMode("client");
-        } else if (wasMotoboyRestricted) {
-          setPortalMode("motoboy");
         }
       }
     };
@@ -2796,19 +2706,6 @@ export default function App() {
                   <button
                     onClick={() => {
                       playSound("click");
-                      setPortalMode("motoboy");
-                    }}
-                    className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
-                      portalMode === "motoboy" 
-                        ? "bg-red-600 text-white shadow-md shadow-red-600/20" 
-                        : "text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    <Bike className="w-4 h-4" /> 🏍️ Área do Motoboy
-                  </button>
-                  <button
-                    onClick={() => {
-                      playSound("click");
                       setPortalMode("client");
                     }}
                     className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
@@ -2820,21 +2717,13 @@ export default function App() {
                     <Smartphone className="w-4 h-4" /> 📱 Site do Cliente
                   </button>
                   
-                  {portalMode === "admin" ? (
+                  {portalMode === "admin" && (
                     <button
                       onClick={handleLogoutAdmin}
                       className="ml-2 bg-slate-800 hover:bg-red-900 border border-slate-700 hover:border-red-800 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1 shadow-sm transition cursor-pointer"
                       title="Sair / Trancar Sessão"
                     >
                       <LogOut className="w-3.5 h-3.5" /> Sair Admin
-                    </button>
-                  ) : (
-                    <button
-                      onClick={handleLogoutMotoboy}
-                      className="ml-2 bg-slate-800 hover:bg-red-900 border border-slate-700 hover:border-red-800 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1 shadow-sm transition cursor-pointer"
-                      title="Sair / Trancar Sessão"
-                    >
-                      <LogOut className="w-3.5 h-3.5" /> Sair Motoboy
                     </button>
                   )}
                 </div>
@@ -2964,22 +2853,7 @@ export default function App() {
                   setAutoContingencyDisabled={setAutoContingencyDisabled}
                 />
               </>
-            ) : (
-              <MotoboyPortal
-                orders={orders}
-                onUpdateOrderStatus={handleUpdateOrderStatus}
-                onAssignMotoboy={handleAssignMotoboy}
-                onUpdateMotoboyLocation={handleUpdateMotoboyLocation}
-                onSendOrderChatMessage={handleSendOrderChatMessage}
-                onSettleOrders={handleSettleOrders}
-                onBackToPortal={() => {
-                  playSound("click");
-                  setPortalMode("admin");
-                }}
-                motoboys={motoboys}
-                printSettings={printSettings}
-              />
-            )}
+            ) : null}
           </div>
         </>
       )) : (

@@ -391,7 +391,7 @@ export default function AdminPanel({
     };
   }, []);
 
-  const [activeTab, setActiveTab] = useState<"pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "config_impressao">("pedidos");
+  const [activeTab, setActiveTab] = useState<"pedidos" | "cardapio" | "bairros_cupons" | "banco" | "config_impressao">("pedidos");
 
   const formatDisplayName = (name: string, categoryId?: string) => {
     if (!name) return "";
@@ -428,17 +428,6 @@ export default function AdminPanel({
   const [directPrintMarkup, setDirectPrintMarkup] = useState<any | null>(null);
   const [isBalcaoSidebarExpanded, setIsBalcaoSidebarExpanded] = useState<boolean>(false);
   const [settlingMotoboy, setSettlingMotoboy] = useState<string | null>(null);
-  const [isAppInstallModalOpen, setIsAppInstallModalOpen] = useState<boolean>(false);
-  const [adminDeferredPrompt, setAdminDeferredPrompt] = useState<any>(null);
-
-  useEffect(() => {
-    const handleBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setAdminDeferredPrompt(e);
-    };
-    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
-    return () => window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
-  }, []);
 
   // Customizable alert sound states (Admin)
   const [adminSoundTone, setAdminSoundTone] = useState<string>(() => {
@@ -3533,22 +3522,6 @@ export default function AdminPanel({
                   </button>
 
                   <button
-                    onClick={() => { playSound("click"); setActiveTab("motoboys"); }}
-                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
-                      activeTab === "motoboys" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      <Bike className="w-4 h-4 text-orange-400" /> Gestão de Motoboys
-                    </span>
-                    {orders.filter(o => o.status === "delivery").length > 0 && (
-                      <span className="bg-orange-500 text-white font-mono text-[9px] px-1.5 py-0.5 rounded-full shrink-0 animate-pulse">
-                        {orders.filter(o => o.status === "delivery").length} na rua
-                      </span>
-                    )}
-                  </button>
-
-                  <button
                     onClick={() => { playSound("click"); setActiveTab("bairros_cupons"); }}
                     className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
                       activeTab === "bairros_cupons" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
@@ -3579,17 +3552,6 @@ export default function AdminPanel({
                       <TrendingUp className="w-4 h-4 text-emerald-400" /> Financeiro & Sincronização
                     </span>
                     <span className="text-[8px] bg-slate-500/20 border border-slate-500/30 text-slate-300 font-normal px-1.5 py-0.5 rounded-full font-mono scale-95 shrink-0 font-bold tracking-tight">HORÁRIOS</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => { playSound("click"); setIsAppInstallModalOpen(true); }}
-                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer bg-gradient-to-r from-amber-500/20 to-red-600/20 hover:from-amber-500/30 hover:to-red-600/30 text-yellow-300 border border-amber-500/30 shadow mt-1"
-                  >
-                    <span className="flex items-center gap-2">
-                      📱 Instalar App do Painel
-                    </span>
-                    <span className="text-[8.5px] bg-yellow-400 text-slate-950 font-extrabold px-1.5 py-0.5 rounded-full font-mono uppercase tracking-wider animate-pulse shrink-0">PWA</span>
                   </button>
                 </div>
 
@@ -3849,22 +3811,9 @@ export default function AdminPanel({
               type="button"
               onClick={() => {
                 playSound("click");
-                setIsAppInstallModalOpen(true);
-              }}
-              className="bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-xs px-3.5 py-2 rounded-xl transition shadow-lg flex items-center gap-1.5 border border-yellow-200 cursor-pointer animate-pulse"
-            >
-              <span>📱</span>
-              <span>Instalar App do Painel</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                playSound("click");
                 window.open("/?mode=admin", "_blank");
               }}
               className="bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs px-3 py-2 rounded-xl transition flex items-center gap-1 border border-slate-700 cursor-pointer"
-              title="Abrir em uma nova janela para instalar o aplicativo no seu dispositivo"
             >
               <span>↗️</span>
               <span className="hidden sm:inline">Abrir em Nova Aba</span>
@@ -7874,10 +7823,10 @@ export default function AdminPanel({
 
               <div className="bg-blue-50/50 border border-blue-100 p-4 rounded-xl flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <p className="font-extrabold text-blue-900 text-xs uppercase tracking-wide">Link 100% Protegido (Esconde Painel Admin e Motoboy)</p>
+                  <p className="font-extrabold text-blue-900 text-xs uppercase tracking-wide">Link 100% Protegido (Esconde Painel Admin)</p>
                   <p className="text-slate-500 text-[11.5px] leading-relaxed max-w-2xl">
                     Utilize este link para divulgar em suas redes sociais ou colocar no seu link da bio (Instagram, WhatsApp).
-                    Este link força o aplicativo a abrir **somente na tela do cliente**, ocultando o botão da Cozinha, Atalhos Administrativos e a Área do Motoboy no rodapé.
+                    Este link força o aplicativo a abrir **somente na tela do cliente**, ocultando o botão da Cozinha e Atalhos Administrativos.
                   </p>
                   <p className="text-[10px] text-red-600 font-bold flex items-center gap-1 mt-1">
                     <span>💡</span> <span>Dica de segurança: Para voltar do modo cliente para o painel de administrador, acesse a URL adicionando <code className="bg-red-50 px-1 py-0.5 rounded font-mono text-[9.5px]">?admin=true</code></span>
@@ -7908,7 +7857,7 @@ export default function AdminPanel({
           {/* ========================================================
               TAB 3.5: CONTROLE EXCLUSIVO DE MOTOBOYS
               ======================================================== */}
-          {activeTab === "motoboys" && (
+          {false && (
             <div className="space-y-6 animate-fade-in text-slate-800">
               {/* Header Stats */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
