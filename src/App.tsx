@@ -1193,41 +1193,38 @@ export default function App() {
     const unsubSettings = onSnapshotWithRetry(doc(db, "systemSettings", "global"), (snapshot) => {
       if (snapshot.exists()) {
         const data = snapshot.data();
-        const firestoreUpdatedAt = data.settingsUpdatedAt || 0;
-        const localUpdatedAt = Number(localStorage.getItem("pizza_settings_updated_at") || 0);
 
-        // Only overwrite store open status if Firestore data is as new or newer than local timestamp
-        if (firestoreUpdatedAt >= localUpdatedAt || !localUpdatedAt) {
-          if (data.deliveryManualOpen !== undefined) {
-            setDeliveryManualOpen(data.deliveryManualOpen);
-            localStorage.setItem("pizza_delivery_manual_open", String(data.deliveryManualOpen));
-          } else if (data.isStoreOpen === false) {
-            setDeliveryManualOpen("closed");
-            localStorage.setItem("pizza_delivery_manual_open", "closed");
-          }
-          if (data.balcaoManualOpen !== undefined) {
-            setBalcaoManualOpen(data.balcaoManualOpen);
-            localStorage.setItem("pizza_balcao_manual_open", String(data.balcaoManualOpen));
-          } else if (data.isStoreOpen === false) {
-            setBalcaoManualOpen("closed");
-            localStorage.setItem("pizza_balcao_manual_open", "closed");
-          }
-          if (data.retiradaOnlyMode !== undefined) {
-            setRetiradaOnlyMode(data.retiradaOnlyMode);
-            localStorage.setItem("pizza_retirada_only_mode", String(data.retiradaOnlyMode));
-          }
-          if (data.scheduledDeliveryMode !== undefined) {
-            setScheduledDeliveryMode(data.scheduledDeliveryMode);
-            localStorage.setItem("pizza_scheduled_delivery_mode", String(data.scheduledDeliveryMode));
-          }
-          if (data.deliverySchedule !== undefined) {
-            setDeliverySchedule(data.deliverySchedule);
-            localStorage.setItem("pizza_delivery_schedule", JSON.stringify(data.deliverySchedule));
-          }
-          if (data.balcaoSchedule !== undefined) {
-            setBalcaoSchedule(data.balcaoSchedule);
-            localStorage.setItem("pizza_balcao_schedule", JSON.stringify(data.balcaoSchedule));
-          }
+        if (data.deliveryManualOpen !== undefined) {
+          setDeliveryManualOpen(data.deliveryManualOpen);
+          localStorage.setItem("pizza_delivery_manual_open", String(data.deliveryManualOpen));
+        } else if (data.isStoreOpen === false) {
+          setDeliveryManualOpen("closed");
+          localStorage.setItem("pizza_delivery_manual_open", "closed");
+        }
+
+        if (data.balcaoManualOpen !== undefined) {
+          setBalcaoManualOpen(data.balcaoManualOpen);
+          localStorage.setItem("pizza_balcao_manual_open", String(data.balcaoManualOpen));
+        } else if (data.isStoreOpen === false) {
+          setBalcaoManualOpen("closed");
+          localStorage.setItem("pizza_balcao_manual_open", "closed");
+        }
+
+        if (data.retiradaOnlyMode !== undefined) {
+          setRetiradaOnlyMode(data.retiradaOnlyMode);
+          localStorage.setItem("pizza_retirada_only_mode", String(data.retiradaOnlyMode));
+        }
+        if (data.scheduledDeliveryMode !== undefined) {
+          setScheduledDeliveryMode(data.scheduledDeliveryMode);
+          localStorage.setItem("pizza_scheduled_delivery_mode", String(data.scheduledDeliveryMode));
+        }
+        if (data.deliverySchedule !== undefined) {
+          setDeliverySchedule(data.deliverySchedule);
+          localStorage.setItem("pizza_delivery_schedule", JSON.stringify(data.deliverySchedule));
+        }
+        if (data.balcaoSchedule !== undefined) {
+          setBalcaoSchedule(data.balcaoSchedule);
+          localStorage.setItem("pizza_balcao_schedule", JSON.stringify(data.balcaoSchedule));
         }
 
         if (data.motoboys !== undefined) setMotoboys(data.motoboys);
@@ -1445,37 +1442,40 @@ export default function App() {
     } catch (e) {}
   };
 
-  // 🎯 SELEÇÃO INTELIGENTE DO PEDIDO ATIVO:
-  // Garante que pedidos em andamento (pending, preparing, delivery) sejam sempre priorizados e
-  // evita que pedidos antigos concluídos fiquem presos na tela do cliente.
+  // 🎯 SELEÇÃO ISOLADA DO PEDIDO ATIVO POR DISPOSITIVO:
+  // Exibe a tela de acompanhamento EXCLUSIVAMENTE para pedidos gerados por este dispositivo.
+  // Se o dispositivo não possui pedido ativo ou se o pedido foi concluído/cancelado/excluído, limpa a tela de acompanhamento.
   useEffect(() => {
+    const localActiveId = localStorage.getItem("pizza_active_order_id");
+
+    // Se este dispositivo NÃO criou/possui um pedido ativo em localStorage, NÃO associa nenhum pedido global de terceiros
+    if (!localActiveId) {
+      if (activeOrderId) {
+        setActiveOrderId(null);
+      }
+      return;
+    }
+
     if (!orders || orders.length === 0) return;
 
-    const currentActive = orders.find(o => o.id === activeOrderId);
-    
-    // Procura por qualquer pedido do cliente em andamento
-    const inProgressOrder = orders.find(o => 
-      (o.status === "pending" || o.status === "preparing" || o.status === "delivery") && 
-      o.orderType !== "estufa"
-    );
+    const currentActive = orders.find(o => o.id === localActiveId);
 
-    if (inProgressOrder) {
-      // Se existir pedido em andamento, garante que ele seja o activeOrderId se o atual for inexistente ou concluído
-      if (!currentActive || currentActive.status === "completed" || currentActive.status === "cancelled") {
-        setActiveOrderId(inProgressOrder.id);
-        try {
-          localStorage.setItem("pizza_active_order_id", inProgressOrder.id);
-        } catch (e) {}
-      }
-    } else if (currentActive) {
-      // Se não há pedidos em andamento, verifica se o pedido concluído atual tem mais de 6 horas
-      const createdMs = new Date(currentActive.createdAt).getTime();
-      if (!isNaN(createdMs) && (Date.now() - createdMs) > 6 * 3600 * 1000) {
+    if (currentActive) {
+      if (currentActive.status === "completed" || currentActive.status === "cancelled") {
+        // Pedido finalizado ou cancelado na loja -> limpa o acompanhamento no dispositivo
         setActiveOrderId(null);
         try {
           localStorage.removeItem("pizza_active_order_id");
         } catch (e) {}
+      } else if (activeOrderId !== localActiveId) {
+        setActiveOrderId(localActiveId);
       }
+    } else {
+      // O pedido não existe mais na lista global da loja -> limpa a tela de acompanhamento
+      setActiveOrderId(null);
+      try {
+        localStorage.removeItem("pizza_active_order_id");
+      } catch (e) {}
     }
   }, [orders, activeOrderId]);
 
