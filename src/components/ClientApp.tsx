@@ -1388,16 +1388,37 @@ export default function ClientApp({
       const currentStatus = activeOrder.status;
       const currentOrderId = activeOrder.id;
       const storageKey = `pizza_last_status_${currentOrderId}`;
+      const notifiedKey = `pizza_notified_${currentOrderId}_${currentStatus}`;
 
-      // Initial attachment for this order
+      // Check what status was previously stored in localStorage
+      const storedLastStatus = localStorage.getItem(storageKey);
+      const isAlreadyNotified = localStorage.getItem(notifiedKey) === "true";
+
+      // Initialize ref if empty or if order changed
       if (!lastNotifiedStatusRef.current || lastNotifiedStatusRef.current.orderId !== currentOrderId) {
+        lastNotifiedStatusRef.current = { 
+          orderId: currentOrderId, 
+          status: storedLastStatus || currentStatus 
+        };
+      }
+
+      const prevStatus = lastNotifiedStatusRef.current.status;
+
+      // Determine if a notification should be triggered:
+      // Trigger if:
+      // 1. Status has changed from previous status (e.g. pending -> preparing), OR
+      // 2. The order is in a key milestone status (preparing, delivery, completed, cancelled) AND has NOT been notified on this device yet, AND it's not the initial submission (pending)
+      const isStatusChanged = prevStatus !== currentStatus;
+      const shouldNotify = (!isAlreadyNotified && currentStatus !== "pending") || (isStatusChanged && !isAlreadyNotified);
+
+      if (shouldNotify && !isAlreadyNotified) {
+        console.log(`[REALTIME CLIENT NOTIFICATION] Order #${activeOrder.orderNumber}: status=${currentStatus} (prev=${prevStatus})`);
+        
         lastNotifiedStatusRef.current = { orderId: currentOrderId, status: currentStatus };
-        try { localStorage.setItem(storageKey, currentStatus); } catch (e) {}
-      } else if (lastNotifiedStatusRef.current.status !== currentStatus) {
-        const prevStatus = lastNotifiedStatusRef.current.status;
-        console.log(`[STATUS UPDATED REALTIME] Order #${activeOrder.orderNumber}: ${prevStatus} -> ${currentStatus}`);
-        lastNotifiedStatusRef.current = { orderId: currentOrderId, status: currentStatus };
-        try { localStorage.setItem(storageKey, currentStatus); } catch (e) {}
+        try {
+          localStorage.setItem(storageKey, currentStatus);
+          localStorage.setItem(notifiedKey, "true");
+        } catch (e) {}
 
         if (currentStatus === "preparing") {
           playSound("new-order");
@@ -1456,9 +1477,13 @@ export default function ClientApp({
             type: "cancelled"
           });
         }
+      } else {
+        // Keep ref and storage in sync without re-notifying
+        lastNotifiedStatusRef.current = { orderId: currentOrderId, status: currentStatus };
+        try { localStorage.setItem(storageKey, currentStatus); } catch (e) {}
       }
 
-      // 2. Client voice or sound announcements
+      // 2. Client voice or sound announcements for chat messages
       if (activeOrder.chatMessages) {
         activeOrder.chatMessages.forEach(msg => {
           if (!spokenMsgKeys.current.has(msg.id)) {
@@ -1473,8 +1498,7 @@ export default function ClientApp({
               const uppercaseText = msg.text.toUpperCase();
               if (uppercaseText.includes("CHEGOU") || uppercaseText.includes("AGUARDANDO")) {
                 if ("speechSynthesis" in window) {
-                  // Standardize utterance callback
-                  window.speechSynthesis.cancel(); // cancel any active queue
+                  window.speechSynthesis.cancel();
                   const utterance = new SpeechSynthesisUtterance("MOTOBOY JÁ CHEGOU E ESTA AGUARDANDO");
                   utterance.lang = "pt-BR";
                   utterance.rate = 1.0;
@@ -1494,6 +1518,7 @@ export default function ClientApp({
       }
     } else {
       lastStatusRef.current = "";
+      lastNotifiedStatusRef.current = null;
     }
   }, [activeOrder, activeOrder?.status, activeOrder?.chatMessages]);
 
