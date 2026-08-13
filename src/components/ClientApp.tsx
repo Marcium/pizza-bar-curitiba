@@ -1454,15 +1454,33 @@ export default function ClientApp({
           }
         } else if (currentStatus === "completed") {
           playSound("new-order");
+          const isRetirada = activeOrder.orderType === "retirada";
+          const isMesa = activeOrder.orderType === "mesa";
+          const title = isRetirada 
+            ? "🛍️ PEDIDO PRONTO PARA RETIRADA!" 
+            : isMesa 
+            ? "🍽️ PEDIDO SERVIDO / PRONTO!" 
+            : "🎉 PEDIDO ENTREGUE!";
+          const message = isRetirada
+            ? "Seu pedido está prontinho e embalado! Você já pode retirar no balcão da pizzaria. Bom apetite! 🍕🛍️"
+            : isMesa
+            ? "Seu pedido foi finalizado e servido. Bom apetite! 🍕🍽️"
+            : "Sua pizza foi entregue com sucesso. Bom apetite! 🍕🍻";
+          const speechText = isRetirada
+            ? "Atenção! Seu pedido está pronto para retirada no balcão!"
+            : isMesa
+            ? "Seu pedido está pronto! Bom apetite!"
+            : "Seu pedido foi entregue com sucesso! Bom apetite!";
+
           setStatusAlertModal({
-            title: "🎉 PEDIDO ENTREGUE!",
-            message: "Sua pizza foi entregue com sucesso. Bom apetite! 🍕🍻",
+            title,
+            message,
             type: "completed"
           });
           if ("speechSynthesis" in window) {
             try {
               window.speechSynthesis.cancel();
-              const utterance = new SpeechSynthesisUtterance("Seu pedido foi entregue com sucesso! Bom apetite!");
+              const utterance = new SpeechSynthesisUtterance(speechText);
               utterance.lang = "pt-BR";
               utterance.rate = 1.0;
               window.speechSynthesis.speak(utterance);

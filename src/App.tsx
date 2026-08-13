@@ -1301,12 +1301,12 @@ export default function App() {
           }
         }
 
-        // Only include local active order if it was created in the last 15 minutes and is still pending sync
+        // Only include local active order if it was created in the last 24 hours and is still pending sync or in progress
         if (localActiveId && !dataIds.has(localActiveId)) {
           const activeInPrev = prev.find(p => p.id === localActiveId);
           if (activeInPrev && activeInPrev.createdAt) {
-            const isVeryRecent = Date.now() - new Date(activeInPrev.createdAt).getTime() < 15 * 60 * 1000;
-            if (isVeryRecent && (activeInPrev.status === "pending" || activeInPrev.status === "preparing")) {
+            const isWithin24h = Date.now() - new Date(activeInPrev.createdAt).getTime() < 24 * 60 * 60 * 1000;
+            if (isWithin24h) {
               extraLocalOrders.push(activeInPrev);
               dataIds.add(activeInPrev.id);
             }
@@ -1354,11 +1354,9 @@ export default function App() {
 
   // 🎯 SELEÇÃO ISOLADA DO PEDIDO ATIVO POR DISPOSITIVO:
   // Exibe a tela de acompanhamento EXCLUSIVAMENTE para pedidos gerados por este dispositivo.
-  // Se o dispositivo não possui pedido ativo ou se o pedido foi concluído/cancelado/excluído, limpa a tela de acompanhamento.
   useEffect(() => {
     const localActiveId = localStorage.getItem("pizza_active_order_id");
 
-    // Se este dispositivo NÃO criou/possui um pedido ativo em localStorage, NÃO associa nenhum pedido global de terceiros
     if (!localActiveId) {
       if (activeOrderId) {
         setActiveOrderId(null);
@@ -1366,26 +1364,21 @@ export default function App() {
       return;
     }
 
-    if (!orders || orders.length === 0) return;
-
+    // Se o pedido ativo for muito antigo (> 24h) e já estiver finalizado, limpa
     const currentActive = orders.find(o => o.id === localActiveId);
-
-    if (currentActive) {
-      if (currentActive.status === "completed" || currentActive.status === "cancelled") {
-        // Pedido finalizado ou cancelado na loja -> limpa o acompanhamento no dispositivo
+    if (currentActive && (currentActive.status === "completed" || currentActive.status === "cancelled")) {
+      const orderAgeMs = currentActive.createdAt ? (Date.now() - new Date(currentActive.createdAt).getTime()) : 0;
+      if (orderAgeMs > 24 * 60 * 60 * 1000) {
         setActiveOrderId(null);
         try {
           localStorage.removeItem("pizza_active_order_id");
         } catch (e) {}
-      } else if (activeOrderId !== localActiveId) {
-        setActiveOrderId(localActiveId);
+        return;
       }
-    } else {
-      // O pedido não existe mais na lista global da loja -> limpa a tela de acompanhamento
-      setActiveOrderId(null);
-      try {
-        localStorage.removeItem("pizza_active_order_id");
-      } catch (e) {}
+    }
+
+    if (activeOrderId !== localActiveId) {
+      setActiveOrderId(localActiveId);
     }
   }, [orders, activeOrderId]);
 
