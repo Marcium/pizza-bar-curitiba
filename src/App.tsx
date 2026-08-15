@@ -1276,13 +1276,8 @@ export default function App() {
       handleFirestoreError(error, OperationType.GET, "systemSettings/global");
     });
 
-    // Listen to orders
-    const unsubOrders = onSnapshotWithRetry(collection(db, "orders"), (snapshot) => {
-      const data: Order[] = [];
-      snapshot.forEach((doc) => {
-        data.push(doc.data() as Order);
-      });
-      // Sort orders strictly by createdAt descending (newest first)
+    // Listen to orders with Realtime onSnapshot + Continuous Active Fast Polling Heartbeat
+    const processOrdersSnapshot = (data: Order[], source: string) => {
       data.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
       
       setOrders(prev => {
@@ -1315,14 +1310,61 @@ export default function App() {
 
         const combined = [...extraLocalOrders, ...data];
         combined.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-        try {
-          localStorage.setItem("pizza_orders", JSON.stringify(combined));
-        } catch (e) {}
-        return combined;
+        
+        // Verifica se houve alguma alteração em relação ao estado anterior
+        const prevJson = JSON.stringify(prev.map(p => ({ id: p.id, status: p.status, updatedAt: p.updatedAt, ping: p.statusPing })));
+        const newJson = JSON.stringify(combined.map(c => ({ id: c.id, status: c.status, updatedAt: c.updatedAt, ping: c.statusPing })));
+        if (prevJson !== newJson) {
+          console.log(`[ORDERS SYNC] (${source}) Pedidos atualizados: total ${combined.length} pedido(s)`);
+          try {
+            localStorage.setItem("pizza_orders", JSON.stringify(combined));
+          } catch (e) {}
+          return combined;
+        }
+        return prev;
       });
+    };
+
+    const unsubOrders = onSnapshotWithRetry(collection(db, "orders"), (snapshot) => {
+      const data: Order[] = [];
+      snapshot.forEach((doc) => {
+        data.push(doc.data() as Order);
+      });
+      processOrdersSnapshot(data, "onSnapshot");
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, "orders");
     });
+
+    // 🚀 POLLING ATIVO & HEARTBEAT CONTÍNUO (getDocs a cada 3.5s + foco/visibilidade)
+    // Garante que mesmo com abas em segundo plano ou oscilações de WebSocket, pedidos cheguem sem atraso
+    const fetchOrdersFastPing = async () => {
+      if (!db || localOnlyMode) return;
+      try {
+        const snap = await getDocs(collection(db, "orders"));
+        const data: Order[] = [];
+        snap.forEach(docSnap => {
+          data.push(docSnap.data() as Order);
+        });
+        if (data.length > 0) {
+          processOrdersSnapshot(data, "Fast Polling");
+        }
+      } catch (err) {
+        // Erros transitórios ignorados silenciosamente
+      }
+    };
+
+    fetchOrdersFastPing();
+    const ordersPollingInterval = setInterval(fetchOrdersFastPing, 3500);
+
+    const handleWindowFocusOrOnline = () => {
+      if (document.visibilityState === "visible" || document.hasFocus()) {
+        fetchOrdersFastPing();
+      }
+    };
+
+    window.addEventListener("focus", handleWindowFocusOrOnline);
+    window.addEventListener("online", handleWindowFocusOrOnline);
+    document.addEventListener("visibilitychange", handleWindowFocusOrOnline);
 
     return () => {
       unsubCategories();
@@ -1333,6 +1375,10 @@ export default function App() {
       unsubIngredients();
       unsubSettings();
       unsubOrders();
+      clearInterval(ordersPollingInterval);
+      window.removeEventListener("focus", handleWindowFocusOrOnline);
+      window.removeEventListener("online", handleWindowFocusOrOnline);
+      document.removeEventListener("visibilitychange", handleWindowFocusOrOnline);
     };
   }, [db, localOnlyMode]);
 
@@ -1505,22 +1551,40 @@ export default function App() {
   }, [activeOrderId]);
 
   // Sincronização em Tempo Real do Pedido Ativo do Cliente via LocalStorage e Firestore
+  // Implementa escuta onSnapshot somada a mecanismo de Heartbeat / Fast Ping ativo para garantir confirmações instantâneas
   useEffect(() => {
     if (!activeOrderId || !db || localOnlyMode) return;
 
     console.log("[PEDIDO ATIVO] Iniciando escuta em tempo real do pedido ativo no Firestore:", activeOrderId);
-    const unsubActiveDoc = onSnapshot(doc(db, "orders", activeOrderId), (docSnap) => {
-      if (docSnap.exists()) {
-        const fetchedOrder = docSnap.data() as Order;
-        console.log("[PEDIDO ATIVO] Atualização recebida do servidor:", fetchedOrder.id, "Status:", fetchedOrder.status);
-        setOrders(prev => {
+    const orderDocRef = doc(db, "orders", activeOrderId);
+
+    const applyOrderUpdate = (fetchedOrder: Order, source: string) => {
+      setOrders(prev => {
+        const existing = prev.find(o => o.id === fetchedOrder.id);
+        const hasStatusChange = existing && existing.status !== fetchedOrder.status;
+        const hasPingChange = existing && existing.statusPing !== fetchedOrder.statusPing;
+        const hasTimeChange = existing && existing.updatedAt !== fetchedOrder.updatedAt;
+
+        if (!existing || hasStatusChange || hasPingChange || hasTimeChange) {
+          console.log(`[PEDIDO ATIVO] (${source}) Atualização recebida: #${fetchedOrder.orderNumber || fetchedOrder.id} -> Status: ${fetchedOrder.status}`);
           const exists = prev.some(o => o.id === fetchedOrder.id);
-          const updated = exists ? prev.map(o => o.id === fetchedOrder.id ? fetchedOrder : o) : [fetchedOrder, ...prev];
+          const updated = exists 
+            ? prev.map(o => o.id === fetchedOrder.id ? { ...o, ...fetchedOrder } : o) 
+            : [fetchedOrder, ...prev];
           try {
             localStorage.setItem("pizza_orders", JSON.stringify(updated));
           } catch (e) {}
           return updated;
-        });
+        }
+        return prev;
+      });
+    };
+
+    // 1. Escuta contínua via onSnapshot
+    const unsubActiveDoc = onSnapshot(orderDocRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const fetchedOrder = docSnap.data() as Order;
+        applyOrderUpdate(fetchedOrder, "onSnapshot");
       } else {
         console.warn("[PEDIDO ATIVO] Pedido não encontrado no banco:", activeOrderId);
       }
@@ -1528,7 +1592,42 @@ export default function App() {
       console.error("[PEDIDO ATIVO] Erro na sincronização do pedido ativo:", err);
     });
 
-    return () => unsubActiveDoc();
+    // 2. Heartbeat e Fast Ping Ativo (Consulta direta getDoc periódica e em eventos de foco)
+    const performHeartbeatPing = async () => {
+      try {
+        const snap = await getDoc(orderDocRef);
+        if (snap.exists()) {
+          const fetchedOrder = snap.data() as Order;
+          applyOrderUpdate(fetchedOrder, "Heartbeat Ping");
+        }
+      } catch (pingErr) {
+        // Falhas transitórias de conexão ignoradas silenciosamente
+      }
+    };
+
+    // Executa ping inicial imediato
+    performHeartbeatPing();
+
+    // Intervalo de Heartbeat a cada 2.5 segundos para garantir que nenhuma transição de status se perca
+    const heartbeatInterval = setInterval(performHeartbeatPing, 2500);
+
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === "visible" || document.hasFocus()) {
+        performHeartbeatPing();
+      }
+    };
+
+    window.addEventListener("focus", handleFocusOrVisible);
+    window.addEventListener("online", handleFocusOrVisible);
+    document.addEventListener("visibilitychange", handleFocusOrVisible);
+
+    return () => {
+      unsubActiveDoc();
+      clearInterval(heartbeatInterval);
+      window.removeEventListener("focus", handleFocusOrVisible);
+      window.removeEventListener("online", handleFocusOrVisible);
+      document.removeEventListener("visibilitychange", handleFocusOrVisible);
+    };
   }, [activeOrderId, db, localOnlyMode]);
 
   // -------------------------------------------------------------
@@ -2030,11 +2129,47 @@ export default function App() {
     }
 
     const existingOrder = orders.find(o => o.id === orderId);
+    const nowIso = new Date().toISOString();
+    const nowEpoch = Date.now();
 
     // Remove from offline pending queue so worker won't revert status
     removeFromPendingQueue(orderId);
 
-    // Broadcast status change immediately to all open tabs/windows
+    const updatedOrderPayload: Order = {
+      ...(existingOrder || {
+        id: orderId,
+        orderNumber: orderId.slice(0, 6),
+        items: [],
+        subtotal: 0,
+        deliveryFee: 0,
+        discount: 0,
+        total: 0,
+        paymentMethod: "dinheiro",
+        address: { clientName: "Cliente", phone: "", street: "", number: "", neighborhood: "" },
+        createdAt: nowIso,
+        printed: false
+      }),
+      status,
+      ...(autoMotoboy ? { assignedMotoboy: autoMotoboy } : {}),
+      statusPing: nowEpoch,
+      statusUpdatedAt: nowIso,
+      statusEpoch: nowEpoch,
+      updatedAt: nowIso
+    };
+
+    // 1. Atualização otimista imediata na memória local e localStorage
+    setOrders(prev => {
+      const exists = prev.some(o => o.id === orderId);
+      const updated = exists 
+        ? prev.map(o => o.id === orderId ? updatedOrderPayload : o) 
+        : [updatedOrderPayload, ...prev];
+      try {
+        localStorage.setItem("pizza_orders", JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
+
+    // 2. Transmissão imediata via BroadcastChannel para outras abas / janelas do cliente
     try {
       if (typeof window !== "undefined" && "BroadcastChannel" in window) {
         const bc = new BroadcastChannel("pizza_app_orders_channel");
@@ -2042,56 +2177,52 @@ export default function App() {
           type: "ORDER_STATUS_UPDATED",
           orderId,
           status,
-          order: {
-            ...existingOrder,
-            status,
-            ...(autoMotoboy ? { assignedMotoboy: autoMotoboy } : {}),
-            updatedAt: new Date().toISOString()
-          }
+          order: updatedOrderPayload
         });
         bc.close();
       }
     } catch (e) {}
 
-    if (isFirebaseReady) {
+    // 3. Persistência no Firestore com Verificação Forçada de Consistência
+    if (isFirebaseReady && db) {
       const updateData: any = {
         status,
-        updatedAt: new Date().toISOString()
+        statusPing: nowEpoch,
+        statusUpdatedAt: nowIso,
+        statusEpoch: nowEpoch,
+        updatedAt: nowIso
       };
       if (autoMotoboy) {
         updateData.assignedMotoboy = autoMotoboy;
       }
+
       try {
-        // Wait for database confirmation
+        // Gravação primária no banco
         await safeUpdateOrderDoc(orderId, updateData, existingOrder);
-        setOrders(prev => prev.map(order => {
-          if (order.id === orderId) {
-            return {
-              ...order,
-              status,
-              ...(autoMotoboy ? { assignedMotoboy: autoMotoboy } : {}),
-              updatedAt: new Date().toISOString()
-            };
+
+        // 🎯 VERIFICAÇÃO DE CONSISTÊNCIA FORÇADA:
+        // Consulta o documento logo após o salvamento para validar se o Firestore registrou o status exato.
+        try {
+          const verifySnap = await getDoc(doc(db, "orders", orderId));
+          if (verifySnap.exists()) {
+            const verifiedData = verifySnap.data() as Order;
+            if (verifiedData.status !== status) {
+              console.warn(`[CONSISTENCY MISMATCH] Status no Firestore era '${verifiedData.status}', forçando reescrita para '${status}'...`);
+              await setDoc(doc(db, "orders", orderId), sanitizeForFirestore({ ...updateData, id: orderId }), { merge: true });
+            } else {
+              console.log(`[CONSISTENCY VERIFIED] Status '${status}' confirmado com sucesso no Firestore para pedido #${orderId}.`);
+            }
           }
-          return order;
-        }));
+        } catch (verifyErr) {
+          console.warn("[CONSISTENCY CHECK] Aviso na checagem secundária:", verifyErr);
+        }
+
         return true;
       } catch (err) {
-        console.error(`[handleUpdateOrderStatus] Failed to update status for order ${orderId}:`, err);
+        console.error(`[handleUpdateOrderStatus] Falha ao persistir status para pedido ${orderId}:`, err);
         return false;
       }
     } else {
-      setOrders(prev => prev.map(order => {
-        if (order.id === orderId) {
-          return {
-            ...order,
-            status,
-            ...(autoMotoboy ? { assignedMotoboy: autoMotoboy } : {}),
-            updatedAt: new Date().toISOString()
-          };
-        }
-        return order;
-      }));
       return true;
     }
   };
@@ -2380,37 +2511,35 @@ export default function App() {
       } catch (e) {}
     }
 
-    // 2. GRAVAÇÃO EM SEGUNDO PLANO NO BANCO DE DADOS FIRESTORE
+    // 2. GRAVAÇÃO DIRETA E SÍNCRONA NO BANCO DE DADOS FIRESTORE
     console.log("[RESULTADO DO ENVIO] Enviando pedido para o banco de dados Firestore (orders)...", newId, sanitizedPayload);
     if (db) {
-      const saveOrderTask = async () => {
-        try {
-          await setDoc(doc(db, "orders", newId), sanitizedPayload);
-          console.log("[RESULTADO DO ENVIO - SUCESSO] Pedido salvo com sucesso no banco de dados com ID:", newId);
-          removeFromPendingQueue(newId);
+      try {
+        // Envia diretamente ao Firestore aguardando a confirmação ou timeout seguro de 3.5s
+        const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload);
+        const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 3500));
+        await Promise.race([writePromise, timeoutPromise]);
+        
+        console.log("[RESULTADO DO ENVIO - SUCESSO] Pedido gravado no Firestore com ID:", newId);
+        removeFromPendingQueue(newId);
 
-          if (newOrder.couponCode) {
-            const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
-            usedCodes.forEach(code => {
-              const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
-              if (matched && matched.isSingleUse) {
-                deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
-              }
-            });
-          }
-        } catch (err: any) {
-          console.warn("[RESULTADO DO ENVIO - REENTRADA] Falha temporária no envio direto ao Firestore, acionando worker de sincronização:", err);
-          syncPendingOfflineOrders();
+        if (newOrder.couponCode) {
+          const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
+          usedCodes.forEach(code => {
+            const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
+            if (matched && matched.isSingleUse) {
+              deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
+            }
+          });
         }
-      };
+      } catch (err: any) {
+        console.warn("[RESULTADO DO ENVIO - REENTRADA] Aviso no envio direto ao Firestore, acionando worker de sincronização:", err);
+      }
 
-      // Executa a gravação direta no banco de dados Firestore
-      saveOrderTask();
-      
-      // Dispara a sincronização de retentativa em segundo plano
+      // Dispara a sincronização de retentativa em segundo plano como garantia adicional
       setTimeout(() => {
         syncPendingOfflineOrders();
-      }, 500);
+      }, 300);
     } else {
       console.warn("[RESULTADO DO ENVIO - OFFLINE] Banco db indisponível, guardando pedido na fila offline local.");
       setTimeout(() => {

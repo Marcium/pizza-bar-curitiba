@@ -1538,7 +1538,7 @@ export default function ClientApp({
       lastStatusRef.current = "";
       lastNotifiedStatusRef.current = null;
     }
-  }, [activeOrder, activeOrder?.status, activeOrder?.chatMessages]);
+  }, [activeOrder, activeOrder?.status, activeOrder?.statusPing, activeOrder?.statusUpdatedAt, activeOrder?.updatedAt, activeOrder?.chatMessages]);
 
   // Checkout inputs (initialized from saved registration/localStorage for seamless ordering)
   const [clientName, setClientName] = useState(() => localStorage.getItem("pizza_saved_clientName") || "");

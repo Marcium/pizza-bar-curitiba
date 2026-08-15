@@ -460,6 +460,7 @@ export default function AdminPanel({
         if (pendingExternalOrders.length > 0) {
           console.log("🔔 [Pizzaria] Pedidos pendentes detectados no carregamento inicial! Ativando alertas de atenção:", pendingExternalOrders.map(o => o.id));
           setUnacknowledgedOrderIds(pendingExternalOrders.map(o => o.id));
+          playSound("new-order");
         }
         return;
       }
@@ -475,6 +476,20 @@ export default function AdminPanel({
 
       if (newOrders.length > 0) {
         console.log("🔔 [Pizzaria] Novo pedido recebido! Iniciando loop de alerta intermitente...", newOrders.map(o => o.id));
+        playSound("new-order");
+        
+        if (typeof window !== "undefined" && "speechSynthesis" in window) {
+          try {
+            window.speechSynthesis.cancel();
+            const firstOrd = newOrders[0];
+            const ordTypeStr = firstOrd.orderType === "entrega" ? "de entrega" : firstOrd.orderType === "retirada" ? "para retirada" : "para mesa";
+            const utterance = new SpeechSynthesisUtterance(`Atenção! Novo pedido ${ordTypeStr} número ${firstOrd.orderNumber || ""} recebido!`);
+            utterance.lang = "pt-BR";
+            utterance.rate = 1.05;
+            window.speechSynthesis.speak(utterance);
+          } catch (e) {}
+        }
+
         setUnacknowledgedOrderIds(prev => {
           const updated = [...prev];
           newOrders.forEach(o => {

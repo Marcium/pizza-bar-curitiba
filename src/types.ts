@@ -140,6 +140,9 @@ export interface Order {
   scheduledTime?: string;
   cancelReason?: string;
   isLocalPDV?: boolean;
+  statusPing?: number;
+  statusUpdatedAt?: string;
+  statusEpoch?: number;
 }
 
 export interface NeighborhoodFee {
