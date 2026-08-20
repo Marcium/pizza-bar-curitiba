@@ -453,15 +453,9 @@ export default function App() {
     }
   });
 
-  // Scratchcard promotion configurations
-  const [scratchCardWinProbability, setScratchCardWinProbability] = useState<number>(50);
-  const [scratchCardDailyLimit, setScratchCardDailyLimit] = useState<number>(5);
-  const [scratchCardPrizesWonToday, setScratchCardPrizesWonToday] = useState<number>(0);
-  const [scratchCardLastPrizeDate, setScratchCardLastPrizeDate] = useState<string>("");
-  const [scratchCardEnabled, setScratchCardEnabled] = useState<boolean>(true);
-  const [scratchCardEnabledDelivery, setScratchCardEnabledDelivery] = useState<boolean>(true);
-  const [scratchCardEnabledRetirada, setScratchCardEnabledRetirada] = useState<boolean>(true);
-  const [scratchCardEnabledMesa, setScratchCardEnabledMesa] = useState<boolean>(true);
+  // Real-time synchronization heartbeat & latency monitoring
+  const [syncStatus, setSyncStatus] = useState<"connected" | "syncing" | "offline">("connected");
+  const [lastSyncTime, setLastSyncTime] = useState<Date>(new Date());
 
   // Check if session is a restricted client (opened via exclusive client link - hides admin panel and motoboy features)
   const [isClientRestricted, setIsClientRestricted] = useState<boolean>(() => {
@@ -1141,14 +1135,6 @@ export default function App() {
         if (data.fixedMotoboy !== undefined) setFixedMotoboy(data.fixedMotoboy);
         if (data.deliveryTimeEstimate !== undefined) setDeliveryTimeEstimate(data.deliveryTimeEstimate);
         if (data.preparationTimeEstimate !== undefined) setPreparationTimeEstimate(data.preparationTimeEstimate);
-        if (data.scratchCardWinProbability !== undefined) setScratchCardWinProbability(data.scratchCardWinProbability);
-        if (data.scratchCardDailyLimit !== undefined) setScratchCardDailyLimit(data.scratchCardDailyLimit);
-        if (data.scratchCardPrizesWonToday !== undefined) setScratchCardPrizesWonToday(data.scratchCardPrizesWonToday);
-        if (data.scratchCardLastPrizeDate !== undefined) setScratchCardLastPrizeDate(data.scratchCardLastPrizeDate);
-        if (data.scratchCardEnabled !== undefined) setScratchCardEnabled(data.scratchCardEnabled);
-        if (data.scratchCardEnabledDelivery !== undefined) setScratchCardEnabledDelivery(data.scratchCardEnabledDelivery);
-        if (data.scratchCardEnabledRetirada !== undefined) setScratchCardEnabledRetirada(data.scratchCardEnabledRetirada);
-        if (data.scratchCardEnabledMesa !== undefined) setScratchCardEnabledMesa(data.scratchCardEnabledMesa);
         if (data.printSettings !== undefined) {
           setPrintSettings(data.printSettings);
           localStorage.setItem("pizza_print_settings", JSON.stringify(data.printSettings));
@@ -1206,14 +1192,6 @@ export default function App() {
           fixedMotoboy: null,
           deliveryTimeEstimate: "35-50 min",
           preparationTimeEstimate: "20 a 30 minutos",
-          scratchCardWinProbability: 50,
-          scratchCardDailyLimit: 5,
-          scratchCardPrizesWonToday: 0,
-          scratchCardLastPrizeDate: "",
-          scratchCardEnabled: true,
-          scratchCardEnabledDelivery: true,
-          scratchCardEnabledRetirada: true,
-          scratchCardEnabledMesa: true,
           deliveryCircles: [
             { id: "c1", name: "Raio 2.0 km (Zona Grátis)", maxDistanceKm: 2.0, fee: 0.00, deliveryTime: "20-30 min", isActive: true },
             { id: "c2", name: "Raio 3.0 km (Zona 2)", maxDistanceKm: 3.0, fee: 7.00, deliveryTime: "25-35 min", isActive: true },
@@ -1314,6 +1292,8 @@ export default function App() {
         // Verifica se houve alguma alteração em relação ao estado anterior
         const prevJson = JSON.stringify(prev.map(p => ({ id: p.id, status: p.status, updatedAt: p.updatedAt, ping: p.statusPing })));
         const newJson = JSON.stringify(combined.map(c => ({ id: c.id, status: c.status, updatedAt: c.updatedAt, ping: c.statusPing })));
+        setSyncStatus("connected");
+        setLastSyncTime(new Date());
         if (prevJson !== newJson) {
           console.log(`[ORDERS SYNC] (${source}) Pedidos atualizados: total ${combined.length} pedido(s)`);
           try {
@@ -1331,15 +1311,21 @@ export default function App() {
         data.push(doc.data() as Order);
       });
       processOrdersSnapshot(data, "onSnapshot");
+      setSyncStatus("connected");
+      setLastSyncTime(new Date());
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, "orders");
     });
 
-    // 🚀 POLLING ATIVO & HEARTBEAT CONTÍNUO (getDocs a cada 3.5s + foco/visibilidade)
-    // Garante que mesmo com abas em segundo plano ou oscilações de WebSocket, pedidos cheguem sem atraso
+    // 🚀 POLLING ATIVO & HEARTBEAT CONTÍNUO (getDocs a cada 2.0s + foco/visibilidade)
+    // Garante que novos pedidos cheguem em no máximo 2 segundos para o painel
     const fetchOrdersFastPing = async () => {
-      if (!db || localOnlyMode) return;
+      if (!db || localOnlyMode) {
+        setSyncStatus(localOnlyMode ? "offline" : "connected");
+        return;
+      }
       try {
+        setSyncStatus("syncing");
         const snap = await getDocs(collection(db, "orders"));
         const data: Order[] = [];
         snap.forEach(docSnap => {
@@ -1348,13 +1334,17 @@ export default function App() {
         if (data.length > 0) {
           processOrdersSnapshot(data, "Fast Polling");
         }
+        setSyncStatus("connected");
+        setLastSyncTime(new Date());
       } catch (err) {
-        // Erros transitórios ignorados silenciosamente
+        if (!navigator.onLine) {
+          setSyncStatus("offline");
+        }
       }
     };
 
     fetchOrdersFastPing();
-    const ordersPollingInterval = setInterval(fetchOrdersFastPing, 3500);
+    const ordersPollingInterval = setInterval(fetchOrdersFastPing, 2000);
 
     const handleWindowFocusOrOnline = () => {
       if (document.visibilityState === "visible" || document.hasFocus()) {
@@ -1477,7 +1467,7 @@ export default function App() {
     window.addEventListener("beforeunload", handleVisOrPageHide);
 
     syncPendingOfflineOrders();
-    const syncInterval = setInterval(syncPendingOfflineOrders, 4000);
+    const syncInterval = setInterval(syncPendingOfflineOrders, 2000);
 
     return () => {
       clearInterval(syncInterval);
@@ -1797,57 +1787,26 @@ export default function App() {
     }
   };
 
-  const handleUpdateScratchCardSettings = (
-    prob: number,
-    limit: number,
-    enabled?: boolean,
-    enabledDelivery?: boolean,
-    enabledRetirada?: boolean,
-    enabledMesa?: boolean
-  ) => {
-    setScratchCardWinProbability(prob);
-    setScratchCardDailyLimit(limit);
-    if (enabled !== undefined) {
-      setScratchCardEnabled(enabled);
-    }
-    if (enabledDelivery !== undefined) {
-      setScratchCardEnabledDelivery(enabledDelivery);
-    }
-    if (enabledRetirada !== undefined) {
-      setScratchCardEnabledRetirada(enabledRetirada);
-    }
-    if (enabledMesa !== undefined) {
-      setScratchCardEnabledMesa(enabledMesa);
-    }
-    if (isFirebaseReady) {
-      const updateData: any = {
-        scratchCardWinProbability: prob,
-        scratchCardDailyLimit: limit
-      };
-      if (enabled !== undefined) {
-        updateData.scratchCardEnabled = enabled;
+  const handleTriggerManualSync = async () => {
+    if (!db || localOnlyMode) return;
+    try {
+      setSyncStatus("syncing");
+      const snap = await getDocs(collection(db, "orders"));
+      const data: Order[] = [];
+      snap.forEach(docSnap => {
+        data.push(docSnap.data() as Order);
+      });
+      if (data.length > 0) {
+        data.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+        setOrders(data);
+        localStorage.setItem("pizza_orders", JSON.stringify(data));
       }
-      if (enabledDelivery !== undefined) {
-        updateData.scratchCardEnabledDelivery = enabledDelivery;
-      }
-      if (enabledRetirada !== undefined) {
-        updateData.scratchCardEnabledRetirada = enabledRetirada;
-      }
-      if (enabledMesa !== undefined) {
-        updateData.scratchCardEnabledMesa = enabledMesa;
-      }
-      setDoc(doc(db, "systemSettings", "global"), updateData, { merge: true }).catch(err => console.error("Error updating scratchcard settings in Firestore:", err));
-    }
-  };
-
-  const handleRecordScratchCardPrizeWon = (wonTodayCount: number, todayStr: string) => {
-    setScratchCardPrizesWonToday(wonTodayCount);
-    setScratchCardLastPrizeDate(todayStr);
-    if (isFirebaseReady) {
-      setDoc(doc(db, "systemSettings", "global"), {
-        scratchCardPrizesWonToday: wonTodayCount,
-        scratchCardLastPrizeDate: todayStr
-      }, { merge: true }).catch(err => console.error("Error updating scratchcard prize tracking in Firestore:", err));
+      await syncPendingOfflineOrders();
+      setSyncStatus("connected");
+      setLastSyncTime(new Date());
+    } catch (err) {
+      if (!navigator.onLine) setSyncStatus("offline");
+      else setSyncStatus("connected");
     }
   };
 
@@ -2517,22 +2476,31 @@ export default function App() {
       } catch (e) {}
     }
 
-    // 2. GRAVAÇÃO DIRETA E SÍNCRONA NO BANCO DE DADOS FIRESTORE
+    // 2. GRAVAÇÃO DIRETA E SÍNCRONA NO BANCO DE DADOS FIRESTORE COM RETRY AUTOMÁTICO
     console.log("[RESULTADO DO ENVIO] Enviando pedido para o banco de dados Firestore (orders)...", newId, sanitizedPayload);
     if (db) {
+      const saveToFirestoreWithRetry = async (retriesLeft: number = 2, delayMs: number = 800): Promise<boolean> => {
+        try {
+          const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload, { merge: true });
+          const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 3000));
+          await Promise.race([writePromise, timeoutPromise]);
+          console.log("[RESULTADO DO ENVIO - SUCESSO] Pedido gravado no Firestore com ID:", newId);
+          removeFromPendingQueue(newId);
+          setSyncStatus("connected");
+          setLastSyncTime(new Date());
+          return true;
+        } catch (err) {
+          console.warn(`[RESULTADO DO ENVIO - RETRY] Falha no envio (${retriesLeft} tentativas restantes):`, err);
+          if (retriesLeft > 0) {
+            await new Promise(r => setTimeout(r, delayMs));
+            return saveToFirestoreWithRetry(retriesLeft - 1, delayMs * 1.5);
+          }
+          return false;
+        }
+      };
+
       try {
-        // Envia diretamente ao Firestore com timeout seguro
-        const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload);
-        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 4000));
-        
-        await Promise.race([writePromise, timeoutPromise])
-          .then(() => {
-            console.log("[RESULTADO DO ENVIO - SUCESSO] Pedido gravado no Firestore com ID:", newId);
-            removeFromPendingQueue(newId);
-          })
-          .catch((err) => {
-            console.warn("[RESULTADO DO ENVIO - OFFLINE/RETRY] Pedido aguardando confirmação do servidor:", err);
-          });
+        await saveToFirestoreWithRetry(2, 800);
 
         if (newOrder.couponCode) {
           const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
@@ -2547,15 +2515,15 @@ export default function App() {
         console.warn("[RESULTADO DO ENVIO - REENTRADA] Aviso no envio direto ao Firestore, acionando worker de sincronização:", err);
       }
 
-      // Dispara a sincronização de retentativa em segundo plano como garantia adicional
+      // Dispara a sincronização de retentativa em segundo plano imediatamente
       setTimeout(() => {
         syncPendingOfflineOrders();
-      }, 300);
+      }, 100);
     } else {
       console.warn("[RESULTADO DO ENVIO - OFFLINE] Banco db indisponível, guardando pedido na fila offline local.");
       setTimeout(() => {
         syncPendingOfflineOrders();
-      }, 300);
+      }, 100);
     }
 
     // Processamento de cupons de uso único
@@ -2817,15 +2785,9 @@ export default function App() {
                   onUpdateEstimates={handleUpdateEstimates}
                   printSettings={printSettings}
                   onUpdatePrintSettings={handleUpdatePrintSettings}
-                  scratchCardWinProbability={scratchCardWinProbability}
-                  scratchCardDailyLimit={scratchCardDailyLimit}
-                  scratchCardPrizesWonToday={scratchCardPrizesWonToday}
-                  scratchCardLastPrizeDate={scratchCardLastPrizeDate}
-                  scratchCardEnabled={scratchCardEnabled}
-                  scratchCardEnabledDelivery={scratchCardEnabledDelivery}
-                  scratchCardEnabledRetirada={scratchCardEnabledRetirada}
-                  scratchCardEnabledMesa={scratchCardEnabledMesa}
-                  onUpdateScratchCardSettings={handleUpdateScratchCardSettings}
+                  syncStatus={syncStatus}
+                  lastSyncTime={lastSyncTime}
+                  onTriggerSync={handleTriggerManualSync}
                   pizzaCategoryPrices={pizzaCategoryPrices}
                   onUpdatePizzaCategoryPrices={handleUpdatePizzaCategoryPrices}
                   deliveryCircles={deliveryCircles}
@@ -2876,15 +2838,6 @@ export default function App() {
             isClientRestricted={isClientRestricted}
             deliveryTimeEstimate={deliveryTimeEstimate}
             preparationTimeEstimate={preparationTimeEstimate}
-            scratchCardWinProbability={scratchCardWinProbability}
-            scratchCardDailyLimit={scratchCardDailyLimit}
-            scratchCardPrizesWonToday={scratchCardPrizesWonToday}
-            scratchCardLastPrizeDate={scratchCardLastPrizeDate}
-            scratchCardEnabled={scratchCardEnabled}
-            scratchCardEnabledDelivery={scratchCardEnabledDelivery}
-            scratchCardEnabledRetirada={scratchCardEnabledRetirada}
-            scratchCardEnabledMesa={scratchCardEnabledMesa}
-            onRecordScratchCardPrizeWon={handleRecordScratchCardPrizeWon}
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUpdateOrderFields={handleUpdateOrderFields}
             pizzaCategoryPrices={pizzaCategoryPrices}

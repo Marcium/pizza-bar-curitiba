@@ -189,22 +189,9 @@ interface AdminPanelProps {
   onUpdateEstimates?: (delivery: string, preparation: string) => void;
   printSettings?: any;
   onUpdatePrintSettings?: (settings: any) => void;
-  scratchCardWinProbability?: number;
-  scratchCardDailyLimit?: number;
-  scratchCardPrizesWonToday?: number;
-  scratchCardLastPrizeDate?: string;
-  scratchCardEnabled?: boolean;
-  scratchCardEnabledDelivery?: boolean;
-  scratchCardEnabledRetirada?: boolean;
-  scratchCardEnabledMesa?: boolean;
-  onUpdateScratchCardSettings?: (
-    prob: number,
-    limit: number,
-    enabled?: boolean,
-    enabledDelivery?: boolean,
-    enabledRetirada?: boolean,
-    enabledMesa?: boolean
-  ) => void;
+  syncStatus?: "connected" | "syncing" | "offline";
+  lastSyncTime?: Date;
+  onTriggerSync?: () => void;
   pizzaCategoryPrices?: any;
   onUpdatePizzaCategoryPrices?: (prices: any) => void;
   onUpdateOrderFields?: (orderId: string, fields: Partial<Order>) => void;
@@ -303,15 +290,9 @@ export default function AdminPanel({
     footerMessage: "Recibo de concordância do entregador. Obrigado!"
   },
   onUpdatePrintSettings = () => {},
-  scratchCardWinProbability = 50,
-  scratchCardDailyLimit = 5,
-  scratchCardPrizesWonToday = 0,
-  scratchCardLastPrizeDate = "",
-  scratchCardEnabled = true,
-  scratchCardEnabledDelivery = true,
-  scratchCardEnabledRetirada = true,
-  scratchCardEnabledMesa = true,
-  onUpdateScratchCardSettings,
+  syncStatus = "connected",
+  lastSyncTime = new Date(),
+  onTriggerSync = () => {},
   pizzaCategoryPrices = {
     promocional30cm: 39.90,
     promocional40cm: 44.90,
@@ -3821,7 +3802,32 @@ export default function AdminPanel({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 bg-slate-950/80 border border-slate-700/70 px-3 py-1.5 rounded-xl font-mono text-[11px] shadow-inner">
+              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                syncStatus === "connected" ? "bg-emerald-400 animate-pulse" : syncStatus === "syncing" ? "bg-amber-400 animate-spin" : "bg-red-500"
+              }`} />
+              <span className="font-bold text-slate-200">
+                {syncStatus === "connected" ? "Sincronização Ativa (2s)" : syncStatus === "syncing" ? "Sincronizando Pedidos..." : "Modo Offline"}
+              </span>
+              <span className="text-[10px] text-slate-400 font-sans border-l border-slate-700 pl-2">
+                Último ping: {lastSyncTime ? new Date(lastSyncTime).toLocaleTimeString("pt-BR") : "Agora"}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                playSound("click");
+                onTriggerSync?.();
+              }}
+              className="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 hover:text-emerald-300 font-bold text-xs px-3 py-2 rounded-xl transition flex items-center gap-1.5 border border-emerald-500/30 cursor-pointer shadow-sm active:scale-95"
+              title="Forçar atualização imediata de novos pedidos da nuvem"
+            >
+              <span>🔄</span>
+              <span className="hidden sm:inline">Sincronizar Agora</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -5270,14 +5276,14 @@ export default function AdminPanel({
                                     </button>
                                   </div>
 
-                                  {/* CLIENT OR MOTOBOY CONFIRMED SCRATCHCARD SECTION */}
+                                  {/* CLIENT OR MOTOBOY CONFIRMED SECTION */}
                                   {(order.motoboyConfirmedDelivery || order.clientConfirmedDelivery) && (
-                                    <div className="bg-emerald-950/80 border border-emerald-500/40 p-2.5 rounded-lg text-[10px] space-y-2">
+                                    <div className="bg-emerald-950/80 border border-emerald-500/40 p-2.5 rounded-lg text-[10px] space-y-1">
                                       <div className="flex flex-col gap-1">
                                         {order.clientConfirmedDelivery && (
                                           <p className="text-amber-400 font-extrabold uppercase flex items-center gap-1.5 animate-pulse">
                                             <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block animate-ping shrink-0" />
-                                            🙋 CLIENTE CONFIRMOU ENTREGA!
+                                            🙋 CLIENTE CONFIRMOU RECEBIMENTO!
                                           </p>
                                         )}
                                         {order.motoboyConfirmedDelivery && (
@@ -5287,22 +5293,6 @@ export default function AdminPanel({
                                           </p>
                                         )}
                                       </div>
-                                      
-                                      {!order.adminReleasedScratchcard ? (
-                                        <button
-                                          onClick={() => {
-                                            playSound("click");
-                                            onUpdateOrderFields?.(order.id, { adminReleasedScratchcard: true });
-                                          }}
-                                          className="w-full bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-[10px] py-1.5 rounded-md uppercase tracking-wide transition cursor-pointer shadow-md"
-                                        >
-                                          🔓 LIBERAR RASPADINHA (CONCLUIR)
-                                        </button>
-                                      ) : (
-                                        <p className="text-amber-400 font-black uppercase text-[9px] flex items-center gap-1.5 bg-amber-950/20 p-1.5 rounded border border-amber-900/30">
-                                          ✨ Raspadinha Liberada pela Administração!
-                                        </p>
-                                      )}
                                     </div>
                                   )}
 
@@ -6961,209 +6951,6 @@ export default function AdminPanel({
               ======================================================== */}
           {activeTab === "bairros_cupons" && (
             <div className="space-y-6">
-              {/* Box 0: CONTROLE DA RASPADINHA DA SORTE (Global Promotion Card) */}
-              <div className="bg-gradient-to-r from-amber-600 via-orange-600 to-red-650 text-white p-5 rounded-2xl shadow-md space-y-4 text-left animate-fade-in">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/20 pb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-2xl">🎰</span>
-                    <div>
-                      <h3 className="font-extrabold text-sm uppercase text-white">Configuração da Raspadinha da Sorte & Loteria</h3>
-                      <p className="text-[10px] text-amber-100 font-semibold">Defina as chances de sorteio e controle o limite diário de brindes!</p>
-                    </div>
-                  </div>
-                  <span className={`font-mono text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider ${
-                    scratchCardEnabled 
-                      ? "bg-emerald-950/65 text-emerald-300 border border-emerald-550/20" 
-                      : "bg-red-950/65 text-red-350 border border-red-550/20"
-                  }`}>
-                    {scratchCardEnabled ? `🟢 Ativo (${scratchCardWinProbability}%)` : "⏸️ Pausado"}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs font-sans">
-                  {/* Column 0: Ligar / Desligar switcher */}
-                  <div className="bg-black/20 p-4 rounded-xl border border-white/5 space-y-3 flex flex-col justify-between">
-                    <div>
-                      <span className="text-[10px] uppercase font-black text-amber-200 block mb-1">Status da Promoção</span>
-                      <p className="text-[11.5px] font-extrabold text-white flex items-center gap-1.5 uppercase leading-none">
-                        {scratchCardEnabled ? "🟢 Funcionando" : "⏸️ Desativado / Pausado"}
-                      </p>
-                      <p className="text-[9.5px] text-amber-100/80 leading-normal mt-1.5 font-medium">
-                        Liga ou desliga globalmente as raspadinhas premiadas de fidelidade para todos os clientes em finalização de pedidos.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playSound("click");
-                        if (onUpdateScratchCardSettings) {
-                          onUpdateScratchCardSettings(scratchCardWinProbability, scratchCardDailyLimit, !scratchCardEnabled, scratchCardEnabledDelivery, scratchCardEnabledRetirada, scratchCardEnabledMesa);
-                        }
-                      }}
-                      className={`w-full text-slate-950 font-black text-[9.5px] py-2 rounded-xl uppercase tracking-wider transition duration-300 cursor-pointer shadow-sm text-center ${
-                        scratchCardEnabled 
-                          ? "bg-red-400 hover:bg-red-500 hover:text-white"
-                          : "bg-emerald-400 hover:bg-emerald-500"
-                      }`}
-                    >
-                      {scratchCardEnabled ? "⏸️ Pausar Sorteios" : "▶️ Retomar Sorteios"}
-                    </button>
-                  </div>
-
-                  {/* Column 1: Config Probability */}
-                  <div className="bg-black/20 p-4 rounded-xl border border-white/5 space-y-2 flex flex-col justify-between">
-                    <div>
-                      <label className="text-[10px] uppercase font-black text-amber-200 block">
-                        Probabilidade de Ganhar: <span className="text-yellow-300 font-extrabold text-xs">{scratchCardWinProbability}%</span>
-                      </label>
-                      <input 
-                        type="range"
-                        min="0"
-                        max="100"
-                        step="5"
-                        value={scratchCardWinProbability}
-                        onChange={(e) => {
-                          if (onUpdateScratchCardSettings) {
-                            onUpdateScratchCardSettings(parseInt(e.target.value), scratchCardDailyLimit, scratchCardEnabled, scratchCardEnabledDelivery, scratchCardEnabledRetirada, scratchCardEnabledMesa);
-                          }
-                        }}
-                        className="w-full accent-yellow-400 cursor-pointer mt-1"
-                      />
-                    </div>
-                    <p className="text-[9.5px] text-amber-100/80 leading-normal font-medium mt-1">
-                      A chance base do cliente tirar uma figurinha premiada. Clientes mais fiéis recebem um bônus adicional de fidelidade automaticamente.
-                    </p>
-                  </div>
-
-                  {/* Column 2: Daily Limit */}
-                  <div className="bg-black/20 p-4 rounded-xl border border-white/5 space-y-2 font-sans text-left">
-                    <label className="text-[10px] uppercase font-black text-amber-200 block">
-                      Limite de Prêmios p/ Dia:
-                    </label>
-                    <div className="flex items-center gap-2 mt-1">
-                      <input 
-                        type="number"
-                        min="1"
-                        max="1000"
-                        value={scratchCardDailyLimit}
-                        onChange={(e) => {
-                          const n = parseInt(e.target.value) || 5;
-                          if (onUpdateScratchCardSettings) {
-                            onUpdateScratchCardSettings(scratchCardWinProbability, n, scratchCardEnabled, scratchCardEnabledDelivery, scratchCardEnabledRetirada, scratchCardEnabledMesa);
-                          }
-                        }}
-                        className="w-20 bg-white text-slate-950 font-bold px-2 py-1 rounded text-center text-xs border border-slate-300 outline-none"
-                      />
-                      <span className="text-[10px] text-amber-150 font-semibold">prêmios diários</span>
-                    </div>
-                    <p className="text-[9.5px] text-amber-100/80 leading-normal mt-1.5">
-                      O número máximo de cupons promocionais que o sistema poderá sortear hoje no total. Após atingido, os clientes recebem raspadinhas com mensagens animadas para tentar novamente.
-                    </p>
-                  </div>
-
-                  {/* Column 3: Stats of the day */}
-                  <div className="bg-black/20 p-4 rounded-xl border border-white/5 flex flex-col justify-between gap-2 text-left">
-                    <div>
-                      <span className="text-[10px] uppercase font-black text-amber-200 block">Controle de Sorteios Hoje</span>
-                      <div className="flex items-baseline gap-1 mt-1">
-                        <span className="text-xl font-extrabold text-yellow-300">
-                          {scratchCardPrizesWonToday}
-                        </span>
-                        <span className="text-[10px] text-amber-100 font-sans">de {scratchCardDailyLimit} distribuídos</span>
-                      </div>
-                      <p className="text-[9px] text-amber-100/70 italic mt-1 leading-snug">
-                        Último prêmio hoje registrado em: {scratchCardLastPrizeDate || "Sem registros hoje"}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playSound("click");
-                        if (confirm("Deseja zerar manualmente as estatísticas de sorteio de hoje?")) {
-                          if (onUpdateScratchCardSettings) {
-                            onUpdateScratchCardSettings(scratchCardWinProbability, scratchCardDailyLimit, scratchCardEnabled, scratchCardEnabledDelivery, scratchCardEnabledRetirada, scratchCardEnabledMesa);
-                            alert("Contador de prêmios de hoje redefinido para zero!");
-                          }
-                        }
-                      }}
-                      className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black uppercase text-[8.5px] py-1.5 px-3 rounded-lg transition self-start cursor-pointer shadow-sm"
-                    >
-                      🔄 Resetar Contador Diário
-                    </button>
-                  </div>
-                </div>
-
-                {/* Sub Box: Raspadinha por Modalidade de Pedido (Wording: "Crie um campo para ativa ou desativar raspadinhas para pedidos para retirada e para consumo na mesa") */}
-                <div className="bg-black/25 p-3.5 rounded-xl border border-white/10 space-y-3 text-left">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-lg">⚙️</span>
-                    <div>
-                      <h4 className="text-[10.5px] uppercase font-black text-amber-200 leading-tight">Configurações Específicas por Tipo de Pedido</h4>
-                      <p className="text-[9px] text-amber-100/70">Ative ou desative se os clientes nestas modalidades de pedidos receberão raspadinhas da sorte na conclusão:</p>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <label className="flex items-center justify-between bg-black/15 px-3 py-1.5 rounded-lg border border-white/5 cursor-pointer hover:bg-black/30 transition select-none">
-                      <span className="text-[10.5px] text-white font-bold flex items-center gap-1.5">🛵 Delivery (Entrega)</span>
-                      <input 
-                        type="checkbox"
-                        checked={scratchCardEnabledDelivery}
-                        onChange={(e) => {
-                          playSound("click");
-                          onUpdateScratchCardSettings?.(scratchCardWinProbability, scratchCardDailyLimit, scratchCardEnabled, e.target.checked, scratchCardEnabledRetirada, scratchCardEnabledMesa);
-                        }}
-                        className="w-4 h-4 accent-amber-500 cursor-pointer"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between bg-black/15 px-3 py-1.5 rounded-lg border border-white/5 cursor-pointer hover:bg-black/30 transition select-none">
-                      <span className="text-[10.5px] text-white font-bold flex items-center gap-1.5">🥡 Retirada (Balcão)</span>
-                      <input 
-                        type="checkbox"
-                        checked={scratchCardEnabledRetirada}
-                        onChange={(e) => {
-                          playSound("click");
-                          onUpdateScratchCardSettings?.(scratchCardWinProbability, scratchCardDailyLimit, scratchCardEnabled, scratchCardEnabledDelivery, e.target.checked, scratchCardEnabledMesa);
-                        }}
-                        className="w-4 h-4 accent-amber-500 cursor-pointer"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between bg-black/15 px-3 py-1.5 rounded-lg border border-white/5 cursor-pointer hover:bg-black/30 transition select-none">
-                      <span className="text-[10.5px] text-white font-bold flex items-center gap-1.5">🍽️ Consumo na Mesa</span>
-                      <input 
-                        type="checkbox"
-                        checked={scratchCardEnabledMesa}
-                        onChange={(e) => {
-                          playSound("click");
-                          onUpdateScratchCardSettings?.(scratchCardWinProbability, scratchCardDailyLimit, scratchCardEnabled, scratchCardEnabledDelivery, scratchCardEnabledRetirada, e.target.checked);
-                        }}
-                        className="w-4 h-4 accent-amber-500 cursor-pointer"
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                {/* Pool of Available prizes list */}
-                <div className="bg-black/35 p-3 rounded-xl space-y-1.5 text-xs text-left font-mono">
-                  <p className="font-extrabold uppercase text-[9px] text-yellow-300 tracking-wide">🎯 Cupons Atualmente Marcados como Prêmios Potenciais:</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {coupons.filter(c => c.isScratchReward).length === 0 ? (
-                      <p className="text-[9px] text-red-200 font-bold italic">
-                        ⚠️ Nenhum cupom marcado como prêmio da raspadinha de hoje! Cadastre um cupom abaixo e marque a opção "🏆 Usar como prêmio na raspadinha"!
-                      </p>
-                    ) : (
-                      coupons.filter(c => c.isScratchReward).map(c => (
-                        <span key={c.code} className="bg-yellow-400 text-red-950 px-2 py-0.5 rounded font-mono text-[9px] font-black uppercase tracking-tight shadow-xs">
-                          🎁 {c.code} ({c.description})
-                        </span>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
-
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               
               {/* Box 1: Cupons de Desconto */}
@@ -7186,11 +6973,6 @@ export default function AdminPanel({
                             {coupon.discountType === "free_item" && "Item Grátis 🥤"}
                             {coupon.discountType === "custom" && "Personalizado ⚙️"}
                           </span>
-                          {coupon.isScratchReward && (
-                            <span className="bg-amber-100 text-amber-800 font-black px-1.5 py-0.5 rounded uppercase text-[8px] border border-amber-200 flex items-center gap-0.5">
-                              🏆 Raspadinha
-                            </span>
-                          )}
                           {coupon.isSingleUse && (
                             <span className="bg-purple-100 text-purple-800 font-black px-1.5 py-0.5 rounded uppercase text-[8px] border border-purple-200 flex items-center gap-0.5">
                               ✨ Uso Único (Auto-Deletável)
@@ -7311,25 +7093,8 @@ export default function AdminPanel({
                       />
                     </div>
 
-                    {/* Checkbox for Scratch reward integration */}
                     <div className="flex flex-col gap-2 bg-white/50 p-2.5 rounded border border-slate-150">
                       <div className="flex items-center gap-2">
-                        <input 
-                          type="checkbox"
-                          id="chk-scratch-reward"
-                          checked={newCouponIsScratchReward}
-                          onChange={(e) => {
-                            playSound("click");
-                            setNewCouponIsScratchReward(e.target.checked);
-                          }}
-                          className="w-4 h-4 accent-amber-500 cursor-pointer"
-                        />
-                        <label htmlFor="chk-scratch-reward" className="text-[10px] font-bold text-slate-600 select-none cursor-pointer text-left">
-                          🏆 Usar este cupom como prêmio na raspadinha
-                        </label>
-                      </div>
-
-                      <div className="flex items-center gap-2 border-t border-slate-200/60 pt-2">
                         <input 
                           type="checkbox"
                           id="chk-single-use"
@@ -8554,6 +8319,31 @@ export default function AdminPanel({
                   </div>
                 </div>
 
+              </div>
+
+              {/* SAVE SCHEDULES ACTION BAR */}
+              <div className="bg-slate-900 border border-emerald-550/30 p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+                <div className="flex items-center gap-3 text-left">
+                  <span className="text-2xl">💾</span>
+                  <div>
+                    <h4 className="font-extrabold text-sm text-white uppercase tracking-wider">Persistência de Horários de Funcionamento</h4>
+                    <p className="text-xs text-slate-400">Garante que todas as alterações semanais do Delivery e Balcão sejam salvas de forma definitiva na nuvem.</p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound("status-change");
+                    onUpdateDeliverySchedule?.(deliverySchedule);
+                    onUpdateBalcaoSchedule?.(balcaoSchedule);
+                    alert("✅ Horários de funcionamento salvos e sincronizados com sucesso na nuvem e localmente!");
+                  }}
+                  className="w-full sm:w-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs px-6 py-3 rounded-xl uppercase tracking-wider transition shadow-lg flex items-center justify-center gap-2 cursor-pointer active:scale-95 shrink-0"
+                >
+                  <span>💾</span>
+                  <span>Salvar Horários Definitivamente</span>
+                </button>
               </div>
             </div>
           )}
