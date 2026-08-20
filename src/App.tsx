@@ -1254,7 +1254,7 @@ export default function App() {
       handleFirestoreError(error, OperationType.GET, "systemSettings/global");
     });
 
-    // Listen to orders with Realtime onSnapshot + Continuous Active Fast Polling Heartbeat
+    // Listen to orders with Realtime onSnapshot listener (sub-second response on Firebase)
     const processOrdersSnapshot = (data: Order[], source: string) => {
       data.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
       
@@ -1295,7 +1295,7 @@ export default function App() {
         setSyncStatus("connected");
         setLastSyncTime(new Date());
         if (prevJson !== newJson) {
-          console.log(`[ORDERS SYNC] (${source}) Pedidos atualizados: total ${combined.length} pedido(s)`);
+          console.log(`[ORDERS SYNC] (${source}) Pedidos atualizados em tempo real: total ${combined.length} pedido(s)`);
           try {
             localStorage.setItem("pizza_orders", JSON.stringify(combined));
           } catch (e) {}
@@ -1307,8 +1307,8 @@ export default function App() {
 
     const unsubOrders = onSnapshotWithRetry(collection(db, "orders"), (snapshot) => {
       const data: Order[] = [];
-      snapshot.forEach((doc) => {
-        data.push(doc.data() as Order);
+      snapshot.forEach((docSnap) => {
+        data.push(docSnap.data() as Order);
       });
       processOrdersSnapshot(data, "onSnapshot");
       setSyncStatus("connected");
@@ -1316,45 +1316,6 @@ export default function App() {
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, "orders");
     });
-
-    // 🚀 POLLING ATIVO & HEARTBEAT CONTÍNUO (getDocs a cada 2.0s + foco/visibilidade)
-    // Garante que novos pedidos cheguem em no máximo 2 segundos para o painel
-    const fetchOrdersFastPing = async () => {
-      if (!db || localOnlyMode) {
-        setSyncStatus(localOnlyMode ? "offline" : "connected");
-        return;
-      }
-      try {
-        setSyncStatus("syncing");
-        const snap = await getDocs(collection(db, "orders"));
-        const data: Order[] = [];
-        snap.forEach(docSnap => {
-          data.push(docSnap.data() as Order);
-        });
-        if (data.length > 0) {
-          processOrdersSnapshot(data, "Fast Polling");
-        }
-        setSyncStatus("connected");
-        setLastSyncTime(new Date());
-      } catch (err) {
-        if (!navigator.onLine) {
-          setSyncStatus("offline");
-        }
-      }
-    };
-
-    fetchOrdersFastPing();
-    const ordersPollingInterval = setInterval(fetchOrdersFastPing, 2000);
-
-    const handleWindowFocusOrOnline = () => {
-      if (document.visibilityState === "visible" || document.hasFocus()) {
-        fetchOrdersFastPing();
-      }
-    };
-
-    window.addEventListener("focus", handleWindowFocusOrOnline);
-    window.addEventListener("online", handleWindowFocusOrOnline);
-    document.addEventListener("visibilitychange", handleWindowFocusOrOnline);
 
     return () => {
       unsubCategories();
@@ -1365,10 +1326,6 @@ export default function App() {
       unsubIngredients();
       unsubSettings();
       unsubOrders();
-      clearInterval(ordersPollingInterval);
-      window.removeEventListener("focus", handleWindowFocusOrOnline);
-      window.removeEventListener("online", handleWindowFocusOrOnline);
-      document.removeEventListener("visibilitychange", handleWindowFocusOrOnline);
     };
   }, [db, localOnlyMode]);
 
@@ -2053,26 +2010,12 @@ export default function App() {
     if (!isFirebaseReady || !db) return;
     const orderRef = doc(db, "orders", orderId);
     try {
-      const snap = await getDoc(orderRef);
-      if (snap.exists()) {
-        await updateDoc(orderRef, sanitizeForFirestore(updateData));
-      } else {
-        console.warn(`[Firestore SafeUpdate] Document orders/${orderId} missing on update. Merging with setDoc.`);
-        const mergePayload = fallbackOrderData 
-          ? { ...fallbackOrderData, ...updateData, id: orderId } 
-          : { id: orderId, ...updateData };
-        await setDoc(orderRef, sanitizeForFirestore(mergePayload), { merge: true });
-      }
+      const mergePayload = fallbackOrderData 
+        ? { ...fallbackOrderData, ...updateData, id: orderId } 
+        : { id: orderId, ...updateData };
+      await setDoc(orderRef, sanitizeForFirestore(mergePayload), { merge: true });
     } catch (err: any) {
-      console.warn(`[Firestore SafeUpdate Recovery] updateDoc/getDoc failed for orders/${orderId}: ${err?.message}. Executing setDoc fallback.`);
-      try {
-        const mergePayload = fallbackOrderData 
-          ? { ...fallbackOrderData, ...updateData, id: orderId } 
-          : { id: orderId, ...updateData };
-        await setDoc(orderRef, sanitizeForFirestore(mergePayload), { merge: true });
-      } catch (fallbackErr: any) {
-        console.error(`[Firestore SafeUpdate Critical] Emergency setDoc fallback failed for orders/${orderId}:`, fallbackErr);
-      }
+      console.error(`[Firestore SafeUpdate] Erro ao atualizar pedido orders/${orderId}:`, err);
     }
   };
 
@@ -2441,16 +2384,49 @@ export default function App() {
 
     const sanitizedPayload = sanitizeForFirestore(newOrder);
 
-    // 1. ATUALIZAÇÃO IMEDIATA OPTIMÍSTICA DO ESTADO LOCAL, FILA PENDENTE E CANAL MULTI-ABA
-    try {
-      const rawPending = localStorage.getItem("pizza_pending_offline_orders");
-      const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
-      if (!pendingList.some(o => o.id === newOrder.id)) {
-        pendingList.push(newOrder);
-        localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(pendingList));
-      }
-    } catch (e) {}
+    // If cloud database is available, record to Firestore first and wait for confirmation
+    if (db && !localOnlyMode) {
+      console.log("[PEDIDO FIRESTORE] Gravando pedido diretamente na nuvem...", newId, sanitizedPayload);
+      try {
+        const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload);
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error("Tempo limite de resposta do servidor esgotado. Verifique sua conexão.")), 10000)
+        );
+        await Promise.race([writePromise, timeoutPromise]);
+        console.log("[PEDIDO FIRESTORE - SUCESSO] Pedido confirmado e gravado no Firestore:", newId);
+        
+        removeFromPendingQueue(newId);
+        setSyncStatus("connected");
+        setLastSyncTime(new Date());
 
+        // Processamento de cupons de uso único
+        if (newOrder.couponCode) {
+          const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
+          usedCodes.forEach(code => {
+            const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
+            if (matched && matched.isSingleUse) {
+              deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
+            }
+          });
+        }
+      } catch (err: any) {
+        console.error("[PEDIDO FIRESTORE - FALHA]", err);
+        throw new Error(err?.message || "Falha ao gravar pedido no banco de dados.");
+      }
+    } else {
+      // Local contingency queue
+      console.warn("[PEDIDO MODO LOCAL] Gravando pedido na contingência local...");
+      try {
+        const rawPending = localStorage.getItem("pizza_pending_offline_orders");
+        const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
+        if (!pendingList.some(o => o.id === newOrder.id)) {
+          pendingList.push(newOrder);
+          localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(pendingList));
+        }
+      } catch (e) {}
+    }
+
+    // Update local state and tracking active ID upon successful write
     setOrders(prev => {
       const exists = prev.some(o => o.id === newId);
       const updated = exists ? prev.map(o => o.id === newId ? newOrder : o) : [newOrder, ...prev];
@@ -2476,57 +2452,6 @@ export default function App() {
       } catch (e) {}
     }
 
-    // 2. GRAVAÇÃO DIRETA E SÍNCRONA NO BANCO DE DADOS FIRESTORE COM RETRY AUTOMÁTICO
-    console.log("[RESULTADO DO ENVIO] Enviando pedido para o banco de dados Firestore (orders)...", newId, sanitizedPayload);
-    if (db) {
-      const saveToFirestoreWithRetry = async (retriesLeft: number = 2, delayMs: number = 800): Promise<boolean> => {
-        try {
-          const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload, { merge: true });
-          const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 3000));
-          await Promise.race([writePromise, timeoutPromise]);
-          console.log("[RESULTADO DO ENVIO - SUCESSO] Pedido gravado no Firestore com ID:", newId);
-          removeFromPendingQueue(newId);
-          setSyncStatus("connected");
-          setLastSyncTime(new Date());
-          return true;
-        } catch (err) {
-          console.warn(`[RESULTADO DO ENVIO - RETRY] Falha no envio (${retriesLeft} tentativas restantes):`, err);
-          if (retriesLeft > 0) {
-            await new Promise(r => setTimeout(r, delayMs));
-            return saveToFirestoreWithRetry(retriesLeft - 1, delayMs * 1.5);
-          }
-          return false;
-        }
-      };
-
-      try {
-        await saveToFirestoreWithRetry(2, 800);
-
-        if (newOrder.couponCode) {
-          const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
-          usedCodes.forEach(code => {
-            const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
-            if (matched && matched.isSingleUse) {
-              deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
-            }
-          });
-        }
-      } catch (err: any) {
-        console.warn("[RESULTADO DO ENVIO - REENTRADA] Aviso no envio direto ao Firestore, acionando worker de sincronização:", err);
-      }
-
-      // Dispara a sincronização de retentativa em segundo plano imediatamente
-      setTimeout(() => {
-        syncPendingOfflineOrders();
-      }, 100);
-    } else {
-      console.warn("[RESULTADO DO ENVIO - OFFLINE] Banco db indisponível, guardando pedido na fila offline local.");
-      setTimeout(() => {
-        syncPendingOfflineOrders();
-      }, 100);
-    }
-
-    // Processamento de cupons de uso único
     if (newOrder.couponCode) {
       const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
       setCoupons(prev => prev.filter(c => {

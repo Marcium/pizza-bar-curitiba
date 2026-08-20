@@ -582,70 +582,6 @@ export default function ClientApp({
     }
   };
 
-  const isScratchcardEnabledForActiveOrder = () => {
-    if (!scratchCardEnabled) return false;
-    if (!activeOrder) return false;
-    const type = activeOrder.orderType || "entrega";
-    if (type === "entrega" || type === "delivery") {
-      return !!scratchCardEnabledDelivery;
-    } else if (type === "retirada") {
-      return !!scratchCardEnabledRetirada;
-    } else if (type === "mesa") {
-      return !!scratchCardEnabledMesa;
-    }
-    return false;
-  };
-
-  const triggerScratchcardLottery = () => {
-    if (!isScratchcardEnabledForActiveOrder()) {
-      console.log("Promoção de Raspadinhas está desligada para este pedido.");
-      return;
-    }
-    // 1. Filter coupons currently marked as potential scratch prizes
-    const prizePool = coupons.filter(c => c.isScratchReward);
-    
-    // 2. Check daily limits
-    const limitReached = scratchCardPrizesWonToday >= scratchCardDailyLimit;
-    
-    // 3. Draw random outcome
-    const roll = Math.random() * 100;
-    const hasWon = roll <= scratchCardWinProbability && !limitReached && prizePool.length > 0;
-    
-    if (hasWon) {
-      const randomIndex = Math.floor(Math.random() * prizePool.length);
-      const wonCoupon = prizePool[randomIndex];
-      
-      setActiveScratchCoupon({
-        code: wonCoupon.code,
-        description: wonCoupon.description
-      });
-      setScratchRewardClaimed(false); // Player starts from unscratched
-      
-      if (onRecordScratchCardPrizeWon) {
-        onRecordScratchCardPrizeWon(scratchCardPrizesWonToday + 1, new Date().toLocaleString("pt-BR"));
-      }
-      
-      const updatedCodes = Array.from(new Set([...myClaimedCodes, wonCoupon.code]));
-      setMyClaimedCodes(updatedCodes);
-      localStorage.setItem("minhas_raspadinhas_v2", JSON.stringify(updatedCodes));
-      
-      setIsScratchModalOpen(true);
-    } else {
-      // Comfort thank-you award
-      setActiveScratchCoupon({
-        code: "QUEROPIZZA",
-        description: "Obrigado pela preferência! Cupom especial de 10% de desconto aplicado: QUEROPIZZA!"
-      });
-      setScratchRewardClaimed(false);
-      
-      const updatedCodes = Array.from(new Set([...myClaimedCodes, "QUEROPIZZA"]));
-      setMyClaimedCodes(updatedCodes);
-      localStorage.setItem("minhas_raspadinhas_v2", JSON.stringify(updatedCodes));
-      
-      setIsScratchModalOpen(true);
-    }
-  };
-
   const handleClientConfirmDelivery = (order: any) => {
     if (onUpdateOrderFields) {
       onUpdateOrderFields(order.id, { clientConfirmedDelivery: true });
@@ -1058,30 +994,6 @@ export default function ClientApp({
   const activeOrder = useMemo(() => {
     return orders.find(o => o.id === activeOrderId) || null;
   }, [orders, activeOrderId]);
-
-  const [playedScratchcardOrderIds, setPlayedScratchcardOrderIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem("pizza_played_scratch_orders");
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    if (activeOrder && isScratchcardEnabledForActiveOrder()) {
-      const isReadyForScratch = activeOrder.status === "completed";
-      
-      if (isReadyForScratch && !playedScratchcardOrderIds.includes(activeOrder.id)) {
-        setPlayedScratchcardOrderIds(prev => {
-          const updated = Array.from(new Set([...prev, activeOrder.id]));
-          localStorage.setItem("pizza_played_scratch_orders", JSON.stringify(updated));
-          return updated;
-        });
-        triggerScratchcardLottery();
-      }
-    }
-  }, [activeOrder, playedScratchcardOrderIds, scratchCardEnabled, scratchCardEnabledDelivery, scratchCardEnabledRetirada, scratchCardEnabledMesa]);
 
   // Real-time tracking layout anchor (immediately hides once order is completed or cancelled as requested)
   const isTracking = !!activeOrder && activeOrder.status !== "completed" && activeOrder.status !== "cancelled";
