@@ -2383,13 +2383,26 @@ export default function ClientApp({
       setClientSuccessBanner("Pedido enviado com sucesso! Aguardando confirmação da pizzaria...");
       setTimeout(() => setClientSuccessBanner(null), 5000);
     } catch (err: any) {
-      console.error("Order creation error:", err);
+      console.error('Erro detalhado no Firebase:', err);
+      console.error("[ERRO DETALHADO NO FIREBASE - CLIENTE]", {
+        code: err?.code,
+        name: err?.name,
+        message: err?.message,
+        stack: err?.stack,
+        raw: err
+      });
       playSound("error");
       let errMsg = err instanceof Error ? err.message : String(err);
       
       // Attempt friendly parsing of Firestore/OAuth errors
-      if (errMsg.includes("permission-denied") || errMsg.includes("permissions")) {
-        errMsg = "Permissão do banco negada. Por favor verifique as regras do Firebase Firestore.";
+      if (errMsg.includes("permission-denied") || errMsg.includes("permissions") || err?.code === "permission-denied") {
+        errMsg = `[permission-denied] Permissão do banco negada pelo Firestore.`;
+      } else if (errMsg.includes("unavailable") || err?.code === "unavailable") {
+        errMsg = `[unavailable] O serviço do Firestore está temporariamente indisponível ou sem conexão com a internet.`;
+      } else if (errMsg.includes("not-found") || err?.code === "not-found") {
+        errMsg = `[not-found] Coleção ou documento não encontrado no Firestore.`;
+      } else if (errMsg.includes("resource-exhausted") || err?.code === "resource-exhausted") {
+        errMsg = `[resource-exhausted] Cota do Firestore esgotada no projeto.`;
       } else if (errMsg.includes("invalid data") || errMsg.includes("undefined")) {
         errMsg = "Erro de serialização (campos indefinidos). Objeto higienizado pelo sanitizador.";
       }

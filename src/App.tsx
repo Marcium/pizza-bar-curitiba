@@ -2401,10 +2401,7 @@ export default function App() {
       console.log("[PEDIDO FIRESTORE] Gravando pedido diretamente na nuvem...", newId, sanitizedPayload);
       try {
         const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload);
-        const timeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error("Tempo limite de resposta do servidor esgotado. Verifique sua conexão.")), 10000)
-        );
-        await Promise.race([writePromise, timeoutPromise]);
+        await writePromise;
         console.log("[PEDIDO FIRESTORE - SUCESSO] Pedido confirmado e gravado no Firestore:", newId);
         
         removeFromPendingQueue(newId);
@@ -2422,8 +2419,15 @@ export default function App() {
           });
         }
       } catch (err: any) {
-        console.error("[PEDIDO FIRESTORE - FALHA]", err);
-        throw new Error(err?.message || "Falha ao gravar pedido no banco de dados.");
+        console.error('Erro detalhado no Firebase:', err);
+        console.error("[PEDIDO FIRESTORE - DIAGNÓSTICO]", {
+          code: err?.code,
+          name: err?.name,
+          message: err?.message,
+          stack: err?.stack,
+          raw: err
+        });
+        throw err;
       }
     } else {
       // Local contingency queue
