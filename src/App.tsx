@@ -1477,8 +1477,10 @@ export default function App() {
     window.addEventListener("beforeunload", handleVisOrPageHide);
 
     syncPendingOfflineOrders();
+    const syncInterval = setInterval(syncPendingOfflineOrders, 4000);
 
     return () => {
+      clearInterval(syncInterval);
       window.removeEventListener("online", syncPendingOfflineOrders);
       window.removeEventListener("focus", syncPendingOfflineOrders);
       window.removeEventListener("visibilitychange", handleVisOrPageHide);
@@ -2461,8 +2463,12 @@ export default function App() {
       console.timeLog("envio_pedido", "3. Iniciando handleCreateOrder em App.tsx");
     } catch (e) {}
 
-    const orderNum = (orders.length + 101).toString();
-    const newId = "ord_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
+    const maxOrderNum = orders.reduce((max, o) => {
+      const n = parseInt(o.orderNumber, 10);
+      return !isNaN(n) && n >= max ? n : max;
+    }, 100);
+    const orderNum = (maxOrderNum + 1).toString();
+    const newId = "ord_" + Date.now().toString() + Math.random().toString(36).substring(2, 6);
     
     const newOrder: Order = {
       ...orderData,
@@ -2515,13 +2521,18 @@ export default function App() {
     console.log("[RESULTADO DO ENVIO] Enviando pedido para o banco de dados Firestore (orders)...", newId, sanitizedPayload);
     if (db) {
       try {
-        // Envia diretamente ao Firestore aguardando a confirmação ou timeout seguro de 3.5s
+        // Envia diretamente ao Firestore com timeout seguro
         const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload);
-        const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 3500));
-        await Promise.race([writePromise, timeoutPromise]);
+        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 4000));
         
-        console.log("[RESULTADO DO ENVIO - SUCESSO] Pedido gravado no Firestore com ID:", newId);
-        removeFromPendingQueue(newId);
+        await Promise.race([writePromise, timeoutPromise])
+          .then(() => {
+            console.log("[RESULTADO DO ENVIO - SUCESSO] Pedido gravado no Firestore com ID:", newId);
+            removeFromPendingQueue(newId);
+          })
+          .catch((err) => {
+            console.warn("[RESULTADO DO ENVIO - OFFLINE/RETRY] Pedido aguardando confirmação do servidor:", err);
+          });
 
         if (newOrder.couponCode) {
           const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));

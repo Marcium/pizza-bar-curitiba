@@ -2235,10 +2235,10 @@ export default function AdminPanel({
     };
 
     return {
-      pending: sortByDateDesc(orders.filter(o => o.status === "pending" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as string) === "viagem" || o.orderType === "estufa"))),
-      preparing: sortByDateDesc(orders.filter(o => o.status === "preparing" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as string) === "viagem" || o.orderType === "estufa"))),
-      delivery: sortByDateDesc(orders.filter(o => o.status === "delivery" && o.orderType === "entrega")),
-      finished: sortByDateDesc(orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || (o.orderType as string) === "viagem" || o.orderType === "estufa")))
+      pending: sortByDateDesc(orders.filter(o => o.status === "pending")),
+      preparing: sortByDateDesc(orders.filter(o => o.status === "preparing")),
+      delivery: sortByDateDesc(orders.filter(o => o.status === "delivery" && (!o.orderType || o.orderType === "entrega" || (o.orderType as string) === "delivery"))),
+      finished: sortByDateDesc(orders.filter(o => o.status === "completed" || o.status === "cancelled"))
     };
   }, [orders]);
 
@@ -2246,16 +2246,16 @@ export default function AdminPanel({
     const todayStr = new Date().toISOString().substring(0, 10);
     return orders.filter(o => 
       (o.status === "completed" || o.status === "cancelled") && 
-      o.createdAt.substring(0, 10) === todayStr
-    ).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      (o.createdAt || "").substring(0, 10) === todayStr
+    ).sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
   }, [orders]);
 
   const ordersCompletedOlder = useMemo(() => {
     const todayStr = new Date().toISOString().substring(0, 10);
     return orders.filter(o => 
       (o.status === "completed" || o.status === "cancelled") && 
-      o.createdAt.substring(0, 10) !== todayStr
-    ).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      (o.createdAt || "").substring(0, 10) !== todayStr
+    ).sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
   }, [orders]);
 
   // Trigger simulated printer receipt sound

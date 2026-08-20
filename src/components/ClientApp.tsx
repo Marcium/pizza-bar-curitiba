@@ -2441,16 +2441,25 @@ export default function ClientApp({
         return;
       }
 
-      const cleanPhoneDigits = phone.replace(/\D/g, "");
-      if (cleanPhoneDigits.length !== 10 && cleanPhoneDigits.length !== 11) {
+      let cleanPhoneDigits = phone.replace(/\D/g, "");
+      // Remove country code +55 if entered
+      if (cleanPhoneDigits.startsWith("55") && (cleanPhoneDigits.length === 12 || cleanPhoneDigits.length === 13)) {
+        cleanPhoneDigits = cleanPhoneDigits.slice(2);
+      }
+      // Remove leading 0 (e.g. 041) if entered
+      if (cleanPhoneDigits.startsWith("0") && (cleanPhoneDigits.length === 11 || cleanPhoneDigits.length === 12)) {
+        cleanPhoneDigits = cleanPhoneDigits.slice(1);
+      }
+
+      if (cleanPhoneDigits.length < 10 || cleanPhoneDigits.length > 11) {
         playSound("error");
-        alert("Por favor, insira um número de WhatsApp válido com DDD (10 ou 11 dígitos, ex: 41999998888) para que possamos confirmar seu agendamento e manter contato direto.");
+        alert("Por favor, insira um número de WhatsApp válido com DDD (ex: 41999998888) para contato.");
         console.timeEnd("envio_pedido");
         return;
       }
       if (/^(\d)\1+$/.test(cleanPhoneDigits)) {
         playSound("error");
-        alert("O número de WhatsApp inserido é inválido (todos os dígitos são repetidos). Por favor, forneça um número de telefone real.");
+        alert("O número de WhatsApp inserido é inválido. Por favor, forneça um número de telefone real.");
         console.timeEnd("envio_pedido");
         return;
       }
@@ -2458,12 +2467,6 @@ export default function ClientApp({
       if (ddd < 11 || ddd > 99) {
         playSound("error");
         alert("O DDD do WhatsApp informado é inválido. Por favor, insira um DDD brasileiro válido (entre 11 e 99).");
-        console.timeEnd("envio_pedido");
-        return;
-      }
-      if (cleanPhoneDigits.length === 11 && cleanPhoneDigits[2] !== "9") {
-        playSound("error");
-        alert("O número informado parece incorreto. Celulares brasileiros de 11 dígitos devem começar com o dígito 9 após o DDD.");
         console.timeEnd("envio_pedido");
         return;
       }

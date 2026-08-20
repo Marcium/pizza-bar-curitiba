@@ -98,16 +98,25 @@ export function sanitizeForFirestore(obj: any): any {
   if (obj === undefined) return null;
   if (obj === null) return null;
   
+  if (obj instanceof Date) {
+    return obj.toISOString();
+  }
+
   if (Array.isArray(obj)) {
-    return obj.map(item => sanitizeForFirestore(item));
+    return obj
+      .map(item => sanitizeForFirestore(item))
+      .filter(item => item !== undefined);
   }
   
   if (typeof obj === "object") {
     const cleaned: any = {};
     for (const key of Object.keys(obj)) {
       const val = obj[key];
-      if (val !== undefined) {
-        cleaned[key] = sanitizeForFirestore(val);
+      if (val !== undefined && typeof val !== "function" && typeof val !== "symbol") {
+        const sanitized = sanitizeForFirestore(val);
+        if (sanitized !== undefined) {
+          cleaned[key] = sanitized;
+        }
       }
     }
     return cleaned;
