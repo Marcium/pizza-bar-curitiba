@@ -2010,20 +2010,66 @@ export default function ClientApp({
       }
     }
 
+    const getCleanStorePhone = () => {
+      const raw = printSettings?.storeWhatsApp || "4132338581";
+      const digits = raw.replace(/\D/g, "");
+      if (!digits || digits === "41991234567" || digits === "4191234567" || digits.includes("9123")) {
+        return "4132338581";
+      }
+      return digits;
+    };
+
+    const getFormattedStorePhone = () => {
+      const digits = getCleanStorePhone();
+      if (digits === "4132338581") {
+        return "(41) 3233-8581";
+      }
+      if (digits.length === 10) {
+        return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+      }
+      if (digits.length === 11) {
+        return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+      }
+      return "(41) 3233-8581";
+    };
+
     if (localOnlyMode) {
       text += `\n⚠️ *Aviso:* Pedido enviado via WhatsApp. Por favor, confirme o recebimento e o tempo estimado de produção por aqui! Obrigado!`;
     } else {
-      text += `\n📌 *Por favor, confirme o recebimento do meu pedido! Obrigado!*`;
+      text += `\n📌 *Por favor, confirme o recebimento do meu pedido! Fico no aguardo da confirmação pelo WhatsApp (${getFormattedStorePhone()}). Obrigado!*`;
     }
 
-    const cleanPhone = (printSettings?.storeWhatsApp || "41991234567").replace(/\D/g, "");
+    const cleanPhone = getCleanStorePhone();
     const whatsappUrl = `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(text)}`;
     
     window.open(whatsappUrl, "_blank");
   };
 
   const sendActiveOrderWhatsApp = (order: Order) => {
-    const cleanStorePhone = (printSettings?.storeWhatsApp || "41991234567").replace(/\D/g, "");
+    const getCleanStorePhone = () => {
+      const raw = printSettings?.storeWhatsApp || "4132338581";
+      const digits = raw.replace(/\D/g, "");
+      if (!digits || digits === "41991234567" || digits === "4191234567" || digits.includes("9123")) {
+        return "4132338581";
+      }
+      return digits;
+    };
+
+    const getFormattedStorePhone = () => {
+      const digits = getCleanStorePhone();
+      if (digits === "4132338581") {
+        return "(41) 3233-8581";
+      }
+      if (digits.length === 10) {
+        return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+      }
+      if (digits.length === 11) {
+        return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+      }
+      return "(41) 3233-8581";
+    };
+
+    const cleanStorePhone = getCleanStorePhone();
     const formattedNum = (val: number) => "R$ " + (val || 0).toFixed(2);
     
     let text = `🍕 *RESUMO DO PEDIDO #${order.orderNumber}* 🍕\n\n`;
@@ -2070,7 +2116,7 @@ export default function ClientApp({
     const paymentLabel = order.paymentMethod === "dinheiro" ? "💵 Dinheiro" : order.paymentMethod === "cartao_debito" ? "💳 Cartão de Débito" : order.paymentMethod === "cartao_credito" ? "💳 Cartão de Crédito" : "📱 Pix";
     text += `💳 *Forma de Pagamento:* ${paymentLabel}\n`;
     if (order.changeValue) text += `💵 *Troco para:* R$ ${order.changeValue.toFixed(2)}\n`;
-    text += `\n📌 *Confirmação de recebimento do pedido #${order.orderNumber}. Obrigado!*`;
+    text += `\n📌 *Confirmação do pedido #${order.orderNumber}. Fico no aguardo da confirmação pelo WhatsApp (${getFormattedStorePhone()}). Obrigado!*`;
     
     const url = `https://wa.me/55${cleanStorePhone}?text=${encodeURIComponent(text)}`;
     window.open(url, "_blank");
@@ -2314,7 +2360,8 @@ export default function ClientApp({
       if (wasScheduled && whatsText) {
         setTimeout(() => {
           alert("📅 PEDIDO PROGRAMADO REGISTRADO COM SUCESSO!\n\nPor favor, envie a mensagem que abrirá no WhatsApp para confirmar seu agendamento direto com a pizzaria. Essa é uma medida de segurança importante para evitar que o agendamento seja esquecido de um dia para o outro.");
-          const cleanStorePhone = (printSettings?.storeWhatsApp || "41991234567").replace(/\D/g, "");
+          const rawPhone = printSettings?.storeWhatsApp || "4132338581";
+          const cleanStorePhone = (rawPhone.includes("9123") || !rawPhone.replace(/\D/g, "")) ? "4132338581" : rawPhone.replace(/\D/g, "");
           const whatsappUrl = `https://wa.me/55${cleanStorePhone}?text=${encodeURIComponent(whatsText)}`;
           window.open(whatsappUrl, "_blank");
         }, 150);
@@ -2548,12 +2595,28 @@ export default function ClientApp({
         
         {/* On-screen floating warning/error toast notifications */}
         {clientErrorBanner && (
-          <div className="bg-red-50 border border-red-550/35 text-red-950 p-4 rounded-2xl shadow-xl flex items-start gap-3 animate-fade-in relative z-[60]">
+          <div className="bg-red-50 border border-red-500/40 text-red-950 p-4 rounded-2xl shadow-xl flex items-start gap-3 animate-fade-in relative z-[60]">
             <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-            <div className="flex-grow space-y-1">
-              <h4 className="font-extrabold text-xs text-red-900 uppercase tracking-tight">Ops! Erro de Comunicação ou Processamento</h4>
+            <div className="flex-grow space-y-2">
+              <h4 className="font-extrabold text-xs text-red-900 uppercase tracking-tight">Aviso de Comunicação do Pedido</h4>
               <p className="text-[11px] font-medium leading-normal">{clientErrorBanner}</p>
-              <p className="text-[9px] text-red-600 font-mono mt-1">Dica: Se persistir, tente limpar o carrinho ou recarregar a página.</p>
+              <div className="bg-white/90 p-3 rounded-xl border border-red-200 text-[11px] leading-relaxed text-slate-800 space-y-2 shadow-sm">
+                <p>
+                  📲 <strong>Fique tranquilo(a)!</strong> Caso ocorra qualquer erro de conexão ou demora na confirmação, você pode enviar seu pedido diretamente para o WhatsApp da pizzaria <strong>(41) 3233-8581</strong> e nós confirmaremos seu pedido por lá!
+                </p>
+                {cart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("click");
+                      handleSendWhatsAppContingency();
+                    }}
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-xs py-2.5 px-3 rounded-xl shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-500/30"
+                  >
+                    <span className="text-sm">💬</span> Enviar Itens do Pedido no WhatsApp (41) 3233-8581
+                  </button>
+                )}
+              </div>
             </div>
             <button 
               onClick={() => { playSound("click"); setClientErrorBanner(null); }}
@@ -2717,6 +2780,31 @@ export default function ClientApp({
                   </span>
                 </p>
 
+                {/* WhatsApp reassurance and instant send notice for pending confirmation */}
+                {activeOrder.status === "pending" && (
+                  <div className="bg-black/35 border border-yellow-300/40 rounded-xl p-2.5 text-left space-y-2 mt-1 backdrop-blur-sm shadow-inner">
+                    <div className="flex items-start gap-2">
+                      <span className="text-base leading-none">💬</span>
+                      <div className="text-[10.5px] leading-snug text-yellow-100">
+                        <p className="font-extrabold text-yellow-300 uppercase tracking-tight">Demora na confirmação ou dúvida?</p>
+                        <p className="text-slate-200 mt-0.5">
+                          Caso haja qualquer demora para a confirmação ou você prefira falar direto com o atendimento, você também pode enviar o resumo do seu pedido pelo WhatsApp <strong>(41) 3233-8581</strong> e receberá a confirmação por lá!
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        sendActiveOrderWhatsApp(activeOrder);
+                      }}
+                      className="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-extrabold text-xs py-2 px-3 rounded-lg shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-400/50"
+                    >
+                      <span className="text-sm">📲</span> Enviar Confirmação no WhatsApp (41) 3233-8581
+                    </button>
+                  </div>
+                )}
+
                 {/* Stepper bar */}
                 <div className="relative flex items-center justify-between w-full mt-2 pt-1 px-1.5 font-sans">
                   <div className="absolute left-1 right-2.5 top-3.5 h-0.5 bg-white/20 -z-0"></div>
@@ -2814,7 +2902,7 @@ export default function ClientApp({
                   }}
                   className="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-black text-xs py-2 px-3 rounded-lg shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-400/40 mt-1"
                 >
-                  <span className="text-sm">📲</span> Enviar Resumo deste Pedido no WhatsApp da Pizzaria
+                  <span className="text-sm">📲</span> Enviar Resumo deste Pedido no WhatsApp (41) 3233-8581
                 </button>
               </div>
             </div>
@@ -2887,12 +2975,12 @@ export default function ClientApp({
                       Como o seu pedido já foi finalizado ou cancelado, o chat interno do aplicativo não funciona mais. Caso precise de qualquer suporte adicional, fale conosco agora mesmo pelo nosso WhatsApp!
                       <div className="mt-2 text-center">
                         <a 
-                          href={`https://wa.me/55${(printSettings?.storeWhatsApp || "41991234567").replace(/\D/g, "")}`} 
+                          href={`https://wa.me/55${(printSettings?.storeWhatsApp && !printSettings.storeWhatsApp.includes("9123") ? printSettings.storeWhatsApp.replace(/\D/g, "") : "4132338581")}`} 
                           target="_blank" 
                           referrerPolicy="no-referrer"
                           className="inline-block bg-green-600 hover:bg-green-700 text-white font-extrabold rounded px-3 py-1.5 text-[10px] uppercase tracking-wider transition cursor-pointer"
                         >
-                          Chamar no WhatsApp ➔
+                          Chamar no WhatsApp (41) 3233-8581 ➔
                         </a>
                       </div>
                     </div>
@@ -2969,12 +3057,12 @@ export default function ClientApp({
                       Sua entrega já foi confirmada como concluída ou encerrada. Por segurança, o chat direto com o entregador foi finalizado. Qualquer dúvida adicional deve ser tratada exclusivamente através do nosso WhatsApp!
                       <div className="mt-2 text-center">
                         <a 
-                          href={`https://wa.me/55${(printSettings?.storeWhatsApp || "41991234567").replace(/\D/g, "")}`} 
+                          href={`https://wa.me/55${(printSettings?.storeWhatsApp && !printSettings.storeWhatsApp.includes("9123") ? printSettings.storeWhatsApp.replace(/\D/g, "") : "4132338581")}`} 
                           target="_blank" 
                           referrerPolicy="no-referrer"
                           className="inline-block bg-green-600 hover:bg-green-700 text-white font-extrabold rounded px-3 py-1.5 text-[10px] uppercase tracking-wider transition cursor-pointer"
                         >
-                          Chamar no WhatsApp ➔
+                          Chamar no WhatsApp (41) 3233-8581 ➔
                         </a>
                       </div>
                     </div>
@@ -4022,12 +4110,22 @@ export default function ClientApp({
                       : "Pague no balcão ao finalizar sua refeição maravilhosa na casa!"}
                 </p>
 
+                {/* Clear explanation for errors, delays, or direct WhatsApp confirmation */}
+                <div className="bg-emerald-950/80 border border-emerald-500/40 text-emerald-200 p-3 rounded-xl text-[10.5px] leading-relaxed font-sans space-y-1 my-2 text-left shadow-sm">
+                  <p className="font-extrabold text-emerald-400 uppercase tracking-tight flex items-center gap-1.5">
+                    <span>📲</span> Confirmação & Garantia via WhatsApp
+                  </p>
+                  <p>
+                    Caso ocorra qualquer erro de conexão ou demora na confirmação, você também pode enviar o resumo do seu pedido diretamente para o WhatsApp da pizzaria <strong>(41) 3233-8581</strong> e você receberá a confirmação por lá!
+                  </p>
+                </div>
+
                 {localOnlyMode && (
                   <div className="bg-amber-950/85 border border-amber-500/40 text-amber-200 p-3 rounded-xl text-[10.5px] leading-normal font-sans space-y-1 my-2 text-left">
                     <p className="font-extrabold text-amber-400 uppercase tracking-tight flex items-center gap-1">
                       ⚠️ MODO DE CONTINGÊNCIA ATIVO
                     </p>
-                    <p>O sistema de pedidos da pizzaria está operando em modo de sincronização acelerada. <strong>Você também pode enviar a confirmação direta do seu pedido pelo WhatsApp no botão abaixo!</strong></p>
+                    <p>O sistema de pedidos da pizzaria está operando em modo de sincronização acelerada. <strong>Você pode enviar a confirmação direta do seu pedido pelo WhatsApp (41) 3233-8581 no botão abaixo!</strong></p>
                   </div>
                 )}
 
@@ -4045,18 +4143,16 @@ export default function ClientApp({
                       {isSubmitting ? "⏳ Enviando..." : "🚀 ENVIAR PEDIDO E AGUARDAR CONFIRMAÇÃO"}
                     </button>
 
-                    {(localOnlyMode || clientErrorBanner) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playSound("click");
-                          handleSendWhatsAppContingency();
-                        }}
-                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-3 rounded-xl shadow-lg transition duration-200 uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer border border-emerald-500/30"
-                      >
-                        <span className="text-sm">💬</span> ENVIAR PEDIDO DIRETAMENTE VIA WHATSAPP
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSound("click");
+                        handleSendWhatsAppContingency();
+                      }}
+                      className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-2.5 rounded-xl shadow-md transition duration-200 uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer border border-emerald-400/40"
+                    >
+                      <span className="text-sm">💬</span> Enviar Pedido via WhatsApp (41) 3233-8581
+                    </button>
                   </div>
                 ) : (
                   <div className="bg-red-950/90 border border-red-500/60 text-red-100 p-4 rounded-xl text-center text-xs mt-3 leading-snug font-sans shadow-lg space-y-1">

@@ -414,7 +414,7 @@ export default function App() {
       showStoreHeader: true,
       storeName: "PIZZA BAR CURITIBA",
       storeAddress: "Trajano Reis, 289 • Curitiba",
-      storeWhatsApp: "41991234567",
+      storeWhatsApp: "4132338581",
       showLogo: true,
       showItemFlavorsConcat: true,
       showItemObservations: true,
@@ -1136,8 +1136,20 @@ export default function App() {
         if (data.deliveryTimeEstimate !== undefined) setDeliveryTimeEstimate(data.deliveryTimeEstimate);
         if (data.preparationTimeEstimate !== undefined) setPreparationTimeEstimate(data.preparationTimeEstimate);
         if (data.printSettings !== undefined) {
-          setPrintSettings(data.printSettings);
-          localStorage.setItem("pizza_print_settings", JSON.stringify(data.printSettings));
+          const loadedPrintSettings = { ...data.printSettings };
+          if (
+            !loadedPrintSettings.storeWhatsApp ||
+            loadedPrintSettings.storeWhatsApp === "41991234567" ||
+            loadedPrintSettings.storeWhatsApp === "4191234567" ||
+            loadedPrintSettings.storeWhatsApp.includes("9123")
+          ) {
+            loadedPrintSettings.storeWhatsApp = "4132338581";
+            setDoc(doc(db, "systemSettings", "global"), {
+              printSettings: loadedPrintSettings
+            }, { merge: true }).catch(err => console.error("Error migrating storeWhatsApp:", err));
+          }
+          setPrintSettings(loadedPrintSettings);
+          localStorage.setItem("pizza_print_settings", JSON.stringify(loadedPrintSettings));
         }
         if (data.pizzaCategoryPrices !== undefined) {
           setPizzaCategoryPrices(data.pizzaCategoryPrices);
@@ -1217,7 +1229,7 @@ export default function App() {
             showStoreHeader: true,
             storeName: "PIZZA BAR CURITIBA",
             storeAddress: "Trajano Reis, 289 • Curitiba",
-            storeWhatsApp: "41991234567",
+            storeWhatsApp: "4132338581",
             showLogo: true,
             showItemFlavorsConcat: true,
             showItemObservations: true,

@@ -8600,7 +8600,7 @@ export default function AdminPanel({
                         <label className="text-xs text-slate-300 font-bold block">WhatsApp da Loja (Recebimento de Contingência)</label>
                         <input
                           type="text"
-                          placeholder="Ex: 41999999999 (apenas números com DDD)"
+                          placeholder="Ex: 4132338581 (apenas números com DDD)"
                           value={printSettings.storeWhatsApp || ""}
                           onChange={(e) => {
                             onUpdatePrintSettings({
@@ -8611,7 +8611,7 @@ export default function AdminPanel({
                           className="w-full bg-slate-950 text-white border border-slate-800 rounded-xl px-3 py-2 text-sm focus:border-red-600 outline-none font-mono"
                         />
                         <p className="text-[10px] text-slate-500 leading-normal">
-                          Insira apenas números com o DDD (ex: 41991234567). Este número será usado pelos clientes para enviar pedidos via WhatsApp caso o banco de dados online do Google esteja instável, offline ou com cota de leitura/gravação esgotada.
+                          Insira apenas números com o DDD (ex: 4132338581). Este número será usado pelos clientes para enviar pedidos via WhatsApp caso haja alguma dúvida, demora ou falha de comunicação na confirmação do pedido.
                         </p>
                       </div>
                     </div>
