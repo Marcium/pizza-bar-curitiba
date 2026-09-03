@@ -1081,19 +1081,35 @@ export default function ClientApp({
           orderId: currentOrderId, 
           status: storedLastStatus || currentStatus 
         };
+        // Ao carregar a página ou vincular o pedido pela primeira vez, NÃO disparar notificações históricas antigas.
+        // Apenas registra o status inicial para detectar transições reais posteriores.
+        try {
+          if (!storedLastStatus) {
+            localStorage.setItem(storageKey, currentStatus);
+          }
+          if (currentStatus !== "pending") {
+            localStorage.setItem(notifiedKey, "true");
+          }
+        } catch (e) {}
+        return;
       }
 
       const prevStatus = lastNotifiedStatusRef.current.status;
 
-      // Determine if a notification should be triggered:
-      // Trigger if:
-      // 1. Status has changed from previous status (e.g. pending -> preparing), OR
-      // 2. The order is in a key milestone status (preparing, delivery, completed, cancelled) AND has NOT been notified on this device yet, AND it's not the initial submission (pending)
+      // Determina se uma notificação de mudança de status deve ser disparada:
+      // Dispara ESTRITAMENTE quando há uma transição real de status (ex: pending -> preparing)
+      // e que ainda não tenha sido notificada neste dispositivo.
       const isStatusChanged = prevStatus !== currentStatus;
-      const shouldNotify = (!isAlreadyNotified && currentStatus !== "pending") || (isStatusChanged && !isAlreadyNotified);
+      const isGenuineTransition = 
+        (currentStatus === "preparing" && prevStatus === "pending") ||
+        (currentStatus === "delivery" && (prevStatus === "pending" || prevStatus === "preparing")) ||
+        (currentStatus === "completed" && prevStatus !== "completed") ||
+        (currentStatus === "cancelled" && prevStatus !== "cancelled");
+
+      const shouldNotify = isStatusChanged && isGenuineTransition && !isAlreadyNotified && currentStatus !== "pending";
 
       if (shouldNotify && !isAlreadyNotified) {
-        console.log(`[REALTIME CLIENT NOTIFICATION] Order #${activeOrder.orderNumber}: status=${currentStatus} (prev=${prevStatus})`);
+        console.log(`[REALTIME CLIENT NOTIFICATION] Order #${activeOrder.orderNumber}: transição de ${prevStatus} -> ${currentStatus}`);
         
         lastNotifiedStatusRef.current = { orderId: currentOrderId, status: currentStatus };
         try {
@@ -2379,8 +2395,8 @@ export default function ClientApp({
       }
 
       setView("browse");
-      playSound("new-order");
-      setClientSuccessBanner("Pedido enviado com sucesso! Já recebido pela pizzaria e na fila de atendimento.");
+      playSound("click");
+      setClientSuccessBanner("Pedido enviado com sucesso! Aguardando aceite da pizzaria...");
       setTimeout(() => setClientSuccessBanner(null), 6000);
     } catch (err: any) {
       console.error('Erro detalhado no Firebase:', err);
@@ -2786,7 +2802,7 @@ export default function ClientApp({
                   <Clock className="w-3.5 h-3.5 text-yellow-300 animate-spin" />
                   STATUS: 
                   <span className="normal-case underline decoration-yellow-300 font-sans">
-                    {activeOrder.status === "pending" && "✅ PEDIDO RECEBIDO! Na fila de confirmação da pizzaria..."}
+                    {activeOrder.status === "pending" && "⏳ AGUARDANDO ACEITE DA PIZZARIA..."}
                     {activeOrder.status === "preparing" && "🔥 Pedido CONFIRMADO! Em preparação no forno! 🔥"}
                     {activeOrder.status === "delivery" && "🏍️ O motoboy sairá em instantes para entrega! 🍕"}
                     {activeOrder.status === "completed" && "🎉 PEDIDO ENTREGUE / CONCLUÍDO COM SUCESSO! 🎉"}
@@ -2797,11 +2813,11 @@ export default function ClientApp({
                 {activeOrder.status === "pending" && (
                   <div className="bg-black/35 border border-yellow-300/40 rounded-xl p-2.5 text-left space-y-2 mt-1 backdrop-blur-sm shadow-inner">
                     <div className="flex items-start gap-2">
-                      <span className="text-base leading-none">✅</span>
+                      <span className="text-base leading-none">⏳</span>
                       <div className="text-[10.5px] leading-snug text-yellow-100">
-                        <p className="font-extrabold text-emerald-300 uppercase tracking-tight">Pedido Registrado no Sistema da Pizzaria!</p>
+                        <p className="font-extrabold text-amber-300 uppercase tracking-tight">Pedido em Análise pela Pizzaria</p>
                         <p className="text-slate-200 mt-0.5">
-                          Seu pedido já foi entregue à fila de atendimento da cozinha e será aceito em instantes. Você também pode enviar o resumo pelo WhatsApp <strong>(41) 3233-8581</strong> para falar direto com o atendimento!
+                          Seu pedido foi registrado e está na fila. A confirmação de aceite ocorrerá assim que a pizzaria aceitar e colocar em preparo. Você também pode enviar o resumo pelo WhatsApp <strong>(41) 3233-8581</strong> para agilizar o atendimento!
                         </p>
                       </div>
                     </div>
@@ -2813,7 +2829,7 @@ export default function ClientApp({
                       }}
                       className="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-extrabold text-xs py-2 px-3 rounded-lg shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-400/50"
                     >
-                      <span className="text-sm">📲</span> Enviar Confirmação no WhatsApp (41) 3233-8581
+                      <span className="text-sm">📲</span> Enviar Resumo no WhatsApp (41) 3233-8581
                     </button>
                   </div>
                 )}
@@ -2827,7 +2843,7 @@ export default function ClientApp({
                   ></div>
                   <div className="flex flex-col items-center relative z-10 text-[8px]">
                     <div className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${getStatusStep(activeOrder.status) >= 1 ? "bg-yellow-400 text-red-900" : "bg-white/20 text-white"}`}>1</div>
-                    <span className="text-yellow-100 font-bold mt-0.5 scale-90">Recebido</span>
+                    <span className="text-yellow-100 font-bold mt-0.5 scale-90">Na Fila</span>
                   </div>
                   <div className="flex flex-col items-center relative z-10 text-[8px]">
                     <div className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${getStatusStep(activeOrder.status) >= 2 ? "bg-yellow-400 text-red-900" : "bg-white/20 text-white"}`}>2</div>
