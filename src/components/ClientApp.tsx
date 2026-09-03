@@ -2380,8 +2380,8 @@ export default function ClientApp({
 
       setView("browse");
       playSound("new-order");
-      setClientSuccessBanner("Pedido enviado com sucesso! Aguardando confirmação da pizzaria...");
-      setTimeout(() => setClientSuccessBanner(null), 5000);
+      setClientSuccessBanner("Pedido enviado com sucesso! Já recebido pela pizzaria e na fila de atendimento.");
+      setTimeout(() => setClientSuccessBanner(null), 6000);
     } catch (err: any) {
       console.error('Erro detalhado no Firebase:', err);
       console.error("[ERRO DETALHADO NO FIREBASE - CLIENTE]", {
@@ -2786,7 +2786,7 @@ export default function ClientApp({
                   <Clock className="w-3.5 h-3.5 text-yellow-300 animate-spin" />
                   STATUS: 
                   <span className="normal-case underline decoration-yellow-300 font-sans">
-                    {activeOrder.status === "pending" && "⏳ PEDIDO ENVIADO! Aguardando confirmação da pizzaria..."}
+                    {activeOrder.status === "pending" && "✅ PEDIDO RECEBIDO! Na fila de confirmação da pizzaria..."}
                     {activeOrder.status === "preparing" && "🔥 Pedido CONFIRMADO! Em preparação no forno! 🔥"}
                     {activeOrder.status === "delivery" && "🏍️ O motoboy sairá em instantes para entrega! 🍕"}
                     {activeOrder.status === "completed" && "🎉 PEDIDO ENTREGUE / CONCLUÍDO COM SUCESSO! 🎉"}
@@ -2797,11 +2797,11 @@ export default function ClientApp({
                 {activeOrder.status === "pending" && (
                   <div className="bg-black/35 border border-yellow-300/40 rounded-xl p-2.5 text-left space-y-2 mt-1 backdrop-blur-sm shadow-inner">
                     <div className="flex items-start gap-2">
-                      <span className="text-base leading-none">💬</span>
+                      <span className="text-base leading-none">✅</span>
                       <div className="text-[10.5px] leading-snug text-yellow-100">
-                        <p className="font-extrabold text-yellow-300 uppercase tracking-tight">Demora na confirmação ou dúvida?</p>
+                        <p className="font-extrabold text-emerald-300 uppercase tracking-tight">Pedido Registrado no Sistema da Pizzaria!</p>
                         <p className="text-slate-200 mt-0.5">
-                          Caso haja qualquer demora para a confirmação ou você prefira falar direto com o atendimento, você também pode enviar o resumo do seu pedido pelo WhatsApp <strong>(41) 3233-8581</strong> e receberá a confirmação por lá!
+                          Seu pedido já foi entregue à fila de atendimento da cozinha e será aceito em instantes. Você também pode enviar o resumo pelo WhatsApp <strong>(41) 3233-8581</strong> para falar direto com o atendimento!
                         </p>
                       </div>
                     </div>
@@ -2827,7 +2827,7 @@ export default function ClientApp({
                   ></div>
                   <div className="flex flex-col items-center relative z-10 text-[8px]">
                     <div className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${getStatusStep(activeOrder.status) >= 1 ? "bg-yellow-400 text-red-900" : "bg-white/20 text-white"}`}>1</div>
-                    <span className="text-yellow-100 font-bold mt-0.5 scale-90">Enviado</span>
+                    <span className="text-yellow-100 font-bold mt-0.5 scale-90">Recebido</span>
                   </div>
                   <div className="flex flex-col items-center relative z-10 text-[8px]">
                     <div className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${getStatusStep(activeOrder.status) >= 2 ? "bg-yellow-400 text-red-900" : "bg-white/20 text-white"}`}>2</div>

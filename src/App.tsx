@@ -29,6 +29,11 @@ import {
   writeBatch,
   getDoc,
   getDocs,
+  getDocFromServer,
+  getDocsFromServer,
+  query,
+  orderBy,
+  limit,
   onSnapshot
 } from "firebase/firestore";
 import { 
@@ -1326,8 +1331,43 @@ export default function App() {
       setSyncStatus("connected");
       setLastSyncTime(new Date());
     }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, "orders");
+      console.warn("[ORDERS LISTENER] Falha ou reconexão no listener de pedidos:", error);
+      setSyncStatus("offline");
     });
+
+    // Polling ativo direto no servidor a cada 4 segundos para garantir que a pizzaria receba pedidos instantaneamente,
+    // mesmo se o navegador suspender os WebSockets ou estiver em aba secundária.
+    const pollRecentOrdersFromServer = async () => {
+      if (!db || localOnlyMode) return;
+      try {
+        const q = query(collection(db, "orders"), orderBy("createdAt", "desc"), limit(40));
+        let snap;
+        try {
+          snap = await getDocsFromServer(q);
+        } catch (serverErr) {
+          snap = await getDocs(q);
+        }
+        if (snap && !snap.empty) {
+          const serverOrders: Order[] = [];
+          snap.forEach(d => {
+            serverOrders.push(d.data() as Order);
+          });
+          processOrdersSnapshot(serverOrders, "Server Poll");
+        }
+      } catch (e) {
+        // Ignora erros temporários de conexão
+      }
+    };
+
+    const ordersPollInterval = setInterval(pollRecentOrdersFromServer, 4000);
+    const handleWindowFocusOrders = () => {
+      if (document.visibilityState === "visible" || document.hasFocus()) {
+        pollRecentOrdersFromServer();
+      }
+    };
+    window.addEventListener("focus", handleWindowFocusOrders);
+    window.addEventListener("online", handleWindowFocusOrders);
+    document.addEventListener("visibilitychange", handleWindowFocusOrders);
 
     return () => {
       unsubCategories();
@@ -1338,6 +1378,10 @@ export default function App() {
       unsubIngredients();
       unsubSettings();
       unsubOrders();
+      clearInterval(ordersPollInterval);
+      window.removeEventListener("focus", handleWindowFocusOrders);
+      window.removeEventListener("online", handleWindowFocusOrders);
+      document.removeEventListener("visibilitychange", handleWindowFocusOrders);
     };
   }, [db, localOnlyMode]);
 
@@ -1403,6 +1447,19 @@ export default function App() {
       for (const order of pendingList) {
         try {
           const orderRef = doc(db, "orders", order.id);
+
+          // Verifica se o servidor já possui o pedido com um status mais avançado (evita rollback acidental para pending)
+          try {
+            const serverDoc = await getDocFromServer(orderRef);
+            if (serverDoc.exists()) {
+              const serverData = serverDoc.data() as Order;
+              if (serverData.status && serverData.status !== "pending") {
+                console.log(`[Sync Offline] Pedido #${order.orderNumber} já está no status '${serverData.status}' no servidor. Mantendo status da nuvem.`);
+                continue;
+              }
+            }
+          } catch (checkErr) {}
+
           const sanitized = sanitizeForFirestore(order);
           await setDoc(orderRef, sanitized, { merge: true });
           console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado no Firestore com sucesso!`);
@@ -1553,11 +1610,16 @@ export default function App() {
       console.error("[PEDIDO ATIVO] Erro na sincronização do pedido ativo:", err);
     });
 
-    // 2. Heartbeat e Fast Ping Ativo (Consulta direta getDoc periódica e em eventos de foco)
+    // 2. Heartbeat e Fast Ping Ativo (Consulta direta getDocFromServer periódica e em eventos de foco)
     const performHeartbeatPing = async () => {
       try {
-        const snap = await getDoc(orderDocRef);
-        if (snap.exists()) {
+        let snap;
+        try {
+          snap = await getDocFromServer(orderDocRef);
+        } catch (serverErr) {
+          snap = await getDoc(orderDocRef);
+        }
+        if (snap && snap.exists()) {
           const fetchedOrder = snap.data() as Order;
           applyOrderUpdate(fetchedOrder, "Heartbeat Ping");
         }
@@ -1569,8 +1631,8 @@ export default function App() {
     // Executa ping inicial imediato
     performHeartbeatPing();
 
-    // Intervalo de Heartbeat a cada 2.5 segundos para garantir que nenhuma transição de status se perca
-    const heartbeatInterval = setInterval(performHeartbeatPing, 2500);
+    // Intervalo de Heartbeat a cada 2 segundos para garantir que nenhuma transição de status se perca
+    const heartbeatInterval = setInterval(performHeartbeatPing, 2000);
 
     const handleFocusOrVisible = () => {
       if (document.visibilityState === "visible" || document.hasFocus()) {
@@ -2396,53 +2458,7 @@ export default function App() {
 
     const sanitizedPayload = sanitizeForFirestore(newOrder);
 
-    // If cloud database is available, record to Firestore first and wait for confirmation
-    if (db && !localOnlyMode) {
-      console.log("[PEDIDO FIRESTORE] Gravando pedido diretamente na nuvem...", newId, sanitizedPayload);
-      try {
-        const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload);
-        await writePromise;
-        console.log("[PEDIDO FIRESTORE - SUCESSO] Pedido confirmado e gravado no Firestore:", newId);
-        
-        removeFromPendingQueue(newId);
-        setSyncStatus("connected");
-        setLastSyncTime(new Date());
-
-        // Processamento de cupons de uso único
-        if (newOrder.couponCode) {
-          const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
-          usedCodes.forEach(code => {
-            const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
-            if (matched && matched.isSingleUse) {
-              deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
-            }
-          });
-        }
-      } catch (err: any) {
-        console.error('Erro detalhado no Firebase:', err);
-        console.error("[PEDIDO FIRESTORE - DIAGNÓSTICO]", {
-          code: err?.code,
-          name: err?.name,
-          message: err?.message,
-          stack: err?.stack,
-          raw: err
-        });
-        throw err;
-      }
-    } else {
-      // Local contingency queue
-      console.warn("[PEDIDO MODO LOCAL] Gravando pedido na contingência local...");
-      try {
-        const rawPending = localStorage.getItem("pizza_pending_offline_orders");
-        const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
-        if (!pendingList.some(o => o.id === newOrder.id)) {
-          pendingList.push(newOrder);
-          localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(pendingList));
-        }
-      } catch (e) {}
-    }
-
-    // Update local state and tracking active ID upon successful write
+    // 1. ATUALIZAÇÃO OTIMISTA IMEDIATA (Garante que o cliente nunca perca o pedido, mesmo com oscilações)
     setOrders(prev => {
       const exists = prev.some(o => o.id === newId);
       const updated = exists ? prev.map(o => o.id === newId ? newOrder : o) : [newOrder, ...prev];
@@ -2466,6 +2482,48 @@ export default function App() {
       try {
         localStorage.setItem("pizza_active_order_id", newId);
       } catch (e) {}
+    }
+
+    // 2. Coloca preventivamente na fila de contingência offline
+    try {
+      const rawPending = localStorage.getItem("pizza_pending_offline_orders");
+      const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
+      if (!pendingList.some(o => o.id === newOrder.id)) {
+        pendingList.push(newOrder);
+        localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(pendingList));
+      }
+    } catch (e) {}
+
+    // 3. Gravação resiliente no Firestore com timeout e sincronização automática
+    if (db && !localOnlyMode) {
+      console.log("[PEDIDO FIRESTORE] Gravando pedido diretamente na nuvem...", newId, sanitizedPayload);
+      try {
+        const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload);
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error("Timeout na nuvem")), 8000)
+        );
+        await Promise.race([writePromise, timeoutPromise]);
+        console.log("[PEDIDO FIRESTORE - SUCESSO] Pedido confirmado e gravado no Firestore:", newId);
+        
+        removeFromPendingQueue(newId);
+        setSyncStatus("connected");
+        setLastSyncTime(new Date());
+
+        // Processamento de cupons de uso único
+        if (newOrder.couponCode) {
+          const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
+          usedCodes.forEach(code => {
+            const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
+            if (matched && matched.isSingleUse) {
+              deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
+            }
+          });
+        }
+      } catch (err: any) {
+        console.warn("[PEDIDO FIRESTORE - RETENTATIVA] Escrita diferida ou instabilidade transitória, pedido preservado na fila offline:", err);
+        // Dispara o sincronizador em segundo plano imediatamente para retentar a gravação
+        setTimeout(syncPendingOfflineOrders, 1000);
+      }
     }
 
     if (newOrder.couponCode) {
