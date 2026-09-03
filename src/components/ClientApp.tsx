@@ -135,7 +135,7 @@ interface ClientAppProps {
   balcaoManualOpen?: any;
   onCreateOrder: (order: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">, setAsActive?: boolean) => void | Promise<void>;
   onCancelActiveOrder: (orderId: string) => void;
-  onClearActiveOrder?: () => void;
+  onClearActiveOrder?: (orderIdToClear?: string) => void;
   onSendOrderChatMessage?: (orderId: string, sender: "admin" | "motoboy" | "client", text: string, to?: "admin" | "motoboy" | "client") => void;
   onBackToPortal: () => void;
   isClientRestricted?: boolean;
@@ -991,9 +991,42 @@ export default function ClientApp({
   // -------------------------------------------------------------
   // OTHER CONTROLS
   // -------------------------------------------------------------
+  const [dismissedOrderId, setDismissedOrderId] = useState<string | null>(null);
+
   const activeOrder = useMemo(() => {
+    if (!activeOrderId || activeOrderId === dismissedOrderId) return null;
+    try {
+      if (localStorage.getItem(`pizza_dismissed_order_${activeOrderId}`) === "true") {
+        return null;
+      }
+    } catch (e) {}
     return orders.find(o => o.id === activeOrderId) || null;
-  }, [orders, activeOrderId]);
+  }, [orders, activeOrderId, dismissedOrderId]);
+
+  useEffect(() => {
+    if (activeOrderId && activeOrderId !== dismissedOrderId) {
+      try {
+        if (localStorage.getItem(`pizza_dismissed_order_${activeOrderId}`) !== "true") {
+          setDismissedOrderId(null);
+        }
+      } catch (e) {}
+    }
+  }, [activeOrderId]);
+
+  const handleCloseActiveOrderTracking = (orderId?: string) => {
+    playSound("click");
+    const targetId = orderId || activeOrder?.id || activeOrderId;
+    if (targetId) {
+      setDismissedOrderId(targetId);
+      try {
+        localStorage.removeItem("pizza_active_order_id");
+        localStorage.setItem(`pizza_dismissed_order_${targetId}`, "true");
+      } catch (e) {}
+    }
+    if (onClearActiveOrder) {
+      onClearActiveOrder(targetId || undefined);
+    }
+  };
 
   // Real-time tracking layout anchor (immediately hides once order is completed or cancelled as requested)
   const isTracking = !!activeOrder && activeOrder.status !== "completed" && activeOrder.status !== "cancelled";
@@ -2749,12 +2782,7 @@ export default function ClientApp({
                 </div>
                 <div className="flex justify-end pt-1">
                   <button 
-                    onClick={() => { 
-                      playSound("click"); 
-                      if (onClearActiveOrder) {
-                        onClearActiveOrder();
-                      }
-                    }}
+                    onClick={() => handleCloseActiveOrderTracking(activeOrder.id)}
                     className="bg-red-600 hover:bg-red-700 text-white font-bold text-[10px] uppercase tracking-wider px-4 py-2 rounded-lg cursor-pointer transition shadow-sm"
                   >
                     Ciente / Fazer Novo Pedido
@@ -2863,27 +2891,33 @@ export default function ClientApp({
                   <span>Bairro: {activeOrder.address?.neighborhood || "Consumo Local"}</span>
                   {activeOrder.status === "completed" || activeOrder.status === "cancelled" ? (
                     <button
-                      onClick={() => {
-                        playSound("click");
-                        if (onClearActiveOrder) {
-                          onClearActiveOrder();
-                        }
-                      }}
-                      className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black px-3 py-1 rounded cursor-pointer uppercase tracking-tight text-[10px] shadow-sm animate-pulse"
+                      onClick={() => handleCloseActiveOrderTracking(activeOrder.id)}
+                      className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black px-3 py-1 rounded cursor-pointer uppercase tracking-tight text-[10px] shadow-sm"
                     >
                       ✓ Fechar e Fazer Novo Pedido
                     </button>
                   ) : (
-                    <button
-                      onClick={() => {
-                        if (safeConfirm("Deseja pedir o cancelamento deste pedido feito?")) {
-                          onCancelActiveOrder(activeOrder.id);
-                        }
-                      }}
-                      className="bg-black/25 hover:bg-black/40 text-white px-2 py-0.5 rounded cursor-pointer"
-                    >
-                      Cancelar Pedido
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleCloseActiveOrderTracking(activeOrder.id)}
+                        className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black px-2.5 py-0.5 rounded cursor-pointer uppercase tracking-tight text-[9.5px] shadow-sm"
+                        title="Fechar acompanhamento e fazer um novo pedido"
+                      >
+                        + Novo Pedido
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (safeConfirm("Deseja pedir o cancelamento deste pedido feito?")) {
+                            onCancelActiveOrder(activeOrder.id);
+                          }
+                        }}
+                        className="bg-black/25 hover:bg-black/40 text-white px-2 py-0.5 rounded cursor-pointer text-[9.5px]"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>

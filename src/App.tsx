@@ -249,7 +249,17 @@ export default function App() {
 
 
   const [activeOrderId, setActiveOrderId] = useState<string | null>(() => {
-    return localStorage.getItem("pizza_active_order_id");
+    try {
+      const saved = localStorage.getItem("pizza_active_order_id");
+      if (!saved) return null;
+      if (localStorage.getItem(`pizza_dismissed_order_${saved}`) === "true") {
+        localStorage.removeItem("pizza_active_order_id");
+        return null;
+      }
+      return saved;
+    } catch (e) {
+      return null;
+    }
   });
 
   const [deliveryManualOpen, setDeliveryManualOpen] = useState<any>(() => {
@@ -1401,35 +1411,58 @@ export default function App() {
     } catch (e) {}
   };
 
-  // 🎯 SELEÇÃO ISOLADA DO PEDIDO ATIVO POR DISPOSITIVO:
-  // Exibe a tela de acompanhamento EXCLUSIVAMENTE para pedidos gerados por este dispositivo.
-  useEffect(() => {
-    const localActiveId = localStorage.getItem("pizza_active_order_id");
-
-    if (!localActiveId) {
-      if (activeOrderId) {
-        setActiveOrderId(null);
+  // Limpa o pedido ativo tanto na memória quanto no LocalStorage de forma consistente,
+  // marcando-o como dispensado para que nunca ocorra reativação involuntária ou tremor na tela.
+  const handleClearActiveOrder = (orderIdToClear?: string) => {
+    const idToDismiss = orderIdToClear || activeOrderId;
+    setActiveOrderId(null);
+    try {
+      localStorage.removeItem("pizza_active_order_id");
+      if (idToDismiss) {
+        localStorage.setItem(`pizza_dismissed_order_${idToDismiss}`, "true");
       }
-      return;
-    }
+    } catch (e) {}
+  };
 
-    // Se o pedido ativo for muito antigo (> 24h) e já estiver finalizado, limpa
-    const currentActive = orders.find(o => o.id === localActiveId);
+  // 🎯 VERIFICAÇÃO DE EXPIRAÇÃO DO PEDIDO ATIVO:
+  // Se o pedido ativo já foi finalizado há mais de 24h ou foi marcado como dispensado pelo usuário, limpa o estado.
+  useEffect(() => {
+    if (!activeOrderId) return;
+    try {
+      const isDismissed = localStorage.getItem(`pizza_dismissed_order_${activeOrderId}`) === "true";
+      if (isDismissed) {
+        handleClearActiveOrder(activeOrderId);
+        return;
+      }
+    } catch (e) {}
+
+    const currentActive = orders.find(o => o.id === activeOrderId);
     if (currentActive && (currentActive.status === "completed" || currentActive.status === "cancelled")) {
       const orderAgeMs = currentActive.createdAt ? (Date.now() - new Date(currentActive.createdAt).getTime()) : 0;
       if (orderAgeMs > 24 * 60 * 60 * 1000) {
-        setActiveOrderId(null);
-        try {
-          localStorage.removeItem("pizza_active_order_id");
-        } catch (e) {}
-        return;
+        handleClearActiveOrder(activeOrderId);
       }
     }
-
-    if (activeOrderId !== localActiveId) {
-      setActiveOrderId(localActiveId);
-    }
   }, [orders, activeOrderId]);
+
+  // Sincronização limpa entre abas diferentes usando o evento storage do navegador
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === "pizza_active_order_id") {
+        if (!e.newValue) {
+          setActiveOrderId(null);
+        } else {
+          try {
+            if (localStorage.getItem(`pizza_dismissed_order_${e.newValue}`) !== "true") {
+              setActiveOrderId(e.newValue);
+            }
+          } catch (err) {}
+        }
+      }
+    };
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, []);
 
   // 🔄 WORKER DE SINCRONIZAÇÃO AUTOMÁTICA EM SEGUNDO PLANO DE PEDIDOS PENDENTES
   // Garante que nenhum pedido enviado por clientes seja perdido por instabilidade de rede ou fechamento de aba
@@ -2539,7 +2572,7 @@ export default function App() {
   // Client cancels their active tracking order
   const handleCancelActiveOrder = (orderId: string) => {
     handleUpdateOrderStatus(orderId, "cancelled");
-    setActiveOrderId(null);
+    handleClearActiveOrder(orderId);
     playSound("error");
     alert("Seu pedido foi cancelado com sucesso no sistema!");
   };
@@ -2828,7 +2861,7 @@ export default function App() {
             balcaoManualOpen={balcaoManualOpen}
             onCreateOrder={handleCreateOrder}
             onCancelActiveOrder={handleCancelActiveOrder}
-            onClearActiveOrder={() => setActiveOrderId(null)}
+            onClearActiveOrder={handleClearActiveOrder}
             onSendOrderChatMessage={handleSendOrderChatMessage}
             onBackToPortal={() => {
               playSound("click");
