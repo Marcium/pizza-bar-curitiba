@@ -115,7 +115,7 @@ export interface Order {
   couponCode?: string;
   paymentMethod: PaymentMethod;
   changeValue?: number; // Change for cash payments
-  orderType?: "entrega" | "retirada" | "mesa" | "estufa";
+  orderType?: "entrega" | "retirada" | "mesa" | "viagem" | "estufa";
   clientName?: string;
   paymentStatus?: "pago" | "pendente";
   address: Address;

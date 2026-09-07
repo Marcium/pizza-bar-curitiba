@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { 
   Pizza, 
   Settings, 
@@ -97,7 +97,18 @@ export function checkStoreStatus(manualOpen: boolean | string, schedule: WeeklyS
   return currentMs >= openMs && currentMs <= closeMs;
 }
 
+// Hierarquia de status do pedido para proteção estrita contra regressões/rollbacks acidentais (anti-rollback)
+const STATUS_RANK: Record<string, number> = {
+  pending: 0,
+  preparing: 1,
+  delivery: 2,
+  completed: 3,
+  cancelled: 3
+};
+
 export default function App() {
+  // Trava de status recente em memória (imunidade de 45 segundos contra pacotes ou snapshots obsoletos)
+  const recentStatusLocksRef = useRef<Map<string, { status: OrderStatus; epoch: number }>>(new Map());
   
   const defaultSchedule: WeeklySchedule = {
     0: { status: "open", openTime: "18:00", closeTime: "23:59" }, // Dom
@@ -637,9 +648,32 @@ export default function App() {
     const handleStorageChange = (e: StorageEvent | any) => {
       try {
         if (!e.key || e.key === "pizza_orders") {
-          const rawOrders = localStorage.getItem("pizza_orders");
+          const rawOrders = e.newValue || localStorage.getItem("pizza_orders");
           if (rawOrders) {
-            try { setOrders(JSON.parse(rawOrders)); } catch (err) {}
+            try {
+              const incomingList = JSON.parse(rawOrders) as Order[];
+              if (Array.isArray(incomingList)) {
+                setOrders(prev => {
+                  const now = Date.now();
+                  return incomingList.map(inc => {
+                    const lock = recentStatusLocksRef.current.get(inc.id);
+                    let safe = { ...inc };
+                    if (lock && (now - lock.epoch < 45000)) {
+                      if ((STATUS_RANK[lock.status] ?? 0) > (STATUS_RANK[safe.status] ?? 0)) {
+                        safe.status = lock.status;
+                      }
+                    }
+                    const existing = prev.find(p => p.id === safe.id);
+                    if (existing && (STATUS_RANK[existing.status] ?? 0) > (STATUS_RANK[safe.status] ?? 0)) {
+                      safe.status = existing.status;
+                      safe.statusUpdatedAt = existing.statusUpdatedAt || safe.statusUpdatedAt;
+                      safe.statusEpoch = Math.max(safe.statusEpoch || 0, existing.statusEpoch || 0);
+                    }
+                    return safe;
+                  });
+                });
+              }
+            } catch (err) {}
           }
         }
         if (!e.key) return;
@@ -655,9 +689,6 @@ export default function App() {
             break;
           case "pizza_borders_v2":
             if (e.newValue) setBorders(JSON.parse(e.newValue));
-            break;
-          case "pizza_orders":
-            if (e.newValue) setOrders(JSON.parse(e.newValue));
             break;
           case "pizza_neighborhoods":
             if (e.newValue) setNeighborhoods(JSON.parse(e.newValue));
@@ -724,19 +755,46 @@ export default function App() {
         if (!msg.data) return;
         if (msg.data.type === "ORDER_CREATED" || msg.data.type === "ORDERS_UPDATED" || msg.data.type === "ORDER_STATUS_UPDATED") {
           if (msg.data.order) {
-            const newOrd = msg.data.order;
+            const newOrd = msg.data.order as Order;
+            if (msg.data.type === "ORDER_STATUS_UPDATED" && newOrd.status) {
+              recentStatusLocksRef.current.set(newOrd.id, { status: newOrd.status, epoch: Date.now() });
+            }
             setOrders(prev => {
-              const exists = prev.some(o => o.id === newOrd.id);
+              const existing = prev.find(o => o.id === newOrd.id);
+              let safeOrd = { ...newOrd };
+              if (existing) {
+                const prevRank = STATUS_RANK[existing.status] ?? 0;
+                const newRank = STATUS_RANK[safeOrd.status] ?? 0;
+                if (prevRank > newRank) {
+                  safeOrd.status = existing.status;
+                  safeOrd.statusUpdatedAt = existing.statusUpdatedAt || safeOrd.statusUpdatedAt;
+                  safeOrd.statusEpoch = Math.max(safeOrd.statusEpoch || 0, existing.statusEpoch || 0);
+                }
+              }
+              const exists = prev.some(o => o.id === safeOrd.id);
               const updated = exists 
-                ? prev.map(o => o.id === newOrd.id ? { ...o, ...newOrd } : o) 
-                : [newOrd, ...prev];
+                ? prev.map(o => o.id === safeOrd.id ? { ...o, ...safeOrd } : o) 
+                : [safeOrd, ...prev];
               try { localStorage.setItem("pizza_orders", JSON.stringify(updated)); } catch (e) {}
               return updated;
             });
           } else {
             const rawOrders = localStorage.getItem("pizza_orders");
             if (rawOrders) {
-              try { setOrders(JSON.parse(rawOrders)); } catch (err) {}
+              try {
+                const parsed = JSON.parse(rawOrders) as Order[];
+                if (Array.isArray(parsed)) {
+                  setOrders(prev => {
+                    return parsed.map(po => {
+                      const existing = prev.find(p => p.id === po.id);
+                      if (existing && (STATUS_RANK[existing.status] ?? 0) > (STATUS_RANK[po.status] ?? 0)) {
+                        return { ...po, status: existing.status, statusUpdatedAt: existing.statusUpdatedAt, statusEpoch: existing.statusEpoch };
+                      }
+                      return po;
+                    });
+                  });
+                }
+              } catch (err) {}
             }
           }
         } else if (msg.data.type === "SETTINGS_UPDATED") {
@@ -1290,8 +1348,23 @@ export default function App() {
         const pendingList: Order[] = rawPending ? JSON.parse(rawPending) : [];
         const localActiveId = localStorage.getItem("pizza_active_order_id");
 
-        const extraLocalOrders: Order[] = [];
         const dataIds = new Set(data.map(d => d.id));
+
+        // Limpa da fila offline qualquer pedido que já esteja registrado no Firestore
+        if (pendingList.length > 0) {
+          const remainingOffline = pendingList.filter(p => !dataIds.has(p.id));
+          if (remainingOffline.length !== pendingList.length) {
+            try {
+              if (remainingOffline.length > 0) {
+                localStorage.setItem("pizza_pending_offline_orders", JSON.stringify(remainingOffline));
+              } else {
+                localStorage.removeItem("pizza_pending_offline_orders");
+              }
+            } catch (e) {}
+          }
+        }
+
+        const extraLocalOrders: Order[] = [];
 
         // Include offline pending orders created on this device that haven't reached Firestore yet
         for (const pendingOrder of pendingList) {
@@ -1313,7 +1386,44 @@ export default function App() {
           }
         }
 
-        const combined = [...extraLocalOrders, ...data];
+        // Proteção contra regressão de status: nunca permite que snapshot obsoleto reverta um status já avançado
+        const now = Date.now();
+        const safeData = data.map(incomingOrder => {
+          let resolved = { ...incomingOrder };
+          
+          // 1. Checa trava de status recente em memória (otimista)
+          const lock = recentStatusLocksRef.current.get(resolved.id);
+          if (lock && (now - lock.epoch < 45000)) {
+            if ((STATUS_RANK[lock.status] ?? 0) > (STATUS_RANK[resolved.status] ?? 0)) {
+              resolved.status = lock.status;
+            }
+          }
+
+          // 2. Checa contra o estado anterior (evita rollback de preparing/delivery/completed para pending)
+          const existingInPrev = prev.find(p => p.id === resolved.id);
+          if (existingInPrev) {
+            const prevRank = STATUS_RANK[existingInPrev.status] ?? 0;
+            const incRank = STATUS_RANK[resolved.status] ?? 0;
+            if (prevRank > incRank) {
+              resolved.status = existingInPrev.status;
+              resolved.statusUpdatedAt = existingInPrev.statusUpdatedAt || resolved.statusUpdatedAt;
+              resolved.statusEpoch = Math.max(resolved.statusEpoch || 0, existingInPrev.statusEpoch || 0);
+            }
+          }
+
+          return resolved;
+        });
+
+        // Se a fonte for Server Poll (limit 40), mescla com os pedidos já existentes em prev para evitar truncar
+        let combined: Order[];
+        if (source === "Server Poll") {
+          const polledIds = new Set(safeData.map(d => d.id));
+          const unpolledPrev = prev.filter(p => !polledIds.has(p.id));
+          combined = [...extraLocalOrders, ...safeData, ...unpolledPrev];
+        } else {
+          combined = [...extraLocalOrders, ...safeData];
+        }
+
         combined.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
         
         // Verifica se houve alguma alteração em relação ao estado anterior
@@ -1481,18 +1591,16 @@ export default function App() {
         try {
           const orderRef = doc(db, "orders", order.id);
 
-          // Verifica se o servidor já possui o pedido com um status mais avançado (evita rollback acidental para pending)
-          try {
-            const serverDoc = await getDocFromServer(orderRef);
-            if (serverDoc.exists()) {
-              const serverData = serverDoc.data() as Order;
-              if (serverData.status && serverData.status !== "pending") {
-                console.log(`[Sync Offline] Pedido #${order.orderNumber} já está no status '${serverData.status}' no servidor. Mantendo status da nuvem.`);
-                continue;
-              }
-            }
-          } catch (checkErr) {}
+          // Verifica se o documento já existe no Firestore (em qualquer status: pending, preparing, etc.)
+          const serverDoc = await getDoc(orderRef);
+          if (serverDoc.exists()) {
+            // Se já existe no Firestore, o pedido JÁ FOI SINCRONIZADO!
+            // NUNCA chamamos setDoc novamente para não arriscar sobrescrever o status com "pending".
+            console.log(`[Sync Offline] Pedido #${order.orderNumber} (${order.id}) já existe no Firestore. Liberado da fila offline.`);
+            continue; // Já sincronizado, remove da fila offline!
+          }
 
+          // Se realmente não existe no banco, grava o pedido original inicial
           const sanitized = sanitizeForFirestore(order);
           await setDoc(orderRef, sanitized, { merge: true });
           console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado no Firestore com sucesso!`);
@@ -1612,16 +1720,36 @@ export default function App() {
     const applyOrderUpdate = (fetchedOrder: Order, source: string) => {
       setOrders(prev => {
         const existing = prev.find(o => o.id === fetchedOrder.id);
-        const hasStatusChange = existing && existing.status !== fetchedOrder.status;
-        const hasPingChange = existing && existing.statusPing !== fetchedOrder.statusPing;
-        const hasTimeChange = existing && existing.updatedAt !== fetchedOrder.updatedAt;
+        let safeOrder = { ...fetchedOrder };
+
+        // Proteção contra rollback de status para o pedido ativo do cliente
+        const lock = recentStatusLocksRef.current.get(safeOrder.id);
+        const now = Date.now();
+        if (lock && (now - lock.epoch < 45000)) {
+          if ((STATUS_RANK[lock.status] ?? 0) > (STATUS_RANK[safeOrder.status] ?? 0)) {
+            safeOrder.status = lock.status;
+          }
+        }
+        if (existing) {
+          const prevRank = STATUS_RANK[existing.status] ?? 0;
+          const incRank = STATUS_RANK[safeOrder.status] ?? 0;
+          if (prevRank > incRank) {
+            safeOrder.status = existing.status;
+            safeOrder.statusUpdatedAt = existing.statusUpdatedAt || safeOrder.statusUpdatedAt;
+            safeOrder.statusEpoch = Math.max(safeOrder.statusEpoch || 0, existing.statusEpoch || 0);
+          }
+        }
+
+        const hasStatusChange = existing && existing.status !== safeOrder.status;
+        const hasPingChange = existing && existing.statusPing !== safeOrder.statusPing;
+        const hasTimeChange = existing && existing.updatedAt !== safeOrder.updatedAt;
 
         if (!existing || hasStatusChange || hasPingChange || hasTimeChange) {
-          console.log(`[PEDIDO ATIVO] (${source}) Atualização recebida: #${fetchedOrder.orderNumber || fetchedOrder.id} -> Status: ${fetchedOrder.status}`);
-          const exists = prev.some(o => o.id === fetchedOrder.id);
+          console.log(`[PEDIDO ATIVO] (${source}) Atualização recebida: #${safeOrder.orderNumber || safeOrder.id} -> Status: ${safeOrder.status}`);
+          const exists = prev.some(o => o.id === safeOrder.id);
           const updated = exists 
-            ? prev.map(o => o.id === fetchedOrder.id ? { ...o, ...fetchedOrder } : o) 
-            : [fetchedOrder, ...prev];
+            ? prev.map(o => o.id === safeOrder.id ? { ...o, ...safeOrder } : o) 
+            : [safeOrder, ...prev];
           try {
             localStorage.setItem("pizza_orders", JSON.stringify(updated));
           } catch (e) {}
@@ -1862,8 +1990,29 @@ export default function App() {
       });
       if (data.length > 0) {
         data.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-        setOrders(data);
-        localStorage.setItem("pizza_orders", JSON.stringify(data));
+        setOrders(prev => {
+          const now = Date.now();
+          const merged = data.map(inc => {
+            const lock = recentStatusLocksRef.current.get(inc.id);
+            let safe = { ...inc };
+            if (lock && (now - lock.epoch < 45000)) {
+              if ((STATUS_RANK[lock.status] ?? 0) > (STATUS_RANK[safe.status] ?? 0)) {
+                safe.status = lock.status;
+              }
+            }
+            const existing = prev.find(p => p.id === safe.id);
+            if (existing && (STATUS_RANK[existing.status] ?? 0) > (STATUS_RANK[safe.status] ?? 0)) {
+              safe.status = existing.status;
+              safe.statusUpdatedAt = existing.statusUpdatedAt || safe.statusUpdatedAt;
+              safe.statusEpoch = Math.max(safe.statusEpoch || 0, existing.statusEpoch || 0);
+            }
+            return safe;
+          });
+          try {
+            localStorage.setItem("pizza_orders", JSON.stringify(merged));
+          } catch (e) {}
+          return merged;
+        });
       }
       await syncPendingOfflineOrders();
       setSyncStatus("connected");
@@ -2117,12 +2266,17 @@ export default function App() {
     if (!isFirebaseReady || !db) return;
     const orderRef = doc(db, "orders", orderId);
     try {
-      const mergePayload = fallbackOrderData 
-        ? { ...fallbackOrderData, ...updateData, id: orderId } 
-        : { id: orderId, ...updateData };
-      await setDoc(orderRef, sanitizeForFirestore(mergePayload), { merge: true });
+      // 1. Atualização atômica direcionada aos campos modificados (impede sobreposição de campos obsoletos)
+      await updateDoc(orderRef, sanitizeForFirestore(updateData));
     } catch (err: any) {
-      console.error(`[Firestore SafeUpdate] Erro ao atualizar pedido orders/${orderId}:`, err);
+      try {
+        const mergePayload = fallbackOrderData 
+          ? { ...fallbackOrderData, ...updateData, id: orderId } 
+          : { id: orderId, ...updateData };
+        await setDoc(orderRef, sanitizeForFirestore(mergePayload), { merge: true });
+      } catch (innerErr) {
+        console.error(`[Firestore SafeUpdate] Erro ao atualizar pedido orders/${orderId}:`, innerErr);
+      }
     }
   };
 
@@ -2142,6 +2296,9 @@ export default function App() {
     const existingOrder = orders.find(o => o.id === orderId);
     const nowIso = new Date().toISOString();
     const nowEpoch = Date.now();
+
+    // 🔒 Registra trava de status recente em memória (imunidade contra regressão)
+    recentStatusLocksRef.current.set(orderId, { status, epoch: nowEpoch });
 
     // Remove from offline pending queue so worker won't revert status
     removeFromPendingQueue(orderId);

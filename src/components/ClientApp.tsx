@@ -1970,31 +1970,47 @@ export default function ClientApp({
     setCouponSuccess(`Cupom ${found.code} aplicado com sucesso!`);
   };
 
-  const handleSendWhatsAppContingency = () => {
-    if (cart.length === 0) {
-      alert("Seu carrinho está vazio!");
-      return;
+  const getCleanStorePhone = () => {
+    const raw = printSettings?.storeWhatsApp || "4132338581";
+    const digits = raw.replace(/\D/g, "");
+    if (!digits || digits === "41991234567" || digits === "4191234567" || digits.includes("9123")) {
+      return "4132338581";
     }
-    if (cartSubtotal < 35.00) {
-      alert("O valor mínimo do pedido é de R$ 35,00 (sem contar a taxa de entrega). Adicione mais itens para prosseguir!");
-      return;
-    }
-    if (!clientName.trim() || !phone.trim()) {
-      alert("Por favor informe pelo menos o seu Nome e Celular antes de enviar.");
-      return;
-    }
+    return digits;
+  };
 
+  const getFormattedStorePhone = () => {
+    const digits = getCleanStorePhone();
+    if (digits === "4132338581") {
+      return "(41) 3233-8581";
+    }
+    if (digits.length === 10) {
+      return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+    }
+    if (digits.length === 11) {
+      return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+    }
+    return "(41) 3233-8581";
+  };
+
+  const buildWhatsAppOrderText = (expectedOrderNum?: string) => {
+    const formattedNum = (val: number) => "R$ " + (val || 0).toFixed(2);
     const combinedCoupons = [
       couponSuccess ? appliedCouponCode.toUpperCase() : null,
       ...selectedAccumulatedCoupons
     ].filter(Boolean).join(" + ");
 
-    const formattedNum = (val: number) => "R$ " + val.toFixed(2);
+    let text = expectedOrderNum 
+      ? `🍕 *NOVO PEDIDO #${expectedOrderNum} (INTEGRADO)* 🍕\n\n`
+      : `🍕 *NOVO PEDIDO (INTEGRADO PLATAFORMA + WHATSAPP)* 🍕\n\n`;
 
-    let text = `🍕 *NOVO PEDIDO (CONTINGÊNCIA)* 🍕\n\n`;
     text += `👤 *Cliente:* ${clientName.trim()}\n`;
-    text += `📞 *Celular:* ${phone.trim()}\n`;
-    text += `📦 *Modalidade:* ${orderType === "entrega" ? "🚚 Delivery" : orderType === "retirada" ? "🛍️ Retirada" : "🍽️ Consumo na Mesa"}\n`;
+    text += `📞 *WhatsApp:* ${phone.trim()}\n`;
+    text += `📦 *Modalidade:* ${orderType === "entrega" ? "🚚 Delivery" : orderType === "retirada" ? "🛍️ Retirada no Balcão" : "🍽️ Consumo na Mesa"}\n`;
+
+    if (isScheduled) {
+      text += `📅 *Agendado para:* ${scheduledDate === "hoje" ? "Hoje" : scheduledDate === "amanha" ? "Amanhã" : "Próximo Dia Útil"} às ${scheduledTime}\n`;
+    }
 
     if (orderType === "entrega") {
       text += `📍 *Endereço:* ${street.trim()}, ${number.trim()}\n`;
@@ -2040,9 +2056,10 @@ export default function ClientApp({
     if (orderType === "entrega") {
       text += `🛵 *Taxa de Entrega:* ${formattedNum(deliveryFee)}\n`;
     }
-    if (couponDiscount > 0) {
-      text += `🏷️ *Desconto:* -${formattedNum(couponDiscount)}\n`;
-      text += `🎟️ *Cupom:* ${combinedCoupons}\n`;
+    const combinedDiscount = couponDiscount + scheduledDiscount;
+    if (combinedDiscount > 0) {
+      text += `🏷️ *Desconto:* -${formattedNum(combinedDiscount)}\n`;
+      if (combinedCoupons) text += `🎟️ *Cupom:* ${combinedCoupons}\n`;
     }
     text += `⭐ *TOTAL DO PEDIDO:* *${formattedNum(cartTotal)}*\n\n`;
 
@@ -2059,65 +2076,41 @@ export default function ClientApp({
       }
     }
 
-    const getCleanStorePhone = () => {
-      const raw = printSettings?.storeWhatsApp || "4132338581";
-      const digits = raw.replace(/\D/g, "");
-      if (!digits || digits === "41991234567" || digits === "4191234567" || digits.includes("9123")) {
-        return "4132338581";
-      }
-      return digits;
-    };
+    text += `\n📲 *INTEGRAÇÃO AUTOMÁTICA:* Este pedido foi enviado simultaneamente para a plataforma da pizzaria e para o WhatsApp para assegurar que sempre chegue até a loja com total praticidade e segurança!`;
+    text += `\nPor favor, confirme o recebimento do meu pedido! Fico no aguardo por aqui. Obrigado!`;
 
-    const getFormattedStorePhone = () => {
-      const digits = getCleanStorePhone();
-      if (digits === "4132338581") {
-        return "(41) 3233-8581";
-      }
-      if (digits.length === 10) {
-        return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
-      }
-      if (digits.length === 11) {
-        return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-      }
-      return "(41) 3233-8581";
-    };
+    return text;
+  };
 
-    if (localOnlyMode) {
-      text += `\n⚠️ *Aviso:* Pedido enviado via WhatsApp. Por favor, confirme o recebimento e o tempo estimado de produção por aqui! Obrigado!`;
-    } else {
-      text += `\n📌 *Por favor, confirme o recebimento do meu pedido! Fico no aguardo da confirmação pelo WhatsApp (${getFormattedStorePhone()}). Obrigado!*`;
+  const handleSendWhatsAppContingency = () => {
+    if (cart.length === 0) {
+      alert("Seu carrinho está vazio!");
+      return;
+    }
+    if (cartSubtotal < 35.00) {
+      alert("O valor mínimo do pedido é de R$ 35,00 (sem contar a taxa de entrega). Adicione mais itens para prosseguir!");
+      return;
+    }
+    if (!clientName.trim() || !phone.trim()) {
+      alert("Por favor informe pelo menos o seu Nome e Celular antes de enviar.");
+      return;
     }
 
+    const text = buildWhatsAppOrderText();
     const cleanPhone = getCleanStorePhone();
     const whatsappUrl = `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(text)}`;
     
-    window.open(whatsappUrl, "_blank");
+    try {
+      const win = window.open(whatsappUrl, "_blank");
+      if (!win || win.closed || typeof win.closed === "undefined") {
+        window.location.href = whatsappUrl;
+      }
+    } catch (e) {
+      window.location.href = whatsappUrl;
+    }
   };
 
   const sendActiveOrderWhatsApp = (order: Order) => {
-    const getCleanStorePhone = () => {
-      const raw = printSettings?.storeWhatsApp || "4132338581";
-      const digits = raw.replace(/\D/g, "");
-      if (!digits || digits === "41991234567" || digits === "4191234567" || digits.includes("9123")) {
-        return "4132338581";
-      }
-      return digits;
-    };
-
-    const getFormattedStorePhone = () => {
-      const digits = getCleanStorePhone();
-      if (digits === "4132338581") {
-        return "(41) 3233-8581";
-      }
-      if (digits.length === 10) {
-        return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
-      }
-      if (digits.length === 11) {
-        return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-      }
-      return "(41) 3233-8581";
-    };
-
     const cleanStorePhone = getCleanStorePhone();
     const formattedNum = (val: number) => "R$ " + (val || 0).toFixed(2);
     
@@ -2208,44 +2201,41 @@ export default function ClientApp({
       return;
     }
 
-    const needsPhone = orderType === "entrega" || isScheduled;
-    if (needsPhone) {
-      if (!phone.trim()) {
-        playSound("error");
-        alert("Por favor insira o Nome e o Celular.");
-        console.timeEnd("envio_pedido");
-        return;
-      }
+    if (!phone.trim()) {
+      playSound("error");
+      alert("Por favor insira o seu WhatsApp / Celular para envio integrado e confirmação.");
+      console.timeEnd("envio_pedido");
+      return;
+    }
 
-      let cleanPhoneDigits = phone.replace(/\D/g, "");
-      // Remove country code +55 if entered
-      if (cleanPhoneDigits.startsWith("55") && (cleanPhoneDigits.length === 12 || cleanPhoneDigits.length === 13)) {
-        cleanPhoneDigits = cleanPhoneDigits.slice(2);
-      }
-      // Remove leading 0 (e.g. 041) if entered
-      if (cleanPhoneDigits.startsWith("0") && (cleanPhoneDigits.length === 11 || cleanPhoneDigits.length === 12)) {
-        cleanPhoneDigits = cleanPhoneDigits.slice(1);
-      }
+    let cleanPhoneDigits = phone.replace(/\D/g, "");
+    // Remove country code +55 if entered
+    if (cleanPhoneDigits.startsWith("55") && (cleanPhoneDigits.length === 12 || cleanPhoneDigits.length === 13)) {
+      cleanPhoneDigits = cleanPhoneDigits.slice(2);
+    }
+    // Remove leading 0 (e.g. 041) if entered
+    if (cleanPhoneDigits.startsWith("0") && (cleanPhoneDigits.length === 11 || cleanPhoneDigits.length === 12)) {
+      cleanPhoneDigits = cleanPhoneDigits.slice(1);
+    }
 
-      if (cleanPhoneDigits.length < 10 || cleanPhoneDigits.length > 11) {
-        playSound("error");
-        alert("Por favor, insira um número de WhatsApp válido com DDD (ex: 41999998888) para contato.");
-        console.timeEnd("envio_pedido");
-        return;
-      }
-      if (/^(\d)\1+$/.test(cleanPhoneDigits)) {
-        playSound("error");
-        alert("O número de WhatsApp inserido é inválido. Por favor, forneça um número de telefone real.");
-        console.timeEnd("envio_pedido");
-        return;
-      }
-      const ddd = parseInt(cleanPhoneDigits.slice(0, 2), 10);
-      if (ddd < 11 || ddd > 99) {
-        playSound("error");
-        alert("O DDD do WhatsApp informado é inválido. Por favor, insira um DDD brasileiro válido (entre 11 e 99).");
-        console.timeEnd("envio_pedido");
-        return;
-      }
+    if (cleanPhoneDigits.length < 10 || cleanPhoneDigits.length > 11) {
+      playSound("error");
+      alert("Por favor, insira um número de WhatsApp válido com DDD (ex: 41999998888) para contato.");
+      console.timeEnd("envio_pedido");
+      return;
+    }
+    if (/^(\d)\1+$/.test(cleanPhoneDigits)) {
+      playSound("error");
+      alert("O número de WhatsApp inserido é inválido. Por favor, forneça um número de telefone real.");
+      console.timeEnd("envio_pedido");
+      return;
+    }
+    const ddd = parseInt(cleanPhoneDigits.slice(0, 2), 10);
+    if (ddd < 11 || ddd > 99) {
+      playSound("error");
+      alert("O DDD do WhatsApp informado é inválido. Por favor, insira um DDD brasileiro válido (entre 11 e 99).");
+      console.timeEnd("envio_pedido");
+      return;
     }
 
     if (orderType === "entrega") {
@@ -2305,60 +2295,25 @@ export default function ClientApp({
         ...selectedAccumulatedCoupons
       ].filter(Boolean).join(" + ");
 
-      const wasScheduled = isScheduled;
-      let whatsText = "";
-      if (wasScheduled) {
-        const formattedNum = (val: number) => "R$ " + val.toFixed(2);
-        whatsText = `📅 *CONFIRMAÇÃO DE AGENDAMENTO* 📅\n\n`;
-        whatsText += `👤 *Cliente:* ${clientName.trim()}\n`;
-        whatsText += `📞 *WhatsApp:* ${phone.trim()}\n`;
-        whatsText += `📦 *Modalidade:* ${orderType === "entrega" ? "🚚 Delivery" : orderType === "retirada" ? "🛍️ Retirada" : "🍽️ Consumo na Mesa"}\n`;
-        whatsText += `📅 *Agendado para:* ${scheduledDate === "hoje" ? "Hoje" : scheduledDate === "amanha" ? "Amanhã" : "Próximo Dia Útil"} às ${scheduledTime}\n\n`;
-        
-        if (orderType === "entrega") {
-          whatsText += `📍 *Endereço:* ${street.trim()}, ${number.trim()}\n`;
-          if (selectedNeighborhood) whatsText += `🏘️ *Bairro:* ${selectedNeighborhood}\n`;
-          if (reference.trim()) whatsText += `📌 *Referência:* ${reference.trim()}\n`;
-        }
-        
-        whatsText += `🛒 *ITENS DO PEDIDO:*\n`;
-        cart.forEach((item, idx) => {
-          whatsText += `*${idx + 1}.* `;
-          if (item.quantity > 1) {
-            whatsText += `${item.quantity}x `;
-          }
-          if (item.type === "combo") {
-            whatsText += `*${item.comboName}*\n`;
-            whatsText += `   ↳ Pizza: ${item.size === "30cm" ? "Média (30cm)" : "Gigante (40cm)"} (${item.flavors?.map(f => f.name).join(" / ")})`;
-            whatsText += `\n   ↳ Bebida: *${item.selectedDrink}*`;
-          } else if (item.flavors && item.flavors.length > 0) {
-            const sizeLabel = item.size === "30cm" ? "Média (30cm)" : "Gigante (40cm)";
-            whatsText += `Pizza ${sizeLabel} (${item.flavors.map(f => f.name).join(" / ")})`;
-          } else {
-            whatsText += `${item.menuItem?.name || item.name || ""}`;
-          }
-          if (item.selectedBorder && item.selectedBorder !== "Sem Borda Recheada") {
-            whatsText += `\n   ↳ Borda: *${item.selectedBorder}*`;
-          }
-          if (item.observations?.trim() || item.observation?.trim()) {
-            whatsText += `\n   ↳ Obs: _"${(item.observations || item.observation || "").trim()}"_`;
-          }
-          whatsText += `\n   Valor: R$ ${(item.price * item.quantity).toFixed(2)}\n\n`;
-        });
-        
-        whatsText += `💰 *Subtotal:* R$ ${cartSubtotal.toFixed(2)}\n`;
-        if (orderType === "entrega") {
-          whatsText += `🛵 *Taxa de Entrega:* R$ ${deliveryFee.toFixed(2)}\n`;
-        }
-        const combinedDiscount = couponDiscount + scheduledDiscount;
-        if (combinedDiscount > 0) {
-          whatsText += `🏷️ *Desconto:* -R$ ${combinedDiscount.toFixed(2)}\n`;
-        }
-        whatsText += `⭐ *TOTAL DO PEDIDO:* *R$ ${cartTotal.toFixed(2)}*\n\n`;
-        whatsText += `💳 *Forma de Pagamento:* ${orderType === "entrega" ? (paymentMethod === "dinheiro" ? "💵 Dinheiro" : paymentMethod === "cartao_debito" ? "💳 Cartão de Débito" : paymentMethod === "cartao_credito" ? "💳 Cartão de Crédito" : "📱 Pix") : "💵 Pagamento na Retirada / Balcão"}\n\n`;
-        whatsText += `📢 *Por favor, confirme meu agendamento de segurança para não haver esquecimento!*`;
-      }
+      // Previsão do próximo número de pedido para compor a mensagem
+      const maxOrderNum = (orders || []).reduce((max, o) => {
+        const n = parseInt(o.orderNumber, 10);
+        return !isNaN(n) && n >= max ? n : max;
+      }, 100);
+      const expectedOrderNum = (maxOrderNum + 1).toString();
 
+      // Monta texto e link completo do WhatsApp com integração
+      const whatsText = buildWhatsAppOrderText(expectedOrderNum);
+      const cleanPhone = getCleanStorePhone();
+      const whatsappUrl = `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(whatsText)}`;
+
+      // 1. Abre a janela do WhatsApp imediatamente no contexto do clique/submit do usuário
+      let waWin: Window | null = null;
+      try {
+        waWin = window.open(whatsappUrl, "_blank");
+      } catch (e) {}
+
+      // 2. Envia para a plataforma (Firestore + BroadcastChannel + LocalStorage + Fila Offline)
       await onCreateOrder({
         items: cart,
         subtotal: cartSubtotal,
@@ -2396,6 +2351,13 @@ export default function ClientApp({
 
       console.timeLog("envio_pedido", "6. Pedido criado e confirmado com sucesso!");
 
+      // Se a abertura popup foi bloqueada pelo navegador, redireciona suavemente
+      if (!waWin || waWin.closed || typeof waWin.closed === "undefined") {
+        setTimeout(() => {
+          window.location.href = whatsappUrl;
+        }, 400);
+      }
+
       // Clear client structures
       setCart([]);
       setAppliedCouponCode("");
@@ -2404,17 +2366,6 @@ export default function ClientApp({
       setIsScheduled(false);
       setScheduledDate("");
       setScheduledTime("");
-
-      // Trigger automatic WhatsApp redirect for scheduled orders
-      if (wasScheduled && whatsText) {
-        setTimeout(() => {
-          alert("📅 PEDIDO PROGRAMADO REGISTRADO COM SUCESSO!\n\nPor favor, envie a mensagem que abrirá no WhatsApp para confirmar seu agendamento direto com a pizzaria. Essa é uma medida de segurança importante para evitar que o agendamento seja esquecido de um dia para o outro.");
-          const rawPhone = printSettings?.storeWhatsApp || "4132338581";
-          const cleanStorePhone = (rawPhone.includes("9123") || !rawPhone.replace(/\D/g, "")) ? "4132338581" : rawPhone.replace(/\D/g, "");
-          const whatsappUrl = `https://wa.me/55${cleanStorePhone}?text=${encodeURIComponent(whatsText)}`;
-          window.open(whatsappUrl, "_blank");
-        }, 150);
-      }
       
       // Auto-save user registration data in localStorage for upcoming orders if preference is true
       if (saveUserDataOnOrder) {
@@ -2429,8 +2380,8 @@ export default function ClientApp({
 
       setView("browse");
       playSound("click");
-      setClientSuccessBanner("Pedido enviado com sucesso! Aguardando aceite da pizzaria...");
-      setTimeout(() => setClientSuccessBanner(null), 6000);
+      setClientSuccessBanner("Pedido enviado com sucesso para a plataforma e WhatsApp! Aguardando aceite da pizzaria...");
+      setTimeout(() => setClientSuccessBanner(null), 7000);
     } catch (err: any) {
       console.error('Erro detalhado no Firebase:', err);
       console.error("[ERRO DETALHADO NO FIREBASE - CLIENTE]", {
@@ -3873,7 +3824,7 @@ export default function ClientApp({
                   )}
                 </div>
                 
-                <div className={orderType === "entrega" || isScheduled ? "grid grid-cols-2 gap-2" : "block"}>
+                <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Nome Completo</label>
                     <input 
@@ -3885,19 +3836,17 @@ export default function ClientApp({
                       className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none"
                     />
                   </div>
-                  {(orderType === "entrega" || isScheduled) && (
-                    <div>
-                      <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">WhatsApp / Fone</label>
-                      <input 
-                        type="tel" 
-                        required
-                        placeholder="Ex: (11) 99321-1224"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none"
-                      />
-                    </div>
-                  )}
+                  <div>
+                    <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">WhatsApp / Celular</label>
+                    <input 
+                      type="tel" 
+                      required
+                      placeholder="Ex: (41) 99999-8888"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none"
+                    />
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 pt-1 border-t border-slate-50">
@@ -4173,48 +4122,34 @@ export default function ClientApp({
                       : "Pague no balcão ao finalizar sua refeição maravilhosa na casa!"}
                 </p>
 
-                {/* Clear explanation for errors, delays, or direct WhatsApp confirmation */}
-                <div className="bg-emerald-950/80 border border-emerald-500/40 text-emerald-200 p-3 rounded-xl text-[10.5px] leading-relaxed font-sans space-y-1 my-2 text-left shadow-sm">
-                  <p className="font-extrabold text-emerald-400 uppercase tracking-tight flex items-center gap-1.5">
-                    <span>📲</span> Confirmação & Garantia via WhatsApp
+                {/* Mensagem explicativa de envio integrado (Plataforma + WhatsApp) */}
+                <div className="bg-emerald-950/85 border border-emerald-500/40 text-emerald-100 p-3.5 rounded-xl text-[11px] leading-relaxed font-sans space-y-1.5 my-2.5 text-left shadow-sm">
+                  <p className="font-extrabold text-emerald-300 uppercase tracking-tight flex items-center gap-1.5 text-xs">
+                    <span>📲</span> Envio Integrado e Seguro
                   </p>
-                  <p>
-                    Caso ocorra qualquer erro de conexão ou demora na confirmação, você também pode enviar o resumo do seu pedido diretamente para o WhatsApp da pizzaria <strong>(41) 3233-8581</strong> e você receberá a confirmação por lá!
+                  <p className="text-emerald-100 font-medium leading-relaxed">
+                    Para sua segurança, o envio para o whats e o envio para a plataforma estao integradas, assegurando que o seu pedido sempre chega ate nós. Avisaremos tambem pelo whats que seu pedido foi enviado...maior segurança e praticidade em um só botão
                   </p>
                 </div>
 
-                {localOnlyMode && (
-                  <div className="bg-amber-950/85 border border-amber-500/40 text-amber-200 p-3 rounded-xl text-[10.5px] leading-normal font-sans space-y-1 my-2 text-left">
-                    <p className="font-extrabold text-amber-400 uppercase tracking-tight flex items-center gap-1">
-                      ⚠️ MODO DE CONTINGÊNCIA ATIVO
-                    </p>
-                    <p>O sistema de pedidos da pizzaria está operando em modo de sincronização acelerada. <strong>Você pode enviar a confirmação direta do seu pedido pelo WhatsApp (41) 3233-8581 no botão abaixo!</strong></p>
-                  </div>
-                )}
-
                 {(isStoreOpen && ((orderType === "entrega" && isDeliveryOpen) || ((orderType === "retirada" || orderType === "mesa") && (isBalcaoOpen || isDeliveryOpen)))) ? (
-                  <div className="space-y-2 mt-3">
+                  <div className="mt-3">
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className={`w-full text-white font-extrabold text-xs py-3.5 rounded-xl shadow-lg transition duration-200 uppercase tracking-wider cursor-pointer ${
+                      className={`w-full text-white font-black text-xs sm:text-sm py-3.5 px-4 rounded-xl shadow-lg transition duration-200 uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer border border-emerald-400/40 ${
                         isSubmitting
                           ? "bg-slate-500 cursor-not-allowed opacity-80"
-                          : "bg-green-600 hover:bg-green-700 shadow-green-950/40"
+                          : "bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] shadow-emerald-950/40"
                       }`}
                     >
-                      {isSubmitting ? "⏳ Enviando..." : "🚀 ENVIAR PEDIDO E AGUARDAR CONFIRMAÇÃO"}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playSound("click");
-                        handleSendWhatsAppContingency();
-                      }}
-                      className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-2.5 rounded-xl shadow-md transition duration-200 uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer border border-emerald-400/40"
-                    >
-                      <span className="text-sm">💬</span> Enviar Pedido via WhatsApp (41) 3233-8581
+                      {isSubmitting ? (
+                        <>⏳ Enviando para Plataforma & WhatsApp...</>
+                      ) : (
+                        <>
+                          <span className="text-base">💬</span> ENVIAR PEDIDO VIA WHATSAPP ({getFormattedStorePhone()})
+                        </>
+                      )}
                     </button>
                   </div>
                 ) : (

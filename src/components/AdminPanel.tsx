@@ -1043,6 +1043,10 @@ export default function AdminPanel({
 
   // Local wrapper to intercept order status transitions and execute automated printing
   const onUpdateOrderStatus = (orderId: string, status: OrderStatus) => {
+    // Reconhece e remove imediatamente o pedido dos alertas sonoros ao aceitar ou avançar de fase
+    if (status === "preparing" || status === "delivery" || status === "completed" || status === "cancelled") {
+      setUnacknowledgedOrderIds(prev => prev.filter(id => id !== orderId));
+    }
     // Call the parent state updater
     onUpdateOrderStatusProp(orderId, status);
   };
@@ -2216,10 +2220,10 @@ export default function AdminPanel({
     };
 
     return {
-      pending: sortByDateDesc(orders.filter(o => o.status === "pending")),
-      preparing: sortByDateDesc(orders.filter(o => o.status === "preparing")),
+      pending: sortByDateDesc(orders.filter(o => o.status === "pending" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem" || !o.orderType))),
+      preparing: sortByDateDesc(orders.filter(o => o.status === "preparing" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem" || !o.orderType))),
       delivery: sortByDateDesc(orders.filter(o => o.status === "delivery" && (!o.orderType || o.orderType === "entrega" || (o.orderType as string) === "delivery"))),
-      finished: sortByDateDesc(orders.filter(o => o.status === "completed" || o.status === "cancelled"))
+      finished: sortByDateDesc(orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem" || !o.orderType)))
     };
   }, [orders]);
 
