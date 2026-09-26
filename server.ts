@@ -208,6 +208,140 @@ app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
+// Robust Geocoding API for Curitiba delivery address & neighborhood mapping
+const geocodeCache = new Map<string, { data: any[]; timestamp: number }>();
+const CACHE_TTL = 1000 * 60 * 60 * 24; // 24 hours
+
+const CURITIBA_FALLBACK_BAIRROS: Record<string, { lat: number; lon: number; name: string }> = {
+  "sao francisco": { lat: -25.424859, lon: -49.274182, name: "São Francisco" },
+  "centro": { lat: -25.430000, lon: -49.270000, name: "Centro" },
+  "centro historico": { lat: -25.427500, lon: -49.271500, name: "Centro Histórico" },
+  "largo da ordem": { lat: -25.427500, lon: -49.271500, name: "Centro Histórico" },
+  "merces": { lat: -25.424000, lon: -49.290000, name: "Mercês" },
+  "batel": { lat: -25.443000, lon: -49.285000, name: "Batel" },
+  "agua verde": { lat: -25.452000, lon: -49.282000, name: "Água Verde" },
+  "portao": { lat: -25.475000, lon: -49.295000, name: "Portão" },
+  "jardim botanico": { lat: -25.442000, lon: -49.240000, name: "Jardim Botânico" },
+  "cabral": { lat: -25.410000, lon: -49.255000, name: "Cabral" },
+  "santa felicidade": { lat: -25.405000, lon: -49.330000, name: "Santa Felicidade" },
+  "bairro alto": { lat: -25.412000, lon: -49.215000, name: "Bairro Alto" },
+  "vila nova": { lat: -25.445000, lon: -49.250000, name: "Vila Nova" },
+  "jardim america": { lat: -25.460000, lon: -49.290000, name: "Jardim América" },
+  "vista alegre": { lat: -25.415000, lon: -49.300000, name: "Vista Alegre" },
+  "bom retiro": { lat: -25.418000, lon: -49.277000, name: "Bom Retiro" },
+  "centro civico": { lat: -25.418000, lon: -49.268000, name: "Centro Cívico" },
+  "alto da gloria": { lat: -25.421000, lon: -49.262000, name: "Alto da Glória" },
+  "juveve": { lat: -25.415000, lon: -49.260000, name: "Juvevê" },
+  "ahu": { lat: -25.405000, lon: -49.265000, name: "Ahú" },
+  "reboucas": { lat: -25.444000, lon: -49.268000, name: "Rebouças" },
+  "alto da xv": { lat: -25.428000, lon: -49.248000, name: "Alto da XV" },
+  "bigorrilho": { lat: -25.433000, lon: -49.298000, name: "Bigorrilho" },
+  "champagnat": { lat: -25.433000, lon: -49.298000, name: "Bigorrilho" },
+  "cristo rei": { lat: -25.435000, lon: -49.245000, name: "Cristo Rei" },
+  "prado velho": { lat: -25.455000, lon: -49.255000, name: "Prado Velho" }
+};
+
+app.get("/api/geocode", async (req, res) => {
+  const rawQ = String(req.query.q || "").trim();
+  if (!rawQ) {
+    return res.json([]);
+  }
+
+  const cacheKey = rawQ.toLowerCase();
+  const cached = geocodeCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+    return res.json(cached.data);
+  }
+
+  // 1. Check if the query is a Brazilian CEP
+  const cepMatch = rawQ.match(/\b\d{5}-?\d{3}\b/);
+  if (cepMatch) {
+    try {
+      const cleanCep = cepMatch[0].replace(/\D/g, "");
+      const cepRes = await fetch(`https://viacep.com.br/ws/${cleanCep}/json/`, {
+        signal: AbortSignal.timeout(3000)
+      });
+      if (cepRes.ok) {
+        const cepData = await cepRes.json();
+        if (cepData && !cepData.erro && cepData.bairro) {
+          const normB = cepData.bairro.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          const fallbackMatch = CURITIBA_FALLBACK_BAIRROS[normB];
+          const lat = fallbackMatch ? String(fallbackMatch.lat) : "-25.4284";
+          const lon = fallbackMatch ? String(fallbackMatch.lon) : "-49.2730";
+          const synthetic = [{
+            place_id: 888888,
+            lat,
+            lon,
+            display_name: `${cepData.logradouro || ""}, ${cepData.bairro}, Curitiba, Paraná, ${cepData.cep}, Brasil`,
+            address: {
+              road: cepData.logradouro || "",
+              suburb: cepData.bairro,
+              neighbourhood: cepData.bairro,
+              city: "Curitiba",
+              state: "Paraná",
+              postcode: cepData.cep,
+              country: "Brasil"
+            }
+          }];
+          geocodeCache.set(cacheKey, { data: synthetic, timestamp: Date.now() });
+          return res.json(synthetic);
+        }
+      }
+    } catch (e) {
+      // Continue to OSM geocoding
+    }
+  }
+
+  // 2. Query OpenStreetMap Nominatim with valid RFC server-side headers
+  try {
+    const formattedQuery = rawQ.toLowerCase().includes("curitiba") ? rawQ : `${rawQ}, Curitiba, PR, Brasil`;
+    const osmUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(formattedQuery)}&format=json&addressdetails=1&limit=5`;
+    
+    const osmRes = await fetch(osmUrl, {
+      headers: {
+        "User-Agent": "PizzaBarCuritiba-Delivery/1.0 (contact: filmesgrp@gmail.com)",
+        "Accept": "application/json",
+        "Accept-Language": "pt-BR,pt;q=0.9"
+      },
+      signal: AbortSignal.timeout(3500)
+    });
+
+    if (osmRes.ok) {
+      const data = await osmRes.json();
+      if (Array.isArray(data) && data.length > 0) {
+        geocodeCache.set(cacheKey, { data, timestamp: Date.now() });
+        return res.json(data);
+      }
+    }
+  } catch (err) {
+    console.warn("OSM Nominatim fetch warning, resorting to local fallback:", err);
+  }
+
+  // 3. Resilient Local Curitiba Fallback Matcher
+  const normRaw = rawQ.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  for (const [key, val] of Object.entries(CURITIBA_FALLBACK_BAIRROS)) {
+    if (normRaw.includes(key)) {
+      const fallbackResult = [{
+        place_id: 999000,
+        lat: String(val.lat),
+        lon: String(val.lon),
+        display_name: `${rawQ}, ${val.name}, Curitiba, Paraná, Brasil`,
+        address: {
+          suburb: val.name,
+          neighbourhood: val.name,
+          city: "Curitiba",
+          state: "Paraná",
+          country: "Brasil"
+        }
+      }];
+      geocodeCache.set(cacheKey, { data: fallbackResult, timestamp: Date.now() });
+      return res.json(fallbackResult);
+    }
+  }
+
+  return res.json([]);
+});
+
 // Run a robust, high-performance local parser when Gemini API is not configured or fails
 function runFallbackParser(text: string) {
   const normalized = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");

@@ -1042,6 +1042,9 @@ export default function ClientApp({
   // Simulated coordinates of neighborhoods in Curitiba
   const NEIGHBORHOOD_COORDS: Record<string, { lat: number, lng: number }> = {
     "Centro": { lat: -25.4300, lng: -49.2700 },
+    "São Francisco": { lat: -25.4248, lng: -49.2741 },
+    "São francisco": { lat: -25.4248, lng: -49.2741 },
+    "Centro Histórico": { lat: -25.4275, lng: -49.2715 },
     "Bairro Alto": { lat: -25.4120, lng: -49.2150 },
     "Vila Nova": { lat: -25.4450, lng: -49.2500 },
     "Jardim América": { lat: -25.4600, lng: -49.2900 },
@@ -1051,8 +1054,16 @@ export default function ClientApp({
     "Santa Felicidade": { lat: -25.4050, lng: -49.3300 },
     "Cabral": { lat: -25.4100, lng: -49.2550 },
     "Mercês": { lat: -25.4240, lng: -49.2900 },
+    "merces": { lat: -25.4240, lng: -49.2900 },
+    "Vista Alegre": { lat: -25.4150, lng: -49.3000 },
+    "vista alegre": { lat: -25.4150, lng: -49.3000 },
     "Rebouças": { lat: -25.4440, lng: -49.2680 },
     "Alto da XV": { lat: -25.4280, lng: -49.2480 },
+    "Bom Retiro": { lat: -25.4180, lng: -49.2770 },
+    "Centro Cívico": { lat: -25.4180, lng: -49.2680 },
+    "Alto da Glória": { lat: -25.4210, lng: -49.2620 },
+    "Juvevê": { lat: -25.4150, lng: -49.2600 },
+    "Jardim Botânico": { lat: -25.4420, lng: -49.2400 },
   };
 
   const clientCoords = useMemo(() => {
@@ -1373,28 +1384,77 @@ export default function ClientApp({
       .sort((aCircle, bCircle) => aCircle.maxDistanceKm - bCircle.maxDistanceKm);
     const matchedCircle = activeCircles.find(c => distanceKm <= c.maxDistanceKm);
 
+    // REGRA DE OURO DA TAXA ZERO:
+    // Se a distância for <= 2.0 km, OU se for São Francisco, Centro, Centro Histórico, OU se o bairro tiver taxa cadastrada 0:
+    const isZeroZone = distanceKm <= 2.0 || 
+      cleanDetected.includes("sao francisco") || 
+      cleanDetected.includes("centro") || 
+      cleanDetected.includes("largo da ordem") ||
+      (matchedNeighborhood && (matchedNeighborhood.fee === 0 || normalizeName(matchedNeighborhood.name).includes("sao francisco") || normalizeName(matchedNeighborhood.name).includes("centro")));
+
     if (matchedNeighborhood && matchedNeighborhood.isActive !== false) {
       setDetectedIsExcluded(false);
       setDetectedDistance(distanceKm);
-      const finalFee = distanceKm <= 2.0 ? 0.00 : matchedNeighborhood.fee;
+      const finalFee = isZeroZone ? 0.00 : matchedNeighborhood.fee;
       setCustomGeocodedFee(finalFee);
       setSelectedNeighborhood(matchedNeighborhood.name);
       localStorage.setItem("pizza_saved_neighborhood", matchedNeighborhood.name);
-      setAddressFeedback(`✅ Endereço validado! Bairro: ${matchedNeighborhood.name} • Taxa de entrega: ${finalFee === 0 ? "Grátis" : `R$ ${finalFee.toFixed(2)}`}`);
+      setAddressFeedback(`✅ Endereço validado! Bairro: ${matchedNeighborhood.name} • Taxa de entrega: ${finalFee === 0 ? "Grátis (Taxa Zero)" : `R$ ${finalFee.toFixed(2)}`} (${distanceKm.toFixed(1)} km)`);
     } else if (matchedCircle) {
       setDetectedIsExcluded(false);
       setDetectedDistance(distanceKm);
-      const finalFee = distanceKm <= 2.0 ? 0.00 : matchedCircle.fee;
+      const finalFee = isZeroZone ? 0.00 : matchedCircle.fee;
       setCustomGeocodedFee(finalFee);
       const bName = detectedBairro || matchedCircle.name;
       setSelectedNeighborhood(bName);
       localStorage.setItem("pizza_saved_neighborhood", bName);
-      setAddressFeedback(`✅ Endereço validado! Bairro: ${bName} • Taxa: ${finalFee === 0 ? "Grátis" : `R$ ${finalFee.toFixed(2)}`} (${distanceKm.toFixed(1)} km)`);
+      setAddressFeedback(`✅ Endereço validado! Bairro: ${bName} • Taxa: ${finalFee === 0 ? "Grátis (Taxa Zero)" : `R$ ${finalFee.toFixed(2)}`} (${distanceKm.toFixed(1)} km)`);
     } else {
       setAddressFeedback(`❌ Endereço fora da área de entrega! Distância de ${distanceKm.toFixed(1)} km excede nosso limite máximo de ${activeCircles[activeCircles.length - 1]?.maxDistanceKm || 10} km.`);
       setDetectedIsExcluded(true);
       setSelectedNeighborhood("");
       setCustomGeocodedFee(null);
+    }
+    setIsCalculatingDistance(false);
+  };
+
+  const handleLocalFallbackValidation = (cleanSt: string, cleanNum: string, cleanNbh: string) => {
+    const normalizeName = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const cleanNbhNorm = normalizeName(cleanNbh);
+    const cleanStNorm = normalizeName(cleanSt);
+
+    // 1. Try to find registered neighborhood directly
+    let matchedNeigh = neighborhoods.find(n => {
+      const c = normalizeName(n.name);
+      return cleanNbhNorm && (c === cleanNbhNorm || c.includes(cleanNbhNorm) || cleanNbhNorm.includes(c));
+    });
+
+    // 2. If no neighborhood entered, check street for common Curitiba streets
+    if (!matchedNeigh) {
+      if (cleanStNorm.includes("trajano reis") || cleanStNorm.includes("paula gomes") || cleanStNorm.includes("duque de caxias") || cleanStNorm.includes("kellers") || cleanStNorm.includes("inacio lustosa") || cleanStNorm.includes("mateus leme")) {
+        matchedNeigh = neighborhoods.find(n => normalizeName(n.name).includes("sao francisco")) || { name: "São Francisco", fee: 0, distanceKm: 0.5, deliveryTime: "20-30 min", isActive: true };
+      } else if (cleanStNorm.includes("tiradentes") || cleanStNorm.includes("marechal deodoro") || cleanStNorm.includes("xv de novembro") || cleanStNorm.includes("emiliano perneta") || cleanStNorm.includes("carlos de carvalho") || cleanStNorm.includes("sete de setembro")) {
+        matchedNeigh = neighborhoods.find(n => normalizeName(n.name).includes("centro")) || { name: "Centro", fee: 0, distanceKm: 1.5, deliveryTime: "25-35 min", isActive: true };
+      } else if (cleanStNorm.includes("manoel ribas")) {
+        matchedNeigh = neighborhoods.find(n => normalizeName(n.name).includes("merces")) || neighborhoods.find(n => normalizeName(n.name).includes("santa felicidade"));
+      } else if (cleanStNorm.includes("batel")) {
+        matchedNeigh = neighborhoods.find(n => normalizeName(n.name).includes("batel"));
+      }
+    }
+
+    if (matchedNeigh) {
+      const normN = normalizeName(matchedNeigh.name);
+      const isZero = matchedNeigh.fee === 0 || normN.includes("sao francisco") || normN.includes("centro") || normN.includes("centro historico") || (matchedNeigh.distanceKm !== undefined && matchedNeigh.distanceKm <= 2.0);
+      const fee = isZero ? 0.00 : matchedNeigh.fee;
+      setDetectedIsExcluded(false);
+      setDetectedDistance(matchedNeigh.distanceKm || 1.5);
+      setCustomGeocodedFee(fee);
+      setSelectedNeighborhood(matchedNeigh.name);
+      localStorage.setItem("pizza_saved_neighborhood", matchedNeigh.name);
+      setAddressFeedback(`✅ Endereço validado! Bairro: ${matchedNeigh.name} • Taxa de entrega: ${fee === 0 ? "Grátis (Taxa Zero)" : `R$ ${fee.toFixed(2)}`}`);
+    } else {
+      setAddressFeedback("📍 Selecione seu bairro na lista abaixo para confirmar a taxa de entrega.");
+      setDetectedIsExcluded(false);
     }
     setIsCalculatingDistance(false);
   };
@@ -1419,38 +1479,20 @@ export default function ClientApp({
     try {
       // Se tiver Bairro inserido pelo usuário, concatenamos na busca para guiar o geocodificador com precisão cirúrgica
       const queryPart = cleanNbh ? `${cleanSt}, ${cleanNum} - ${cleanNbh}` : `${cleanSt}, ${cleanNum}`;
-      const query = `${queryPart}, Curitiba, PR, Brasil`;
-      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&addressdetails=1&limit=3`;
       
-      const res = await fetch(url, {
-        headers: {
-          "Accept": "application/json",
-          "User-Agent": "PizzaApp-Delivery-Validator"
-        }
-      });
-      
+      const res = await fetch(`/api/geocode?q=${encodeURIComponent(queryPart)}`);
       if (!res.ok) {
-        throw new Error("Erro de geocodificação no servidor OSM");
+        throw new Error("Erro na resposta do geocodificador");
       }
       
       const data = await res.json();
       if (!data || data.length === 0) {
         // Fallback sutil sem número (só rua e bairro se houver)
         const fallbackQueryPart = cleanNbh ? `${cleanSt} - ${cleanNbh}` : cleanSt;
-        const fallbackUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(fallbackQueryPart + ", Curitiba, PR, Brasil")}&format=json&addressdetails=1&limit=3`;
-        const fallbackRes = await fetch(fallbackUrl, {
-          headers: {
-            "Accept": "application/json",
-            "User-Agent": "PizzaApp-Delivery-Validator"
-          }
-        });
+        const fallbackRes = await fetch(`/api/geocode?q=${encodeURIComponent(fallbackQueryPart)}`);
         const fallbackData = await fallbackRes.json();
         if (!fallbackData || fallbackData.length === 0) {
-          setAddressFeedback("❌ Rua não localizada em Curitiba! Verifique a ortografia.");
-          setDetectedIsExcluded(true);
-          setSelectedNeighborhood("");
-          setCustomGeocodedFee(null);
-          setIsCalculatingDistance(false);
+          handleLocalFallbackValidation(cleanSt, cleanNum, cleanNbh);
           return;
         }
         processGeocodingResult(fallbackData[0], cleanNum, cleanNbh);
@@ -1458,10 +1500,8 @@ export default function ClientApp({
         processGeocodingResult(data[0], cleanNum, cleanNbh);
       }
     } catch (error) {
-      console.error("Erro na validação automática do endereço:", error);
-      // Fallback amigável se a rede estiver instável
-      setAddressFeedback("⚠️ Conexão de rede lenta. Selecione seu bairro na lista de fallback.");
-      setIsCalculatingDistance(false);
+      console.warn("Geocodificação via servidor lenta ou offline, acionando validação local:", error);
+      handleLocalFallbackValidation(cleanSt, cleanNum, cleanNbh);
     }
   };
 
@@ -1572,7 +1612,12 @@ export default function ClientApp({
   }, [cart]);
 
   const neighborhoodFeeObj = useMemo(() => {
-    return neighborhoods.find(n => n.name === selectedNeighborhood) || null;
+    if (!selectedNeighborhood) return null;
+    const cleanSel = selectedNeighborhood.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    return neighborhoods.find(n => {
+      const cleanN = n.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      return cleanN === cleanSel;
+    }) || neighborhoods.find(n => n.name === selectedNeighborhood) || null;
   }, [neighborhoods, selectedNeighborhood]);
 
   const deliveryFee = useMemo(() => {
@@ -1582,13 +1627,28 @@ export default function ClientApp({
     // TAXA LIVRE AUTOMÁTICA: Pedidos a partir de R$ 65,00 possuem taxa de entrega grátis (0.00)
     if (cartSubtotal >= 65.00) return 0;
 
+    // Bairros vizinhos à pizzaria (Trajano Reis, 289) com taxa zero garantida:
+    const norm = selectedNeighborhood ? selectedNeighborhood.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim() : "";
+    if (norm === "centro" || norm === "sao francisco" || norm === "centro historico" || norm === "largo da ordem") {
+      return 0;
+    }
+
+    // Se o raio calculado no mapa estiver dentro de 2.0 km -> TAXA ZERO
     if (detectedDistance !== null && detectedDistance <= 2.0) return 0;
-    if (customGeocodedFee !== null) return customGeocodedFee;
+
+    // Se o bairro cadastrado pelo admin tiver taxa 0.00 -> TAXA ZERO
+    if (neighborhoodFeeObj && neighborhoodFeeObj.fee === 0) {
+      return 0;
+    }
+
+    // Se houver taxa calculada por geocodificação circular ou bairro
+    if (customGeocodedFee !== null) {
+      if (neighborhoodFeeObj && neighborhoodFeeObj.fee === 0) return 0;
+      return customGeocodedFee;
+    }
+
     if (neighborhoodFeeObj) {
       if (neighborhoodFeeObj.distanceKm !== undefined && neighborhoodFeeObj.distanceKm <= 2.0) {
-        return 0;
-      }
-      if (neighborhoodFeeObj.name === "Centro") {
         return 0;
       }
       return neighborhoodFeeObj.fee;
@@ -3928,19 +3988,48 @@ export default function ClientApp({
                       </div>
                     </div>
 
-                    {/* 2. BAIRRO DE REFERENCIA (OPCIONAL - CONFORME REQUISITO PARA BUSCA PRECISA) */}
+                    {/* 2. BAIRRO DE REFERENCIA (AUTOCOMPLETAR E SUGESTÕES DE CURITIBA) */}
                     <div>
                       <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Bairro do Endereço (Ajuda a achar no mapa)</label>
                       <input 
                         type="text" 
-                        placeholder="Ex: Bairro Alto, Portão, Centro..."
+                        list="curitiba-bairros-list"
+                        placeholder="Ex: São Francisco, Centro, Batel, Mercês..."
                         value={neighborhoodInput}
                         onChange={(e) => {
-                          setNeighborhoodInput(e.target.value);
-                          localStorage.setItem("pizza_saved_neighborhoodInput", e.target.value);
+                          const val = e.target.value;
+                          setNeighborhoodInput(val);
+                          localStorage.setItem("pizza_saved_neighborhoodInput", val);
+                          
+                          // Reconhecimento instantâneo ao digitar ou selecionar da lista
+                          const normVal = val.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+                          if (normVal) {
+                            const matched = neighborhoods.find(n => {
+                              const normN = n.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+                              return normN === normVal;
+                            });
+                            if (matched) {
+                              setSelectedNeighborhood(matched.name);
+                              localStorage.setItem("pizza_saved_neighborhood", matched.name);
+                              const normName = matched.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+                              const isZ = matched.fee === 0 || normName.includes("sao francisco") || normName.includes("centro") || normName.includes("centro historico") || (matched.distanceKm !== undefined && matched.distanceKm <= 2.0);
+                              const f = isZ ? 0.00 : matched.fee;
+                              setCustomGeocodedFee(f);
+                              setDetectedDistance(matched.distanceKm || 1.5);
+                              setDetectedIsExcluded(false);
+                              setAddressFeedback(`✅ Bairro identificado: ${matched.name} • Taxa: ${f === 0 ? "Grátis (Taxa Zero)" : `R$ ${f.toFixed(2)}`}`);
+                            }
+                          }
                         }}
                         className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1.5 text-xs outline-none focus:border-red-400 font-medium placeholder-slate-400"
                       />
+                      <datalist id="curitiba-bairros-list">
+                        {neighborhoods.filter(n => n.isActive !== false && n.name !== "Retirada no Balcão").map((n) => (
+                          <option key={n.name} value={n.name}>
+                            {n.name}
+                          </option>
+                        ))}
+                      </datalist>
                     </div>
 
                     {/* 3. COMPLEMENTO */}
@@ -3984,21 +4073,59 @@ export default function ClientApp({
                       </div>
                     )}
 
-                    {/* 5. BAIRRO DETERMINADO AUTOMATICAMENTE (BLOQUEADO CONTRA ALTERAÇÕES MANUAIS FRUSTRADAS) */}
+                    {/* 5. BAIRRO DETERMINADO AUTOMATICAMENTE & SELETOR MANUAL DE APOIO */}
                     <div>
                       <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Bairro de Entrega Atribuído</label>
                       {selectedNeighborhood ? (
                         <div className="w-full bg-slate-100 text-slate-800 border border-slate-300 rounded px-2.5 py-1.5 text-xs font-bold flex justify-between items-center shadow-xs">
                           <span className="flex items-center gap-1">📍 Bairro: <strong className="text-slate-900 uppercase font-extrabold">{selectedNeighborhood}</strong></span>
-                          <span className="text-red-700 bg-red-50 border border-red-100 px-1.5 py-0.5 rounded text-[10px] font-extrabold">
-                            Taxa: {deliveryFee === 0 ? "Grátis" : `R$ ${deliveryFee.toFixed(2)}`}
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
+                            deliveryFee === 0 ? "bg-emerald-100 text-emerald-800 border border-emerald-200" : "bg-red-50 text-red-700 border border-red-100"
+                          }`}>
+                            Taxa: {deliveryFee === 0 ? "Grátis (Taxa Zero)" : `R$ ${deliveryFee.toFixed(2)}`}
                           </span>
                         </div>
                       ) : (
-                        <div className="w-full bg-slate-50 text-slate-400 border border-slate-200 border-dashed rounded px-2.5 py-2.5 text-[10px] font-medium text-center leading-relaxed">
-                          Aguardando validação do endereço acima...
+                        <div className="w-full bg-slate-50 text-slate-500 border border-slate-200 border-dashed rounded px-2.5 py-2 text-[10.5px] font-medium text-center leading-relaxed">
+                          Aguardando validação ou selecione abaixo:
                         </div>
                       )}
+
+                      {/* Dropdown de confirmação/seleção do bairro */}
+                      <div className="mt-1.5">
+                        <select
+                          value={selectedNeighborhood}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSelectedNeighborhood(val);
+                            setNeighborhoodInput(val);
+                            localStorage.setItem("pizza_saved_neighborhood", val);
+                            localStorage.setItem("pizza_saved_neighborhoodInput", val);
+                            const found = neighborhoods.find(n => n.name === val);
+                            if (found) {
+                              const normN = val.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+                              const isZ = found.fee === 0 || normN.includes("sao francisco") || normN.includes("centro") || normN.includes("centro historico") || (found.distanceKm !== undefined && found.distanceKm <= 2.0);
+                              const f = isZ ? 0.00 : found.fee;
+                              setCustomGeocodedFee(f);
+                              setDetectedDistance(found.distanceKm || 1.5);
+                              setDetectedIsExcluded(false);
+                              setAddressFeedback(`✅ Bairro confirmado: ${val} • Taxa: ${f === 0 ? "Grátis (Taxa Zero)" : `R$ ${f.toFixed(2)}`}`);
+                            }
+                          }}
+                          className="w-full bg-white text-slate-800 border border-slate-300 rounded px-2 py-1 text-xs outline-none focus:border-red-400 font-medium cursor-pointer"
+                        >
+                          <option value="">-- Selecione ou confirme seu bairro em Curitiba --</option>
+                          {neighborhoods.filter(n => n.isActive !== false && n.name !== "Retirada no Balcão").map((n) => {
+                            const normN = n.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+                            const isZ = n.fee === 0 || normN.includes("sao francisco") || normN.includes("centro") || normN.includes("centro historico") || (n.distanceKm !== undefined && n.distanceKm <= 2.0);
+                            return (
+                              <option key={n.name} value={n.name}>
+                                {n.name} — {isZ ? "Taxa Zero (Grátis)" : `R$ ${n.fee.toFixed(2)}`}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
                     </div>
                   </div>
 
@@ -4817,14 +4944,40 @@ export default function ClientApp({
                     <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Bairro do Endereço (Ajuda a achar no mapa)</label>
                     <input 
                       type="text"
-                      placeholder="Ex: Bairro Alto, Portão, Centro..."
+                      list="curitiba-bairros-list-profile"
+                      placeholder="Ex: São Francisco, Centro, Batel, Mercês..."
                       value={neighborhoodInput}
                       onChange={(e) => {
-                        setNeighborhoodInput(e.target.value);
-                        localStorage.setItem("pizza_saved_neighborhoodInput", e.target.value);
+                        const val = e.target.value;
+                        setNeighborhoodInput(val);
+                        localStorage.setItem("pizza_saved_neighborhoodInput", val);
+
+                        const normVal = val.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+                        if (normVal) {
+                          const matched = neighborhoods.find(n => {
+                            const normN = n.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+                            return normN === normVal;
+                          });
+                          if (matched) {
+                            setSelectedNeighborhood(matched.name);
+                            localStorage.setItem("pizza_saved_neighborhood", matched.name);
+                            const normName = matched.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+                            const isZ = matched.fee === 0 || normName.includes("sao francisco") || normName.includes("centro") || normName.includes("centro historico") || (matched.distanceKm !== undefined && matched.distanceKm <= 2.0);
+                            const f = isZ ? 0.00 : matched.fee;
+                            setCustomGeocodedFee(f);
+                            setDetectedDistance(matched.distanceKm || 1.5);
+                            setDetectedIsExcluded(false);
+                            setAddressFeedback(`✅ Bairro identificado: ${matched.name} • Taxa: ${f === 0 ? "Grátis (Taxa Zero)" : `R$ ${f.toFixed(2)}`}`);
+                          }
+                        }
                       }}
                       className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-red-400 font-medium placeholder-slate-400"
                     />
+                    <datalist id="curitiba-bairros-list-profile">
+                      {neighborhoods.filter(n => n.isActive !== false && n.name !== "Retirada no Balcão").map((n) => (
+                        <option key={n.name} value={n.name} />
+                      ))}
+                    </datalist>
                   </div>
 
                   {/* 3. COMPLEMENTO */}
@@ -4874,15 +5027,52 @@ export default function ClientApp({
                     {selectedNeighborhood ? (
                       <div className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold flex justify-between items-center shadow-xs">
                         <span className="flex items-center gap-1 text-slate-700">📍 Bairro: <strong className="text-slate-900 uppercase font-black">{selectedNeighborhood}</strong></span>
-                        <span className="text-red-700 bg-red-50 border border-red-100 px-1.5 py-0.5 rounded text-[10px] font-bold">
-                          Taxa: {deliveryFee === 0 ? "Grátis" : `R$ ${deliveryFee.toFixed(2)}`}
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          deliveryFee === 0 ? "bg-emerald-100 text-emerald-800 border border-emerald-200" : "bg-red-50 text-red-700 border border-red-100"
+                        }`}>
+                          Taxa: {deliveryFee === 0 ? "Grátis (Taxa Zero)" : `R$ ${deliveryFee.toFixed(2)}`}
                         </span>
                       </div>
                     ) : (
                       <div className="w-full bg-slate-100 text-slate-400 border border-slate-200 border-dashed rounded-xl px-3 py-2 text-[10px] font-medium text-center">
-                        Digite rua, número e bairro acima para validar...
+                        Digite rua, número e bairro acima ou selecione abaixo:
                       </div>
                     )}
+
+                    <div className="mt-1.5">
+                      <select
+                        value={selectedNeighborhood}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSelectedNeighborhood(val);
+                          setNeighborhoodInput(val);
+                          localStorage.setItem("pizza_saved_neighborhood", val);
+                          localStorage.setItem("pizza_saved_neighborhoodInput", val);
+                          const found = neighborhoods.find(n => n.name === val);
+                          if (found) {
+                            const normN = val.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+                            const isZ = found.fee === 0 || normN.includes("sao francisco") || normN.includes("centro") || normN.includes("centro historico") || (found.distanceKm !== undefined && found.distanceKm <= 2.0);
+                            const f = isZ ? 0.00 : found.fee;
+                            setCustomGeocodedFee(f);
+                            setDetectedDistance(found.distanceKm || 1.5);
+                            setDetectedIsExcluded(false);
+                            setAddressFeedback(`✅ Bairro confirmado: ${val} • Taxa: ${f === 0 ? "Grátis (Taxa Zero)" : `R$ ${f.toFixed(2)}`}`);
+                          }
+                        }}
+                        className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-red-400 font-medium cursor-pointer"
+                      >
+                        <option value="">-- Selecione seu bairro em Curitiba --</option>
+                        {neighborhoods.filter(n => n.isActive !== false && n.name !== "Retirada no Balcão").map((n) => {
+                          const normN = n.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+                          const isZ = n.fee === 0 || normN.includes("sao francisco") || normN.includes("centro") || normN.includes("centro historico") || (n.distanceKm !== undefined && n.distanceKm <= 2.0);
+                          return (
+                            <option key={n.name} value={n.name}>
+                              {n.name} — {isZ ? "Taxa Zero (Grátis)" : `R$ ${n.fee.toFixed(2)}`}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
                   </div>
                 </div>
               </div>

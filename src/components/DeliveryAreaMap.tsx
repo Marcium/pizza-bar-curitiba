@@ -389,14 +389,10 @@ export default function DeliveryAreaMap({
     setIsSearching(true);
     setSelectedResultIndex(null);
     try {
-      // Nominatim free search filtered to Curitiba Region PR
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
-          searchQuery + ", Curitiba, PR, Brasil"
-        )}&format=json&limit=5&addressdetails=1`
-      );
+      // Use resilient server-side geocoding API for Curitiba
+      const response = await fetch(`/api/geocode?q=${encodeURIComponent(searchQuery)}`);
       const data = await response.json();
-      setSearchResults(data);
+      setSearchResults(Array.isArray(data) ? data : []);
     } catch (e) {
       console.error("Geocoding fetch error:", e);
     } finally {
