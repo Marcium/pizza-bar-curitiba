@@ -228,9 +228,9 @@ export default function DeliveryAreaMap({
 
     mapRef.current = map;
 
-    // Add Tile Layer (OpenStreetMap style)
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      attribution: '© OpenStreetMap contributors © Carto',
+    // Add Tile Layer (OpenStreetMap oficial limpo - 100% gratuito, sem necessidade de API key e sem marca d'água)
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19,
     }).addTo(map);
 
