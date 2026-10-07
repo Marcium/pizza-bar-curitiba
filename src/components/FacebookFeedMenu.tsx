@@ -14,9 +14,14 @@ import {
   Star,
   Check,
   Search,
-  MessageCircle
+  MessageCircle,
+  Camera,
+  Upload,
+  Link2,
+  X,
+  Image as ImageIcon
 } from "lucide-react";
-import { MenuItem, Category } from "../types";
+import { MenuItem, Category, compressImage } from "../types";
 
 interface FacebookFeedMenuProps {
   menuItems: MenuItem[];
@@ -27,6 +32,7 @@ interface FacebookFeedMenuProps {
   playSound: (type: "error" | "click" | "new-order" | "message-beep" | "status-change" | "print-beep") => void;
   onOpenCart?: () => void;
   cartCount?: number;
+  onUpdateMenuItem?: (id: string, updatedItem: MenuItem) => void;
 }
 
 interface FeedComment {
@@ -123,11 +129,18 @@ export default function FacebookFeedMenu({
   isNoImageProduct,
   playSound,
   onOpenCart,
-  cartCount = 0
+  cartCount = 0,
+  onUpdateMenuItem
 }: FacebookFeedMenuProps) {
   // Feed search and category filter
   const [feedCategoryFilter, setFeedCategoryFilter] = useState<string>("all");
   const [feedSearchTerm, setFeedSearchTerm] = useState<string>("");
+
+  // Photo editing modal state
+  const [editingPhotoItem, setEditingPhotoItem] = useState<MenuItem | null>(null);
+  const [customPhotoInput, setCustomPhotoInput] = useState<string>("");
+  const [isCompressingPhoto, setIsCompressingPhoto] = useState<boolean>(false);
+  const [openMenuPostId, setOpenMenuPostId] = useState<string | null>(null);
 
   // Persistent likes state { [itemId]: { count: number, userLiked: boolean } }
   const [feedLikes, setFeedLikes] = useState<Record<string, { count: number; userLiked: boolean }>>(() => {
@@ -167,6 +180,18 @@ export default function FacebookFeedMenu({
       localStorage.setItem("pizza_feed_comments_v1", JSON.stringify(feedComments));
     } catch (e) {}
   }, [feedComments]);
+
+  const handleSavePhoto = (item: MenuItem, newPhotoUrl: string) => {
+    if (!newPhotoUrl.trim()) return;
+    if (onUpdateMenuItem) {
+      onUpdateMenuItem(item.id, { ...item, image: newPhotoUrl.trim() });
+      playSound("status-change");
+      setCopyToast(`Foto de ${formatDisplayName(item.name, item.categoryId)} atualizada com sucesso! 📸`);
+      setTimeout(() => setCopyToast(null), 3500);
+      setEditingPhotoItem(null);
+      setCustomPhotoInput("");
+    }
+  };
 
   // Pre-seed pseudo-random realistic like counts and comments per item based on ID
   const getItemMetrics = (item: MenuItem) => {
@@ -506,9 +531,44 @@ export default function FacebookFeedMenu({
                   <span className="bg-red-50 text-red-700 border border-red-100 text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
                     {item.flavorType ? item.flavorType.toUpperCase() : "DESTAQUE"}
                   </span>
-                  <button className="text-slate-400 hover:text-slate-600 p-1 rounded-full cursor-pointer">
-                    <MoreHorizontal className="w-4 h-4" />
-                  </button>
+                  <div className="relative">
+                    <button 
+                      onClick={() => setOpenMenuPostId(openMenuPostId === item.id ? null : item.id)}
+                      className="text-slate-400 hover:text-slate-600 p-1 rounded-full cursor-pointer hover:bg-slate-100 transition"
+                      title="Opções do Post"
+                    >
+                      <MoreHorizontal className="w-4 h-4" />
+                    </button>
+                    {openMenuPostId === item.id && (
+                      <div className="absolute right-0 top-7 w-52 bg-white border border-slate-200 rounded-xl shadow-xl z-30 py-1.5 animate-scale-in text-xs">
+                        {onUpdateMenuItem && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuPostId(null);
+                              setEditingPhotoItem(item);
+                              setCustomPhotoInput(item.image || "");
+                            }}
+                            className="w-full px-3 py-2 text-left hover:bg-red-50 text-slate-800 hover:text-red-600 font-bold flex items-center gap-2 cursor-pointer transition"
+                          >
+                            <Camera className="w-3.5 h-3.5 text-red-500" />
+                            <span>Trocar Foto desta Pizza</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuPostId(null);
+                            handleShare(item);
+                          }}
+                          className="w-full px-3 py-2 text-left hover:bg-slate-50 text-slate-800 font-bold flex items-center gap-2 cursor-pointer transition"
+                        >
+                          <Share2 className="w-3.5 h-3.5 text-blue-500" />
+                          <span>Compartilhar Post</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -560,6 +620,23 @@ export default function FacebookFeedMenu({
                   <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-md text-white px-2.5 py-1 rounded-full text-[10px] font-black border border-white/20 shadow-md flex items-center gap-1">
                     <Sparkles className="w-3 h-3 text-yellow-300" /> Pedido Rápido
                   </div>
+
+                  {/* Quick Change Photo Button on Image */}
+                  {onUpdateMenuItem && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingPhotoItem(item);
+                        setCustomPhotoInput(item.image || "");
+                      }}
+                      className="absolute top-3 left-3 bg-black/65 hover:bg-black/85 backdrop-blur-md text-white px-2.5 py-1 rounded-full text-[10px] font-black border border-white/25 shadow-md flex items-center gap-1 transition-all cursor-pointer z-10 active:scale-95"
+                      title="Clique para trocar a foto desta pizza"
+                    >
+                      <Camera className="w-3 h-3 text-red-400" />
+                      <span>Trocar Foto</span>
+                    </button>
+                  )}
 
                   {/* Heart Burst Animation upon double tap */}
                   {heartBurstPostId === item.id && (
@@ -745,6 +822,123 @@ export default function FacebookFeedMenu({
           );
         })}
       </div>
+      {/* MODAL PARA ALTERAR FOTO DO PRODUTO */}
+      {editingPhotoItem && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-md w-full p-4 border border-slate-200 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-red-100 text-red-600 flex items-center justify-center">
+                  <Camera className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-black text-sm text-slate-900">Trocar Foto da Pizza</h3>
+                  <p className="text-[11px] text-slate-500 font-medium truncate max-w-[240px]">
+                    {formatDisplayName(editingPhotoItem.name, editingPhotoItem.categoryId)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingPhotoItem(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-full cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Prévia Atual */}
+            <div className="flex items-center gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+              <img
+                src={customPhotoInput || editingPhotoItem.image}
+                alt={editingPhotoItem.name}
+                className="w-16 h-16 rounded-lg object-cover bg-slate-200 border border-slate-200 shrink-0"
+                referrerPolicy="no-referrer"
+              />
+              <div className="text-left text-xs min-w-0">
+                <span className="font-extrabold text-slate-800 block truncate">Prévia da Foto</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">
+                  Essa foto será atualizada em todo o sistema (Feed Social, Cardápio Tradicional e Pedidos).
+                </span>
+              </div>
+            </div>
+
+            {/* Opção 1: Upload do Arquivo / Foto do Celular */}
+            <div className="space-y-1.5 text-left">
+              <label className="text-[11px] font-bold text-slate-700 block">
+                Opção 1: Enviar Foto do seu Celular ou Computador
+              </label>
+              <label className="w-full bg-red-50 hover:bg-red-100 border-2 border-dashed border-red-200 rounded-xl p-3 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition text-center group">
+                <Upload className="w-5 h-5 text-red-600 group-hover:scale-110 transition" />
+                <span className="text-xs font-black text-red-700">
+                  {isCompressingPhoto ? "Otimizando imagem..." : "Clique para escolher uma foto"}
+                </span>
+                <span className="text-[10px] text-red-400">JPG, PNG ou WEBP (comprimida automaticamente)</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={isCompressingPhoto}
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      try {
+                        setIsCompressingPhoto(true);
+                        const compressed = await compressImage(file, 700, 0.85);
+                        if (compressed) {
+                          setCustomPhotoInput(compressed);
+                          handleSavePhoto(editingPhotoItem, compressed);
+                        }
+                      } catch (err) {
+                        console.error(err);
+                      } finally {
+                        setIsCompressingPhoto(false);
+                      }
+                    }
+                  }}
+                />
+              </label>
+            </div>
+
+            {/* Opção 2: Colar URL */}
+            <div className="space-y-1.5 text-left border-t border-slate-100 pt-3">
+              <label className="text-[11px] font-bold text-slate-700 block">
+                Opção 2: Ou Cole um Link da Internet (URL)
+              </label>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                  <input
+                    type="text"
+                    placeholder="https://exemplo.com/foto-pizza.jpg"
+                    value={customPhotoInput}
+                    onChange={(e) => setCustomPhotoInput(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-red-500 font-mono"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSavePhoto(editingPhotoItem, customPhotoInput)}
+                  disabled={!customPhotoInput.trim() || customPhotoInput === editingPhotoItem.image}
+                  className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold text-xs px-3 py-1.5 rounded-xl transition cursor-pointer shrink-0"
+                >
+                  Salvar Link
+                </button>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setEditingPhotoItem(null)}
+                className="text-xs font-bold text-slate-500 hover:text-slate-800 px-3 py-1.5 rounded-lg cursor-pointer"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -2953,6 +2953,7 @@ export default function App() {
             deliveryCircles={deliveryCircles}
             excludedNeighborhoods={excludedNeighborhoods}
             printSettings={printSettings}
+            onUpdateMenuItem={handleUpdateMenuItem}
             localOnlyMode={localOnlyMode}
           />
         </div>

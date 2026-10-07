@@ -145,6 +145,7 @@ interface ClientAppProps {
   ingredients: Ingredient[];
   onUpdateOrderStatus?: (orderId: string, status: Order["status"]) => void;
   onUpdateOrderFields?: (orderId: string, fields: Partial<Order>) => void;
+  onUpdateMenuItem?: (id: string, updatedItem: MenuItem) => void;
   pizzaCategoryPrices?: any;
   deliveryCircles?: DeliveryCircle[];
   excludedNeighborhoods?: string[];
@@ -180,6 +181,7 @@ export default function ClientApp({
   ingredients,
   onUpdateOrderStatus,
   onUpdateOrderFields,
+  onUpdateMenuItem,
   pizzaCategoryPrices = {
     promocional30cm: 39.90,
     promocional40cm: 44.90,
@@ -3479,6 +3481,7 @@ export default function ClientApp({
                 playSound={playSound}
                 onOpenCart={() => setView("cart")}
                 cartCount={cart.reduce((sum, item) => sum + item.quantity, 0)}
+                onUpdateMenuItem={onUpdateMenuItem}
               />
             ) : (
               <div className="space-y-3">
