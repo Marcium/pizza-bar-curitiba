@@ -98,6 +98,11 @@ export function sanitizeForFirestore(obj: any): any {
   if (obj === undefined) return null;
   if (obj === null) return null;
   
+  if (typeof obj === "number") {
+    if (isNaN(obj) || !isFinite(obj)) return 0;
+    return obj;
+  }
+
   if (obj instanceof Date) {
     return obj.toISOString();
   }

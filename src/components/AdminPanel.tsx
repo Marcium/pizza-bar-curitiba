@@ -3073,17 +3073,21 @@ export default function AdminPanel({
 
     if (isPizza) {
       calculatedFlavorType = (newItemFlavorType || "tradicional") as any;
-      if (price30cmNum === undefined) {
-        if (calculatedFlavorType === "promocional") {
-          priceVal = pizzaCategoryPrices.promocional40cm ?? 44.90;
-          price30cmNum = pizzaCategoryPrices.promocional30cm ?? 39.90;
-        } else if (calculatedFlavorType === "especial") {
-          priceVal = pizzaCategoryPrices.especial40cm ?? 69.90;
-          price30cmNum = pizzaCategoryPrices.especial30cm ?? 56.90;
-        } else {
-          priceVal = pizzaCategoryPrices.tradicional40cm ?? 49.90;
-          price30cmNum = pizzaCategoryPrices.tradicional30cm ?? 44.90;
-        }
+      let default40 = pizzaCategoryPrices.tradicional40cm ?? 49.90;
+      let default30 = pizzaCategoryPrices.tradicional30cm ?? 44.90;
+      if (calculatedFlavorType === "promocional") {
+        default40 = pizzaCategoryPrices.promocional40cm ?? 44.90;
+        default30 = pizzaCategoryPrices.promocional30cm ?? 39.90;
+      } else if (calculatedFlavorType === "especial") {
+        default40 = pizzaCategoryPrices.especial40cm ?? 69.90;
+        default30 = pizzaCategoryPrices.especial30cm ?? 56.90;
+      }
+
+      if (isNaN(priceVal) || priceVal <= 0) {
+        priceVal = default40;
+      }
+      if (price30cmNum === undefined || isNaN(price30cmNum) || price30cmNum <= 0) {
+        price30cmNum = default30;
       }
     }
 
@@ -3128,7 +3132,7 @@ export default function AdminPanel({
           image: imageUrl,
           isAvailable: existing.isAvailable !== undefined ? existing.isAvailable : true,
           flavorType: isPizza ? calculatedFlavorType : undefined,
-          price30cm: isPizza ? (existing.price30cm || price30cmNum) : (isCombo ? price30cmNum : undefined),
+          price30cm: isPizza ? price30cmNum : (isCombo ? price30cmNum : undefined),
           deliveryPrice30cm: (isPizza || isCombo) ? deliveryPrice30cmNum : undefined,
           ingredients: isPizza ? selectedNewItemIngredients : undefined,
           allowedFlavorCategories: newItemAllowedFlavorCategories,
@@ -5630,38 +5634,25 @@ export default function AdminPanel({
                               const isPizza = cat?.type === "pizza" || (cat?.name || "").toLowerCase().includes("pizza");
 
                               // Values for Balcão
-                              let balcao30 = 0;
-                              let balcao40 = item.price;
+                              let balcao30 = (item.price30cm !== undefined && item.price30cm > 0) ? item.price30cm : 0;
+                              let balcao40 = (item.price !== undefined && item.price > 0) ? item.price : 0;
                               if (isPizza) {
                                 const type = getFixedPizzaFlavorType(item.name);
-                                if (type === "promocional") {
-                                  balcao30 = pizzaCategoryPrices.promocional30cm ?? 39.90;
-                                  balcao40 = pizzaCategoryPrices.promocional40cm ?? 44.90;
-                                } else if (type === "especial") {
-                                  balcao30 = pizzaCategoryPrices.especial30cm ?? 56.90;
-                                  balcao40 = pizzaCategoryPrices.especial40cm ?? 69.90;
-                                } else {
-                                  balcao30 = pizzaCategoryPrices.tradicional30cm ?? 44.90;
-                                  balcao40 = pizzaCategoryPrices.tradicional40cm ?? 49.90;
+                                if (balcao30 <= 0) {
+                                  if (type === "promocional") balcao30 = pizzaCategoryPrices.promocional30cm ?? 39.90;
+                                  else if (type === "especial") balcao30 = pizzaCategoryPrices.especial30cm ?? 56.90;
+                                  else balcao30 = pizzaCategoryPrices.tradicional30cm ?? 44.90;
+                                }
+                                if (balcao40 <= 0) {
+                                  if (type === "promocional") balcao40 = pizzaCategoryPrices.promocional40cm ?? 44.90;
+                                  else if (type === "especial") balcao40 = pizzaCategoryPrices.especial40cm ?? 69.90;
+                                  else balcao40 = pizzaCategoryPrices.tradicional40cm ?? 49.90;
                                 }
                               }
 
                               // Values for Delivery
-                              let delivery30 = item.deliveryPrice30cm || (item.price * 0.8);
-                              let delivery40 = item.deliveryPrice || item.price;
-                              if (isPizza) {
-                                const type = getFixedPizzaFlavorType(item.name);
-                                if (type === "promocional") {
-                                  delivery30 = 49.90;
-                                  delivery40 = 41.90;
-                                } else if (type === "especial") {
-                                  delivery30 = 58.90;
-                                  delivery40 = 73.90;
-                                } else {
-                                  delivery30 = 54.90;
-                                  delivery40 = 46.90;
-                                }
-                              }
+                              let delivery30 = (item.deliveryPrice30cm !== undefined && item.deliveryPrice30cm > 0) ? item.deliveryPrice30cm : (balcao30 || 0);
+                              let delivery40 = (item.deliveryPrice !== undefined && item.deliveryPrice > 0) ? item.deliveryPrice : (balcao40 || item.price || 0);
 
                               const itemRank = rankings[item.id] || 1;
                               const itemOrdersCount = counts[item.id] || 0;
@@ -5781,7 +5772,7 @@ export default function AdminPanel({
                                         <button
                                           onClick={() => {
                                             handleEditItemClick(item);
-                                            window.scrollTo({ top: 300, behavior: "smooth" });
+                                            document.getElementById("menu-item-editor-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
                                           }}
                                           className="p-1 px-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition shrink-0 border border-slate-200 hover:border-blue-200 cursor-pointer"
                                           title="Editar produto no formulário acima"
@@ -5939,7 +5930,7 @@ export default function AdminPanel({
                         )}
                       </div>
 
-                      <form onSubmit={handleSaveMenuItem} className="space-y-3 text-xs">
+                      <form id="menu-item-editor-form" onSubmit={handleSaveMenuItem} className="space-y-3 text-xs">
                         <div>
                           <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Nome do sabor ou Bebida</label>
                           <input
@@ -5988,33 +5979,38 @@ export default function AdminPanel({
                                   </select>
                                 </div>
 
-                                <div className="bg-amber-50 border border-amber-200 p-2.5 rounded-lg text-[10.5px] text-amber-900 space-y-1 font-sans">
-                                  <p className="font-extrabold text-[11px] text-amber-950">💰 Valores Fixos de Venda Balcão / Viagem:</p>
-                                  {newItemFlavorType === "promocional" && (
-                                    <>
-                                      <p>• Pizza 30cm (Média): <strong className="text-red-700">R$ 39,90</strong></p>
-                                      <p>• Pizza 40cm (Grande): <strong className="text-red-700">R$ 44,90</strong></p>
-                                    </>
-                                  )}
-                                  {newItemFlavorType === "especial" && (
-                                    <>
-                                      <p>• Pizza 30cm (Média): <strong className="text-red-700">R$ 56,90</strong></p>
-                                      <p>• Pizza 40cm (Grande): <strong className="text-red-700">R$ 69,90</strong></p>
-                                    </>
-                                  )}
-                                  {(newItemFlavorType === "tradicional" || !newItemFlavorType) && (
-                                    <>
-                                      <p>• Pizza 30cm (Média): <strong className="text-red-700">R$ 44,90</strong></p>
-                                      <p>• Pizza 40cm (Grande): <strong className="text-red-700">R$ 49,90</strong></p>
-                                    </>
-                                  )}
+                                <div className="space-y-2 border-t border-slate-200 pt-2 pb-1">
+                                  <p className="text-[10px] font-black uppercase text-slate-700">💰 Valores Balcão / Consumo Local (R$)</p>
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <div>
+                                      <label className="text-[9px] font-bold text-slate-500 uppercase block mb-0.5">Balcão 30cm (R$)</label>
+                                      <input
+                                        type="text"
+                                        placeholder="Ex: 44.90"
+                                        value={newItemPrice30cm}
+                                        onChange={(e) => setNewItemPrice30cm(e.target.value)}
+                                        className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2 py-1 outline-none font-bold"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="text-[9px] font-bold text-slate-500 uppercase block mb-0.5">Balcão 40cm (R$)</label>
+                                      <input
+                                        type="text"
+                                        placeholder="Ex: 49.90"
+                                        value={newItemPrice}
+                                        onChange={(e) => setNewItemPrice(e.target.value)}
+                                        className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2 py-1 outline-none font-bold"
+                                      />
+                                    </div>
+                                  </div>
+                                  <p className="text-[9px] text-slate-400 leading-snug">Se deixado em branco, o sistema utilizará a tabela padrão correspondente ao Tipo do Sabor ({newItemFlavorType || "tradicional"}).</p>
                                 </div>
 
                                 <div className="space-y-2 border-t border-slate-200 pt-2 pb-1">
-                                  <p className="text-[10px] font-black uppercase text-slate-500">Configuração de Valores Delivery / Site Cliente</p>
+                                  <p className="text-[10px] font-black uppercase text-slate-700">🌐 Valores Delivery / Site Cliente (R$)</p>
                                   <div className="grid grid-cols-2 gap-2">
                                     <div>
-                                      <label className="text-[9px] font-bold text-slate-400 uppercase block mb-0.5">🌐 Site 30cm (R$)</label>
+                                      <label className="text-[9px] font-bold text-slate-500 uppercase block mb-0.5">Site 30cm (R$)</label>
                                       <input
                                         type="text"
                                         placeholder="Ex: 44.90"
@@ -6024,7 +6020,7 @@ export default function AdminPanel({
                                       />
                                     </div>
                                     <div>
-                                      <label className="text-[9px] font-bold text-slate-400 uppercase block mb-0.5">🌐 Site 40cm (R$)</label>
+                                      <label className="text-[9px] font-bold text-slate-500 uppercase block mb-0.5">Site 40cm (R$)</label>
                                       <input
                                         type="text"
                                         placeholder="Ex: 52.90"
@@ -6034,7 +6030,7 @@ export default function AdminPanel({
                                       />
                                     </div>
                                   </div>
-                                  <p className="text-[9px] text-slate-400 leading-snug">Se deixado em branco, o sistema usará automaticamente os valores fixos de Balcão correspondente ao tipo do sabor.</p>
+                                  <p className="text-[9px] text-slate-400 leading-snug">Se deixado em branco, o sistema usará automaticamente os valores de Balcão.</p>
                                 </div>
                               </div>
                             );

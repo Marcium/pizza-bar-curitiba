@@ -387,9 +387,6 @@ export default function App() {
   const resolvedMenuItems = React.useMemo(() => {
     const mapped = menuItems.map(item => {
       let updatedItem = { ...item };
-      if (item.categoryId === "cat_salgada") {
-        updatedItem.name = formatPizzaName(item.name);
-      }
       if (!updatedItem.isAvailable) {
         return { ...updatedItem, isAvailable: false };
       }
@@ -409,13 +406,11 @@ export default function App() {
       return updatedItem;
     });
 
-    const seenNames = new Set<string>();
+    const seenIds = new Set<string>();
     const uniqueItems: MenuItem[] = [];
     mapped.forEach(item => {
-      const normName = item.name.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      const key = `${item.categoryId}_${normName}`;
-      if (!seenNames.has(key)) {
-        seenNames.add(key);
+      if (!seenIds.has(item.id)) {
+        seenIds.add(item.id);
         uniqueItems.push(item);
       }
     });
@@ -960,7 +955,6 @@ export default function App() {
     // Listen to menu items
     const unsubMenuItems = onSnapshotWithRetry(collection(db, "menuItems"), (snapshot) => {
       const itemsMap = new Map<string, MenuItem>();
-      const duplicateRefsToDelete: any[] = [];
 
       snapshot.forEach((snapDoc) => {
         const item = snapDoc.data() as MenuItem;
@@ -977,58 +971,8 @@ export default function App() {
             return;
           }
 
-          let finalName = item.name;
-
-          if (upper === "BRANCO DE CHOCOLATE") {
-            finalName = "CHOCOLATE BRANCO";
-          } else if (upper === "ESTRAGONOFE DE CARNE" || upper === "STROGONOFF DE CARNE" || upper === "ESTROGONOFE DE CARNE" || upper === "STROFONOFF DE CARNE") {
-            finalName = "STROFONOFF DE CARNE";
-          } else if (upper === "QUEIJO CHEDDAR" || upper === "CHEDDAR") {
-            finalName = "CALABRESA CHEDDAR";
-          } else if (upper === "CATUPIRIA LOMBO" || upper === "CATUPIRY LOMBO" || upper === "LOMBO CATUPIRIA" || upper === "LOMBO CATUPIRY") {
-            finalName = "LOMBO CATUPIRY";
-          } else if (upper === "CHEDDAR LOMBO" || upper === "LOMBO CHEDDAR") {
-            finalName = "LOMBO CHEDDAR";
-          } else if (upper === "BAR DE PIZZA" || upper === "PIZZARIA" || upper === "PIZA BAR" || upper === "PIZZABAR" || upper === "PIZZA BAR") {
-            finalName = "PIZZA BAR";
-          }
-
-          if (finalName !== item.name) {
-            item.name = finalName;
-            updateDoc(snapDoc.ref, { name: finalName })
-              .catch(err => console.error("Error auto-updating flavor name in Firestore:", err));
-          }
-          
-          const cleanKey = finalName.toUpperCase().trim();
-          const existing = itemsMap.get(cleanKey);
-
-          if (!existing) {
-            itemsMap.set(cleanKey, item);
-          } else {
-            // Duplicate item found in Firestore!
-            // Prefer the item with custom ID or modified price
-            let chosen = existing;
-            let discardedRef = snapDoc.ref;
-            if (item.price !== existing.price || (item.image && item.image !== existing.image && item.image.length !== existing.image?.length)) {
-              chosen = item;
-              discardedRef = doc(db, "menuItems", existing.id);
-            }
-            itemsMap.set(cleanKey, chosen);
-            duplicateRefsToDelete.push(discardedRef);
-          }
-
-          // Auto-categorize sweet pizzas to cat_doce exclusively
-          if (isSweetPizzaName(finalName) && item.categoryId !== "cat_doce") {
-            item.categoryId = "cat_doce";
-            updateDoc(snapDoc.ref, { categoryId: "cat_doce" })
-              .catch(err => console.error("Error auto-updating sweet pizza category in Firestore:", err));
-          }
+          itemsMap.set(snapDoc.id, item);
         }
-      });
-
-      // Clean up discarded duplicates from Firestore so they don't linger
-      duplicateRefsToDelete.forEach((ref) => {
-        deleteDoc(ref).catch(() => {});
       });
 
       // Ensure PEPSI LATA and GUARANA LATA exist in Firestore
@@ -1051,7 +995,7 @@ export default function App() {
           isAvailable: true,
         };
         setDoc(doc(db, "menuItems", "pepsi_lata_350ml"), pepsiItem).catch(err => console.error(err));
-        itemsMap.set("PEPSI LATA 350ML", pepsiItem);
+        itemsMap.set("pepsi_lata_350ml", pepsiItem);
       }
 
       if (!hasGuaranaInFs) {
@@ -1065,7 +1009,7 @@ export default function App() {
           isAvailable: true,
         };
         setDoc(doc(db, "menuItems", "guarana_lata_350ml"), guaranaItem).catch(err => console.error(err));
-        itemsMap.set("GUARANA ANTARCTICA LATA 350ML", guaranaItem);
+        itemsMap.set("guarana_lata_350ml", guaranaItem);
       }
 
       setMenuItems(Array.from(itemsMap.values()));
@@ -2085,76 +2029,52 @@ export default function App() {
 
   // Menu Items management
   const handleAddMenuItem = (newItem: Omit<MenuItem, "id">) => {
-    const targetNameNorm = (newItem.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const existing = menuItems.find(m => (m.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") === targetNameNorm);
+    const id = "p_" + Date.now().toString() + "_" + Math.random().toString(36).substring(2, 6);
+    const itemDoc: MenuItem = { ...newItem, id };
+    
+    setMenuItems(prev => {
+      const updated = [...prev, itemDoc];
+      try {
+        localStorage.setItem("pizza_menu_items_v2", JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
 
-    if (existing) {
-      handleUpdateMenuItem(existing.id, { ...newItem, id: existing.id });
-      return;
-    }
-
-    const id = "p_" + Date.now().toString() + Math.random().toString(36).substring(2, 5);
-    const itemDoc = { ...newItem, id };
-    setMenuItems(prev => [...prev, itemDoc]);
     if (isFirebaseReady) {
-      setDoc(doc(db, "menuItems", id), sanitizeForFirestore(itemDoc)).catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
+      setDoc(doc(db, "menuItems", id), sanitizeForFirestore(itemDoc))
+        .catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
     }
   };
 
   const handleUpdateMenuItem = (id: string, updatedItem: MenuItem) => {
-    const targetNameNorm = (updatedItem.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const itemWithId: MenuItem = { ...updatedItem, id };
 
-    setMenuItems(prev => prev.map(item => {
-      const norm = (item.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      if (item.id === id || (targetNameNorm && norm === targetNameNorm)) {
-        return { ...updatedItem, id: item.id };
-      }
-      return item;
-    }));
+    setMenuItems(prev => {
+      const updated = prev.map(item => item.id === id ? itemWithId : item);
+      try {
+        localStorage.setItem("pizza_menu_items_v2", JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
 
     if (isFirebaseReady) {
-      setDoc(doc(db, "menuItems", id), sanitizeForFirestore(updatedItem)).catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
-
-      // Sync any duplicate records in Firestore with same normalized name
-      if (targetNameNorm) {
-        menuItems.forEach(m => {
-          if (m.id !== id) {
-            const norm = (m.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-            if (norm === targetNameNorm) {
-              setDoc(doc(db, "menuItems", m.id), sanitizeForFirestore({ ...updatedItem, id: m.id }))
-                .catch(err => console.error("Error updating duplicate menuItem in Firestore:", err));
-            }
-          }
-        });
-      }
+      setDoc(doc(db, "menuItems", id), sanitizeForFirestore(itemWithId))
+        .catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
     }
   };
 
   const handleDeleteMenuItem = (id: string) => {
-    const itemToDelete = menuItems.find(m => m.id === id);
-    const targetNameNorm = itemToDelete ? (itemToDelete.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") : "";
-
-    setMenuItems(prev => prev.filter(item => {
-      if (item.id === id) return false;
-      if (targetNameNorm) {
-        const norm = (item.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-        if (norm === targetNameNorm) return false;
-      }
-      return true;
-    }));
+    setMenuItems(prev => {
+      const updated = prev.filter(item => item.id !== id);
+      try {
+        localStorage.setItem("pizza_menu_items_v2", JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
 
     if (isFirebaseReady) {
-      deleteDoc(doc(db, "menuItems", id)).catch(err => handleFirestoreError(err, OperationType.DELETE, `menuItems/${id}`));
-      if (targetNameNorm) {
-        menuItems.forEach(m => {
-          if (m.id !== id) {
-            const norm = (m.name || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-            if (norm === targetNameNorm) {
-              deleteDoc(doc(db, "menuItems", m.id)).catch(err => console.error("Error deleting duplicate menuItem in Firestore:", err));
-            }
-          }
-        });
-      }
+      deleteDoc(doc(db, "menuItems", id))
+        .catch(err => handleFirestoreError(err, OperationType.DELETE, `menuItems/${id}`));
     }
   };
 

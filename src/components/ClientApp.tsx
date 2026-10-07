@@ -38,6 +38,7 @@ import {
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName } from "../types";
 import { playSound, playPresetTone, saveCustomSound, getCustomSound, stopCustomAudio } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
+import FacebookFeedMenu from "./FacebookFeedMenu";
 
 // Safe confirmation helper to prevent silent drops/errors in iframe-sandboxed environments
 const safeConfirm = (message: string): boolean => {
@@ -242,6 +243,9 @@ export default function ClientApp({
   
   // Filter by dynamic categories
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
+  const [menuViewMode, setMenuViewMode] = useState<"grid" | "facebook_feed">(() => {
+    return (localStorage.getItem("pizza_menu_view_mode") as any) || "grid";
+  });
   
   const formatDisplayName = (name: string, categoryId?: string) => {
     if (!name) return "";
@@ -3428,8 +3432,58 @@ export default function ClientApp({
               </div>
             )}
 
-            {/* Fast search field */}
-            <div className="relative">
+            {/* Seletor de Modo: Cardápio Tradicional vs Feed Social Estilo Facebook */}
+            <div className="bg-slate-100 p-1 rounded-2xl flex items-center gap-1 shadow-inner">
+              <button
+                type="button"
+                onClick={() => {
+                  playSound("click");
+                  setMenuViewMode("grid");
+                  localStorage.setItem("pizza_menu_view_mode", "grid");
+                }}
+                className={`flex-1 py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs transition duration-150 cursor-pointer ${
+                  menuViewMode === "grid"
+                    ? "bg-white text-slate-900 shadow-sm font-extrabold"
+                    : "text-slate-500 hover:text-slate-800 font-bold"
+                }`}
+              >
+                <span>📋 Cardápio Tradicional</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playSound("click");
+                  setMenuViewMode("facebook_feed");
+                  localStorage.setItem("pizza_menu_view_mode", "facebook_feed");
+                }}
+                className={`flex-1 py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs transition duration-150 cursor-pointer ${
+                  menuViewMode === "facebook_feed"
+                    ? "bg-blue-600 text-white shadow-sm font-extrabold"
+                    : "text-slate-500 hover:text-slate-800 font-bold"
+                }`}
+              >
+                <span>📱 Feed Social (Estilo Facebook)</span>
+                <span className="bg-red-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase animate-pulse">Novo</span>
+              </button>
+            </div>
+
+            {/* MODO FEED SOCIAL ESTILO FACEBOOK OU GRADE TRADICIONAL */}
+            {menuViewMode === "facebook_feed" ? (
+              <FacebookFeedMenu
+                menuItems={menuItems}
+                categories={categories}
+                onQuickAddSingle={handleQuickAddSingle}
+                formatDisplayName={formatDisplayName}
+                isNoImageProduct={isNoImageProduct}
+                playSound={playSound}
+                onOpenCart={() => setView("cart")}
+                cartCount={cart.reduce((sum, item) => sum + item.quantity, 0)}
+              />
+            ) : (
+              <div className="space-y-3">
+                {/* Fast search field */}
+                <div className="relative">
               <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-slate-400" />
               <input
                 type="text"
@@ -3545,6 +3599,8 @@ export default function ClientApp({
                 </div>
               )}
             </div>
+          </div>
+        )}
 
             {/* SEÇÃO: MEUS PEDIDOS ANTERIORES */}
             {pastOrders.length > 0 && (

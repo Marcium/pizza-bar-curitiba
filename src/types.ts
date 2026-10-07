@@ -305,33 +305,28 @@ export function formatPizzaName(rawName: string): string {
   const name = rawName.trim().toUpperCase();
   const lower = name.toLowerCase();
 
-  // 1. BACON CROCANTE
-  if (lower === "crocante de bacon" || lower === "bacon crocante" || lower.includes("crocante de bacon") || lower.includes("crocante bacon")) {
+  // 1. BACON CROCANTE (legacy aliases)
+  if (lower === "crocante de bacon" || lower === "bacon crocante" || lower === "crocante bacon") {
     return "BACON CROCANTE";
   }
 
-  // 2. CALABRESA CHEDDAR
-  if (lower === "queijo cheddar calabresa" || lower === "calabresa cheddar" || lower === "queijo cheddar" || lower === "cheddar" || lower.includes("cheddar calabresa") || lower.includes("calabresa cheddar") || lower.includes("calabresa de cheddar") || lower.includes("queijo cheddar")) {
+  // 2. CALABRESA CHEDDAR (legacy aliases only when strictly referring to calabresa cheddar)
+  if (lower === "queijo cheddar calabresa" || lower === "calabresa cheddar" || lower === "calabresa de cheddar") {
     return "CALABRESA CHEDDAR";
   }
 
-  // 3. LOMBO CHEDDAR
-  if (lower === "queijo cheddar lombo" || lower === "lombo cheddar" || lower === "cheddar lombo" || lower.includes("cheddar lombo") || lower.includes("lombo cheddar") || lower.includes("lombo de cheddar")) {
+  // 3. LOMBO CHEDDAR (legacy aliases)
+  if (lower === "queijo cheddar lombo" || lower === "lombo cheddar" || lower === "cheddar lombo" || lower === "lombo de cheddar") {
     return "LOMBO CHEDDAR";
   }
 
-  // 4. LOMBO CATUPIRY
+  // 4. LOMBO CATUPIRY (legacy aliases)
   if (
-    (lower.includes("lombo") && (lower.includes("catupir") || lower.includes("catupira") || lower.includes("catupiria"))) ||
     lower === "catupiria lombo" || 
     lower === "catupiry lombo" || 
     lower === "lombo catupiria" || 
-    lower === "lombo catupiry" || 
-    lower.includes("catupiria lombo") || 
-    lower.includes("lombo catupiry") || 
-    lower.includes("lombo catupiria") ||
-    lower.includes("lombo e catupiry") ||
-    lower.includes("catupiria lombo")
+    lower === "lombo catupiry" ||
+    lower === "lombo e catupiry"
   ) {
     return "LOMBO CATUPIRY";
   }
@@ -342,53 +337,42 @@ export function formatPizzaName(rawName: string): string {
     lower === "pizzabar" || 
     lower === "pizza bar" || 
     lower === "bar de pizza" ||
-    lower.includes("piza bar") || 
-    lower.includes("pizzabar") || 
-    lower.includes("pizza bar") ||
-    lower.includes("bar de pizza") ||
-    lower === "pizzaria" ||
-    lower.includes("pizzaria")
+    lower === "pizzaria"
   ) {
     return "PIZZA BAR";
   }
 
   // 6. CHOCONANA
-  if (lower === "choconana" || lower.includes("choconana")) {
+  if (lower === "choconana") {
     return "CHOCONANA";
   }
 
   // 7. CHOCOLATE BRANCO
-  if (lower === "branco de chocolate" || lower === "chocolate branco" || lower.includes("branco de chocolate") || lower.includes("chocolate branco") || lower.includes("branco chocolate")) {
+  if (lower === "branco de chocolate" || lower === "chocolate branco" || lower === "branco chocolate") {
     return "CHOCOLATE BRANCO";
   }
 
-  // 8. EXCLUIR CATUPIRIA (Mapear qualquer outra menção de catupiria para CATUPIRY)
+  // 8. EXCLUIR CATUPIRIA
   if (lower === "catupiria") {
     return "CATUPIRY";
   }
 
-  // 9. STROFONOFF DE CARNE (Note: user requested STROFONOFF DE CARNE instead of ESTRAGONOFE/STROGONOFF)
+  // 9. STROFONOFF DE CARNE (legacy misspelling)
   if (
     lower === "carne strogonoff" ||
     lower === "strogonoff carne" ||
     lower === "strogonoff de carne" ||
     lower === "estrofonoff de carne" ||
-    lower === "strofonoff de carne" ||
     lower === "estragonofe de carne" ||
-    lower.includes("carne strogonoff") ||
-    lower.includes("strogonoff carne") ||
-    lower.includes("strogonoff de carne") ||
-    lower.includes("estragonofe") ||
-    lower.includes("estrofonoff") ||
-    lower.includes("strofonoff") ||
-    (lower.includes("strogonoff") && !lower.includes("frango") && !lower.includes("chocolate") && !lower.includes("doce"))
+    lower === "estrofonoff" ||
+    lower === "estragonofe"
   ) {
     return "STROFONOFF DE CARNE";
   }
 
   let formatted = name.normalize("NFD").toUpperCase();
-  formatted = formatted.replace(/CATUPIRIA/g, "CATUPIRY");
-  formatted = formatted.replace(/BACOM/g, "BACON");
+  formatted = formatted.replace(/\bCATUPIRIA\b/g, "CATUPIRY");
+  formatted = formatted.replace(/\bBACOM\b/g, "BACON");
   return formatted;
 }
 
