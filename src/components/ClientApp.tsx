@@ -3439,7 +3439,7 @@ export default function ClientApp({
             )}
 
             {/* Seletor de Modo: Cardápio Tradicional vs Feed Social Estilo Facebook */}
-            <div className="bg-slate-100 p-1 rounded-2xl flex items-center gap-1 shadow-inner">
+            <div className="bg-slate-100 p-1.5 rounded-2xl flex flex-col sm:flex-row items-stretch gap-2 shadow-sm border border-slate-200">
               <button
                 type="button"
                 onClick={() => {
@@ -3447,10 +3447,10 @@ export default function ClientApp({
                   setMenuViewMode("grid");
                   localStorage.setItem("pizza_menu_view_mode", "grid");
                 }}
-                className={`flex-1 py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs transition duration-150 cursor-pointer ${
+                className={`py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-xs transition-all duration-150 cursor-pointer ${
                   menuViewMode === "grid"
-                    ? "bg-white text-slate-900 shadow-sm font-extrabold"
-                    : "text-slate-500 hover:text-slate-800 font-bold"
+                    ? "bg-white text-slate-900 shadow-sm font-black border border-slate-200"
+                    : "text-slate-600 hover:text-slate-900 font-bold hover:bg-slate-200/60"
                 }`}
               >
                 <span>📋 Cardápio Tradicional</span>
@@ -3463,14 +3463,20 @@ export default function ClientApp({
                   setMenuViewMode("facebook_feed");
                   localStorage.setItem("pizza_menu_view_mode", "facebook_feed");
                 }}
-                className={`flex-1 py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs transition duration-150 cursor-pointer ${
+                className={`flex-1 py-2.5 px-4 rounded-xl flex flex-wrap items-center justify-center gap-2 text-xs transition-all duration-150 cursor-pointer ${
                   menuViewMode === "facebook_feed"
-                    ? "bg-blue-600 text-white shadow-sm font-extrabold"
-                    : "text-slate-500 hover:text-slate-800 font-bold"
+                    ? "bg-blue-600 text-white shadow-md font-black"
+                    : "bg-blue-50 text-blue-700 hover:bg-blue-100 font-extrabold border border-blue-200"
                 }`}
               >
-                <span>📱 Feed Social (Estilo Facebook)</span>
-                <span className="bg-red-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase animate-pulse">Novo</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-sm">📱</span>
+                  <span>Feed Social (Estilo Facebook)</span>
+                </div>
+                <span className="bg-amber-400 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded-full uppercase shadow-xs flex items-center gap-1 animate-pulse">
+                  <span>⚠️ Cardápio Experimental</span>
+                  <span className="opacity-80 font-bold">(Em fase de testes)</span>
+                </span>
               </button>
             </div>
 

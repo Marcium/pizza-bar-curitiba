@@ -54,7 +54,8 @@ import {
   DEFAULT_BORDERS, 
   DEFAULT_COUPONS, 
   DEFAULT_NEIGHBORHOODS,
-  DEFAULT_INGREDIENTS
+  DEFAULT_INGREDIENTS,
+  resolvePizzaImage
 } from "./data";
 import AdminPanel from "./components/AdminPanel";
 import ClientApp from "./components/ClientApp";
@@ -181,7 +182,10 @@ export default function App() {
           isAvailable: true,
         });
       }
-      return filtered;
+      return filtered.map(item => ({
+        ...item,
+        image: resolvePizzaImage(item.name, item.categoryId, item.image)
+      }));
     } catch (e) {
       console.warn("Error loading pizza_menu_items_v2:", e);
       return DEFAULT_MENU_ITEMS;
@@ -964,6 +968,7 @@ export default function App() {
             return;
           }
 
+          item.image = resolvePizzaImage(item.name, item.categoryId, item.image);
           itemsMap.set(snapDoc.id, item);
         }
       });

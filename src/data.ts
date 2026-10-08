@@ -605,12 +605,50 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
   }
 ];
 
+export function resolvePizzaImage(name: string, categoryId?: string, currentImage?: string): string {
+  const norm = (name || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+  // Preserva se já for imagem customizada base64 do usuário
+  if (currentImage && currentImage.startsWith("data:image")) {
+    return currentImage;
+  }
+
+  // 1. Calabresa -> Foto enviada pelo usuário
+  if (norm.includes("CALABRESA")) {
+    return "/pizza_calabresa.jpg";
+  }
+
+  // 2. Marguerita -> Foto enviada pelo usuário
+  if (norm.includes("MARGUERITA") || norm.includes("MARGHERITA")) {
+    return "/pizza_marguerita.jpg";
+  }
+
+  // 3. 4 Queijos / Quatro Queijos -> Foto enviada pelo usuário
+  if (norm.includes("4 QUEIJOS") || norm.includes("QUATRO QUEIJOS") || norm.includes("CINCO QUEIJOS")) {
+    return "/pizza_quatro_queijos.jpg";
+  }
+
+  // 4. Bacon -> Foto enviada pelo usuário
+  if (norm.includes("BACON")) {
+    return "/pizza_bacon.jpg";
+  }
+
+  // Bebidas podem manter imagem específica se já tiverem
+  if ((categoryId === "cat_refri" || categoryId === "cat_cerveja") && currentImage && !currentImage.includes("unsplash.com")) {
+    return currentImage;
+  }
+
+  // 5. As outras pizzas e produtos: Foto oficial da Logo!
+  return "/pizzabar_logo.webp";
+}
+
 export const DEFAULT_MENU_ITEMS: MenuItem[] = DEFAULT_MENU_ITEMS_RAW.map(item => {
+  const image = resolvePizzaImage(item.name, item.categoryId, item.image);
   if (item.categoryId === "cat_salgada" || item.categoryId === "cat_doce") {
     const name = formatPizzaName(item.name);
-    return { ...item, name };
+    return { ...item, name, image };
   }
-  return item;
+  return { ...item, image };
 });
 
 export const DEFAULT_BORDERS: Border[] = [

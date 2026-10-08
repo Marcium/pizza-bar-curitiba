@@ -477,6 +477,22 @@ export default function FacebookFeedMenu({
         </div>
       )}
 
+      {/* AVISO DE CARDÁPIO EXPERIMENTAL (EM FASE DE TESTES) */}
+      <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3 text-amber-950 shadow-xs flex items-center gap-3 text-left">
+        <div className="w-9 h-9 rounded-xl bg-amber-200/90 flex items-center justify-center text-amber-800 font-black text-lg shrink-0">
+          ⚠️
+        </div>
+        <div className="flex-1 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="font-black text-amber-900 uppercase tracking-wide">Cardápio Experimental</span>
+            <span className="bg-amber-200 text-amber-800 text-[9.5px] font-black px-2 py-0.5 rounded-full uppercase">Em fase de testes</span>
+          </div>
+          <p className="text-[11px] text-amber-800 font-medium mt-0.5 leading-snug">
+            Este é o novo formato interativo em Feed Social estilo Facebook. Você pode curtir, comentar, trocar fotos, editar produtos e fazer pedidos rápidos!
+          </p>
+        </div>
+      </div>
+
       {/* Stories Carousel (Estilo Facebook Stories) */}
       <div className="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-xs">
         <div className="flex items-center justify-between mb-2 px-1">
