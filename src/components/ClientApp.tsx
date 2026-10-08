@@ -3497,9 +3497,6 @@ export default function ClientApp({
                 playSound={playSound}
                 onOpenCart={() => setView("cart")}
                 cartCount={cart.reduce((sum, item) => sum + item.quantity, 0)}
-                onUpdateMenuItem={onUpdateMenuItem}
-                onDeleteMenuItem={onDeleteMenuItem}
-                onAddMenuItem={onAddMenuItem}
               />
             ) : (
               <div className="space-y-3">
