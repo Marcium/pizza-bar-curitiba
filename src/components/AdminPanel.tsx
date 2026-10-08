@@ -402,6 +402,7 @@ export default function AdminPanel({
   
   // Active Cardapio Subtab: "categorias" | "sabores" | "bordas" | "componentes"
   const [cardapioSubtab, setCardapioSubtab] = useState<"categorias" | "sabores" | "bordas" | "componentes">("sabores");
+  const [menuItemToDelete, setMenuItemToDelete] = useState<MenuItem | null>(null);
 
   // Thermal Printer preview selection state
   const [selectedReceiptOrder, setSelectedReceiptOrder] = useState<Order | null>(null);
@@ -5780,14 +5781,12 @@ export default function AdminPanel({
                                           <Edit className="w-3.5 h-3.5" />
                                         </button>
                                         <button
+                                          type="button"
                                           onClick={() => {
-                                            if (confirm(`Deseja realmente remover o sabor ${item.name}?`)) {
-                                              onDeleteMenuItem(item.id);
-                                              playSound("error");
-                                            }
+                                            setMenuItemToDelete(item);
                                           }}
                                           className="p-1 px-2 text-slate-400 hover:text-red-500 hover:bg-rose-50 rounded-lg transition shrink-0 border border-slate-200 hover:border-red-200 cursor-pointer"
-                                          title="Remover sabor"
+                                          title="Remover produto"
                                         >
                                           <Trash2 className="w-3.5 h-3.5" />
                                         </button>
@@ -5955,6 +5954,9 @@ export default function AdminPanel({
                             {categories.map(cat => (
                               <option key={cat.id} value={cat.id}>{cat.name} ({cat.type === "pizza" ? "Pizza 🍕" : "Bebida/Outro 🥤"})</option>
                             ))}
+                            {newItemCategoryId && !categories.some(c => c.id === newItemCategoryId) && (
+                              <option value={newItemCategoryId}>Categoria do Item ({newItemCategoryId})</option>
+                            )}
                           </select>
                         </div>
 
@@ -6377,6 +6379,48 @@ export default function AdminPanel({
                     </div>
 
                   </div>
+
+                  {/* MODAL DE CONFIRMAÇÃO DE EXCLUSÃO DE PRODUTO */}
+                  {menuItemToDelete && (
+                    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+                      <div className="bg-white rounded-2xl max-w-sm w-full p-4 border border-slate-200 shadow-2xl space-y-3 text-left">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                            <Trash2 className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <h4 className="font-black text-sm text-slate-900">Excluir Produto?</h4>
+                            <p className="text-[11px] text-slate-500 font-medium truncate max-w-[220px]">
+                              {menuItemToDelete.name}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                          Tem certeza que deseja remover <strong>"{menuItemToDelete.name}"</strong>? Ele será excluído permanentemente do banco de dados e sairá do cardápio online na hora.
+                        </p>
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                          <button
+                            type="button"
+                            onClick={() => setMenuItemToDelete(null)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onDeleteMenuItem(menuItemToDelete.id);
+                              playSound("error");
+                              setMenuItemToDelete(null);
+                            }}
+                            className="px-3.5 py-1.5 rounded-lg text-xs font-black text-white bg-red-600 hover:bg-red-700 shadow-sm transition cursor-pointer"
+                          >
+                            Sim, Excluir Produto 🗑️
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

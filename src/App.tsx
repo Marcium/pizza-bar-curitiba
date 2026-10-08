@@ -144,11 +144,18 @@ export default function App() {
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>(() => {
     try {
+      const deletedIds = new Set<string>(JSON.parse(localStorage.getItem("pizza_deleted_menu_item_ids") || "[]"));
+      deletedIds.add("d5"); // Suco de Laranja permanently removed
+      deletedIds.add("d6"); // Suco de Uva permanently removed
+      try { localStorage.setItem("pizza_deleted_menu_item_ids", JSON.stringify(Array.from(deletedIds))); } catch (e) {}
+
       const saved = localStorage.getItem("pizza_menu_items_v2");
       const list: MenuItem[] = saved ? JSON.parse(saved) : DEFAULT_MENU_ITEMS;
       const filtered = list.filter(item => {
         const u = (item.name || "").toUpperCase().replace(/[-_ ]/g, "");
-        return !u.includes("COCACOLA") && !u.includes("COCA");
+        const isDeleted = deletedIds.has(item.id);
+        const isLaranja = (item.name || "").toLowerCase().includes("laranja");
+        return !u.includes("COCACOLA") && !u.includes("COCA") && !isDeleted && !isLaranja;
       });
       const hasPepsi = filtered.some(i => i.name.toUpperCase().includes("PEPSI"));
       if (!hasPepsi) {
@@ -820,52 +827,20 @@ export default function App() {
     };
   }, []);
 
-  // Sincroniza sabores solicitados e correções de nomes no banco Firestore de forma automática e transparente
+  // Limpa itens excluídos e garante persistência limpa no Firestore
   useEffect(() => {
     if (isFirebaseReady) {
-      // 1. Sincronizar categorias padrão e garantir que estejam no Firestore
-      DEFAULT_CATEGORIES.forEach((cat) => {
-        const catRef = doc(db, "categories", cat.id);
-        getDoc(catRef).then((snap) => {
-          if (!snap.exists()) {
-            setDoc(catRef, cat).catch(err => console.error(`Error bootstrapping category ${cat.id}:`, err));
-          } else {
-            const currentCat = snap.data();
-            if (currentCat.name !== cat.name || currentCat.type !== cat.type) {
-              setDoc(catRef, cat, { merge: true }).catch(err => console.error(`Error updating category ${cat.id}:`, err));
-            }
-          }
-        }).catch(err => console.error(`Error checking category ${cat.id}:`, err));
-      });
+      // Deletar permanentemente suco de laranja (d5) e uva (d6) caso existam no Firestore
+      deleteDoc(doc(db, "menuItems", "d5")).catch(() => {});
+      deleteDoc(doc(db, "menuItems", "d6")).catch(() => {});
 
-      // 2. Sincronizar itens de menu padrão (como combos e refrigerantes)
-      DEFAULT_MENU_ITEMS.forEach((item) => {
-        const itemRef = doc(db, "menuItems", item.id);
-        getDoc(itemRef).then((snap) => {
-          if (!snap.exists()) {
-            setDoc(itemRef, item).catch(err => console.error(`Error bootstrapping default menu item ${item.id}:`, err));
-          } else {
-            const currentItem = snap.data();
-            // Se o item for p_pacoca ou p_sensacao ou p_2_amores, garantir que a categoria seja cat_doce
-            if (["p_pacoca", "p_sensacao", "p_2_amores"].includes(item.id)) {
-              if (currentItem.categoryId !== "cat_doce") {
-                setDoc(itemRef, { ...currentItem, categoryId: "cat_doce" }, { merge: true })
-                  .catch(err => console.error(`Error updating category of ${item.id}:`, err));
-              }
-            }
-            // Se "p_lombo_cheddar" estiver salvo no banco, garantir que o nome esteja como "LOMBO CHEDDAR"
-            if (item.id === "p_lombo_cheddar" && currentItem.name !== "LOMBO CHEDDAR") {
-              setDoc(itemRef, { ...currentItem, name: "LOMBO CHEDDAR" }, { merge: true })
-                .catch(err => console.error("Error renaming p_lombo_cheddar:", err));
-            }
-            // Garantir que o combo "combo_pizza_refri_2l" tenha o nome e descrição corretos no banco de dados
-            if (item.id === "combo_pizza_refri_2l" && (currentItem.name !== "Combo Pizza calabresa 40cm + Refrigerante 2L" || currentItem.description !== "Pizza 40 cm de calabresa cortada em 12 fatias + um refri cini do dia")) {
-              setDoc(itemRef, { ...currentItem, name: "Combo Pizza calabresa 40cm + Refrigerante 2L", description: "Pizza 40 cm de calabresa cortada em 12 fatias + um refri cini do dia" }, { merge: true })
-                .catch(err => console.error("Error updating combo_pizza_refri_2l:", err));
-            }
-          }
-        }).catch(err => console.error(`Error checking default menu item ${item.id}:`, err));
-      });
+      // Deletar qualquer item registrado como excluído
+      try {
+        const deletedIds = JSON.parse(localStorage.getItem("pizza_deleted_menu_item_ids") || "[]");
+        deletedIds.forEach((id: string) => {
+          deleteDoc(doc(db, "menuItems", id)).catch(() => {});
+        });
+      } catch (e) {}
     }
   }, [isFirebaseReady]);
 
@@ -966,6 +941,24 @@ export default function App() {
           // EXCLUDE AND DELETE ALL COCA COLA PRODUCTS DEFINITIVELY
           if (
             upperNorm.includes("COCACOLA") || upper.includes("COCA COLA") || upper.includes("COCA-COLA") || upperNorm.includes("COCA")
+          ) {
+            deleteDoc(snapDoc.ref).catch(() => {});
+            return;
+          }
+
+          // EXCLUDE AND DELETE ORANGE JUICE OR DELETED ITEMS
+          let deletedIds = new Set<string>();
+          try {
+            deletedIds = new Set<string>(JSON.parse(localStorage.getItem("pizza_deleted_menu_item_ids") || "[]"));
+          } catch (e) {}
+
+          if (
+            item.id === "d5" || 
+            item.id === "d6" || 
+            deletedIds.has(item.id) || 
+            deletedIds.has(snapDoc.id) || 
+            upper.includes("SUCO DEL VALLE LARANJA") || 
+            (upper.includes("SUCO") && upper.includes("LARANJA"))
           ) {
             deleteDoc(snapDoc.ref).catch(() => {});
             return;
@@ -2064,6 +2057,13 @@ export default function App() {
   };
 
   const handleDeleteMenuItem = (id: string) => {
+    // Save to persistent deleted IDs so it never re-appears
+    try {
+      const deletedIds = new Set<string>(JSON.parse(localStorage.getItem("pizza_deleted_menu_item_ids") || "[]"));
+      deletedIds.add(id);
+      localStorage.setItem("pizza_deleted_menu_item_ids", JSON.stringify(Array.from(deletedIds)));
+    } catch (e) {}
+
     setMenuItems(prev => {
       const updated = prev.filter(item => item.id !== id);
       try {
@@ -2954,6 +2954,8 @@ export default function App() {
             excludedNeighborhoods={excludedNeighborhoods}
             printSettings={printSettings}
             onUpdateMenuItem={handleUpdateMenuItem}
+            onDeleteMenuItem={handleDeleteMenuItem}
+            onAddMenuItem={handleAddMenuItem}
             localOnlyMode={localOnlyMode}
           />
         </div>
