@@ -487,8 +487,8 @@ export default function FacebookFeedMenu({
             <span className="font-black text-amber-900 uppercase tracking-wide">Cardápio Experimental</span>
             <span className="bg-amber-200 text-amber-800 text-[9.5px] font-black px-2 py-0.5 rounded-full uppercase">Em fase de testes</span>
           </div>
-          <p className="text-[11px] text-amber-800 font-medium mt-0.5 leading-snug">
-            Este é o novo formato interativo em Feed Social estilo Facebook. Você pode curtir, comentar, trocar fotos, editar produtos e fazer pedidos rápidos!
+          <p className="text-[11px] text-amber-900 font-semibold mt-0.5 leading-snug">
+            Este é o novo formato interativo em estilo Feed Social. Você pode curtir, comentar e fazer pedidos rápidos!
           </p>
         </div>
       </div>

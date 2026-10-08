@@ -613,22 +613,37 @@ export function resolvePizzaImage(name: string, categoryId?: string, currentImag
     return currentImage;
   }
 
-  // 1. Calabresa -> Foto enviada pelo usuário
+  // 1. Calabresa Acebolada -> Foto enviada pelo usuário
+  if (norm.includes("CALABRESA ACEBOLADA") || norm.includes("ACEBOLADA")) {
+    return "/pizza_calabresa_acebolada.jpg";
+  }
+
+  // 2. 2 Amores / Dois Amores -> Foto enviada pelo usuário
+  if (norm.includes("2 AMORES") || norm.includes("DOIS AMORES")) {
+    return "/pizza_2_amores.jpg";
+  }
+
+  // 3. Alho -> Foto enviada pelo usuário
+  if (norm.includes("ALHO") && !norm.includes("PALMITO")) {
+    return "/pizza_alho.jpg";
+  }
+
+  // 4. Calabresa -> Foto enviada pelo usuário
   if (norm.includes("CALABRESA")) {
     return "/pizza_calabresa.jpg";
   }
 
-  // 2. Marguerita -> Foto enviada pelo usuário
+  // 5. Marguerita -> Foto enviada pelo usuário
   if (norm.includes("MARGUERITA") || norm.includes("MARGHERITA")) {
     return "/pizza_marguerita.jpg";
   }
 
-  // 3. 4 Queijos / Quatro Queijos -> Foto enviada pelo usuário
+  // 6. 4 Queijos / Quatro Queijos -> Foto enviada pelo usuário
   if (norm.includes("4 QUEIJOS") || norm.includes("QUATRO QUEIJOS") || norm.includes("CINCO QUEIJOS")) {
     return "/pizza_quatro_queijos.jpg";
   }
 
-  // 4. Bacon -> Foto enviada pelo usuário
+  // 7. Bacon -> Foto enviada pelo usuário
   if (norm.includes("BACON")) {
     return "/pizza_bacon.jpg";
   }
@@ -638,7 +653,7 @@ export function resolvePizzaImage(name: string, categoryId?: string, currentImag
     return currentImage;
   }
 
-  // 5. As outras pizzas e produtos: Foto oficial da Logo!
+  // 8. As outras pizzas e produtos: Foto oficial da Logo!
   return "/pizzabar_logo.webp";
 }
 
