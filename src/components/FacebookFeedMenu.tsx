@@ -15,18 +15,10 @@ import {
   Check,
   Search,
   MessageCircle,
-  Camera,
-  Upload,
-  Link2,
   X,
-  Image as ImageIcon,
-  Plus,
-  Edit,
-  Trash2,
-  Power,
-  AlertTriangle
+  Image as ImageIcon
 } from "lucide-react";
-import { MenuItem, Category, compressImage } from "../types";
+import { MenuItem, Category } from "../types";
 
 interface FacebookFeedMenuProps {
   menuItems: MenuItem[];
@@ -37,9 +29,6 @@ interface FacebookFeedMenuProps {
   playSound: (type: "error" | "click" | "new-order" | "message-beep" | "status-change" | "print-beep") => void;
   onOpenCart?: () => void;
   cartCount?: number;
-  onUpdateMenuItem?: (id: string, updatedItem: MenuItem) => void;
-  onDeleteMenuItem?: (id: string) => void;
-  onAddMenuItem?: (item: Omit<MenuItem, "id">) => void;
 }
 
 interface FeedComment {
@@ -136,38 +125,12 @@ export default function FacebookFeedMenu({
   isNoImageProduct,
   playSound,
   onOpenCart,
-  cartCount = 0,
-  onUpdateMenuItem,
-  onDeleteMenuItem,
-  onAddMenuItem
+  cartCount = 0
 }: FacebookFeedMenuProps) {
   // Feed search and category filter
   const [feedCategoryFilter, setFeedCategoryFilter] = useState<string>("all");
   const [feedSearchTerm, setFeedSearchTerm] = useState<string>("");
-
-  // Photo editing modal state
-  const [editingPhotoItem, setEditingPhotoItem] = useState<MenuItem | null>(null);
-  const [customPhotoInput, setCustomPhotoInput] = useState<string>("");
-  const [isCompressingPhoto, setIsCompressingPhoto] = useState<boolean>(false);
   const [openMenuPostId, setOpenMenuPostId] = useState<string | null>(null);
-
-  // Full Item Editing & Creation States
-  const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
-  const [itemToDelete, setItemToDelete] = useState<MenuItem | null>(null);
-  const [isCreatingPost, setIsCreatingPost] = useState<boolean>(false);
-
-  // Form state for creating a new product directly from Facebook Feed
-  const [newItemName, setNewItemName] = useState("");
-  const [newItemDescription, setNewItemDescription] = useState("");
-  const [newItemCategoryId, setNewItemCategoryId] = useState(categories[0]?.id || "cat_salgada");
-  const [newItemFlavorType, setNewItemFlavorType] = useState<"promocional" | "tradicional" | "especial">("tradicional");
-  const [newItemPrice30cm, setNewItemPrice30cm] = useState("");
-  const [newItemPrice40cm, setNewItemPrice40cm] = useState("");
-  const [newItemDeliveryPrice30cm, setNewItemDeliveryPrice30cm] = useState("");
-  const [newItemDeliveryPrice40cm, setNewItemDeliveryPrice40cm] = useState("");
-  const [newItemSinglePrice, setNewItemSinglePrice] = useState("");
-  const [newItemDeliverySinglePrice, setNewItemDeliverySinglePrice] = useState("");
-  const [newItemImage, setNewItemImage] = useState("");
 
   // Persistent likes state { [itemId]: { count: number, userLiked: boolean } }
   const [feedLikes, setFeedLikes] = useState<Record<string, { count: number; userLiked: boolean }>>(() => {
@@ -207,96 +170,6 @@ export default function FacebookFeedMenu({
       localStorage.setItem("pizza_feed_comments_v1", JSON.stringify(feedComments));
     } catch (e) {}
   }, [feedComments]);
-
-  const handleSavePhoto = (item: MenuItem, newPhotoUrl: string) => {
-    if (!newPhotoUrl.trim()) return;
-    if (onUpdateMenuItem) {
-      onUpdateMenuItem(item.id, { ...item, image: newPhotoUrl.trim() });
-      playSound("status-change");
-      setCopyToast(`Foto de ${formatDisplayName(item.name, item.categoryId)} atualizada com sucesso! 📸`);
-      setTimeout(() => setCopyToast(null), 3500);
-      setEditingPhotoItem(null);
-      setCustomPhotoInput("");
-    }
-  };
-
-  const handleToggleAvailability = (item: MenuItem) => {
-    if (onUpdateMenuItem) {
-      const nextStatus = item.isAvailable === false ? true : false;
-      onUpdateMenuItem(item.id, { ...item, isAvailable: nextStatus });
-      playSound(nextStatus ? "status-change" : "click");
-      setCopyToast(`${formatDisplayName(item.name, item.categoryId)} agora está ${nextStatus ? "DISPONÍVEL" : "PAUSADO / ESGOTADO"}!`);
-      setTimeout(() => setCopyToast(null), 3000);
-    }
-  };
-
-  const handleConfirmDelete = () => {
-    if (!itemToDelete) return;
-    if (onDeleteMenuItem) {
-      onDeleteMenuItem(itemToDelete.id);
-      playSound("error");
-      setCopyToast(`"${formatDisplayName(itemToDelete.name, itemToDelete.categoryId)}" foi removido do cardápio! 🗑️`);
-      setTimeout(() => setCopyToast(null), 3500);
-    }
-    setItemToDelete(null);
-  };
-
-  const handleSaveFullEdit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingItem || !onUpdateMenuItem) return;
-    onUpdateMenuItem(editingItem.id, editingItem);
-    playSound("status-change");
-    setCopyToast(`Produto "${editingItem.name}" atualizado com sucesso! ✅`);
-    setTimeout(() => setCopyToast(null), 3500);
-    setEditingItem(null);
-  };
-
-  const handleCreateProductSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!onAddMenuItem) return;
-    const nameTrimmed = newItemName.trim();
-    if (!nameTrimmed) return;
-
-    const catObj = categories.find(c => c.id === newItemCategoryId);
-    const isPizza = catObj?.type === "pizza" || newItemCategoryId.includes("salgada") || newItemCategoryId.includes("doce");
-
-    const price30 = parseFloat(newItemPrice30cm.replace(",", ".")) || 0;
-    const price40 = parseFloat(newItemPrice40cm.replace(",", ".")) || 0;
-    const delivPrice30 = parseFloat(newItemDeliveryPrice30cm.replace(",", ".")) || price30;
-    const delivPrice40 = parseFloat(newItemDeliveryPrice40cm.replace(",", ".")) || price40;
-    const singlePrice = parseFloat(newItemSinglePrice.replace(",", ".")) || 0;
-    const singleDelivPrice = parseFloat(newItemDeliverySinglePrice.replace(",", ".")) || singlePrice;
-
-    const newProd: Omit<MenuItem, "id"> = {
-      name: nameTrimmed,
-      description: newItemDescription.trim(),
-      categoryId: newItemCategoryId,
-      image: newItemImage.trim() || "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&auto=format&fit=crop&q=80",
-      isAvailable: true,
-      price: isPizza ? price40 : singlePrice,
-      deliveryPrice: isPizza ? delivPrice40 : singleDelivPrice,
-      price30cm: isPizza ? price30 : undefined,
-      deliveryPrice30cm: isPizza ? delivPrice30 : undefined,
-      flavorType: isPizza ? newItemFlavorType : undefined
-    };
-
-    onAddMenuItem(newProd);
-    playSound("new-order");
-    setCopyToast(`Novo produto "${nameTrimmed}" adicionado ao cardápio com sucesso! 🚀`);
-    setTimeout(() => setCopyToast(null), 3500);
-    setIsCreatingPost(false);
-
-    // Reset form
-    setNewItemName("");
-    setNewItemDescription("");
-    setNewItemPrice30cm("");
-    setNewItemPrice40cm("");
-    setNewItemDeliveryPrice30cm("");
-    setNewItemDeliveryPrice40cm("");
-    setNewItemSinglePrice("");
-    setNewItemDeliverySinglePrice("");
-    setNewItemImage("");
-  };
 
   // Pre-seed pseudo-random realistic like counts and comments per item based on ID
   const getItemMetrics = (item: MenuItem) => {
@@ -538,67 +411,6 @@ export default function FacebookFeedMenu({
         </div>
       </div>
 
-      {/* FACEBOOK STYLE "CRIAR PUBLICAÇÃO / ADICIONAR AO CARDÁPIO" */}
-      {onAddMenuItem && (
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 space-y-2.5 text-left animate-fade-in">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-red-600 to-amber-500 flex items-center justify-center text-white font-black text-sm shadow-xs shrink-0">
-              🍕
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setNewItemCategoryId(categories[0]?.id || "cat_salgada");
-                setIsCreatingPost(true);
-              }}
-              className="flex-1 bg-slate-100 hover:bg-slate-200/80 transition-all rounded-full px-4 py-2 text-xs text-slate-500 font-medium text-left cursor-pointer flex items-center justify-between border border-slate-200/60"
-            >
-              <span>No que está pensando? Adicionar novo item ao cardápio...</span>
-              <span className="bg-red-600 text-white p-1 rounded-full text-xs shadow-xs">
-                <Plus className="w-3.5 h-3.5" />
-              </span>
-            </button>
-          </div>
-          <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] font-bold text-slate-600">
-            <button
-              type="button"
-              onClick={() => {
-                setNewItemCategoryId("cat_salgada");
-                setIsCreatingPost(true);
-              }}
-              className="flex-1 flex items-center justify-center gap-1.5 py-1 hover:bg-red-50 rounded-xl hover:text-red-600 transition cursor-pointer"
-            >
-              <Pizza className="w-4 h-4 text-amber-500" />
-              <span>Nova Pizza Salgada</span>
-            </button>
-            <div className="w-px h-4 bg-slate-200" />
-            <button
-              type="button"
-              onClick={() => {
-                setNewItemCategoryId("cat_doce");
-                setIsCreatingPost(true);
-              }}
-              className="flex-1 flex items-center justify-center gap-1.5 py-1 hover:bg-pink-50 rounded-xl hover:text-pink-600 transition cursor-pointer"
-            >
-              <Heart className="w-4 h-4 text-rose-500" />
-              <span>Pizza Doce</span>
-            </button>
-            <div className="w-px h-4 bg-slate-200" />
-            <button
-              type="button"
-              onClick={() => {
-                setNewItemCategoryId("cat_refri");
-                setIsCreatingPost(true);
-              }}
-              className="flex-1 flex items-center justify-center gap-1.5 py-1 hover:bg-blue-50 rounded-xl hover:text-blue-600 transition cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4 text-blue-500" />
-              <span>Bebida / Refri</span>
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Feed Filters & Search Bar */}
       <div className="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-xs space-y-2.5">
         <div className="relative">
@@ -722,18 +534,6 @@ export default function FacebookFeedMenu({
                     {item.flavorType ? item.flavorType.toUpperCase() : "DESTAQUE"}
                   </span>
 
-                  {/* Botão Rápido de Edição */}
-                  {onUpdateMenuItem && (
-                    <button
-                      type="button"
-                      onClick={() => setEditingItem({ ...item })}
-                      className="text-slate-400 hover:text-blue-600 p-1 rounded-full cursor-pointer hover:bg-slate-100 transition"
-                      title="Editar este produto"
-                    >
-                      <Edit className="w-4 h-4" />
-                    </button>
-                  )}
-
                   <div className="relative">
                     <button 
                       onClick={() => setOpenMenuPostId(openMenuPostId === item.id ? null : item.id)}
@@ -743,45 +543,7 @@ export default function FacebookFeedMenu({
                       <MoreHorizontal className="w-4 h-4" />
                     </button>
                     {openMenuPostId === item.id && (
-                      <div className="absolute right-0 top-7 w-56 bg-white border border-slate-200 rounded-xl shadow-xl z-30 py-1.5 animate-scale-in text-xs">
-                        {onUpdateMenuItem && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuPostId(null);
-                                setEditingItem({ ...item });
-                              }}
-                              className="w-full px-3 py-2 text-left hover:bg-blue-50 text-slate-800 hover:text-blue-600 font-bold flex items-center gap-2 cursor-pointer transition"
-                            >
-                              <Edit className="w-3.5 h-3.5 text-blue-500" />
-                              <span>Editar Dados do Produto</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuPostId(null);
-                                setEditingPhotoItem(item);
-                                setCustomPhotoInput(item.image || "");
-                              }}
-                              className="w-full px-3 py-2 text-left hover:bg-red-50 text-slate-800 hover:text-red-600 font-bold flex items-center gap-2 cursor-pointer transition"
-                            >
-                              <Camera className="w-3.5 h-3.5 text-red-500" />
-                              <span>Trocar Foto do Produto</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuPostId(null);
-                                handleToggleAvailability(item);
-                              }}
-                              className="w-full px-3 py-2 text-left hover:bg-amber-50 text-slate-800 hover:text-amber-700 font-bold flex items-center gap-2 cursor-pointer transition"
-                            >
-                              <Power className="w-3.5 h-3.5 text-amber-500" />
-                              <span>{item.isAvailable === false ? "Reativar no Cardápio" : "Pausar / Esgotar"}</span>
-                            </button>
-                          </>
-                        )}
+                      <div className="absolute right-0 top-7 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-30 py-1.5 animate-scale-in text-xs">
                         <button
                           type="button"
                           onClick={() => {
@@ -793,21 +555,6 @@ export default function FacebookFeedMenu({
                           <Share2 className="w-3.5 h-3.5 text-blue-500" />
                           <span>Compartilhar Post</span>
                         </button>
-                        {onDeleteMenuItem && (
-                          <div className="border-t border-slate-100 mt-1 pt-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuPostId(null);
-                                setItemToDelete(item);
-                              }}
-                              className="w-full px-3 py-2 text-left hover:bg-rose-50 text-red-600 font-bold flex items-center gap-2 cursor-pointer transition"
-                            >
-                              <Trash2 className="w-3.5 h-3.5 text-red-500" />
-                              <span>Excluir do Cardápio</span>
-                            </button>
-                          </div>
-                        )}
                       </div>
                     )}
                   </div>
