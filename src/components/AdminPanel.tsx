@@ -41,6 +41,7 @@ import { playSound, playPresetTone, startOrderAlarm, stopOrderAlarm, saveCustomS
 import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
 import DeliveryAreaMap from "./DeliveryAreaMap";
+import AdminFeedSocialManager from "./AdminFeedSocialManager";
 
 const isNoImageProduct = (name?: string, id?: string): boolean => {
   const n = (name || "").toUpperCase();
@@ -400,8 +401,8 @@ export default function AdminPanel({
   const [fluxoMotoboyQuickName, setFluxoMotoboyQuickName] = useState<string>("");
   const [showClearEsteiraModal, setShowClearEsteiraModal] = useState(false);
   
-  // Active Cardapio Subtab: "categorias" | "sabores" | "bordas" | "componentes"
-  const [cardapioSubtab, setCardapioSubtab] = useState<"categorias" | "sabores" | "bordas" | "componentes">("sabores");
+  // Active Cardapio Subtab: "categorias" | "sabores" | "bordas" | "componentes" | "feed_social"
+  const [cardapioSubtab, setCardapioSubtab] = useState<"categorias" | "sabores" | "bordas" | "componentes" | "feed_social">("sabores");
   const [menuItemToDelete, setMenuItemToDelete] = useState<MenuItem | null>(null);
 
   // Thermal Printer preview selection state
@@ -3520,10 +3521,24 @@ export default function AdminPanel({
                   <button
                     onClick={() => { playSound("click"); setActiveTab("cardapio"); }}
                     className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-                      activeTab === "cardapio" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
+                      activeTab === "cardapio" && cardapioSubtab !== "feed_social" ? "bg-red-600 text-white shadow" : "text-slate-300 hover:bg-slate-800"
                     }`}
                   >
                     <Settings className="w-4 h-4" /> Gerenciador de Cardápio
+                  </button>
+
+                  <button
+                    onClick={() => { playSound("click"); setActiveTab("cardapio"); setCardapioSubtab("feed_social"); }}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition flex items-center justify-between cursor-pointer ${
+                      activeTab === "cardapio" && cardapioSubtab === "feed_social" ? "bg-blue-600 text-white shadow font-black" : "text-blue-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span>📱</span> Feed Social & Fotos
+                    </span>
+                    <span className="text-[9px] bg-blue-500/20 text-blue-300 border border-blue-500/30 px-1.5 py-0.5 rounded-full font-bold">
+                      FEED
+                    </span>
                   </button>
 
                   <button
@@ -5460,6 +5475,13 @@ export default function AdminPanel({
                 >
                   🥦 Componentes (Ingredientes)
                 </button>
+                <button
+                  onClick={() => { playSound("click"); setCardapioSubtab("feed_social"); }}
+                  className={`px-4 py-2 rounded-lg transition shrink-0 cursor-pointer flex items-center gap-1.5 ${cardapioSubtab === "feed_social" ? "bg-blue-600 text-white font-black shadow-sm" : "bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 font-extrabold"}`}
+                >
+                  <span>📱 Feed Social (Publicações & Fotos)</span>
+                  <span className="bg-amber-400 text-slate-950 font-black text-[9px] px-1.5 py-0.5 rounded-full uppercase">NOVO</span>
+                </button>
               </div>
 
               {/* Cardapio Subtab: SABORES / PRODUTOS */}
@@ -6984,6 +7006,20 @@ export default function AdminPanel({
                     </div>
                   </div>
 
+                </div>
+              )}
+
+              {/* Cardapio Subtab: FEED SOCIAL & FOTOS */}
+              {cardapioSubtab === "feed_social" && (
+                <div className="pt-2">
+                  <AdminFeedSocialManager
+                    menuItems={menuItems}
+                    categories={categories}
+                    onUpdateMenuItem={onUpdateMenuItem}
+                    onDeleteMenuItem={onDeleteMenuItem}
+                    onAddMenuItem={onAddMenuItem}
+                    playSound={playSound}
+                  />
                 </div>
               )}
 

@@ -33,7 +33,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
     description: "Deliciosa combinação de chocolate preto e chocolate branco de alta qualidade.",
     price: 39.50,
     categoryId: "cat_doce",
-    image: "https://images.unsplash.com/photo-1613564834361-9436948817d1?w=500&auto=format&fit=crop&q=80",
+    image: "/pizza_2_amores.jpg",
     isAvailable: true,
   },
   {
@@ -606,21 +606,16 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
 ];
 
 export function resolvePizzaImage(name: string, categoryId?: string, currentImage?: string): string {
-  const norm = (name || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const norm = (name || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-_ ]/g, " ");
 
-  // Preserva se já for imagem customizada base64 do usuário
-  if (currentImage && currentImage.startsWith("data:image")) {
-    return currentImage;
+  // 1. 2 Amores / Dois Amores -> Foto original enviada pelo usuário (Sem morango!)
+  if (norm.includes("2 AMORES") || norm.includes("DOIS AMORES") || norm.includes("2AMORES") || norm.includes("DOISAMORES")) {
+    return "/pizza_2_amores.jpg";
   }
 
-  // 1. Calabresa Acebolada -> Foto enviada pelo usuário
+  // 2. Calabresa Acebolada -> Foto enviada pelo usuário
   if (norm.includes("CALABRESA ACEBOLADA") || norm.includes("ACEBOLADA")) {
     return "/pizza_calabresa_acebolada.jpg";
-  }
-
-  // 2. 2 Amores / Dois Amores -> Foto enviada pelo usuário
-  if (norm.includes("2 AMORES") || norm.includes("DOIS AMORES")) {
-    return "/pizza_2_amores.jpg";
   }
 
   // 3. Alho -> Foto enviada pelo usuário
@@ -648,12 +643,17 @@ export function resolvePizzaImage(name: string, categoryId?: string, currentImag
     return "/pizza_bacon.jpg";
   }
 
-  // Bebidas podem manter imagem específica se já tiverem
-  if ((categoryId === "cat_refri" || categoryId === "cat_cerveja") && currentImage && !currentImage.includes("unsplash.com")) {
+  // Preserva se for imagem customizada base64 do usuário (para novos itens adicionados pelo admin)
+  if (currentImage && currentImage.startsWith("data:image")) {
     return currentImage;
   }
 
-  // 8. As outras pizzas e produtos: Foto oficial da Logo!
+  // Bebidas podem manter imagem específica se já tiverem
+  if ((categoryId === "cat_refri" || categoryId === "cat_cerveja" || categoryId === "cat_combos") && currentImage && !currentImage.includes("unsplash.com")) {
+    return currentImage;
+  }
+
+  // 8. As outras pizzas e produtos: Foto oficial da Logo Pizza Bar!
   return "/pizzabar_logo.webp";
 }
 
