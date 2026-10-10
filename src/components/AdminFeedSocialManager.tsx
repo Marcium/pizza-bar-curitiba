@@ -19,9 +19,10 @@ import {
   MessageSquare, 
   Share2,
   Flame,
-  Star
+  Star,
+  Sparkles
 } from "lucide-react";
-import { MenuItem, Category, compressImage, formatPizzaName } from "../types";
+import { MenuItem, Category, compressImage, formatPizzaName, getFixedPizzaFlavorType, enhanceFoodPhoto } from "../types";
 
 interface AdminFeedSocialManagerProps {
   menuItems: MenuItem[];
@@ -30,6 +31,7 @@ interface AdminFeedSocialManagerProps {
   onDeleteMenuItem: (id: string) => void;
   onAddMenuItem: (item: Omit<MenuItem, "id">) => void;
   playSound: (type: any) => void;
+  pizzaCategoryPrices?: any;
 }
 
 export default function AdminFeedSocialManager({
@@ -38,7 +40,8 @@ export default function AdminFeedSocialManager({
   onUpdateMenuItem,
   onDeleteMenuItem,
   onAddMenuItem,
-  playSound
+  playSound,
+  pizzaCategoryPrices
 }: AdminFeedSocialManagerProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState("all");
@@ -316,6 +319,23 @@ export default function AdminFeedSocialManager({
         {filteredItems.map((item) => {
           const isPizza = item.categoryId === "cat_salgada" || item.categoryId === "cat_doce";
           const catName = categories.find(c => c.id === item.categoryId)?.name || "Produto";
+          const flavorType = item.flavorType || getFixedPizzaFlavorType(item.name);
+          let default30 = 46.90;
+          let default40 = 54.90;
+          if (flavorType === "promocional") {
+            default30 = Number(pizzaCategoryPrices?.promocional30cm ?? 41.90);
+            default40 = Number(pizzaCategoryPrices?.promocional40cm ?? 49.90);
+          } else if (flavorType === "especial") {
+            default30 = Number(pizzaCategoryPrices?.especial30cm ?? 58.90);
+            default40 = Number(pizzaCategoryPrices?.especial40cm ?? 73.90);
+          } else {
+            default30 = Number(pizzaCategoryPrices?.tradicional30cm ?? 46.90);
+            default40 = Number(pizzaCategoryPrices?.tradicional40cm ?? 54.90);
+          }
+          const p30 = (item.price30cm !== undefined && item.price30cm > 0) ? item.price30cm : default30;
+          const p40 = (item.price40cm !== undefined && item.price40cm > 0) ? item.price40cm : ((item.price && item.price > default30) ? item.price : default40);
+          const del30 = (item.deliveryPrice30cm !== undefined && item.deliveryPrice30cm > 0) ? item.deliveryPrice30cm : p30;
+          const del40 = (item.deliveryPrice !== undefined && item.deliveryPrice > 0) ? item.deliveryPrice : p40;
 
           return (
             <article 
@@ -381,7 +401,7 @@ export default function AdminFeedSocialManager({
 
                   <div className="absolute bottom-2.5 left-2.5 bg-black/60 backdrop-blur-xs text-white px-2.5 py-1 rounded-lg text-xs font-black shadow-xs">
                     {isPizza ? (
-                      <span>Balcão: R$ {(item.price30cm || item.price).toFixed(2)} (30cm) / R$ {item.price.toFixed(2)} (40cm)</span>
+                      <span>Balcão: R$ {p30.toFixed(2)} (30cm) / R$ {p40.toFixed(2)} (40cm)</span>
                     ) : (
                       <span>R$ {item.price.toFixed(2)}</span>
                     )}
@@ -395,9 +415,9 @@ export default function AdminFeedSocialManager({
                   </p>
 
                   {/* Preços Delivery */}
-                  {isPizza && item.deliveryPrice && (
+                  {isPizza && (
                     <div className="text-[11px] font-semibold text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-100">
-                      <span>Delivery: 30cm: R$ {(item.deliveryPrice30cm || item.price30cm || item.price).toFixed(2)} | 40cm: R$ {item.deliveryPrice.toFixed(2)}</span>
+                      <span>Delivery: 30cm: R$ {del30.toFixed(2)} | 40cm: R$ {del40.toFixed(2)}</span>
                     </div>
                   )}
                 </div>
@@ -469,19 +489,42 @@ export default function AdminFeedSocialManager({
             </div>
 
             {/* Prévia Atual */}
-            <div className="flex items-center gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-              <img
-                src={customPhotoInput || editingPhotoItem.image || "/pizzabar_logo.webp"}
-                alt={editingPhotoItem.name}
-                className="w-16 h-16 rounded-lg object-cover bg-slate-200 border border-slate-200 shrink-0"
-                referrerPolicy="no-referrer"
-              />
-              <div className="text-left text-xs min-w-0">
-                <span className="font-extrabold text-slate-800 block truncate">Prévia da Foto</span>
-                <span className="text-[10px] text-slate-400 block mt-0.5">
-                  Essa foto será atualizada em todo o sistema (Feed Social, Cardápio Tradicional e Pedidos).
-                </span>
+            <div className="flex items-center justify-between gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+              <div className="flex items-center gap-3 min-w-0">
+                <img
+                  src={customPhotoInput || editingPhotoItem.image || "/pizzabar_logo.webp"}
+                  alt={editingPhotoItem.name}
+                  className="w-16 h-16 rounded-lg object-cover bg-slate-200 border border-slate-200 shrink-0"
+                  referrerPolicy="no-referrer"
+                />
+                <div className="text-left text-xs min-w-0">
+                  <span className="font-extrabold text-slate-800 block truncate">Prévia da Foto</span>
+                  <span className="text-[10px] text-slate-400 block mt-0.5">
+                    Essa foto será atualizada em todo o sistema (Feed Social, Cardápio Tradicional e Pedidos).
+                  </span>
+                </div>
               </div>
+
+              {(customPhotoInput || editingPhotoItem.image) && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const targetImg = customPhotoInput || editingPhotoItem.image;
+                      const enhanced = await enhanceFoodPhoto(targetImg, { saturation: 1.35, contrast: 1.10, brightness: 1.05, warmth: 1.06 });
+                      setCustomPhotoInput(enhanced);
+                      handleSavePhoto(editingPhotoItem, enhanced);
+                    } catch (e) {
+                      console.error(e);
+                    }
+                  }}
+                  className="bg-amber-500 hover:bg-amber-600 text-white font-black text-[10px] uppercase px-2.5 py-1.5 rounded-xl flex items-center gap-1 shrink-0 transition-all shadow-xs cursor-pointer"
+                  title="Realçar cores, saturação e apetite da foto"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>+ Cores</span>
+                </button>
+              )}
             </div>
 
             {/* Opção 1: Upload de Arquivo */}
@@ -494,7 +537,10 @@ export default function AdminFeedSocialManager({
                 <span className="text-xs font-black text-red-700">
                   {isCompressingPhoto ? "Otimizando imagem..." : "Clique para escolher uma foto"}
                 </span>
-                <span className="text-[10px] text-red-400">JPG, PNG ou WEBP (otimizada automaticamente)</span>
+                <span className="text-[10px] text-red-500 font-bold flex items-center justify-center gap-1">
+                  <Sparkles className="w-2.5 h-2.5 text-amber-500" />
+                  Cores vivas e apetitosas aplicadas automaticamente
+                </span>
                 <input
                   type="file"
                   accept="image/*"
@@ -505,7 +551,7 @@ export default function AdminFeedSocialManager({
                     if (file) {
                       try {
                         setIsCompressingPhoto(true);
-                        const compressed = await compressImage(file, 520, 0.78);
+                        const compressed = await compressImage(file, 640, 0.82, true);
                         if (compressed) {
                           setCustomPhotoInput(compressed);
                           handleSavePhoto(editingPhotoItem, compressed);
@@ -679,7 +725,7 @@ export default function AdminFeedSocialManager({
                       <label className="text-[10px] text-slate-600 block">Balcão 30cm (R$)</label>
                       <input
                         type="text"
-                        placeholder="Ex: 39,90"
+                        placeholder="Ex: 41,90"
                         value={newItemPrice30cm}
                         onChange={(e) => setNewItemPrice30cm(e.target.value)}
                         className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-900 outline-none"
@@ -689,7 +735,7 @@ export default function AdminFeedSocialManager({
                       <label className="text-[10px] text-slate-600 block">Balcão 40cm (R$)</label>
                       <input
                         type="text"
-                        placeholder="Ex: 44,90"
+                        placeholder="Ex: 49,90"
                         value={newItemPrice40cm}
                         onChange={(e) => setNewItemPrice40cm(e.target.value)}
                         className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-900 outline-none"
@@ -699,7 +745,7 @@ export default function AdminFeedSocialManager({
                       <label className="text-[10px] text-slate-600 block">Delivery 30cm (R$)</label>
                       <input
                         type="text"
-                        placeholder="Ex: 42,90"
+                        placeholder="Ex: 41,90"
                         value={newItemDeliveryPrice30cm}
                         onChange={(e) => setNewItemDeliveryPrice30cm(e.target.value)}
                         className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-900 outline-none"

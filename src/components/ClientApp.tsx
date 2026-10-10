@@ -187,12 +187,12 @@ export default function ClientApp({
   onDeleteMenuItem,
   onAddMenuItem,
   pizzaCategoryPrices = {
-    promocional30cm: 39.90,
-    promocional40cm: 44.90,
-    tradicional30cm: 44.90,
-    tradicional40cm: 49.90,
-    especial30cm: 56.90,
-    especial40cm: 69.90
+    promocional30cm: 41.90,
+    promocional40cm: 49.90,
+    tradicional30cm: 46.90,
+    tradicional40cm: 54.90,
+    especial30cm: 58.90,
+    especial40cm: 73.90
   },
   deliveryCircles = [],
   excludedNeighborhoods = [],
@@ -378,19 +378,19 @@ export default function ClientApp({
           const type = getFixedPizzaFlavorType(fl.name);
           if (size === "30cm") {
             // Valores fixos definitivos do cardápio do cliente de 30cm
-            if (type === "promocional") return 41.90;
-            if (type === "especial") return 58.90;
-            return 46.90;
+            if (type === "promocional") return Number(pizzaCategoryPrices?.promocional30cm ?? 41.90);
+            if (type === "especial") return Number(pizzaCategoryPrices?.especial30cm ?? 58.90);
+            return Number(pizzaCategoryPrices?.tradicional30cm ?? 46.90);
           } else {
             // Valores fixos definitivos do cardápio do cliente de 40cm
-            if (type === "promocional") return 49.90;
-            if (type === "especial") return 73.90;
-            return 54.90;
+            if (type === "promocional") return Number(pizzaCategoryPrices?.promocional40cm ?? 49.90);
+            if (type === "especial") return Number(pizzaCategoryPrices?.especial40cm ?? 73.90);
+            return Number(pizzaCategoryPrices?.tradicional40cm ?? 54.90);
           }
         });
         const avgBasePrice = priceValues.length > 0 
           ? priceValues.reduce((sum, val) => sum + val, 0) / priceValues.length
-          : (size === "30cm" ? 46.90 : 54.90);
+          : (size === "30cm" ? Number(pizzaCategoryPrices?.tradicional30cm ?? 46.90) : Number(pizzaCategoryPrices?.tradicional40cm ?? 54.90));
         
         const finalPrice = avgBasePrice + borderPrice;
         
@@ -872,8 +872,8 @@ export default function ClientApp({
       pizzaOptions.push({
         id: "pizza_custom_30cm",
         name: "Pizza 30 cm (Até 2 Sabores)",
-        description: "Pizza 30 cm cortada em 8 fatias, ate 2 sabores",
-        price: 41.90, // preço inicial fixo promocional 30cm
+        description: "Pizza 30 cm cortada em 8 fatias, até 2 sabores",
+        price: Number(pizzaCategoryPrices?.promocional30cm ?? 41.90), // menor valor da pizza: 41,90
         categoryId: "cat_salgada",
         image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80",
         isAvailable: true,
@@ -884,8 +884,8 @@ export default function ClientApp({
       pizzaOptions.push({
         id: "pizza_custom_40cm",
         name: "Pizza 40 cm (Até 3 Sabores)",
-        description: "Pizza 40 cm cortada em 12 fatias, ate 3 sabores",
-        price: 49.90, // preço inicial fixo promocional 40cm
+        description: "Pizza 40 cm cortada em 12 fatias, até 3 sabores",
+        price: Number(pizzaCategoryPrices?.promocional40cm ?? 49.90), // menor valor da pizza 40cm: 49,90
         categoryId: "cat_salgada",
         image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&auto=format&fit=crop&q=80",
         isAvailable: true,
@@ -960,7 +960,11 @@ export default function ClientApp({
 
   // Compute interactive fractional price of multi pizza based on the average of selected flavors
   const computedMultiPizzaUnitPrice = useMemo(() => {
-    if (selectedFlavorIds.length === 0) return 0;
+    if (selectedFlavorIds.length === 0) {
+      return multiSize === "30cm" 
+        ? Number(pizzaCategoryPrices?.promocional30cm ?? 41.90) 
+        : Number(pizzaCategoryPrices?.promocional40cm ?? 49.90);
+    }
     
     // Process price matching for each flavor ID, keeping counts (duplicates represent slices)
     const priceValues = selectedFlavorIds.map(fid => {
@@ -968,19 +972,19 @@ export default function ClientApp({
       if (!item) return 0;
       const type = getFixedPizzaFlavorType(item.name);
       if (multiSize === "30cm") {
-        if (type === "promocional") return 41.90;
-        if (type === "especial") return 58.90;
-        return 46.90;
+        if (type === "promocional") return Number(pizzaCategoryPrices?.promocional30cm ?? 41.90);
+        if (type === "especial") return Number(pizzaCategoryPrices?.especial30cm ?? 58.90);
+        return Number(pizzaCategoryPrices?.tradicional30cm ?? 46.90);
       } else { // 40cm
-        if (type === "promocional") return 49.90;
-        if (type === "especial") return 73.90;
-        return 54.90;
+        if (type === "promocional") return Number(pizzaCategoryPrices?.promocional40cm ?? 49.90);
+        if (type === "especial") return Number(pizzaCategoryPrices?.especial40cm ?? 73.90);
+        return Number(pizzaCategoryPrices?.tradicional40cm ?? 54.90);
       }
     });
 
     const averageBasePrice = priceValues.length > 0 
       ? priceValues.reduce((sum, val) => sum + val, 0) / priceValues.length
-      : 0;
+      : (multiSize === "30cm" ? Number(pizzaCategoryPrices?.promocional30cm ?? 41.90) : Number(pizzaCategoryPrices?.promocional40cm ?? 49.90));
     
     // Add stuffed border price if selected
     const chosenBorder = borders.find(b => b.id === selectedBorderId);
@@ -1802,11 +1806,11 @@ export default function ClientApp({
     }
     
     // Check if pizza size is desired. If it's a pizza, route to the custom builder
-    const belongsToPizzaCategory = categories.find(c => c.id === item.categoryId)?.type === "pizza";
+    const belongsToPizzaCategory = categories.find(c => c.id === item.categoryId)?.type === "pizza" || item.categoryId === "cat_salgada" || item.categoryId === "cat_doce";
     
     if (belongsToPizzaCategory) {
-      setMultiSize("40cm"); // Default to 40cm which is eligible for Borda na Faixa promo
-      setSelectedFlavorIds([item.id, item.id, item.id]); // Pre-select this flavor for all 3 slices
+      setMultiSize("30cm"); // Default inicial na pizza de 30cm (menor valor: 41,90 / 46,90 / 58,90)
+      setSelectedFlavorIds([item.id, item.id]); // Pre-seleciona o sabor para as 2 fatias de 30cm
       setSelectedBorderId("b0");
       setMultiObservations("");
       setMultiQty(1);
@@ -3497,6 +3501,7 @@ export default function ClientApp({
                 playSound={playSound}
                 onOpenCart={() => setView("cart")}
                 cartCount={cart.reduce((sum, item) => sum + item.quantity, 0)}
+                pizzaCategoryPrices={pizzaCategoryPrices}
               />
             ) : (
               <div className="space-y-3">
@@ -3569,9 +3574,11 @@ export default function ClientApp({
                           <div className="flex justify-between items-start gap-1">
                             <h4 className="font-bold text-xs md:text-sm text-slate-900 leading-tight truncate">{formatDisplayName(item.name, item.categoryId)}</h4>
                             <span className="text-red-600 font-extrabold text-xs md:text-sm whitespace-nowrap">
-                              {item.isCustomPizzaMarker ? "A partir de " : ""}R$ {
+                              {(item.isCustomPizzaMarker || item.categoryId === "cat_salgada" || item.categoryId === "cat_doce") ? "A partir de " : ""}R$ {
                                 item.isCustomPizzaMarker
                                   ? item.price.toFixed(2)
+                                  : (item.categoryId === "cat_salgada" || item.categoryId === "cat_doce")
+                                  ? (item.price30cm || item.price || 41.90).toFixed(2)
                                   : ((item.deliveryPrice !== undefined && item.deliveryPrice > 0) ? item.deliveryPrice : item.price).toFixed(2)
                               }
                             </span>
@@ -4563,13 +4570,13 @@ export default function ClientApp({
                               R$ {(() => {
                                 const type = getFixedPizzaFlavorType(flavor.name);
                                 if (multiSize === "30cm") {
-                                  if (type === "promocional") return (41.90).toFixed(2);
-                                  if (type === "especial") return (58.90).toFixed(2);
-                                  return (46.90).toFixed(2);
+                                  if (type === "promocional") return Number(pizzaCategoryPrices?.promocional30cm ?? 41.90).toFixed(2);
+                                  if (type === "especial") return Number(pizzaCategoryPrices?.especial30cm ?? 58.90).toFixed(2);
+                                  return Number(pizzaCategoryPrices?.tradicional30cm ?? 46.90).toFixed(2);
                                 } else {
-                                  if (type === "promocional") return (49.90).toFixed(2);
-                                  if (type === "especial") return (73.90).toFixed(2);
-                                  return (54.90).toFixed(2);
+                                  if (type === "promocional") return Number(pizzaCategoryPrices?.promocional40cm ?? 49.90).toFixed(2);
+                                  if (type === "especial") return Number(pizzaCategoryPrices?.especial40cm ?? 73.90).toFixed(2);
+                                  return Number(pizzaCategoryPrices?.tradicional40cm ?? 54.90).toFixed(2);
                                 }
                               })()}
                             </span>

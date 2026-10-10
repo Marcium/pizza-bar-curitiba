@@ -26,8 +26,10 @@ export interface MenuItem {
   isAvailable: boolean;
   flavorType?: "tradicional" | "promocional" | "especial";
   price30cm?: number;
+  price40cm?: number;
   deliveryPrice?: number;
   deliveryPrice30cm?: number;
+  deliveryPrice40cm?: number;
   ingredients?: string[]; // References Ingredient.id
   allowedFlavorCategories?: string[];
   allowedSizes?: string[];
@@ -401,7 +403,67 @@ export function isPizzaName(name?: string): boolean {
   return n.includes("pizza") || n.includes("muçarela") || n.includes("calabresa") || n.includes("margherita") || n.includes("portuguesa") || n.includes("quatro queijos") || n.includes("frango") || n.includes("bacon") || n.includes("strogonoff") || n.includes("chocolate");
 }
 
-export function compressImage(file: File, maxDimension = 520, quality = 0.78): Promise<string> {
+export function enhanceFoodPhoto(
+  imageSource: string | HTMLImageElement,
+  options: {
+    saturation?: number; // default 1.35 (35% more vivid color)
+    contrast?: number;   // default 1.10 (10% more crisp contrast)
+    brightness?: number; // default 1.04 (4% brighter)
+    warmth?: number;     // default 1.05 (slight golden warmth for delicious food)
+  } = {}
+): Promise<string> {
+  const { saturation = 1.35, contrast = 1.10, brightness = 1.04, warmth = 1.05 } = options;
+
+  return new Promise((resolve) => {
+    const processImg = (img: HTMLImageElement) => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth || img.width;
+        canvas.height = img.naturalHeight || img.height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(typeof imageSource === "string" ? imageSource : img.src);
+          return;
+        }
+
+        // Apply hardware-accelerated CSS filter on context if supported
+        ctx.filter = `brightness(${brightness}) contrast(${contrast}) saturate(${saturation})`;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        // Add delicate appetizing warm glow layer (food golden/warm tint)
+        if (warmth > 1.0) {
+          ctx.save();
+          ctx.globalCompositeOperation = "color";
+          ctx.fillStyle = "rgba(255, 140, 0, 0.08)"; // subtle appetizing golden amber tint
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.restore();
+        }
+
+        resolve(canvas.toDataURL("image/jpeg", 0.88));
+      } catch (err) {
+        console.warn("Could not apply food enhance filter:", err);
+        resolve(typeof imageSource === "string" ? imageSource : img.src);
+      }
+    };
+
+    if (typeof imageSource === "string") {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => processImg(img);
+      img.onerror = () => resolve(imageSource);
+      img.src = imageSource;
+    } else {
+      processImg(imageSource);
+    }
+  });
+}
+
+export function compressImage(
+  file: File, 
+  maxDimension = 520, 
+  quality = 0.80,
+  enhanceColors = true
+): Promise<string> {
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -423,7 +485,20 @@ export function compressImage(file: File, maxDimension = 520, quality = 0.78): P
         canvas.height = height;
         const ctx = canvas.getContext("2d");
         if (ctx) {
+          if (enhanceColors) {
+            // Realce automático para fotos de pizza e alimentos (cores mais vivas, contraste apetitoso)
+            ctx.filter = "brightness(1.05) contrast(1.10) saturate(1.35)";
+          }
           ctx.drawImage(img, 0, 0, width, height);
+          
+          if (enhanceColors) {
+            ctx.save();
+            ctx.globalCompositeOperation = "color";
+            ctx.fillStyle = "rgba(255, 130, 0, 0.08)";
+            ctx.fillRect(0, 0, width, height);
+            ctx.restore();
+          }
+
           resolve(canvas.toDataURL("image/jpeg", quality));
         } else {
           resolve((e.target?.result as string) || "");
@@ -436,6 +511,7 @@ export function compressImage(file: File, maxDimension = 520, quality = 0.78): P
     reader.readAsDataURL(file);
   });
 }
+
 
 
 

@@ -3,7 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Ingredient, formatPizzaName } from "./types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Ingredient, formatPizzaName, getFixedPizzaFlavorType } from "./types";
+
+export const DEFAULT_PIZZA_CATEGORY_PRICES = {
+  promocional30cm: 41.90,
+  promocional40cm: 49.90,
+  tradicional30cm: 46.90,
+  tradicional40cm: 54.90,
+  especial30cm: 58.90,
+  especial40cm: 73.90
+};
 
 export const DEFAULT_CATEGORIES: Category[] = [
   { id: "cat_salgada", name: "Pizzas Salgadas", type: "pizza", isAvailable: true },
@@ -121,7 +130,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
     id: "p_choconana",
     name: "Choconana",
     description: "Incrível combinação de chocolate ao leite cremoso coberto com deliciosas fatias de banana fresca.",
-    price: 39.90,
+    price: 41.90,
     categoryId: "cat_salgada",
     image: "https://images.unsplash.com/photo-1613564834361-9436948817d1?w=500&auto=format&fit=crop&q=80",
     isAvailable: true,
@@ -175,7 +184,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
     id: "p_calabresa",
     name: "Calabresa",
     description: "Fatias finas de calabresa defumada artesanal selecionada, cebola sob medida, azeitonas pretas picadas e orégano.",
-    price: 39.90,
+    price: 41.90,
     categoryId: "cat_salgada",
     image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80",
     isAvailable: true,
@@ -663,7 +672,28 @@ export const DEFAULT_MENU_ITEMS: MenuItem[] = DEFAULT_MENU_ITEMS_RAW.map(item =>
   const image = resolvePizzaImage(item.name, item.categoryId, item.image);
   if (item.categoryId === "cat_salgada" || item.categoryId === "cat_doce") {
     const name = formatPizzaName(item.name);
-    return { ...item, name, image };
+    const flavorType = getFixedPizzaFlavorType(item.name);
+    let p30 = 46.90;
+    let p40 = 54.90;
+    if (flavorType === "promocional") {
+      p30 = 41.90;
+      p40 = 49.90;
+    } else if (flavorType === "especial") {
+      p30 = 58.90;
+      p40 = 73.90;
+    }
+    return {
+      ...item,
+      name,
+      image,
+      flavorType,
+      price: p30, // Menor valor da pizza (A partir de 30cm)
+      price30cm: p30,
+      price40cm: p40,
+      deliveryPrice: p30,
+      deliveryPrice30cm: p30,
+      deliveryPrice40cm: p40
+    };
   }
   return { ...item, image };
 });

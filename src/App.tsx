@@ -19,7 +19,7 @@ import {
   LogOut,
   Key
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, formatPizzaName, isSweetPizzaName } from "./types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, formatPizzaName, isSweetPizzaName, getFixedPizzaFlavorType } from "./types";
 import { 
   collection, 
   doc, 
@@ -182,10 +182,39 @@ export default function App() {
           isAvailable: true,
         });
       }
-      return filtered.map(item => ({
-        ...item,
-        image: resolvePizzaImage(item.name, item.categoryId, item.image)
-      }));
+      return filtered.map(item => {
+        const isPizza = item.categoryId === "cat_salgada" || item.categoryId === "cat_doce";
+        let updatedItem = {
+          ...item,
+          image: resolvePizzaImage(item.name, item.categoryId, item.image)
+        };
+        if (isPizza) {
+          const flavorType = item.flavorType || getFixedPizzaFlavorType(item.name);
+          let p30 = 46.90;
+          let p40 = 54.90;
+          if (flavorType === "promocional") {
+            p30 = 41.90;
+            p40 = 49.90;
+          } else if (flavorType === "especial") {
+            p30 = 58.90;
+            p40 = 73.90;
+          }
+          // If the item had outdated defaults or missing prices, calibrate to official rates
+          const price30cm = (item.price30cm && item.price30cm !== 39.90 && item.price30cm !== 44.90 && item.price30cm !== 56.90) ? item.price30cm : p30;
+          const price40cm = (item.price40cm && item.price40cm !== 44.90 && item.price40cm !== 49.90 && item.price40cm !== 69.90) ? item.price40cm : p40;
+          updatedItem = {
+            ...updatedItem,
+            flavorType,
+            price: price30cm, // Menor valor da pizza (A partir de 30cm)
+            price30cm,
+            price40cm,
+            deliveryPrice: (item.deliveryPrice && item.deliveryPrice !== 39.90 && item.deliveryPrice !== 44.90 && item.deliveryPrice !== 56.90) ? item.deliveryPrice : price30cm,
+            deliveryPrice30cm: price30cm,
+            deliveryPrice40cm: price40cm
+          };
+        }
+        return updatedItem;
+      });
     } catch (e) {
       console.warn("Error loading pizza_menu_items_v2:", e);
       return DEFAULT_MENU_ITEMS;
@@ -469,16 +498,30 @@ export default function App() {
   // State for editable pizza category prices
   const [pizzaCategoryPrices, setPizzaCategoryPrices] = useState<any>(() => {
     const defaultPrices = {
-      promocional30cm: 39.90,
-      promocional40cm: 44.90,
-      tradicional30cm: 44.90,
-      tradicional40cm: 49.90,
-      especial30cm: 56.90,
-      especial40cm: 69.90
+      promocional30cm: 41.90,
+      promocional40cm: 49.90,
+      tradicional30cm: 46.90,
+      tradicional40cm: 54.90,
+      especial30cm: 58.90,
+      especial40cm: 73.90
     };
     try {
       const saved = localStorage.getItem("pizza_category_prices");
-      return saved ? JSON.parse(saved) : defaultPrices;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          ...defaultPrices,
+          ...parsed,
+          // Migrate any legacy defaults to the official rates
+          promocional30cm: (parsed.promocional30cm === 39.90 || !parsed.promocional30cm) ? 41.90 : parsed.promocional30cm,
+          promocional40cm: (parsed.promocional40cm === 44.90 || !parsed.promocional40cm) ? 49.90 : parsed.promocional40cm,
+          tradicional30cm: (parsed.tradicional30cm === 44.90 || !parsed.tradicional30cm) ? 46.90 : parsed.tradicional30cm,
+          tradicional40cm: (parsed.tradicional40cm === 49.90 || !parsed.tradicional40cm) ? 54.90 : parsed.tradicional40cm,
+          especial30cm: (parsed.especial30cm === 56.90 || !parsed.especial30cm) ? 58.90 : parsed.especial30cm,
+          especial40cm: (parsed.especial40cm === 69.90 || !parsed.especial40cm) ? 73.90 : parsed.especial40cm,
+        };
+      }
+      return defaultPrices;
     } catch (e) {
       console.warn("Error loading pizza_category_prices:", e);
       return defaultPrices;
@@ -1228,12 +1271,12 @@ export default function App() {
           ],
           excludedNeighborhoods: ["Bairro Industrial Excluído"],
           pizzaCategoryPrices: {
-            promocional30cm: 39.90,
-            promocional40cm: 44.90,
-            tradicional30cm: 44.90,
-            tradicional40cm: 49.90,
-            especial30cm: 56.90,
-            especial40cm: 69.90
+            promocional30cm: 41.90,
+            promocional40cm: 49.90,
+            tradicional30cm: 46.90,
+            tradicional40cm: 54.90,
+            especial30cm: 58.90,
+            especial40cm: 73.90
           },
           printSettings: {
             paperWidth: 76,

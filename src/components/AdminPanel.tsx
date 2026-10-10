@@ -34,9 +34,10 @@ import {
   Camera,
   Mic,
   MicOff,
-  Send
+  Send,
+  Sparkles
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName, formatItemDisplayName, isPizzaName } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName, formatItemDisplayName, isPizzaName, enhanceFoodPhoto } from "../types";
 import { playSound, playPresetTone, startOrderAlarm, stopOrderAlarm, saveCustomSound, getCustomSound, stopCustomAudio } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
@@ -54,7 +55,7 @@ const isNoImageProduct = (name?: string, id?: string): boolean => {
   return false;
 };
 
-function compressImage(file: File, maxDimension = 520, quality = 0.78): Promise<string> {
+function compressImage(file: File, maxDimension = 520, quality = 0.80, enhanceColors = true): Promise<string> {
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -76,7 +77,19 @@ function compressImage(file: File, maxDimension = 520, quality = 0.78): Promise<
         canvas.height = height;
         const ctx = canvas.getContext("2d");
         if (ctx) {
+          if (enhanceColors) {
+            ctx.filter = "brightness(1.05) contrast(1.10) saturate(1.35)";
+          }
           ctx.drawImage(img, 0, 0, width, height);
+
+          if (enhanceColors) {
+            ctx.save();
+            ctx.globalCompositeOperation = "color";
+            ctx.fillStyle = "rgba(255, 130, 0, 0.08)";
+            ctx.fillRect(0, 0, width, height);
+            ctx.restore();
+          }
+
           resolve(canvas.toDataURL("image/jpeg", quality));
         } else {
           resolve((e.target?.result as string) || "");
@@ -295,12 +308,12 @@ export default function AdminPanel({
   lastSyncTime = new Date(),
   onTriggerSync = () => {},
   pizzaCategoryPrices = {
-    promocional30cm: 39.90,
-    promocional40cm: 44.90,
-    tradicional30cm: 44.90,
-    tradicional40cm: 49.90,
-    especial30cm: 56.90,
-    especial40cm: 69.90
+    promocional30cm: 41.90,
+    promocional40cm: 49.90,
+    tradicional30cm: 46.90,
+    tradicional40cm: 54.90,
+    especial30cm: 58.90,
+    especial40cm: 73.90
   },
   onUpdatePizzaCategoryPrices = () => {},
   deliveryManualOpen = "auto",
@@ -1195,13 +1208,13 @@ export default function AdminPanel({
       
       const type = getFixedPizzaFlavorType(originalName);
       if (size === "30cm") {
-        if (type === "promocional") return Number(pizzaCategoryPrices.promocional30cm ?? 39.90);
-        if (type === "especial") return Number(pizzaCategoryPrices.especial30cm ?? 56.90);
-        return Number(pizzaCategoryPrices.tradicional30cm ?? 44.90);
+        if (type === "promocional") return Number(pizzaCategoryPrices.promocional30cm ?? 41.90);
+        if (type === "especial") return Number(pizzaCategoryPrices.especial30cm ?? 58.90);
+        return Number(pizzaCategoryPrices.tradicional30cm ?? 46.90);
       } else { // 40cm
-        if (type === "promocional") return Number(pizzaCategoryPrices.promocional40cm ?? 44.90);
-        if (type === "especial") return Number(pizzaCategoryPrices.especial40cm ?? 69.90);
-        return Number(pizzaCategoryPrices.tradicional40cm ?? 49.90);
+        if (type === "promocional") return Number(pizzaCategoryPrices.promocional40cm ?? 49.90);
+        if (type === "especial") return Number(pizzaCategoryPrices.especial40cm ?? 73.90);
+        return Number(pizzaCategoryPrices.tradicional40cm ?? 54.90);
       }
     });
     
@@ -3075,14 +3088,14 @@ export default function AdminPanel({
 
     if (isPizza) {
       calculatedFlavorType = (newItemFlavorType || "tradicional") as any;
-      let default40 = pizzaCategoryPrices.tradicional40cm ?? 49.90;
-      let default30 = pizzaCategoryPrices.tradicional30cm ?? 44.90;
+      let default40 = pizzaCategoryPrices.tradicional40cm ?? 54.90;
+      let default30 = pizzaCategoryPrices.tradicional30cm ?? 46.90;
       if (calculatedFlavorType === "promocional") {
-        default40 = pizzaCategoryPrices.promocional40cm ?? 44.90;
-        default30 = pizzaCategoryPrices.promocional30cm ?? 39.90;
+        default40 = pizzaCategoryPrices.promocional40cm ?? 49.90;
+        default30 = pizzaCategoryPrices.promocional30cm ?? 41.90;
       } else if (calculatedFlavorType === "especial") {
-        default40 = pizzaCategoryPrices.especial40cm ?? 69.90;
-        default30 = pizzaCategoryPrices.especial30cm ?? 56.90;
+        default40 = pizzaCategoryPrices.especial40cm ?? 73.90;
+        default30 = pizzaCategoryPrices.especial30cm ?? 58.90;
       }
 
       if (isNaN(priceVal) || priceVal <= 0) {
@@ -3098,11 +3111,11 @@ export default function AdminPanel({
     if (isNaN(deliveryPrice30cmNum) || deliveryPrice30cmNum <= 0) {
       if (isPizza) {
         if (calculatedFlavorType === "promocional") {
-          deliveryPrice30cmNum = pizzaCategoryPrices.promocional30cm ?? 39.90;
+          deliveryPrice30cmNum = pizzaCategoryPrices.promocional30cm ?? 41.90;
         } else if (calculatedFlavorType === "especial") {
-          deliveryPrice30cmNum = pizzaCategoryPrices.especial30cm ?? 56.90;
+          deliveryPrice30cmNum = pizzaCategoryPrices.especial30cm ?? 58.90;
         } else {
-          deliveryPrice30cmNum = pizzaCategoryPrices.tradicional30cm ?? 44.90;
+          deliveryPrice30cmNum = pizzaCategoryPrices.tradicional30cm ?? 46.90;
         }
       } else if (isCombo) {
         deliveryPrice30cmNum = price30cmNum || priceVal;
@@ -5662,14 +5675,14 @@ export default function AdminPanel({
                               if (isPizza) {
                                 const type = getFixedPizzaFlavorType(item.name);
                                 if (balcao30 <= 0) {
-                                  if (type === "promocional") balcao30 = pizzaCategoryPrices.promocional30cm ?? 39.90;
-                                  else if (type === "especial") balcao30 = pizzaCategoryPrices.especial30cm ?? 56.90;
-                                  else balcao30 = pizzaCategoryPrices.tradicional30cm ?? 44.90;
+                                  if (type === "promocional") balcao30 = pizzaCategoryPrices.promocional30cm ?? 41.90;
+                                  else if (type === "especial") balcao30 = pizzaCategoryPrices.especial30cm ?? 58.90;
+                                  else balcao30 = pizzaCategoryPrices.tradicional30cm ?? 46.90;
                                 }
                                 if (balcao40 <= 0) {
-                                  if (type === "promocional") balcao40 = pizzaCategoryPrices.promocional40cm ?? 44.90;
-                                  else if (type === "especial") balcao40 = pizzaCategoryPrices.especial40cm ?? 69.90;
-                                  else balcao40 = pizzaCategoryPrices.tradicional40cm ?? 49.90;
+                                  if (type === "promocional") balcao40 = pizzaCategoryPrices.promocional40cm ?? 49.90;
+                                  else if (type === "especial") balcao40 = pizzaCategoryPrices.especial40cm ?? 73.90;
+                                  else balcao40 = pizzaCategoryPrices.tradicional40cm ?? 54.90;
                                 }
                               }
 
@@ -5709,21 +5722,43 @@ export default function AdminPanel({
                                             }}
                                           />
                                         </label>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            const url = prompt("Cole a URL ou link da foto para " + item.name + ":", item.image || "");
-                                            if (url !== null && url.trim() !== "") {
-                                              onUpdateMenuItem(item.id, { ...item, image: url.trim() });
-                                              playSound("status-change");
-                                            }
-                                          }}
-                                          title="Clique para alterar foto colando uma URL"
-                                          className="group relative cursor-pointer"
-                                        >
-                                          <img src={item.image} alt={item.name} className="w-14 h-14 rounded-lg object-cover bg-slate-100 border border-slate-200 self-center hover:opacity-80 transition-opacity" referrerPolicy="no-referrer" />
-                                          <span className="absolute bottom-0 inset-x-0 bg-black/75 text-white text-[7px] font-bold text-center py-0.5 rounded-b-lg opacity-0 group-hover:opacity-100 transition-opacity">ALTERAR 🔗</span>
-                                        </button>
+                                        <div className="relative group/img">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              const url = prompt("Cole a URL ou link da foto para " + item.name + ":", item.image || "");
+                                              if (url !== null && url.trim() !== "") {
+                                                onUpdateMenuItem(item.id, { ...item, image: url.trim() });
+                                                playSound("status-change");
+                                              }
+                                            }}
+                                            title="Clique para alterar foto colando uma URL"
+                                            className="group relative cursor-pointer block"
+                                          >
+                                            <img src={item.image} alt={item.name} className="w-14 h-14 rounded-lg object-cover bg-slate-100 border border-slate-200 self-center hover:opacity-80 transition-opacity" referrerPolicy="no-referrer" />
+                                            <span className="absolute bottom-0 inset-x-0 bg-black/75 text-white text-[7px] font-bold text-center py-0.5 rounded-b-lg opacity-0 group-hover:opacity-100 transition-opacity">ALTERAR 🔗</span>
+                                          </button>
+                                          {item.image && (
+                                            <button
+                                              type="button"
+                                              onClick={async (e) => {
+                                                e.stopPropagation();
+                                                try {
+                                                  const enhanced = await enhanceFoodPhoto(item.image, { saturation: 1.35, contrast: 1.10, brightness: 1.05, warmth: 1.06 });
+                                                  onUpdateMenuItem(item.id, { ...item, image: enhanced });
+                                                  playSound("status-change");
+                                                } catch (err) {
+                                                  console.error("Error enhancing photo:", err);
+                                                }
+                                              }}
+                                              className="mt-1 w-14 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 rounded text-[7.5px] font-extrabold uppercase py-0.5 flex items-center justify-center gap-0.5 transition-all cursor-pointer shadow-2xs"
+                                              title="Realçar cores e apetite da foto da pizza"
+                                            >
+                                              <Sparkles className="w-2.5 h-2.5 text-amber-500 shrink-0" />
+                                              <span>+ Cor</span>
+                                            </button>
+                                          )}
+                                        </div>
                                       </div>
                                     )}
 
@@ -6301,7 +6336,12 @@ export default function AdminPanel({
                         })()}
 
                         <div>
-                          <label className="text-[10px] font-bold text-slate-500 uppercase block mb-0.5">Foto do Produto (URL ou Arquivo)</label>
+                          <div className="flex items-center justify-between mb-0.5">
+                            <label className="text-[10px] font-bold text-slate-500 uppercase block">Foto do Produto (URL ou Arquivo)</label>
+                            <span className="text-[9px] text-amber-600 font-bold flex items-center gap-0.5">
+                              <Sparkles className="w-2.5 h-2.5" /> Cores vivas automáticas
+                            </span>
+                          </div>
                           <div className="flex gap-2 items-center">
                             <input
                               type="text"
@@ -6321,7 +6361,7 @@ export default function AdminPanel({
                                   const file = e.target.files?.[0];
                                   if (file) {
                                     try {
-                                      const compressed = await compressImage(file, 600, 0.82);
+                                      const compressed = await compressImage(file, 640, 0.85, true);
                                       if (compressed) {
                                         setNewItemImage(compressed);
                                         playSound("status-change");
@@ -6335,9 +6375,41 @@ export default function AdminPanel({
                             </label>
                           </div>
                           {newItemImage && (
-                            <div className="mt-1.5 flex items-center gap-2">
-                              <img src={newItemImage} alt="Prévia" className="w-10 h-10 rounded object-cover border border-slate-200" referrerPolicy="no-referrer" />
-                              <span className="text-[9px] text-slate-500 font-medium">Prévia da foto selecionada</span>
+                            <div className="mt-2 p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-2.5">
+                                <img src={newItemImage} alt="Prévia" className="w-12 h-12 rounded-lg object-cover border border-slate-200 shadow-xs" referrerPolicy="no-referrer" />
+                                <div>
+                                  <span className="text-[10px] text-slate-700 font-bold block">Foto carregada</span>
+                                  <span className="text-[8.5px] text-slate-400 font-medium">Pronta para o cardápio e feed</span>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      const enhanced = await enhanceFoodPhoto(newItemImage, { saturation: 1.35, contrast: 1.10, brightness: 1.05, warmth: 1.06 });
+                                      setNewItemImage(enhanced);
+                                      playSound("status-change");
+                                    } catch (e) {
+                                      console.error(e);
+                                    }
+                                  }}
+                                  className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded text-[9.5px] font-black uppercase flex items-center gap-1 transition-all shadow-xs cursor-pointer"
+                                  title="Aumentar saturação e contraste para deixar a pizza com cores super vivas e apetitosas"
+                                >
+                                  <Sparkles className="w-3 h-3" />
+                                  <span>+ Cores Vivas</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setNewItemImage("")}
+                                  className="px-1.5 py-1 text-slate-400 hover:text-red-500 text-[10px] font-bold"
+                                  title="Remover foto"
+                                >
+                                  Remover
+                                </button>
+                              </div>
                             </div>
                           )}
                         </div>
@@ -6569,7 +6641,7 @@ export default function AdminPanel({
                               <input
                                 type="number"
                                 step="0.10"
-                                value={pizzaCategoryPrices.promocional30cm ?? 39.90}
+                                value={pizzaCategoryPrices.promocional30cm ?? 41.90}
                                 onChange={(e) => {
                                   const val = parseFloat(e.target.value) || 0;
                                   onUpdatePizzaCategoryPrices({ ...pizzaCategoryPrices, promocional30cm: val });
@@ -6585,7 +6657,7 @@ export default function AdminPanel({
                               <input
                                 type="number"
                                 step="0.10"
-                                value={pizzaCategoryPrices.promocional40cm ?? 44.90}
+                                value={pizzaCategoryPrices.promocional40cm ?? 49.90}
                                 onChange={(e) => {
                                   const val = parseFloat(e.target.value) || 0;
                                   onUpdatePizzaCategoryPrices({ ...pizzaCategoryPrices, promocional40cm: val });
@@ -6604,7 +6676,7 @@ export default function AdminPanel({
                               <input
                                 type="number"
                                 step="0.10"
-                                value={pizzaCategoryPrices.tradicional30cm ?? 44.90}
+                                value={pizzaCategoryPrices.tradicional30cm ?? 46.90}
                                 onChange={(e) => {
                                   const val = parseFloat(e.target.value) || 0;
                                   onUpdatePizzaCategoryPrices({ ...pizzaCategoryPrices, tradicional30cm: val });
@@ -6620,7 +6692,7 @@ export default function AdminPanel({
                               <input
                                 type="number"
                                 step="0.10"
-                                value={pizzaCategoryPrices.tradicional40cm ?? 49.90}
+                                value={pizzaCategoryPrices.tradicional40cm ?? 54.90}
                                 onChange={(e) => {
                                   const val = parseFloat(e.target.value) || 0;
                                   onUpdatePizzaCategoryPrices({ ...pizzaCategoryPrices, tradicional40cm: val });
@@ -6639,7 +6711,7 @@ export default function AdminPanel({
                               <input
                                 type="number"
                                 step="0.10"
-                                value={pizzaCategoryPrices.especial30cm ?? 56.90}
+                                value={pizzaCategoryPrices.especial30cm ?? 58.90}
                                 onChange={(e) => {
                                   const val = parseFloat(e.target.value) || 0;
                                   onUpdatePizzaCategoryPrices({ ...pizzaCategoryPrices, especial30cm: val });
@@ -6655,7 +6727,7 @@ export default function AdminPanel({
                               <input
                                 type="number"
                                 step="0.10"
-                                value={pizzaCategoryPrices.especial40cm ?? 69.90}
+                                value={pizzaCategoryPrices.especial40cm ?? 73.90}
                                 onChange={(e) => {
                                   const val = parseFloat(e.target.value) || 0;
                                   onUpdatePizzaCategoryPrices({ ...pizzaCategoryPrices, especial40cm: val });
@@ -7019,6 +7091,7 @@ export default function AdminPanel({
                     onDeleteMenuItem={onDeleteMenuItem}
                     onAddMenuItem={onAddMenuItem}
                     playSound={playSound}
+                    pizzaCategoryPrices={pizzaCategoryPrices}
                   />
                 </div>
               )}

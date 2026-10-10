@@ -18,7 +18,7 @@ import {
   X,
   Image as ImageIcon
 } from "lucide-react";
-import { MenuItem, Category } from "../types";
+import { MenuItem, Category, getFixedPizzaFlavorType } from "../types";
 
 interface FacebookFeedMenuProps {
   menuItems: MenuItem[];
@@ -29,6 +29,7 @@ interface FacebookFeedMenuProps {
   playSound: (type: "error" | "click" | "new-order" | "message-beep" | "status-change" | "print-beep") => void;
   onOpenCart?: () => void;
   cartCount?: number;
+  pizzaCategoryPrices?: any;
 }
 
 interface FeedComment {
@@ -125,7 +126,8 @@ export default function FacebookFeedMenu({
   isNoImageProduct,
   playSound,
   onOpenCart,
-  cartCount = 0
+  cartCount = 0,
+  pizzaCategoryPrices
 }: FacebookFeedMenuProps) {
   // Feed search and category filter
   const [feedCategoryFilter, setFeedCategoryFilter] = useState<string>("all");
@@ -485,8 +487,24 @@ export default function FacebookFeedMenu({
           const isPizza = item.categoryId === "cat_salgada" || item.categoryId === "cat_doce" || item.isCustomPizzaMarker;
           const displayName = formatDisplayName(item.name, item.categoryId);
           const isCommentOpen = expandedCommentPostId === item.id;
+          const flavorType = item.flavorType || getFixedPizzaFlavorType(item.name);
+          let price30 = 46.90;
+          let price40 = 54.90;
+          if (flavorType === "promocional") {
+            price30 = Number(pizzaCategoryPrices?.promocional30cm ?? 41.90);
+            price40 = Number(pizzaCategoryPrices?.promocional40cm ?? 49.90);
+          } else if (flavorType === "especial") {
+            price30 = Number(pizzaCategoryPrices?.especial30cm ?? 58.90);
+            price40 = Number(pizzaCategoryPrices?.especial40cm ?? 73.90);
+          } else {
+            price30 = Number(pizzaCategoryPrices?.tradicional30cm ?? 46.90);
+            price40 = Number(pizzaCategoryPrices?.tradicional40cm ?? 54.90);
+          }
+
           const displayPrice = item.isCustomPizzaMarker
             ? item.price
+            : isPizza
+            ? price30
             : ((item.deliveryPrice !== undefined && item.deliveryPrice > 0) ? item.deliveryPrice : item.price);
 
           return (
@@ -531,7 +549,7 @@ export default function FacebookFeedMenu({
 
                 <div className="flex items-center gap-1">
                   <span className="bg-red-50 text-red-700 border border-red-100 text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
-                    {item.flavorType ? item.flavorType.toUpperCase() : "DESTAQUE"}
+                    {flavorType ? flavorType.toUpperCase() : "DESTAQUE"}
                   </span>
 
                   <div className="relative">
@@ -567,7 +585,7 @@ export default function FacebookFeedMenu({
                   <h2 className="text-base font-black text-slate-950 uppercase tracking-tight flex items-center gap-1.5">
                     <span>{displayName}</span>
                   </h2>
-                  <div className="text-red-700 font-black text-sm bg-red-50 border border-red-100 px-2 py-0.5 rounded-lg">
+                  <div className="text-red-700 font-black text-sm bg-red-50 border border-red-100 px-2 py-0.5 rounded-lg whitespace-nowrap">
                     {isPizza ? "A partir de " : ""}R$ {displayPrice.toFixed(2)}
                   </div>
                 </div>
@@ -576,7 +594,7 @@ export default function FacebookFeedMenu({
                   {item.description || "Feita com massa crocante de fermentação lenta, molho especial da casa e ingredientes selecionados com o padrão de qualidade Pizza Bar. Assada quentinha no forno especialmente para você!"}
                 </p>
 
-                {/* Tags / Destaques com emojis */}
+                {/* Tags / Destaques com emojis e valores de 30cm e 40cm */}
                 <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-bold text-slate-500">
                   <span className="bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
                     <Flame className="w-3 h-3 text-red-500" /> Forno Quente
@@ -584,10 +602,21 @@ export default function FacebookFeedMenu({
                   <span className="bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
                     <Star className="w-3 h-3 text-amber-500" /> 4.9 de Avaliação
                   </span>
-                  {item.price30cm && (
-                    <span className="bg-emerald-50 text-emerald-800 border border-emerald-100 px-2 py-0.5 rounded-md font-extrabold">
-                      Disponível em 30cm e 40cm
-                    </span>
+                  {isPizza ? (
+                    <>
+                      <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-extrabold flex items-center gap-1">
+                        🍕 30cm: R$ {price30.toFixed(2)}
+                      </span>
+                      <span className="bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded-md font-extrabold flex items-center gap-1">
+                        🍕 40cm: R$ {price40.toFixed(2)}
+                      </span>
+                    </>
+                  ) : (
+                    item.price30cm && (
+                      <span className="bg-emerald-50 text-emerald-800 border border-emerald-100 px-2 py-0.5 rounded-md font-extrabold">
+                        Disponível em 30cm e 40cm
+                      </span>
+                    )
                   )}
                 </div>
               </div>
