@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Ingredient, formatPizzaName, getFixedPizzaFlavorType } from "./types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Ingredient, formatPizzaName, getFixedPizzaFlavorType, isDrinkItem, isPizzaItem } from "./types";
 
 export const DEFAULT_PIZZA_CATEGORY_PRICES = {
   promocional30cm: 41.90,
@@ -599,6 +599,7 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
     name: "PEPSI LATA 350ML",
     description: "Refrigerante de cola lata 350ml bem gelado.",
     price: 6.00,
+    deliveryPrice: 6.00,
     categoryId: "cat_refri",
     image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80",
     isAvailable: true,
@@ -608,20 +609,82 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
     name: "GUARANA ANTARCTICA LATA 350ML",
     description: "Refrigerante de guaraná lata 350ml trincando de gelada.",
     price: 6.00,
+    deliveryPrice: 6.00,
     categoryId: "cat_refri",
     image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80",
+    isAvailable: true,
+  },
+  {
+    id: "coca_cola_2l",
+    name: "COCA-COLA 2L",
+    description: "Refrigerante Coca-Cola original garrafa 2 litros bem gelada.",
+    price: 14.00,
+    deliveryPrice: 14.00,
+    categoryId: "cat_refri",
+    image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80",
+    isAvailable: true,
+  },
+  {
+    id: "guarana_2l",
+    name: "GUARANA ANTARCTICA 2L",
+    description: "Refrigerante Guaraná Antarctica garrafa 2 litros trincando de gelada.",
+    price: 13.00,
+    deliveryPrice: 13.00,
+    categoryId: "cat_refri",
+    image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80",
+    isAvailable: true,
+  },
+  {
+    id: "coca_cola_lata",
+    name: "COCA-COLA LATA 350ML",
+    description: "Refrigerante Coca-Cola lata 350ml trincando de gelada.",
+    price: 6.00,
+    deliveryPrice: 6.00,
+    categoryId: "cat_refri",
+    image: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80",
+    isAvailable: true,
+  },
+  {
+    id: "agua_mineral_500ml",
+    name: "ÁGUA MINERAL SEM GÁS 500ML",
+    description: "Água mineral natural sem gás garrafinha 500ml bem gelada.",
+    price: 4.50,
+    deliveryPrice: 4.50,
+    categoryId: "cat_refri",
+    image: "https://images.unsplash.com/photo-1548839140-29a749e1bc4e?w=500&auto=format&fit=crop&q=80",
     isAvailable: true,
   }
 ];
 
 export function resolvePizzaImage(name: string, categoryId?: string, currentImage?: string): string {
-  // Se o item já possui uma imagem customizada ou definida que NÃO seja o mock genérico do Unsplash,
-  // PRESERVA RIGOROSAMENTE a foto definida pelo usuário! Nunca desfaça a alteração do usuário!
-  if (currentImage && typeof currentImage === "string" && currentImage.trim() !== "" && !currentImage.includes("unsplash.com")) {
-    return currentImage.trim();
+  // Se o item já possui uma imagem definida pelo usuário (upload base64, blob ou URL externa):
+  if (currentImage && typeof currentImage === "string" && currentImage.trim() !== "") {
+    const trimmed = currentImage.trim();
+    if (trimmed.startsWith("data:") || trimmed.startsWith("blob:") || trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+      return trimmed;
+    }
+    if (trimmed !== "/pizzabar_logo.webp") {
+      return trimmed;
+    }
   }
 
-  // Apenas se NÃO houver imagem ou se for o mock antigo do Unsplash, aplica o padrão oficial inicial da pizzaria:
+  // Se o item for uma bebida / refrigerante:
+  if (isDrinkItem(name, categoryId)) {
+    if (currentImage && typeof currentImage === "string" && currentImage.trim() !== "") {
+      return currentImage.trim();
+    }
+    const n = (name || "").toLowerCase();
+    if (n.includes("cerveja") || n.includes("chopp") || n.includes("heineken") || n.includes("brahma")) {
+      return "https://images.unsplash.com/photo-1608270176051-14ca5099450b?w=500&auto=format&fit=crop&q=80";
+    }
+    if (n.includes("agua") || n.includes("água")) {
+      return "https://images.unsplash.com/photo-1548839140-29a749e1bc4e?w=500&auto=format&fit=crop&q=80";
+    }
+    // Refrigerante padrão gelado
+    return "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80";
+  }
+
+  // Apenas se NÃO houver imagem ou se for o mock antigo do Unsplash para PIZZAS, aplica o padrão oficial inicial da pizzaria:
   const norm = (name || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-_ ]/g, " ");
 
   // 1. 2 Amores / Dois Amores -> Foto original enviada pelo usuário
@@ -659,12 +722,7 @@ export function resolvePizzaImage(name: string, categoryId?: string, currentImag
     return "/pizza_bacon.jpg";
   }
 
-  // Bebidas ou outros com imagem existente não-unsplash
-  if ((categoryId === "cat_refri" || categoryId === "cat_cerveja" || categoryId === "cat_combos") && currentImage && !currentImage.includes("unsplash.com")) {
-    return currentImage;
-  }
-
-  // 8. Demais pizzas e produtos: Foto oficial da Logo Pizza Bar!
+  // Demais pizzas e produtos: Foto oficial da Logo Pizza Bar!
   return "/pizzabar_logo.webp";
 }
 

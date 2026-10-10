@@ -35,7 +35,7 @@ import {
   Send,
   Volume2
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, PaymentMethod, Order, OrderItem, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName, isDrinkItem, isComboItem, isPizzaItem } from "../types";
 import { playSound, playPresetTone, saveCustomSound, getCustomSound, stopCustomAudio } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 import FacebookFeedMenu from "./FacebookFeedMenu";
@@ -72,14 +72,7 @@ const BUILTIN_PROMO_COUPONS: Record<string, Coupon> = {
   }
 };
 
-const isNoImageProduct = (name?: string, id?: string): boolean => {
-  const n = (name || "").toUpperCase();
-  const i = (id || "").toUpperCase();
-  if (n.includes("GUARANA ANTARCTICA LATA 350ML") || n.includes("GUARANÁ ANTARCTICA LATA 350ML")) return true;
-  if (n.includes("PEPSI LATA 350ML")) return true;
-  if (i === "guarana_lata_350ml" || i === "pepsi_lata_350ml") return true;
-  if ((n.includes("GUARANA") || n.includes("GUARANÁ")) && n.includes("350") && n.includes("LATA")) return true;
-  if (n.includes("PEPSI") && n.includes("350") && n.includes("LATA")) return true;
+const isNoImageProduct = (_name?: string, _id?: string): boolean => {
   return false;
 };
 
@@ -785,79 +778,13 @@ export default function ClientApp({
       return comboOptions;
     }
 
-    // 2. Get all active drinks / non-pizza items (excluding combos and pizzas)
-    const nonPizzaItems = menuItems.filter(item => {
-      // Visibility flag: true by default unless explicitly set to false
-      if (item.isAvailable === false) return false;
-
-      const cat = categories.find(c => c.id.toLowerCase() === (item.categoryId || "").toLowerCase());
-      if (cat && cat.isAvailable === false) return false;
-      
-      const isComboCat = cat && (cat.id.toLowerCase() === "cat_combos" || (cat.type as string) === "combo" || cat.name.toLowerCase().includes("combo") || cat.name.toLowerCase().includes("promo"));
-      const isPizzaCat = cat && (cat.type === "pizza" || cat.name.toLowerCase().includes("pizza"));
-      
-      return !isPizzaCat && !isComboCat;
-    });
-
-    // Match search term and category for drinks (case-insensitive)
-    const matchedDrinks = nonPizzaItems.filter(item => {
-      const nameLower = (item.name || "").toLowerCase();
-      const descLower = (item.description || "").toLowerCase();
-      
-      const matchSearch = searchLower === "" || nameLower.includes(searchLower) || descLower.includes(searchLower);
-      
-      // Case-insensitive category match
-      let matchCategory = isAllSelected;
-      if (!isAllSelected) {
-        const itemCatId = (item.categoryId || "").toLowerCase();
-        const cat = categories.find(c => c.id.toLowerCase() === itemCatId);
-        
-        // Match by ID, Category Name, or Selected Cat ID/Name (all case-insensitive)
-        matchCategory = 
-          itemCatId === normSelectedId ||
-          (cat && cat.id.toLowerCase() === normSelectedId) ||
-          (cat && cat.name.toLowerCase() === normSelectedId) ||
-          (selectedCat && itemCatId === selectedCat.id.toLowerCase()) ||
-          (selectedCat && cat && cat.id.toLowerCase() === selectedCat.id.toLowerCase()) ||
-          (selectedCat && cat && cat.name.toLowerCase() === selectedCat.name.toLowerCase());
-
-        // Special case: if selected category is a drink/beverage category, match any valid drink item
-        if (!matchCategory && selectedCat) {
-          const normSelectedName = selectedCat.name.toLowerCase();
-          const selectedIsBebida = selectedCat.id.toLowerCase() === "cat_refri" ||
-                                   selectedCat.type === "bebida" || 
-                                   normSelectedName.includes("bebida") ||
-                                   normSelectedName.includes("refri") ||
-                                   normSelectedName.includes("refrigerante") ||
-                                   normSelectedName.includes("cerveja") ||
-                                   normSelectedName.includes("suco");
-          
-          if (selectedIsBebida) {
-            const isBeer = (cat && (cat.name.toLowerCase().includes("cerveja") || cat.name.toLowerCase().includes("chopp"))) || nameLower.includes("cerveja") || nameLower.includes("heineken") || nameLower.includes("brahma") || nameLower.includes("skol") || nameLower.includes("amstel");
-            const isJuice = (cat && cat.name.toLowerCase().includes("suco")) || (nameLower.includes("suco") && !nameLower.includes("refri"));
-
-            if (normSelectedName.includes("cerveja")) {
-              matchCategory = isBeer;
-            } else if (normSelectedName.includes("suco")) {
-              matchCategory = isJuice;
-            } else {
-              // Refrigerantes / Bebidas geral
-              matchCategory = !isBeer && !isJuice;
-            }
-          }
-        }
-      }
-
-      return matchSearch && matchCategory;
-    });
-
-    // 3. Formulate the customizable pizza options if matching
-    const pizzaOptions: any[] = [];
+    // 2. Identify if Pizza category is selected
     const isPizzaSelected = isAllSelected || 
                             normSelectedId === "cat_salgada" || 
                             normSelectedId === "cat_doce" ||
+                            normSelectedId === "pizza" ||
                             (selectedCat && (selectedCat.type === "pizza" || selectedCat.name.toLowerCase().includes("pizza")));
-    
+
     // Check if search matches "pizza", sizes or custom keywords
     const hasSearchMatch = searchLower === "" || 
                            "pizza".includes(searchLower) || 
@@ -868,11 +795,13 @@ export default function ClientApp({
                            "doce".includes(searchLower) ||
                            "doces".includes(searchLower);
 
+    // Formulate the customizable pizza options if matching
+    const pizzaOptions: any[] = [];
     if (isPizzaSelected && hasSearchMatch) {
       pizzaOptions.push({
         id: "pizza_custom_30cm",
         name: "Pizza 30 cm (Até 2 Sabores)",
-        description: "Pizza 30 cm cortada em 8 fatias, até 2 sabores",
+        description: "Pizza 30 cm cortada em 8 fatias, monte até 2 sabores da sua preferência",
         price: Number(pizzaCategoryPrices?.promocional30cm ?? 41.90), // menor valor da pizza: 41,90
         categoryId: "cat_salgada",
         image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80",
@@ -884,7 +813,7 @@ export default function ClientApp({
       pizzaOptions.push({
         id: "pizza_custom_40cm",
         name: "Pizza 40 cm (Até 3 Sabores)",
-        description: "Pizza 40 cm cortada em 12 fatias, até 3 sabores",
+        description: "Pizza 40 cm cortada em 12 fatias, monte até 3 sabores da sua preferência",
         price: Number(pizzaCategoryPrices?.promocional40cm ?? 49.90), // menor valor da pizza 40cm: 49,90
         categoryId: "cat_salgada",
         image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&auto=format&fit=crop&q=80",
@@ -894,8 +823,111 @@ export default function ClientApp({
       });
     }
 
-    // Return combos, then custom pizza items, then drinks (mandatory filter: only active/available items)
-    return [...comboOptions, ...pizzaOptions, ...matchedDrinks].filter(item => item && item.isAvailable !== false);
+    // 3. Formulate individual pizza flavor items from menuItems
+    const pizzaFlavorItems: any[] = [];
+    if (isPizzaSelected) {
+      const flavors = menuItems.filter(item => {
+        if (item.isAvailable === false) return false;
+        if (!isPizzaItem(item, categories)) return false;
+
+        const isSweet = isSweetPizzaName(item.name);
+        if (normSelectedId === "cat_salgada" && isSweet) return false;
+        if (normSelectedId === "cat_doce" && !isSweet) return false;
+
+        if (searchLower !== "") {
+          const nameNorm = (item.name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          const descNorm = (item.description || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          const searchNorm = searchLower.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          if (!nameNorm.includes(searchNorm) && !descNorm.includes(searchNorm)) {
+            return false;
+          }
+        }
+        return true;
+      });
+
+      flavors.forEach(item => {
+        const flavorType = item.flavorType || getFixedPizzaFlavorType(item.name);
+        let base30 = 46.90;
+        let base40 = 54.90;
+        if (flavorType === "promocional") {
+          base30 = Number(pizzaCategoryPrices?.promocional30cm ?? 41.90);
+          base40 = Number(pizzaCategoryPrices?.promocional40cm ?? 49.90);
+        } else if (flavorType === "especial") {
+          base30 = Number(pizzaCategoryPrices?.especial30cm ?? 58.90);
+          base40 = Number(pizzaCategoryPrices?.especial40cm ?? 73.90);
+        } else {
+          base30 = Number(pizzaCategoryPrices?.tradicional30cm ?? 46.90);
+          base40 = Number(pizzaCategoryPrices?.tradicional40cm ?? 54.90);
+        }
+
+        const priceStartingAt = (item.price30cm && item.price30cm > 0) ? item.price30cm : base30;
+
+        pizzaFlavorItems.push({
+          ...item,
+          isPizzaFlavorCard: true,
+          flavorType,
+          priceStartingAt,
+          price30: base30,
+          price40: base40
+        });
+      });
+    }
+
+    // 4. Get all active drinks / beverages and individual products (excluding combos and pizzas)
+    const nonPizzaItems = menuItems.filter(item => {
+      if (item.isAvailable === false) return false;
+      if (isComboItem(item)) return false;
+      if (isPizzaItem(item, categories)) return false;
+      return true;
+    });
+
+    // Match search term and category for drinks & other items (case-insensitive)
+    const matchedDrinks = nonPizzaItems.filter(item => {
+      const nameLower = (item.name || "").toLowerCase();
+      const descLower = (item.description || "").toLowerCase();
+      
+      const matchSearch = searchLower === "" || nameLower.includes(searchLower) || descLower.includes(searchLower);
+      if (!matchSearch) return false;
+
+      // Category matching
+      if (isAllSelected) return true;
+
+      const itemCatId = (item.categoryId || "").toLowerCase();
+      const cat = categories.find(c => c.id.toLowerCase() === itemCatId);
+
+      const normFilter = normSelectedId;
+      const selectedIsBebida = normFilter === "cat_refri" ||
+                               normFilter === "cat_cerveja" ||
+                               normFilter === "cat_suco" ||
+                               normFilter === "cat_sucos" ||
+                               normFilter.includes("refri") ||
+                               normFilter.includes("bebida") ||
+                               (selectedCat && (selectedCat.type === "bebida" || selectedCat.name.toLowerCase().includes("refrigerante") || selectedCat.name.toLowerCase().includes("bebida") || selectedCat.name.toLowerCase().includes("cerveja") || selectedCat.name.toLowerCase().includes("suco")));
+
+      if (selectedIsBebida) {
+        if (!isDrinkItem(item.name, item.categoryId, categories)) return false;
+
+        const isBeer = (cat && (cat.name.toLowerCase().includes("cerveja") || cat.name.toLowerCase().includes("chopp"))) || nameLower.includes("cerveja") || nameLower.includes("heineken") || nameLower.includes("brahma") || nameLower.includes("skol") || nameLower.includes("amstel");
+        const isJuice = (cat && cat.name.toLowerCase().includes("suco")) || (nameLower.includes("suco") && !nameLower.includes("refri"));
+
+        const targetName = (selectedCat?.name || normFilter).toLowerCase();
+        if (targetName.includes("cerveja")) return isBeer;
+        if (targetName.includes("suco")) return isJuice;
+        // Refrigerantes / Bebidas geral
+        return !isBeer && !isJuice;
+      }
+
+      return (
+        itemCatId === normFilter ||
+        (cat && cat.id.toLowerCase() === normFilter) ||
+        (cat && cat.name.toLowerCase() === normFilter) ||
+        (selectedCat && itemCatId === selectedCat.id.toLowerCase()) ||
+        (selectedCat && cat && cat.id.toLowerCase() === selectedCat.id.toLowerCase())
+      );
+    });
+
+    // Return combos, custom pizza items, all individual pizza flavors, and drinks/items
+    return [...comboOptions, ...pizzaOptions, ...pizzaFlavorItems, ...matchedDrinks].filter(item => item && item.isAvailable !== false);
   }, [menuItems, searchTerm, selectedCategoryId, availableCategories, categories]);
 
   // Separate Pizzas for the multi-flavor builder tool
@@ -1806,9 +1838,10 @@ export default function ClientApp({
     }
     
     // Check if pizza size is desired. If it's a pizza, route to the custom builder
-    const belongsToPizzaCategory = categories.find(c => c.id === item.categoryId)?.type === "pizza" || item.categoryId === "cat_salgada" || item.categoryId === "cat_doce";
+    // Check if pizza size is desired. If it's a pizza, route to the custom builder
+    const isPizza = !isDrinkItem(item.name, item.categoryId) && (categories.find(c => c.id === item.categoryId)?.type === "pizza" || item.categoryId === "cat_salgada" || item.categoryId === "cat_doce" || item.isPizzaFlavorCard || isPizzaItem(item));
     
-    if (belongsToPizzaCategory) {
+    if (isPizza) {
       setMultiSize("30cm"); // Default inicial na pizza de 30cm (menor valor: 41,90 / 46,90 / 58,90)
       setSelectedFlavorIds([item.id, item.id]); // Pre-seleciona o sabor para as 2 fatias de 30cm
       setSelectedBorderId("b0");
@@ -1832,7 +1865,7 @@ export default function ClientApp({
     };
 
     setCart(prev => [...prev, newCartItem]);
-    alert(`${item.name} foi adicionado ao seu carrinho! 🍕`);
+    playSound("new-order");
   };
 
   const handleUpdateCartQty = (id: string, increment: number) => {
@@ -3558,69 +3591,85 @@ export default function ClientApp({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {filteredMenuItems.map(item => (
-                    <div 
-                      key={item.id} 
-                      className={`bg-white rounded-xl p-3 border border-slate-100 flex gap-3 shadow-xs transition duration-200 ${
-                        !item.isAvailable ? "opacity-60" : "hover:border-red-100 hover:shadow-md"
-                      }`}
-                    >
-                      {!isNoImageProduct(item.name, item.id) && item.image && (
-                        <img src={item.image} alt={item.name} className="w-16 h-16 md:w-20 md:h-20 rounded-lg object-cover shrink-0 bg-slate-100" referrerPolicy="no-referrer" />
-                      )}
-                      
-                      <div className="flex-grow flex flex-col justify-between min-w-0">
-                        <div>
-                          <div className="flex justify-between items-start gap-1">
-                            <h4 className="font-bold text-xs md:text-sm text-slate-900 leading-tight truncate">{formatDisplayName(item.name, item.categoryId)}</h4>
-                            <span className="text-red-600 font-extrabold text-xs md:text-sm whitespace-nowrap">
-                              {(item.isCustomPizzaMarker || item.categoryId === "cat_salgada" || item.categoryId === "cat_doce") ? "A partir de " : ""}R$ {
-                                item.isCustomPizzaMarker
-                                  ? item.price.toFixed(2)
-                                  : (item.categoryId === "cat_salgada" || item.categoryId === "cat_doce")
-                                  ? (item.price30cm || item.price || 41.90).toFixed(2)
-                                  : ((item.deliveryPrice !== undefined && item.deliveryPrice > 0) ? item.deliveryPrice : item.price).toFixed(2)
-                              }
-                            </span>
+                  {filteredMenuItems.map(item => {
+                    const isPizza = item.isCustomPizzaMarker || item.isPizzaFlavorCard || isPizzaItem(item);
+                    const isDrink = isDrinkItem(item.name, item.categoryId);
+                    const isCombo = isComboItem(item);
+                    const flavorType = item.flavorType || getFixedPizzaFlavorType(item.name);
+                    
+                    let basePrice = 41.90;
+                    if (flavorType === "tradicional") basePrice = Number(pizzaCategoryPrices?.tradicional30cm ?? 46.90);
+                    else if (flavorType === "especial") basePrice = Number(pizzaCategoryPrices?.especial30cm ?? 58.90);
+                    else basePrice = Number(pizzaCategoryPrices?.promocional30cm ?? 41.90);
+
+                    const resolvedPrice = item.isCustomPizzaMarker
+                      ? item.price
+                      : isPizza
+                      ? (item.priceStartingAt || item.price30cm || basePrice)
+                      : ((item.deliveryPrice !== undefined && item.deliveryPrice > 0) ? item.deliveryPrice : item.price);
+
+                    return (
+                      <div 
+                        key={item.id} 
+                        className={`bg-white rounded-xl p-3 border border-slate-100 flex gap-3 shadow-xs transition duration-200 ${
+                          !item.isAvailable ? "opacity-60" : "hover:border-red-100 hover:shadow-md"
+                        }`}
+                      >
+                        {!isNoImageProduct(item.name, item.id) && item.image && (
+                          <img src={item.image} alt={item.name} className="w-16 h-16 md:w-20 md:h-20 rounded-lg object-cover shrink-0 bg-slate-100 border border-slate-100" referrerPolicy="no-referrer" />
+                        )}
+                        
+                        <div className="flex-grow flex flex-col justify-between min-w-0">
+                          <div>
+                            <div className="flex justify-between items-start gap-1">
+                              <h4 className="font-bold text-xs md:text-sm text-slate-900 leading-tight truncate">{formatDisplayName(item.name, item.categoryId)}</h4>
+                              <span className="text-red-600 font-extrabold text-xs md:text-sm whitespace-nowrap">
+                                {isPizza ? "A partir de " : ""}R$ {resolvedPrice.toFixed(2)}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-slate-400 line-clamp-2 mt-1 leading-snug">
+                              {item.description}
+                            </p>
                           </div>
-                          <p className="text-[10px] text-slate-400 line-clamp-2 mt-1 leading-snug">
-                            {item.description}
-                          </p>
-                        </div>
 
-                        <div className="flex justify-between items-center pt-2 border-t border-slate-50 mt-1.5">
-                          <span className="text-[8px] md:text-[9px] bg-slate-100 text-slate-400 font-bold uppercase rounded px-1.5 py-0.5">
-                            {categories.find(c => c.id === item.categoryId)?.name || "Lanche"}
-                          </span>
-
-                          {item.isAvailable ? (
-                            <button
-                              onClick={() => handleQuickAddSingle(item)}
-                              className={`${
-                                item.isCustomPizzaMarker 
-                                  ? "bg-red-600 hover:bg-red-700 text-white border-red-600" 
-                                  : "bg-red-50 hover:bg-red-100 text-red-600 border-red-100"
-                              } font-bold text-[9px] md:text-xs px-2.5 py-1 rounded-lg border transition duration-150 cursor-pointer flex items-center gap-1 shadow-xs`}
-                            >
-                              {item.isCustomPizzaMarker ? (
-                                <>
-                                  <Pizza className="w-3.5 h-3.5 animate-pulse" /> Montar Pizza
-                                </>
-                              ) : (
-                                <>
-                                  <Plus className="w-3 h-3" /> Adicionar
-                                </>
-                              )}
-                            </button>
-                          ) : (
-                            <span className="text-[9px] text-slate-400 font-bold bg-slate-100 p-1.5 rounded">
-                              ⏸️ Esgotado / Pausado
+                          <div className="flex justify-between items-center pt-2 border-t border-slate-50 mt-1.5">
+                            <span className="text-[8px] md:text-[9px] bg-slate-100 text-slate-500 font-bold uppercase rounded px-1.5 py-0.5">
+                              {isPizza 
+                                ? (flavorType ? flavorType.toUpperCase() : "PIZZA") 
+                                : isDrink 
+                                ? (categories.find(c => c.id === item.categoryId)?.name || "Bebida") 
+                                : (categories.find(c => c.id === item.categoryId)?.name || "Combo")}
                             </span>
-                          )}
+
+                            {item.isAvailable ? (
+                              <button
+                                onClick={() => handleQuickAddSingle(item)}
+                                className={`${
+                                  isPizza
+                                    ? "bg-red-600 hover:bg-red-700 text-white border-red-600" 
+                                    : "bg-red-50 hover:bg-red-100 text-red-600 border-red-100"
+                                } font-bold text-[9px] md:text-xs px-2.5 py-1 rounded-lg border transition duration-150 cursor-pointer flex items-center gap-1 shadow-xs`}
+                              >
+                                {isPizza ? (
+                                  <>
+                                    <Pizza className="w-3.5 h-3.5 animate-pulse" /> {item.isCustomPizzaMarker ? "Montar Pizza" : "Pedir Sabor"}
+                                  </>
+                                ) : (
+                                  <>
+                                    <Plus className="w-3 h-3" /> Adicionar
+                                  </>
+                                )}
+                              </button>
+                            ) : (
+                              <span className="text-[9px] text-slate-400 font-bold bg-slate-100 p-1.5 rounded">
+                                ⏸️ Esgotado / Pausado
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

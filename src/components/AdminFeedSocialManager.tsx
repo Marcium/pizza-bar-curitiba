@@ -22,7 +22,7 @@ import {
   Star,
   Sparkles
 } from "lucide-react";
-import { MenuItem, Category, compressImage, formatPizzaName, getFixedPizzaFlavorType, enhanceFoodPhoto } from "../types";
+import { MenuItem, Category, compressImage, formatPizzaName, getFixedPizzaFlavorType, enhanceFoodPhoto, isDrinkItem, isPizzaItem } from "../types";
 
 interface AdminFeedSocialManagerProps {
   menuItems: MenuItem[];
@@ -111,8 +111,17 @@ export default function AdminFeedSocialManager({
     const nameTrimmed = newItemName.trim();
     if (!nameTrimmed) return;
 
-    const catObj = categories.find(c => c.id === newItemCategoryId);
-    const isPizza = catObj?.type === "pizza" || newItemCategoryId.includes("salgada") || newItemCategoryId.includes("doce");
+    const isDrink = isDrinkItem(nameTrimmed, newItemCategoryId);
+    let effectiveCatId = newItemCategoryId;
+    if (isDrink) {
+      const refriCat = categories.find(c => c.id === "cat_refri" || c.id.includes("refri") || c.name.toLowerCase().includes("refrigerante") || c.name.toLowerCase().includes("refri") || c.type === "bebida");
+      effectiveCatId = refriCat?.id || "cat_refri";
+    } else if (!effectiveCatId) {
+      effectiveCatId = categories[0]?.id || "cat_salgada";
+    }
+
+    const catObj = categories.find(c => c.id === effectiveCatId);
+    const isPizza = !isDrink && (catObj?.type === "pizza" || effectiveCatId.includes("salgada") || effectiveCatId.includes("doce"));
 
     const price30 = parseFloat(newItemPrice30cm.replace(",", ".")) || 0;
     const price40 = parseFloat(newItemPrice40cm.replace(",", ".")) || 0;
@@ -121,11 +130,15 @@ export default function AdminFeedSocialManager({
     const singlePrice = parseFloat(newItemSinglePrice.replace(",", ".")) || 0;
     const singleDelivPrice = parseFloat(newItemDeliverySinglePrice.replace(",", ".")) || singlePrice;
 
+    const defaultImg = isPizza 
+      ? "/pizzabar_logo.webp" 
+      : "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80";
+
     const newProd: Omit<MenuItem, "id"> = {
       name: isPizza ? formatPizzaName(nameTrimmed) : nameTrimmed,
       description: newItemDescription.trim(),
-      categoryId: newItemCategoryId,
-      image: newItemImage.trim() || "/pizzabar_logo.webp",
+      categoryId: effectiveCatId,
+      image: newItemImage.trim() || defaultImg,
       isAvailable: true,
       price: isPizza ? price40 : singlePrice,
       deliveryPrice: isPizza ? delivPrice40 : singleDelivPrice,
@@ -679,7 +692,14 @@ export default function AdminFeedSocialManager({
                   required
                   placeholder="Ex: Pizza Bacon Especial"
                   value={newItemName}
-                  onChange={(e) => setNewItemName(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setNewItemName(val);
+                    if (isDrinkItem(val) && (!newItemCategoryId || newItemCategoryId.includes("salgada") || newItemCategoryId.includes("doce"))) {
+                      const refriCat = categories.find(c => c.id === "cat_refri" || c.id.includes("refri") || c.name.toLowerCase().includes("refrigerante") || c.name.toLowerCase().includes("refri"));
+                      if (refriCat) setNewItemCategoryId(refriCat.id);
+                    }
+                  }}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500 font-semibold"
                 />
               </div>

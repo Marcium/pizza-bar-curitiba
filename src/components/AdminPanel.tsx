@@ -37,25 +37,19 @@ import {
   Send,
   Sparkles
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName, formatItemDisplayName, isPizzaName, enhanceFoodPhoto } from "../types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName, formatItemDisplayName, isPizzaName, enhanceFoodPhoto, isDrinkItem, isComboItem, isPizzaItem } from "../types";
 import { playSound, playPresetTone, startOrderAlarm, stopOrderAlarm, saveCustomSound, getCustomSound, stopCustomAudio } from "../sound";
 import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
 import DeliveryAreaMap from "./DeliveryAreaMap";
 import AdminFeedSocialManager from "./AdminFeedSocialManager";
+import { saveProductImageToStorage } from "../utils/imageStorage";
 
-const isNoImageProduct = (name?: string, id?: string): boolean => {
-  const n = (name || "").toUpperCase();
-  const i = (id || "").toUpperCase();
-  if (n.includes("GUARANA ANTARCTICA LATA 350ML") || n.includes("GUARANÁ ANTARCTICA LATA 350ML")) return true;
-  if (n.includes("PEPSI LATA 350ML")) return true;
-  if (i === "guarana_lata_350ml" || i === "pepsi_lata_350ml") return true;
-  if ((n.includes("GUARANA") || n.includes("GUARANÁ")) && n.includes("350") && n.includes("LATA")) return true;
-  if (n.includes("PEPSI") && n.includes("350") && n.includes("LATA")) return true;
+const isNoImageProduct = (_name?: string, _id?: string): boolean => {
   return false;
 };
 
-function compressImage(file: File, maxDimension = 520, quality = 0.80, enhanceColors = true): Promise<string> {
+function compressImage(file: File, maxDimension = 480, quality = 0.76, enhanceColors = true): Promise<string> {
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -3028,11 +3022,13 @@ export default function AdminPanel({
     e.preventDefault();
     
     const nameTrimmed = newItemName.trim();
-    const nameLower = nameTrimmed.toLowerCase();
-    const isExplicitDrinkName = nameLower.includes("coca") || nameLower.includes("guaraná") || nameLower.includes("guarana") || nameLower.includes("pepsi") || nameLower.includes("fanta") || nameLower.includes("sprite") || nameLower.includes("cini") || nameLower.includes("sukita") || nameLower.includes("schweppes") || nameLower.includes("refrigerante") || nameLower.includes("refri") || nameLower.includes("suco") || nameLower.includes("cerveja") || nameLower.includes("lata") || nameLower.includes("2l") || nameLower.includes("600ml") || nameLower.includes("1.5l") || nameLower.includes("água") || nameLower.includes("agua");
+    const isDrink = isDrinkItem(nameTrimmed, newItemCategoryId);
 
     let effectiveCatId = newItemCategoryId;
-    if (!effectiveCatId) {
+    if (isDrink) {
+      const refriCat = categories.find(c => c.id === "cat_refri" || c.id.includes("refri") || c.name.toLowerCase().includes("refrigerante") || c.name.toLowerCase().includes("refri") || c.type === "bebida");
+      effectiveCatId = refriCat?.id || "cat_refri";
+    } else if (!effectiveCatId) {
       if (cardapioFilter !== "all" && cardapioFilter !== "pizza") {
         const found = categories.find(c => c.id === cardapioFilter || c.id.includes(cardapioFilter) || c.name.toLowerCase().includes(cardapioFilter));
         if (found) effectiveCatId = found.id;
@@ -3043,7 +3039,7 @@ export default function AdminPanel({
     }
 
     const catObj = categories.find(c => c.id === effectiveCatId);
-    const isPizza = catObj?.type === "pizza" || (catObj?.name || "").toLowerCase().includes("pizza");
+    const isPizza = !isDrink && (catObj?.type === "pizza" || (catObj?.name || "").toLowerCase().includes("pizza") || effectiveCatId === "cat_salgada" || effectiveCatId === "cat_doce");
 
     if (!nameTrimmed) {
       playSound("error");
@@ -5992,9 +5988,19 @@ export default function AdminPanel({
                           <input
                             type="text"
                             required
-                            placeholder="Ex: Frango com Requeijão, Coca lata"
+                            placeholder="Ex: Frango com Requeijão, Pepsi lata, Guaraná 2L"
                             value={newItemName}
-                            onChange={(e) => setNewItemName(e.target.value)}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setNewItemName(val);
+                              // Auto-detect category if user hasn't selected one yet or if typing a drink/pizza
+                              const valLower = val.toLowerCase();
+                              const isDrinkWord = valLower.includes("coca") || valLower.includes("guarana") || valLower.includes("guaraná") || valLower.includes("pepsi") || valLower.includes("fanta") || valLower.includes("sprite") || valLower.includes("cini") || valLower.includes("sukita") || valLower.includes("schweppes") || valLower.includes("refrigerante") || valLower.includes("refri") || valLower.includes("lata") || valLower.includes("2l") || valLower.includes("600ml") || valLower.includes("suco") || valLower.includes("cerveja") || valLower.includes("água") || valLower.includes("agua");
+                              if (isDrinkWord && (!newItemCategoryId || newItemCategoryId === "cat_salgada")) {
+                                const refriCat = categories.find(c => c.id === "cat_refri" || c.id.includes("refri") || c.name.toLowerCase().includes("refrigerante") || c.name.toLowerCase().includes("refri"));
+                                if (refriCat) setNewItemCategoryId(refriCat.id);
+                              }
+                            }}
                             className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none focus:ring-1 focus:ring-red-500 font-medium"
                           />
                         </div>

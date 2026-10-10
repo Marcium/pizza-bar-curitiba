@@ -181,6 +181,85 @@ export function isSweetPizzaName(name: string): boolean {
   });
 }
 
+export function isDrinkItem(name?: string, categoryId?: string, categories?: Category[]): boolean {
+  const cat = (categoryId || "").toLowerCase().trim();
+  if (
+    cat === "cat_refri" || 
+    cat === "cat_cerveja" || 
+    cat === "cat_suco" || 
+    cat === "cat_sucos" || 
+    cat === "cat_bebidas" || 
+    cat === "bebida" ||
+    cat === "bebidas"
+  ) {
+    return true;
+  }
+  if (
+    cat.includes("refri") || 
+    cat.includes("bebida") || 
+    cat.includes("suco") || 
+    cat.includes("cerveja") || 
+    cat.includes("chopp") || 
+    cat.includes("agua") || 
+    cat.includes("água")
+  ) {
+    return true;
+  }
+  if (categories && cat) {
+    const matched = categories.find(c => c.id.toLowerCase() === cat);
+    if (matched && (matched.type === "bebida" || (matched.name || "").toLowerCase().includes("bebida") || (matched.name || "").toLowerCase().includes("refrigerante") || (matched.name || "").toLowerCase().includes("suco") || (matched.name || "").toLowerCase().includes("cerveja"))) {
+      return true;
+    }
+  }
+
+  const n = (name || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+  if (!n) return false;
+
+  const drinkKeywords = [
+    "coca", "coca-cola", "guarana", "guarana", "pepsi", "fanta", "sprite", "cini", "sukita", "schweppes",
+    "refrigerante", "refri", "suco", "cerveja", "chopp", "chope", "heineken", "brahma", "skol", "amstel",
+    "budweiser", "corona", "agua", "mineral", "red bull", "monster", "energetico", "del valle",
+    "h2oh", "matte leao", "mate leao", "tonica", "dolly", "schin", "tubaina", "kuat", "fruki", "prats",
+    "gengibirra", "framboesa", "laranjinha", "lata", "2l", "600ml", "1.5l", "350ml", "1l", "litro", "garrafa",
+    "long neck", "latao", "bebida"
+  ];
+
+  return drinkKeywords.some(kw => n.includes(kw));
+}
+
+export function isComboItem(item: Partial<MenuItem>): boolean {
+  if (item.isCustomPizzaMarker) return false;
+  const cat = (item.categoryId || "").toLowerCase().trim();
+  if (cat === "cat_combos" || cat.includes("combo") || cat.includes("promo")) return true;
+  const n = (item.name || "").toLowerCase().trim();
+  if (n.includes("combo") || n.includes("promocao") || n.includes("promoção")) return true;
+  if (item.includedSodas && item.includedSodas.length > 0) return true;
+  if (item.allowedFlavorCategories && item.allowedFlavorCategories.length > 0) return true;
+  return false;
+}
+
+export function isPizzaItem(item: Partial<MenuItem>, categories?: Category[]): boolean {
+  if (item.isCustomPizzaMarker) return true;
+  if (isComboItem(item)) return false;
+  if (isDrinkItem(item.name, item.categoryId, categories)) return false;
+  const cat = (item.categoryId || "").toLowerCase().trim();
+  if (cat === "cat_salgada" || cat === "cat_doce" || cat.includes("pizza") || cat.includes("salgada") || cat.includes("doce")) return true;
+  if (categories && cat) {
+    const matched = categories.find(c => c.id.toLowerCase() === cat);
+    if (matched) {
+      if (matched.type === "pizza" || (matched.name || "").toLowerCase().includes("pizza")) return true;
+      if (matched.type === "bebida" || matched.type === "outros") return false;
+    }
+  }
+  if (isSweetPizzaName(item.name || "")) return true;
+  if (cat && (cat === "cat_refri" || cat === "cat_cerveja" || cat === "cat_suco" || cat === "cat_combos")) return false;
+  return true;
+}
+
 export function getFixedPizzaFlavorType(name: string): "promocional" | "tradicional" | "especial" {
   // Normalize checking by lowering and removing accents/tildes robustly
   const rawLower = (name || "").trim().toLowerCase();

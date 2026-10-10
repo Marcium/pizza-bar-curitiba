@@ -153,10 +153,9 @@ export default function App() {
       const saved = localStorage.getItem("pizza_menu_items_v2");
       const list: MenuItem[] = saved ? JSON.parse(saved) : DEFAULT_MENU_ITEMS;
       const filtered = list.filter(item => {
-        const u = (item.name || "").toUpperCase().replace(/[-_ ]/g, "");
         const isDeleted = deletedIds.has(item.id);
-        const isLaranja = (item.name || "").toLowerCase().includes("laranja");
-        return !u.includes("COCACOLA") && !u.includes("COCA") && !isDeleted && !isLaranja;
+        const isLaranja = (item.name || "").toLowerCase().includes("suco del valle laranja");
+        return !isDeleted && !isLaranja;
       });
       const hasPepsi = filtered.some(i => i.name.toUpperCase().includes("PEPSI"));
       if (!hasPepsi) {
@@ -983,15 +982,6 @@ export default function App() {
         if (item && item.name) {
           item.id = snapDoc.id || item.id;
           const upper = item.name.toUpperCase().trim();
-          const upperNorm = upper.replace(/[-_ ]/g, "");
-
-          // EXCLUDE AND DELETE ALL COCA COLA PRODUCTS DEFINITIVELY
-          if (
-            upperNorm.includes("COCACOLA") || upper.includes("COCA COLA") || upper.includes("COCA-COLA") || upperNorm.includes("COCA")
-          ) {
-            deleteDoc(snapDoc.ref).catch(() => {});
-            return;
-          }
 
           // EXCLUDE AND DELETE ORANGE JUICE OR DELETED ITEMS
           let deletedIds = new Set<string>();

@@ -18,7 +18,7 @@ import {
   X,
   Image as ImageIcon
 } from "lucide-react";
-import { MenuItem, Category, getFixedPizzaFlavorType } from "../types";
+import { MenuItem, Category, getFixedPizzaFlavorType, isDrinkItem, isComboItem, isPizzaItem, isSweetPizzaName } from "../types";
 
 interface FacebookFeedMenuProps {
   menuItems: MenuItem[];
@@ -321,11 +321,56 @@ export default function FacebookFeedMenu({
 
     // Category filter
     if (feedCategoryFilter !== "all") {
+      const selectedCat = categories.find(c => c.id.toLowerCase() === feedCategoryFilter.toLowerCase() || c.name.toLowerCase() === feedCategoryFilter.toLowerCase());
       list = list.filter(item => {
         if (feedCategoryFilter === "pizza") {
-          return item.categoryId === "cat_salgada" || item.categoryId === "cat_doce";
+          return isPizzaItem(item, categories);
         }
-        return item.categoryId === feedCategoryFilter;
+        if (feedCategoryFilter === "cat_salgada") {
+          return isPizzaItem(item, categories) && !isSweetPizzaName(item.name);
+        }
+        if (feedCategoryFilter === "cat_doce") {
+          return isPizzaItem(item, categories) && isSweetPizzaName(item.name);
+        }
+        if (feedCategoryFilter === "cat_combos") {
+          return isComboItem(item);
+        }
+
+        const normFilter = feedCategoryFilter.toLowerCase();
+        const selectedIsBebida = normFilter === "cat_refri" ||
+                                 normFilter === "cat_cerveja" ||
+                                 normFilter === "cat_suco" ||
+                                 normFilter === "cat_sucos" ||
+                                 normFilter.includes("refri") ||
+                                 normFilter.includes("bebida") ||
+                                 (selectedCat && (selectedCat.type === "bebida" || selectedCat.name.toLowerCase().includes("refrigerante") || selectedCat.name.toLowerCase().includes("bebida") || selectedCat.name.toLowerCase().includes("cerveja") || selectedCat.name.toLowerCase().includes("suco")));
+
+        if (selectedIsBebida) {
+          // MUST BE A DRINK - NEVER MATCH PIZZAS!
+          if (!isDrinkItem(item.name, item.categoryId, categories)) return false;
+
+          const cat = categories.find(c => c.id.toLowerCase() === (item.categoryId || "").toLowerCase());
+          const nameLower = (item.name || "").toLowerCase();
+          const isBeer = (cat && (cat.name.toLowerCase().includes("cerveja") || cat.name.toLowerCase().includes("chopp"))) || nameLower.includes("cerveja") || nameLower.includes("heineken") || nameLower.includes("brahma") || nameLower.includes("skol") || nameLower.includes("amstel");
+          const isJuice = (cat && cat.name.toLowerCase().includes("suco")) || (nameLower.includes("suco") && !nameLower.includes("refri"));
+
+          const targetName = (selectedCat?.name || feedCategoryFilter).toLowerCase();
+          if (targetName.includes("cerveja")) return isBeer;
+          if (targetName.includes("suco")) return isJuice;
+          // Refrigerantes / Bebidas geral
+          return !isBeer && !isJuice;
+        }
+
+        const itemCatId = (item.categoryId || "").toLowerCase();
+        const cat = categories.find(c => c.id.toLowerCase() === itemCatId);
+
+        return (
+          itemCatId === normFilter ||
+          (cat && cat.id.toLowerCase() === normFilter) ||
+          (cat && cat.name.toLowerCase() === normFilter) ||
+          (selectedCat && itemCatId === selectedCat.id.toLowerCase()) ||
+          (selectedCat && cat && cat.id.toLowerCase() === selectedCat.id.toLowerCase())
+        );
       });
     }
 
@@ -340,7 +385,7 @@ export default function FacebookFeedMenu({
     }
 
     return list;
-  }, [menuItems, feedCategoryFilter, feedSearchTerm]);
+  }, [menuItems, feedCategoryFilter, feedSearchTerm, categories]);
 
   return (
     <div className="max-w-2xl mx-auto space-y-4 pb-12 animate-fade-in font-sans">
@@ -426,7 +471,7 @@ export default function FacebookFeedMenu({
           />
         </div>
 
-        {/* Category Pills */}
+        {/* Category Pills - Totalmente sincronizadas com as categorias dinâmicas */}
         <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-thin text-xs">
           <button
             onClick={() => { playSound("click"); setFeedCategoryFilter("all"); }}
@@ -442,32 +487,34 @@ export default function FacebookFeedMenu({
               feedCategoryFilter === "pizza" ? "bg-red-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
-            🍕 Apenas Pizzas
+            🍕 Pizzas
           </button>
-          <button
-            onClick={() => { playSound("click"); setFeedCategoryFilter("cat_salgada"); }}
-            className={`px-3 py-1 rounded-full font-bold whitespace-nowrap transition cursor-pointer ${
-              feedCategoryFilter === "cat_salgada" ? "bg-red-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            🧀 Salgadas
-          </button>
-          <button
-            onClick={() => { playSound("click"); setFeedCategoryFilter("cat_doce"); }}
-            className={`px-3 py-1 rounded-full font-bold whitespace-nowrap transition cursor-pointer ${
-              feedCategoryFilter === "cat_doce" ? "bg-red-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            🍫 Doces
-          </button>
-          <button
-            onClick={() => { playSound("click"); setFeedCategoryFilter("cat_refri"); }}
-            className={`px-3 py-1 rounded-full font-bold whitespace-nowrap transition cursor-pointer ${
-              feedCategoryFilter === "cat_refri" ? "bg-red-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            🥤 Bebidas
-          </button>
+          {categories
+            .filter(c => c.isAvailable !== false)
+            .map(cat => {
+              const icon = cat.id === "cat_salgada" 
+                ? "🧀" 
+                : cat.id === "cat_doce" 
+                ? "🍫" 
+                : cat.id === "cat_refri" 
+                ? "🥤" 
+                : cat.id === "cat_cerveja" 
+                ? "🍺" 
+                : cat.id === "cat_combos" 
+                ? "🔥" 
+                : "🍽️";
+              return (
+                <button
+                  key={cat.id}
+                  onClick={() => { playSound("click"); setFeedCategoryFilter(cat.id); }}
+                  className={`px-3 py-1 rounded-full font-bold whitespace-nowrap transition cursor-pointer ${
+                    feedCategoryFilter === cat.id ? "bg-red-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {cat.name.startsWith(icon) ? cat.name : `${icon} ${cat.name}`}
+                </button>
+              );
+            })}
         </div>
       </div>
 
@@ -484,7 +531,9 @@ export default function FacebookFeedMenu({
       <div className="space-y-4">
         {displayFeedItems.map((item) => {
           const metrics = getItemMetrics(item);
-          const isPizza = item.categoryId === "cat_salgada" || item.categoryId === "cat_doce" || item.isCustomPizzaMarker;
+          const isPizza = isPizzaItem(item, categories);
+          const isDrink = isDrinkItem(item.name, item.categoryId, categories);
+          const isCombo = isComboItem(item);
           const displayName = formatDisplayName(item.name, item.categoryId);
           const isCommentOpen = expandedCommentPostId === item.id;
           const flavorType = item.flavorType || getFixedPizzaFlavorType(item.name);
@@ -501,10 +550,8 @@ export default function FacebookFeedMenu({
             price40 = Number(pizzaCategoryPrices?.tradicional40cm ?? 54.90);
           }
 
-          const displayPrice = item.isCustomPizzaMarker
-            ? item.price
-            : isPizza
-            ? price30
+          const displayPrice = isPizza
+            ? (item.price30cm && item.price30cm > 0 ? item.price30cm : price30)
             : ((item.deliveryPrice !== undefined && item.deliveryPrice > 0) ? item.deliveryPrice : item.price);
 
           return (
@@ -525,7 +572,7 @@ export default function FacebookFeedMenu({
                 <div className="flex items-center gap-2.5">
                   <div className="relative">
                     <div className="w-10 h-10 rounded-full bg-red-600 flex items-center justify-center text-white font-black text-lg shadow-sm border border-red-500">
-                      🍕
+                      {isDrink ? "🥤" : isCombo ? "🔥" : "🍕"}
                     </div>
                     <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white rounded-full"></span>
                   </div>
@@ -548,8 +595,14 @@ export default function FacebookFeedMenu({
                 </div>
 
                 <div className="flex items-center gap-1">
-                  <span className="bg-red-50 text-red-700 border border-red-100 text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
-                    {flavorType ? flavorType.toUpperCase() : "DESTAQUE"}
+                  <span className={`border text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                    isPizza 
+                      ? "bg-red-50 text-red-700 border-red-100" 
+                      : isDrink 
+                      ? "bg-blue-50 text-blue-700 border-blue-100" 
+                      : "bg-amber-50 text-amber-700 border-amber-100"
+                  }`}>
+                    {isPizza ? (flavorType ? flavorType.toUpperCase() : "PIZZA") : isDrink ? "BEBIDA GELADA" : "COMBO"}
                   </span>
 
                   <div className="relative">
@@ -591,19 +644,25 @@ export default function FacebookFeedMenu({
                 </div>
 
                 <p className="text-xs text-slate-700 leading-relaxed font-normal">
-                  {item.description || "Feita com massa crocante de fermentação lenta, molho especial da casa e ingredientes selecionados com o padrão de qualidade Pizza Bar. Assada quentinha no forno especialmente para você!"}
+                  {item.description || (
+                    isPizza
+                      ? "Feita com massa crocante de fermentação lenta, molho especial da casa e ingredientes selecionados com o padrão de qualidade Pizza Bar. Assada quentinha no forno especialmente para você!"
+                      : isDrink
+                      ? "Bebida refrescante, entregue trincando de gelada para acompanhar perfeitamente o seu pedido!"
+                      : "Combo exclusivo com o melhor custo-benefício para compartilhar momentos inesquecíveis!"
+                  )}
                 </p>
 
-                {/* Tags / Destaques com emojis e valores de 30cm e 40cm */}
+                {/* Tags / Destaques com emojis e valores */}
                 <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-bold text-slate-500">
-                  <span className="bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
-                    <Flame className="w-3 h-3 text-red-500" /> Forno Quente
-                  </span>
-                  <span className="bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
-                    <Star className="w-3 h-3 text-amber-500" /> 4.9 de Avaliação
-                  </span>
                   {isPizza ? (
                     <>
+                      <span className="bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
+                        <Flame className="w-3 h-3 text-red-500" /> Forno Quente
+                      </span>
+                      <span className="bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
+                        <Star className="w-3 h-3 text-amber-500" /> 4.9 de Avaliação
+                      </span>
                       <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-extrabold flex items-center gap-1">
                         🍕 30cm: R$ {price30.toFixed(2)}
                       </span>
@@ -611,12 +670,27 @@ export default function FacebookFeedMenu({
                         🍕 40cm: R$ {price40.toFixed(2)}
                       </span>
                     </>
-                  ) : (
-                    item.price30cm && (
-                      <span className="bg-emerald-50 text-emerald-800 border border-emerald-100 px-2 py-0.5 rounded-md font-extrabold">
-                        Disponível em 30cm e 40cm
+                  ) : isDrink ? (
+                    <>
+                      <span className="bg-blue-50 text-blue-700 border border-blue-100 px-2 py-0.5 rounded-md font-extrabold flex items-center gap-1">
+                        🧊 Gelada no Ponto
                       </span>
-                    )
+                      <span className="bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
+                        <Sparkles className="w-3 h-3 text-blue-500" /> Bebida Oficial
+                      </span>
+                      <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-extrabold">
+                        R$ {displayPrice.toFixed(2)}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-md font-extrabold flex items-center gap-1">
+                        🔥 Combo Pizza Bar
+                      </span>
+                      <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-extrabold">
+                        R$ {displayPrice.toFixed(2)}
+                      </span>
+                    </>
                   )}
                 </div>
               </div>
