@@ -505,7 +505,7 @@ export default function AdminFeedSocialManager({
                     if (file) {
                       try {
                         setIsCompressingPhoto(true);
-                        const compressed = await compressImage(file, 700, 0.85);
+                        const compressed = await compressImage(file, 520, 0.78);
                         if (compressed) {
                           setCustomPhotoInput(compressed);
                           handleSavePhoto(editingPhotoItem, compressed);
@@ -767,7 +767,7 @@ export default function AdminFeedSocialManager({
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         if (file) {
-                          const compressed = await compressImage(file, 650, 0.85);
+                          const compressed = await compressImage(file, 520, 0.78);
                           if (compressed) setNewItemImage(compressed);
                         }
                       }}
@@ -972,7 +972,7 @@ export default function AdminFeedSocialManager({
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         if (file) {
-                          const compressed = await compressImage(file, 650, 0.85);
+                          const compressed = await compressImage(file, 520, 0.78);
                           if (compressed) setEditingItem({ ...editingItem, image: compressed });
                         }
                       }}
@@ -986,8 +986,51 @@ export default function AdminFeedSocialManager({
                     className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 outline-none font-mono"
                   />
                 </div>
+
+                {/* Galeria Oficial de Fotos Reais para escolha rápida */}
+                <div className="pt-1.5">
+                  <span className="text-[10px] font-bold text-slate-600 block mb-1">Ou selecione uma foto oficial da pizzaria:</span>
+                  <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                    {[
+                      { name: "2 Amores", url: "/pizza_2_amores.jpg" },
+                      { name: "Calabresa Aceb.", url: "/pizza_calabresa_acebolada.jpg" },
+                      { name: "Alho", url: "/pizza_alho.jpg" },
+                      { name: "Calabresa", url: "/pizza_calabresa.jpg" },
+                      { name: "Marguerita", url: "/pizza_marguerita.jpg" },
+                      { name: "4 Queijos", url: "/pizza_quatro_queijos.jpg" },
+                      { name: "Bacon", url: "/pizza_bacon.jpg" },
+                      { name: "Logo", url: "/pizzabar_logo.webp" },
+                    ].map((photo) => (
+                      <button
+                        key={photo.url}
+                        type="button"
+                        onClick={() => setEditingItem({ ...editingItem, image: photo.url })}
+                        className={`p-1 rounded-lg border flex flex-col items-center gap-0.5 transition cursor-pointer text-center hover:border-red-500 hover:bg-red-50 ${
+                          editingItem.image === photo.url ? "border-red-600 bg-red-50 ring-2 ring-red-400" : "border-slate-200 bg-slate-50"
+                        }`}
+                      >
+                        <img 
+                          src={photo.url} 
+                          alt={photo.name} 
+                          className="w-8 h-8 rounded object-cover bg-slate-200 border border-slate-200"
+                          referrerPolicy="no-referrer"
+                        />
+                        <span className="text-[8.5px] font-extrabold text-slate-700 leading-tight truncate w-full">
+                          {photo.name}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {editingItem.image && (
-                  <img src={editingItem.image} alt="Prévia" className="w-12 h-12 rounded-lg object-cover border border-slate-200 mt-1" />
+                  <div className="flex items-center gap-2 mt-1 bg-slate-50 p-1.5 rounded-lg border border-slate-200">
+                    <img src={editingItem.image} alt="Prévia" className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" referrerPolicy="no-referrer" />
+                    <div className="text-[10px] text-slate-600 truncate min-w-0">
+                      <span className="font-bold block text-slate-800">Foto selecionada:</span>
+                      <span className="truncate block font-mono text-[9px]">{editingItem.image.startsWith("data:") ? "Imagem carregada (base64)" : editingItem.image}</span>
+                    </div>
+                  </div>
                 )}
               </div>
 

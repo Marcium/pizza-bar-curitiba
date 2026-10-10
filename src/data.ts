@@ -606,9 +606,16 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
 ];
 
 export function resolvePizzaImage(name: string, categoryId?: string, currentImage?: string): string {
+  // Se o item já possui uma imagem customizada ou definida que NÃO seja o mock genérico do Unsplash,
+  // PRESERVA RIGOROSAMENTE a foto definida pelo usuário! Nunca desfaça a alteração do usuário!
+  if (currentImage && typeof currentImage === "string" && currentImage.trim() !== "" && !currentImage.includes("unsplash.com")) {
+    return currentImage.trim();
+  }
+
+  // Apenas se NÃO houver imagem ou se for o mock antigo do Unsplash, aplica o padrão oficial inicial da pizzaria:
   const norm = (name || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-_ ]/g, " ");
 
-  // 1. 2 Amores / Dois Amores -> Foto original enviada pelo usuário (Sem morango!)
+  // 1. 2 Amores / Dois Amores -> Foto original enviada pelo usuário
   if (norm.includes("2 AMORES") || norm.includes("DOIS AMORES") || norm.includes("2AMORES") || norm.includes("DOISAMORES")) {
     return "/pizza_2_amores.jpg";
   }
@@ -643,17 +650,12 @@ export function resolvePizzaImage(name: string, categoryId?: string, currentImag
     return "/pizza_bacon.jpg";
   }
 
-  // Preserva se for imagem customizada base64 do usuário (para novos itens adicionados pelo admin)
-  if (currentImage && currentImage.startsWith("data:image")) {
-    return currentImage;
-  }
-
-  // Bebidas podem manter imagem específica se já tiverem
+  // Bebidas ou outros com imagem existente não-unsplash
   if ((categoryId === "cat_refri" || categoryId === "cat_cerveja" || categoryId === "cat_combos") && currentImage && !currentImage.includes("unsplash.com")) {
     return currentImage;
   }
 
-  // 8. As outras pizzas e produtos: Foto oficial da Logo Pizza Bar!
+  // 8. Demais pizzas e produtos: Foto oficial da Logo Pizza Bar!
   return "/pizzabar_logo.webp";
 }
 

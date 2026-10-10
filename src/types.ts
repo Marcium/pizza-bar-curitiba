@@ -401,7 +401,7 @@ export function isPizzaName(name?: string): boolean {
   return n.includes("pizza") || n.includes("muçarela") || n.includes("calabresa") || n.includes("margherita") || n.includes("portuguesa") || n.includes("quatro queijos") || n.includes("frango") || n.includes("bacon") || n.includes("strogonoff") || n.includes("chocolate");
 }
 
-export function compressImage(file: File, maxDimension = 600, quality = 0.82): Promise<string> {
+export function compressImage(file: File, maxDimension = 520, quality = 0.78): Promise<string> {
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = (e) => {

@@ -54,7 +54,7 @@ const isNoImageProduct = (name?: string, id?: string): boolean => {
   return false;
 };
 
-function compressImage(file: File, maxDimension = 600, quality = 0.82): Promise<string> {
+function compressImage(file: File, maxDimension = 520, quality = 0.78): Promise<string> {
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = (e) => {
