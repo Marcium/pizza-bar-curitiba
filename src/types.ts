@@ -36,6 +36,8 @@ export interface MenuItem {
   includedSodas?: string[];
   includedBorders?: string[];
   availableDays?: string[];
+  isCustomPizzaMarker?: boolean;
+  isPizzaFlavorCard?: boolean;
 }
 
 export interface Border {

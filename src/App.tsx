@@ -57,6 +57,7 @@ import {
   DEFAULT_INGREDIENTS,
   resolvePizzaImage
 } from "./data";
+import { saveProductImageToStorage, loadAllProductImagesFromStorage } from "./utils/imageStorage";
 import AdminPanel from "./components/AdminPanel";
 import ClientApp from "./components/ClientApp";
 import PrintPage from "./components/PrintPage";
@@ -365,6 +366,20 @@ export default function App() {
       setNowDate(new Date());
     }, 10000); // Check every 10 seconds
     return () => clearInterval(timer);
+  }, []);
+
+  // Restore any user-uploaded photos cached in IndexedDB
+  useEffect(() => {
+    loadAllProductImagesFromStorage().then(imgMap => {
+      if (imgMap && Object.keys(imgMap).length > 0) {
+        setMenuItems(prev => prev.map(item => {
+          if (imgMap[item.id] && (!item.image || item.image === "/pizzabar_logo.webp" || !item.image.startsWith("data:"))) {
+            return { ...item, image: imgMap[item.id] };
+          }
+          return item;
+        }));
+      }
+    }).catch(() => {});
   }, []);
 
   const isDeliveryOpen = React.useMemo(() => {
@@ -977,17 +992,16 @@ export default function App() {
     const unsubMenuItems = onSnapshotWithRetry(collection(db, "menuItems"), (snapshot) => {
       const itemsMap = new Map<string, MenuItem>();
 
+      let deletedIds = new Set<string>();
+      try {
+        deletedIds = new Set<string>(JSON.parse(localStorage.getItem("pizza_deleted_menu_item_ids") || "[]"));
+      } catch (e) {}
+
       snapshot.forEach((snapDoc) => {
         const item = snapDoc.data() as MenuItem;
         if (item && item.name) {
           item.id = snapDoc.id || item.id;
           const upper = item.name.toUpperCase().trim();
-
-          // EXCLUDE AND DELETE ORANGE JUICE OR DELETED ITEMS
-          let deletedIds = new Set<string>();
-          try {
-            deletedIds = new Set<string>(JSON.parse(localStorage.getItem("pizza_deleted_menu_item_ids") || "[]"));
-          } catch (e) {}
 
           if (
             item.id === "d5" || 
@@ -1040,10 +1054,38 @@ export default function App() {
           isAvailable: true,
         };
         setDoc(doc(db, "menuItems", "guarana_lata_350ml"), guaranaItem).catch(err => console.error(err));
-        itemsMap.set("guarana_lata_350ml", guaranaItem);
       }
 
-      setMenuItems(Array.from(itemsMap.values()));
+      // Reconcile and retain any locally created items that haven't synced yet
+      try {
+        const localSaved = localStorage.getItem("pizza_menu_items_v2");
+        if (localSaved) {
+          const localList: MenuItem[] = JSON.parse(localSaved);
+          localList.forEach(locItem => {
+            if (locItem && locItem.id && !itemsMap.has(locItem.id) && !deletedIds.has(locItem.id)) {
+              itemsMap.set(locItem.id, locItem);
+              if (isFirebaseReady) {
+                setDoc(doc(db, "menuItems", locItem.id), sanitizeForFirestore(locItem)).catch(() => {});
+              }
+            }
+          });
+        }
+      } catch (e) {}
+
+      const finalList = Array.from(itemsMap.values());
+      setMenuItems(finalList);
+
+      // Async restore any user-uploaded photos cached in IndexedDB
+      loadAllProductImagesFromStorage().then(imgMap => {
+        if (imgMap && Object.keys(imgMap).length > 0) {
+          setMenuItems(prev => prev.map(item => {
+            if (imgMap[item.id] && (!item.image || item.image === "/pizzabar_logo.webp" || !item.image.startsWith("data:"))) {
+              return { ...item, image: imgMap[item.id] };
+            }
+            return item;
+          }));
+        }
+      }).catch(() => {});
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, "menuItems");
     });
@@ -2062,12 +2104,24 @@ export default function App() {
   const handleAddMenuItem = (newItem: Omit<MenuItem, "id">) => {
     const id = "p_" + Date.now().toString() + "_" + Math.random().toString(36).substring(2, 6);
     const itemDoc: MenuItem = { ...newItem, id };
+
+    if (itemDoc.image && itemDoc.image.startsWith("data:")) {
+      saveProductImageToStorage(id, itemDoc.image);
+    }
     
     setMenuItems(prev => {
       const updated = [...prev, itemDoc];
       try {
         localStorage.setItem("pizza_menu_items_v2", JSON.stringify(updated));
-      } catch (e) {}
+      } catch (e) {
+        try {
+          const stripped = updated.map(item => ({
+            ...item,
+            image: item.image?.startsWith("data:") ? "/pizzabar_logo.webp" : item.image
+          }));
+          localStorage.setItem("pizza_menu_items_v2", JSON.stringify(stripped));
+        } catch {}
+      }
       return updated;
     });
 
@@ -2080,11 +2134,23 @@ export default function App() {
   const handleUpdateMenuItem = (id: string, updatedItem: MenuItem) => {
     const itemWithId: MenuItem = { ...updatedItem, id };
 
+    if (itemWithId.image && itemWithId.image.startsWith("data:")) {
+      saveProductImageToStorage(id, itemWithId.image);
+    }
+
     setMenuItems(prev => {
       const updated = prev.map(item => item.id === id ? itemWithId : item);
       try {
         localStorage.setItem("pizza_menu_items_v2", JSON.stringify(updated));
-      } catch (e) {}
+      } catch (e) {
+        try {
+          const stripped = updated.map(item => ({
+            ...item,
+            image: item.image?.startsWith("data:") ? "/pizzabar_logo.webp" : item.image
+          }));
+          localStorage.setItem("pizza_menu_items_v2", JSON.stringify(stripped));
+        } catch {}
+      }
       return updated;
     });
 

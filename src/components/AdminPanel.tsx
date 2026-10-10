@@ -3022,12 +3022,15 @@ export default function AdminPanel({
     e.preventDefault();
     
     const nameTrimmed = newItemName.trim();
-    const isDrink = isDrinkItem(nameTrimmed, newItemCategoryId);
+    const isDrink = isDrinkItem(nameTrimmed, newItemCategoryId, categories);
 
     let effectiveCatId = newItemCategoryId;
     if (isDrink) {
-      const refriCat = categories.find(c => c.id === "cat_refri" || c.id.includes("refri") || c.name.toLowerCase().includes("refrigerante") || c.name.toLowerCase().includes("refri") || c.type === "bebida");
-      effectiveCatId = refriCat?.id || "cat_refri";
+      const currentCatObj = categories.find(c => c.id === newItemCategoryId);
+      if (!effectiveCatId || currentCatObj?.type === "pizza" || effectiveCatId === "cat_salgada" || effectiveCatId === "cat_doce") {
+        const refriCat = categories.find(c => c.id === "cat_refri" || c.id.includes("refri") || c.name.toLowerCase().includes("refrigerante") || c.name.toLowerCase().includes("refri") || c.type === "bebida");
+        effectiveCatId = refriCat?.id || "cat_refri";
+      }
     } else if (!effectiveCatId) {
       if (cardapioFilter !== "all" && cardapioFilter !== "pizza") {
         const found = categories.find(c => c.id === cardapioFilter || c.id.includes(cardapioFilter) || c.name.toLowerCase().includes(cardapioFilter));
@@ -3053,9 +3056,14 @@ export default function AdminPanel({
 
     if (!isPizza) {
       if (isNaN(priceVal) || priceVal <= 0) {
-        playSound("error");
-        alert("Insira um preço de Balcão válido maior do que zero (ex: 18,00).");
-        return;
+        const fallbackPrice = parseFloat((newItemPrice30cm || "").toString().replace(/[^\d.,]/g, "").replace(",", "."));
+        if (!isNaN(fallbackPrice) && fallbackPrice > 0) {
+          priceVal = fallbackPrice;
+        } else {
+          playSound("error");
+          alert("Insira um preço válido maior do que zero (ex: 6.00 ou 12.00).");
+          return;
+        }
       }
     }
 
@@ -3066,7 +3074,7 @@ export default function AdminPanel({
     }
 
     const drinkFallbackImage = "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80";
-    const pizzaFallbackImage = "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=80";
+    const pizzaFallbackImage = "/pizzabar_logo.webp";
     const imageUrl = newItemImage.trim() !== "" ? newItemImage.trim() : (isPizza ? pizzaFallbackImage : drinkFallbackImage);
 
     const isCombo = catObj?.id === "cat_combos" || 
@@ -5706,8 +5714,9 @@ export default function AdminPanel({
                                               const file = e.target.files?.[0];
                                               if (file) {
                                                 try {
-                                                  const compressed = await compressImage(file, 600, 0.82);
+                                                  const compressed = await compressImage(file, 480, 0.76);
                                                   if (compressed) {
+                                                    saveProductImageToStorage(item.id, compressed);
                                                     onUpdateMenuItem(item.id, { ...item, image: compressed });
                                                     playSound("status-change");
                                                   }
@@ -5724,7 +5733,9 @@ export default function AdminPanel({
                                             onClick={() => {
                                               const url = prompt("Cole a URL ou link da foto para " + item.name + ":", item.image || "");
                                               if (url !== null && url.trim() !== "") {
-                                                onUpdateMenuItem(item.id, { ...item, image: url.trim() });
+                                                const finalUrl = url.trim();
+                                                saveProductImageToStorage(item.id, finalUrl);
+                                                onUpdateMenuItem(item.id, { ...item, image: finalUrl });
                                                 playSound("status-change");
                                               }
                                             }}
@@ -5741,6 +5752,7 @@ export default function AdminPanel({
                                                 e.stopPropagation();
                                                 try {
                                                   const enhanced = await enhanceFoodPhoto(item.image, { saturation: 1.35, contrast: 1.10, brightness: 1.05, warmth: 1.06 });
+                                                  saveProductImageToStorage(item.id, enhanced);
                                                   onUpdateMenuItem(item.id, { ...item, image: enhanced });
                                                   playSound("status-change");
                                                 } catch (err) {

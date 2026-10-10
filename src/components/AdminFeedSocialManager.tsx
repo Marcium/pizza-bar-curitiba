@@ -19,10 +19,10 @@ import {
   MessageSquare, 
   Share2,
   Flame,
-  Star,
-  Sparkles
+  Star
 } from "lucide-react";
 import { MenuItem, Category, compressImage, formatPizzaName, getFixedPizzaFlavorType, enhanceFoodPhoto, isDrinkItem, isPizzaItem } from "../types";
+import { saveProductImageToStorage } from "../utils/imageStorage";
 
 interface AdminFeedSocialManagerProps {
   menuItems: MenuItem[];
@@ -111,11 +111,14 @@ export default function AdminFeedSocialManager({
     const nameTrimmed = newItemName.trim();
     if (!nameTrimmed) return;
 
-    const isDrink = isDrinkItem(nameTrimmed, newItemCategoryId);
+    const isDrink = isDrinkItem(nameTrimmed, newItemCategoryId, categories);
     let effectiveCatId = newItemCategoryId;
     if (isDrink) {
-      const refriCat = categories.find(c => c.id === "cat_refri" || c.id.includes("refri") || c.name.toLowerCase().includes("refrigerante") || c.name.toLowerCase().includes("refri") || c.type === "bebida");
-      effectiveCatId = refriCat?.id || "cat_refri";
+      const currentCatObj = categories.find(c => c.id === newItemCategoryId);
+      if (!effectiveCatId || currentCatObj?.type === "pizza" || effectiveCatId === "cat_salgada" || effectiveCatId === "cat_doce") {
+        const refriCat = categories.find(c => c.id === "cat_refri" || c.id.includes("refri") || c.name.toLowerCase().includes("refrigerante") || c.name.toLowerCase().includes("refri") || c.type === "bebida");
+        effectiveCatId = refriCat?.id || "cat_refri";
+      }
     } else if (!effectiveCatId) {
       effectiveCatId = categories[0]?.id || "cat_salgada";
     }
@@ -127,18 +130,23 @@ export default function AdminFeedSocialManager({
     const price40 = parseFloat(newItemPrice40cm.replace(",", ".")) || 0;
     const delivPrice30 = parseFloat(newItemDeliveryPrice30cm.replace(",", ".")) || price30;
     const delivPrice40 = parseFloat(newItemDeliveryPrice40cm.replace(",", ".")) || price40;
-    const singlePrice = parseFloat(newItemSinglePrice.replace(",", ".")) || 0;
-    const singleDelivPrice = parseFloat(newItemDeliverySinglePrice.replace(",", ".")) || singlePrice;
+    let singlePrice = parseFloat(newItemSinglePrice.replace(",", ".")) || 0;
+    if (singlePrice <= 0 && price40 > 0) singlePrice = price40;
+    if (singlePrice <= 0 && price30 > 0) singlePrice = price30;
+    let singleDelivPrice = parseFloat(newItemDeliverySinglePrice.replace(",", ".")) || singlePrice;
+    if (singleDelivPrice <= 0) singleDelivPrice = singlePrice;
 
     const defaultImg = isPizza 
       ? "/pizzabar_logo.webp" 
       : "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80";
 
+    const finalImage = newItemImage.trim() || defaultImg;
+
     const newProd: Omit<MenuItem, "id"> = {
       name: isPizza ? formatPizzaName(nameTrimmed) : nameTrimmed,
       description: newItemDescription.trim(),
       categoryId: effectiveCatId,
-      image: newItemImage.trim() || defaultImg,
+      image: finalImage,
       isAvailable: true,
       price: isPizza ? price40 : singlePrice,
       deliveryPrice: isPizza ? delivPrice40 : singleDelivPrice,
