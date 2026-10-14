@@ -19,7 +19,7 @@ import {
   LogOut,
   Key
 } from "lucide-react";
-import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, formatPizzaName, isSweetPizzaName, getFixedPizzaFlavorType } from "./types";
+import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, formatPizzaName, isSweetPizzaName, getFixedPizzaFlavorType, OrderItem, isPizzaItem } from "./types";
 import { 
   collection, 
   doc, 
@@ -204,6 +204,7 @@ export default function App() {
           const price40cm = (item.price40cm && item.price40cm !== 44.90 && item.price40cm !== 49.90 && item.price40cm !== 69.90) ? item.price40cm : p40;
           updatedItem = {
             ...updatedItem,
+            description: "",
             flavorType,
             price: price30cm, // Menor valor da pizza (A partir de 30cm)
             price30cm,
@@ -437,6 +438,24 @@ export default function App() {
   const [fixedMotoboy, setFixedMotoboy] = useState<string | null>(() => {
     return localStorage.getItem("pizza_fixed_motoboy") || null;
   });
+
+  // Cart state persisted in localStorage across sessions, tabs and views
+  const [cart, setCart] = useState<OrderItem[]>(() => {
+    try {
+      const saved = localStorage.getItem("pizza_saved_cart");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("pizza_saved_cart", JSON.stringify(cart));
+    } catch (e) {
+      console.error("Error saving cart to localStorage:", e);
+    }
+  }, [cart]);
 
   const resolvedMenuItems = React.useMemo(() => {
     const mapped = menuItems.map(item => {
@@ -1016,6 +1035,9 @@ export default function App() {
           }
 
           item.image = resolvePizzaImage(item.name, item.categoryId, item.image);
+          if (item.categoryId === "cat_salgada" || item.categoryId === "cat_doce" || (item.id && item.id.startsWith("p_")) || isPizzaItem(item)) {
+            item.description = "";
+          }
           itemsMap.set(snapDoc.id, item);
         }
       });
@@ -1072,8 +1094,31 @@ export default function App() {
         }
       } catch (e) {}
 
-      const finalList = Array.from(itemsMap.values());
-      setMenuItems(finalList);
+      setMenuItems(prev => {
+        // Reconcile itemsMap with any items existing in current in-memory React state
+        const mergedMap = new Map<string, MenuItem>(itemsMap);
+        prev.forEach(pItem => {
+          if (pItem && pItem.id && !mergedMap.has(pItem.id) && !deletedIds.has(pItem.id)) {
+            mergedMap.set(pItem.id, pItem);
+            if (isFirebaseReady) {
+              setDoc(doc(db, "menuItems", pItem.id), sanitizeForFirestore(pItem)).catch(() => {});
+            }
+          }
+        });
+
+        // Ensure default menu items (including all sodas/drinks) are never lost if not explicitly deleted
+        DEFAULT_MENU_ITEMS.forEach(defItem => {
+          if (!mergedMap.has(defItem.id) && !deletedIds.has(defItem.id)) {
+            mergedMap.set(defItem.id, defItem);
+          }
+        });
+
+        const mergedList = Array.from(mergedMap.values());
+        try {
+          localStorage.setItem("pizza_menu_items_v2", JSON.stringify(mergedList));
+        } catch (err) {}
+        return mergedList;
+      });
 
       // Async restore any user-uploaded photos cached in IndexedDB
       loadAllProductImagesFromStorage().then(imgMap => {
@@ -1686,7 +1731,17 @@ export default function App() {
   }, [categories]);
 
   useEffect(() => {
-    localStorage.setItem("pizza_menu_items_v2", JSON.stringify(menuItems));
+    try {
+      localStorage.setItem("pizza_menu_items_v2", JSON.stringify(menuItems));
+    } catch (e) {
+      try {
+        const stripped = menuItems.map(item => ({
+          ...item,
+          image: item.image?.startsWith("data:") ? "/pizzabar_logo.webp" : item.image
+        }));
+        localStorage.setItem("pizza_menu_items_v2", JSON.stringify(stripped));
+      } catch (err) {}
+    }
   }, [menuItems]);
 
   useEffect(() => {
@@ -2102,15 +2157,37 @@ export default function App() {
 
   // Menu Items management
   const handleAddMenuItem = (newItem: Omit<MenuItem, "id">) => {
-    const id = "p_" + Date.now().toString() + "_" + Math.random().toString(36).substring(2, 6);
-    const itemDoc: MenuItem = { ...newItem, id };
+    const id = "p_" + Date.now().toString() + "_" + Math.random().toString(36).substring(2, 9);
+    const isPizza = newItem.categoryId === "cat_salgada" || newItem.categoryId === "cat_doce" || isPizzaItem(newItem as any);
+    const itemDoc: MenuItem = {
+      ...newItem,
+      id,
+      description: isPizza ? "" : (newItem.description || "")
+    };
 
     if (itemDoc.image && itemDoc.image.startsWith("data:")) {
       saveProductImageToStorage(id, itemDoc.image);
     }
     
     setMenuItems(prev => {
-      const updated = [...prev, itemDoc];
+      const existingMap = new Map<string, MenuItem>();
+      // 1. Preserve current React state items
+      prev.forEach(item => { if (item && item.id) existingMap.set(item.id, item); });
+      // 2. Reconcile with localStorage items so items added in another tab/component are preserved
+      try {
+        const stored = localStorage.getItem("pizza_menu_items_v2");
+        if (stored) {
+          const parsed: MenuItem[] = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            parsed.forEach(item => { if (item && item.id) existingMap.set(item.id, item); });
+          }
+        }
+      } catch (e) {}
+
+      // 3. Append the new item
+      existingMap.set(id, itemDoc);
+
+      const updated = Array.from(existingMap.values());
       try {
         localStorage.setItem("pizza_menu_items_v2", JSON.stringify(updated));
       } catch (e) {
@@ -3060,6 +3137,8 @@ export default function App() {
             onUpdateMenuItem={handleUpdateMenuItem}
             onDeleteMenuItem={handleDeleteMenuItem}
             onAddMenuItem={handleAddMenuItem}
+            cart={cart}
+            setCart={setCart}
             localOnlyMode={localOnlyMode}
           />
         </div>

@@ -35,7 +35,9 @@ import {
   Mic,
   MicOff,
   Send,
-  Sparkles
+  Sparkles,
+  Copy,
+  Save
 } from "lucide-react";
 import { Category, MenuItem, Border, Coupon, NeighborhoodFee, Order, OrderStatus, Ingredient, WeeklySchedule, DaySchedule, DeliveryCircle, getFixedPizzaFlavorType, isSweetPizzaName, formatPizzaName, formatItemDisplayName, isPizzaName, enhanceFoodPhoto, isDrinkItem, isComboItem, isPizzaItem } from "../types";
 import { playSound, playPresetTone, startOrderAlarm, stopOrderAlarm, saveCustomSound, getCustomSound, stopCustomAudio } from "../sound";
@@ -3144,7 +3146,7 @@ export default function AdminPanel({
         onUpdateMenuItem(editingMenuItemId, {
           ...existing,
           name: isPizza ? formatPizzaName(nameTrimmed) : nameTrimmed,
-          description: newItemDescription.trim(),
+          description: isPizza ? "" : newItemDescription.trim(),
           price: priceVal,
           deliveryPrice: deliveryPriceNum,
           categoryId: (isPizza && isSweetPizzaName(nameTrimmed)) ? "cat_doce" : effectiveCatId,
@@ -3165,7 +3167,7 @@ export default function AdminPanel({
     } else {
       onAddMenuItem({
         name: isPizza ? formatPizzaName(nameTrimmed) : nameTrimmed,
-        description: newItemDescription.trim(),
+        description: isPizza ? "" : newItemDescription.trim(),
         price: priceVal,
         deliveryPrice: deliveryPriceNum,
         categoryId: (isPizza && isSweetPizzaName(nameTrimmed)) ? "cat_doce" : effectiveCatId,
@@ -6481,12 +6483,30 @@ export default function AdminPanel({
                           return null;
                         })()}
 
-                        <button
-                          type="submit"
-                          className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded uppercase transition cursor-pointer"
-                        >
-                          {editingMenuItemId ? "Salvar Alterações 💾" : "Cadastrar Item 🍕"}
-                        </button>
+                        <div className="space-y-2">
+                          <button
+                            type="submit"
+                            className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded uppercase transition cursor-pointer"
+                          >
+                            {editingMenuItemId ? "Salvar Alterações 💾" : "Cadastrar Item 🍕"}
+                          </button>
+                          {editingMenuItemId && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingMenuItemId(null);
+                                setTimeout(() => {
+                                  const form = document.getElementById("menu-item-editor-form") as HTMLFormElement;
+                                  form?.requestSubmit();
+                                }, 50);
+                              }}
+                              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1.5 rounded uppercase transition cursor-pointer text-[10px]"
+                              title="Salva este item como um novo produto separado sem alterar o anterior"
+                            >
+                              ➕ Criar como Novo Produto (Separado)
+                            </button>
+                          )}
+                        </div>
                       </form>
                     </div>
 

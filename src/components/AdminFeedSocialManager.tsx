@@ -429,19 +429,14 @@ export default function AdminFeedSocialManager({
                   </div>
                 </div>
 
-                {/* Conteúdo */}
-                <div className="p-3.5 space-y-2">
-                  <p className="text-xs text-slate-600 line-clamp-2">
-                    {item.description || "Sem descrição informada."}
-                  </p>
-
-                  {/* Preços Delivery */}
-                  {isPizza && (
-                    <div className="text-[11px] font-semibold text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-100">
-                      <span>Delivery: 30cm: R$ {del30.toFixed(2)} | 40cm: R$ {del40.toFixed(2)}</span>
-                    </div>
-                  )}
-                </div>
+                {/* Conteúdo - apenas para itens que não sejam pizzas */}
+                {!isPizza && item.description && (
+                  <div className="p-3.5 space-y-2">
+                    <p className="text-xs text-slate-600 line-clamp-2">
+                      {item.description}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Barra de Ações do Post */}

@@ -638,22 +638,24 @@ export default function FacebookFeedMenu({
                   <h2 className="text-base font-black text-slate-950 uppercase tracking-tight flex items-center gap-1.5">
                     <span>{displayName}</span>
                   </h2>
-                  <div className="text-red-700 font-black text-sm bg-red-50 border border-red-100 px-2 py-0.5 rounded-lg whitespace-nowrap">
-                    {isPizza ? "A partir de " : ""}R$ {displayPrice.toFixed(2)}
-                  </div>
+                  {!isPizza && (
+                    <div className="text-red-700 font-black text-sm bg-red-50 border border-red-100 px-2 py-0.5 rounded-lg whitespace-nowrap">
+                      R$ {displayPrice.toFixed(2)}
+                    </div>
+                  )}
                 </div>
 
-                <p className="text-xs text-slate-700 leading-relaxed font-normal">
-                  {item.description || (
-                    isPizza
-                      ? "Feita com massa crocante de fermentação lenta, molho especial da casa e ingredientes selecionados com o padrão de qualidade Pizza Bar. Assada quentinha no forno especialmente para você!"
-                      : isDrink
-                      ? "Bebida refrescante, entregue trincando de gelada para acompanhar perfeitamente o seu pedido!"
-                      : "Combo exclusivo com o melhor custo-benefício para compartilhar momentos inesquecíveis!"
-                  )}
-                </p>
+                {!isPizza && (
+                  <p className="text-xs text-slate-700 leading-relaxed font-normal">
+                    {item.description || (
+                      isDrink
+                        ? "Bebida refrescante, entregue trincando de gelada para acompanhar perfeitamente o seu pedido!"
+                        : "Combo exclusivo com o melhor custo-benefício para compartilhar momentos inesquecíveis!"
+                    )}
+                  </p>
+                )}
 
-                {/* Tags / Destaques com emojis e valores */}
+                {/* Tags / Destaques com emojis */}
                 <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-bold text-slate-500">
                   {isPizza ? (
                     <>
@@ -662,12 +664,6 @@ export default function FacebookFeedMenu({
                       </span>
                       <span className="bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
                         <Star className="w-3 h-3 text-amber-500" /> 4.9 de Avaliação
-                      </span>
-                      <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-extrabold flex items-center gap-1">
-                        🍕 30cm: R$ {price30.toFixed(2)}
-                      </span>
-                      <span className="bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded-md font-extrabold flex items-center gap-1">
-                        🍕 40cm: R$ {price40.toFixed(2)}
                       </span>
                     </>
                   ) : isDrink ? (
@@ -678,17 +674,11 @@ export default function FacebookFeedMenu({
                       <span className="bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
                         <Sparkles className="w-3 h-3 text-blue-500" /> Bebida Oficial
                       </span>
-                      <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-extrabold">
-                        R$ {displayPrice.toFixed(2)}
-                      </span>
                     </>
                   ) : (
                     <>
                       <span className="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-md font-extrabold flex items-center gap-1">
                         🔥 Combo Pizza Bar
-                      </span>
-                      <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-extrabold">
-                        R$ {displayPrice.toFixed(2)}
                       </span>
                     </>
                   )}

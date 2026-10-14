@@ -145,6 +145,8 @@ interface ClientAppProps {
   deliveryCircles?: DeliveryCircle[];
   excludedNeighborhoods?: string[];
   printSettings?: any;
+  cart?: OrderItem[];
+  setCart?: React.Dispatch<React.SetStateAction<OrderItem[]>>;
   localOnlyMode?: boolean;
 }
 
@@ -190,6 +192,8 @@ export default function ClientApp({
   deliveryCircles = [],
   excludedNeighborhoods = [],
   printSettings,
+  cart: externalCart,
+  setCart: externalSetCart,
   localOnlyMode = false
 }: ClientAppProps) {
   
@@ -259,8 +263,8 @@ export default function ClientApp({
     return formatItemDisplayName(name, isPizza);
   };
   
-  // Cart state
-  const [cart, setCart] = useState<OrderItem[]>(() => {
+  // Cart state - shared from parent or managed locally with reliable localStorage sync
+  const [internalCart, setInternalCart] = useState<OrderItem[]>(() => {
     try {
       const saved = localStorage.getItem("pizza_saved_cart");
       return saved ? JSON.parse(saved) : [];
@@ -269,9 +273,14 @@ export default function ClientApp({
     }
   });
 
+  const cart = externalCart !== undefined ? externalCart : internalCart;
+  const setCart = externalSetCart !== undefined ? externalSetCart : setInternalCart;
+
   useEffect(() => {
     try {
-      localStorage.setItem("pizza_saved_cart", JSON.stringify(cart));
+      if (Array.isArray(cart)) {
+        localStorage.setItem("pizza_saved_cart", JSON.stringify(cart));
+      }
     } catch (e) {
       console.error("Error saving cart to localStorage:", e);
     }
@@ -1864,7 +1873,20 @@ export default function ClientApp({
       size: undefined
     };
 
-    setCart(prev => [...prev, newCartItem]);
+    setCart(prev => {
+      const current = Array.isArray(prev) ? prev : [];
+      const existingIdx = current.findIndex(ci => ci.type === "simple" && ci.menuItem?.id === item.id);
+      let updated: OrderItem[];
+      if (existingIdx >= 0) {
+        updated = current.map((ci, idx) => idx === existingIdx ? { ...ci, quantity: (ci.quantity || 1) + 1 } : ci);
+      } else {
+        updated = [...current, newCartItem];
+      }
+      try {
+        localStorage.setItem("pizza_saved_cart", JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
     playSound("new-order");
   };
 
@@ -1951,7 +1973,14 @@ export default function ClientApp({
       observations: multiObservations.trim() !== "" ? multiObservations.trim() : undefined
     };
 
-    setCart(prev => [...prev, newCartItem]);
+    setCart(prev => {
+      const current = Array.isArray(prev) ? prev : [];
+      const updated = [...current, newCartItem];
+      try {
+        localStorage.setItem("pizza_saved_cart", JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
     setMultiPizzaOpen(false);
     
     // Reset modal
@@ -2005,7 +2034,14 @@ export default function ClientApp({
       observations: comboObservations.trim() !== "" ? comboObservations.trim() : undefined
     };
 
-    setCart(prev => [...prev, newCartItem]);
+    setCart(prev => {
+      const current = Array.isArray(prev) ? prev : [];
+      const updated = [...current, newCartItem];
+      try {
+        localStorage.setItem("pizza_saved_cart", JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
     setComboModalOpen(false);
 
     // Reset
@@ -3627,9 +3663,11 @@ export default function ClientApp({
                                 {isPizza ? "A partir de " : ""}R$ {resolvedPrice.toFixed(2)}
                               </span>
                             </div>
-                            <p className="text-[10px] text-slate-400 line-clamp-2 mt-1 leading-snug">
-                              {item.description}
-                            </p>
+                            {!isPizza && item.description && (
+                              <p className="text-[10px] text-slate-400 line-clamp-2 mt-1 leading-snug">
+                                {item.description}
+                              </p>
+                            )}
                           </div>
 
                           <div className="flex justify-between items-center pt-2 border-t border-slate-50 mt-1.5">
