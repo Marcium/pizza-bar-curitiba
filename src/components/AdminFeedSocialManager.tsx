@@ -422,7 +422,7 @@ export default function AdminFeedSocialManager({
 
                   <div className="absolute bottom-2.5 left-2.5 bg-black/60 backdrop-blur-xs text-white px-2.5 py-1 rounded-lg text-xs font-black shadow-xs">
                     {isPizza ? (
-                      <span>Balcão: R$ {p30.toFixed(2)} (30cm) / R$ {p40.toFixed(2)} (40cm)</span>
+                      <span>R$ {p30.toFixed(2)} (30cm) / R$ {p40.toFixed(2)} (40cm)</span>
                     ) : (
                       <span>R$ {item.price.toFixed(2)}</span>
                     )}
@@ -745,7 +745,7 @@ export default function AdminFeedSocialManager({
                   <span className="font-black text-slate-800 text-[11px] block">Tabela de Preços (30cm e 40cm)</span>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-[10px] text-slate-600 block">Balcão 30cm (R$)</label>
+                      <label className="text-[10px] text-slate-600 block">30cm (R$)</label>
                       <input
                         type="text"
                         placeholder="Ex: 41,90"
@@ -755,7 +755,7 @@ export default function AdminFeedSocialManager({
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-600 block">Balcão 40cm (R$)</label>
+                      <label className="text-[10px] text-slate-600 block">40cm (R$)</label>
                       <input
                         type="text"
                         placeholder="Ex: 49,90"
@@ -789,7 +789,7 @@ export default function AdminFeedSocialManager({
               ) : (
                 <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Preço Balcão (R$)</label>
+                    <label className="font-bold text-slate-700 block mb-1">Preço (R$)</label>
                     <input
                       type="text"
                       placeholder="Ex: 6,00"
@@ -951,7 +951,7 @@ export default function AdminFeedSocialManager({
                   <span className="font-black text-slate-800 text-[11px] block">Tabela de Preços (30cm e 40cm)</span>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-[10px] text-slate-600 block">Balcão 30cm (R$)</label>
+                      <label className="text-[10px] text-slate-600 block">30cm (R$)</label>
                       <input
                         type="number"
                         step="0.01"
@@ -961,7 +961,7 @@ export default function AdminFeedSocialManager({
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-600 block">Balcão 40cm (R$)</label>
+                      <label className="text-[10px] text-slate-600 block">40cm (R$)</label>
                       <input
                         type="number"
                         step="0.01"
@@ -995,7 +995,7 @@ export default function AdminFeedSocialManager({
               ) : (
                 <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Preço Balcão (R$)</label>
+                    <label className="font-bold text-slate-700 block mb-1">Preço (R$)</label>
                     <input
                       type="number"
                       step="0.01"

@@ -3447,7 +3447,7 @@ export default function ClientApp({
                 {/* PROMOS DIVERTIDAS DO BALCÃO */}
                 <div className="bg-amber-950/40 border border-yellow-400/20 rounded-xl p-3 space-y-2 relative z-10 text-xs">
                   <div className="text-[10px] text-yellow-300 font-extrabold tracking-wider uppercase flex items-center gap-1">
-                    ✨ COMBOS DO BALCÃO:
+                    ✨ COMBOS PROMOCIONAIS:
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="bg-black/25 rounded-lg p-2 border border-white/5 flex flex-col items-center justify-center">

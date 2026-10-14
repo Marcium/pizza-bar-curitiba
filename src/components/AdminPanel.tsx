@@ -5864,7 +5864,6 @@ export default function AdminPanel({
                                         {isPizza ? (
                                           <>
                                             <div className="flex flex-col sm:flex-row sm:items-center gap-1">
-                                              <span className="font-extrabold text-slate-700 text-[9px] uppercase min-w-[55px]">BALCÃO:</span>
                                               <div className="flex flex-wrap items-center gap-2">
                                                 <div className="flex items-center gap-0.5">
                                                   <span className="text-slate-400 text-[9px] font-bold">30cm R$</span>
@@ -5930,7 +5929,6 @@ export default function AdminPanel({
                                         ) : (
                                           <>
                                             <div className="flex items-center gap-1.5">
-                                              <span className="font-extrabold text-slate-700 text-[9px] uppercase min-w-[55px]">BALCÃO:</span>
                                               <div className="flex items-center gap-1">
                                                 <span className="text-slate-400 text-[9px] font-bold">R$</span>
                                                 <input
@@ -6059,10 +6057,10 @@ export default function AdminPanel({
                                 </div>
 
                                 <div className="space-y-2 border-t border-slate-200 pt-2 pb-1">
-                                  <p className="text-[10px] font-black uppercase text-slate-700">💰 Valores Balcão / Consumo Local (R$)</p>
+                                  <p className="text-[10px] font-black uppercase text-slate-700">💰 Preços (R$)</p>
                                   <div className="grid grid-cols-2 gap-2">
                                     <div>
-                                      <label className="text-[9px] font-bold text-slate-500 uppercase block mb-0.5">Balcão 30cm (R$)</label>
+                                      <label className="text-[9px] font-bold text-slate-500 uppercase block mb-0.5">30cm (R$)</label>
                                       <input
                                         type="text"
                                         placeholder="Ex: 44.90"
@@ -6072,7 +6070,7 @@ export default function AdminPanel({
                                       />
                                     </div>
                                     <div>
-                                      <label className="text-[9px] font-bold text-slate-500 uppercase block mb-0.5">Balcão 40cm (R$)</label>
+                                      <label className="text-[9px] font-bold text-slate-500 uppercase block mb-0.5">40cm (R$)</label>
                                       <input
                                         type="text"
                                         placeholder="Ex: 49.90"
