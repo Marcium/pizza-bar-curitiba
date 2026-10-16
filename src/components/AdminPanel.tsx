@@ -2209,11 +2209,12 @@ export default function AdminPanel({
 
   // System statistics
   const dashboardStats = useMemo(() => {
-    const completedOrders = orders.filter(o => o.status === "completed");
-    const totalEarnings = completedOrders.reduce((sum, o) => sum + o.total, 0);
-    const pendingCount = orders.filter(o => o.status === "pending" && o.orderType === "entrega").length;
-    const itemsCount = menuItems.length;
-    const activeCuponCount = coupons.filter(c => c.isActive).length;
+    const safeOrders = (orders || []).filter(Boolean);
+    const completedOrders = safeOrders.filter(o => o.status === "completed");
+    const totalEarnings = completedOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+    const pendingCount = safeOrders.filter(o => o.status === "pending" && o.orderType === "entrega").length;
+    const itemsCount = (menuItems || []).length;
+    const activeCuponCount = (coupons || []).filter(c => c && c.isActive).length;
     
     return {
       totalEarnings,
@@ -2226,15 +2227,16 @@ export default function AdminPanel({
 
   // Dynamic grouping for receipts lists
   const ordersByStatus = useMemo(() => {
+    const safeOrders = (orders || []).filter(Boolean);
     const sortByDateDesc = (list: Order[]) => {
       return [...list].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
     };
 
     return {
-      pending: sortByDateDesc(orders.filter(o => o.status === "pending" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem" || !o.orderType))),
-      preparing: sortByDateDesc(orders.filter(o => o.status === "preparing" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem" || !o.orderType))),
-      delivery: sortByDateDesc(orders.filter(o => o.status === "delivery" && (!o.orderType || o.orderType === "entrega" || (o.orderType as string) === "delivery"))),
-      finished: sortByDateDesc(orders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem" || !o.orderType)))
+      pending: sortByDateDesc(safeOrders.filter(o => o.status === "pending" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem" || !o.orderType))),
+      preparing: sortByDateDesc(safeOrders.filter(o => o.status === "preparing" && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem" || !o.orderType))),
+      delivery: sortByDateDesc(safeOrders.filter(o => o.status === "delivery" && (!o.orderType || o.orderType === "entrega" || (o.orderType as string) === "delivery"))),
+      finished: sortByDateDesc(safeOrders.filter(o => (o.status === "completed" || o.status === "cancelled") && (o.orderType === "entrega" || o.orderType === "retirada" || o.orderType === "mesa" || o.orderType === "viagem" || !o.orderType)))
     };
   }, [orders]);
 
@@ -4047,12 +4049,12 @@ export default function AdminPanel({
                               </span>
                             )}
                           </div>
-                          <span className="text-red-600">R$ {order.total.toFixed(2)}</span>
+                          <span className="text-red-600">R$ {Number(order.total || 0).toFixed(2)}</span>
                         </div>
 
                         {/* Order details items */}
                         <div className="space-y-1 mb-3">
-                          {order.items.map((item, idx) => (
+                          {(order.items || []).map((item, idx) => (
                             <div key={item.id || idx} className="text-[11px] text-slate-700 font-mono">
                               {item.type === "simple" ? (
                                 <span>{item.quantity}x {formatDisplayName(item.menuItem?.name || item.name || "", item.menuItem?.categoryId)} {item.menuItem?.category === "pizza" ? "- M" : ""}</span>
@@ -4224,12 +4226,12 @@ export default function AdminPanel({
                               return <span className="bg-blue-100 text-blue-800 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-blue-300 w-fit font-sans">🏍️ Entrega</span>;
                             })()}
                           </div>
-                          <span>R$ {order.total.toFixed(2)}</span>
+                          <span>R$ {Number(order.total || 0).toFixed(2)}</span>
                         </div>
 
                         {/* Order details items */}
                         <div className="space-y-1 mb-2">
-                          {order.items.map((item, idx) => (
+                          {(order.items || []).map((item, idx) => (
                             <div key={item.id || idx} className="text-[11px] text-slate-705 font-mono">
                               {item.type === "simple" ? (
                                 <span>{item.quantity}x {formatDisplayName(item.menuItem?.name || item.name || "", item.menuItem?.categoryId)} {item.menuItem?.category === "pizza" ? "- M" : ""}</span>
@@ -4410,7 +4412,7 @@ export default function AdminPanel({
                             <span className="bg-green-100 text-green-800 px-1.5 py-0.5 rounded font-mono w-fit">#{order.orderNumber}</span>
                             <span className="bg-blue-105 text-blue-800 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-blue-200 w-fit">Entrega</span>
                           </div>
-                          <span className="text-emerald-700">R$ {order.total.toFixed(2)}</span>
+                          <span className="text-emerald-700">R$ {Number(order.total || 0).toFixed(2)}</span>
                         </div>
 
                         <div className="bg-slate-50 p-1.5 rounded text-[10px] text-slate-500 font-mono space-y-0.5">
@@ -4782,9 +4784,9 @@ export default function AdminPanel({
                               
                               <div className="bg-slate-50 p-1 rounded-lg border border-slate-100 text-[9px] mt-2 font-mono flex justify-between items-center">
                                 <span className="text-slate-400">
-                                  {new Date(order.createdAt).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"})}
+                                  {new Date(order.createdAt || 0).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"})}
                                 </span>
-                                <span className="text-red-655 font-black font-sans">R$ {order.total.toFixed(2)}</span>
+                                <span className="text-red-655 font-black font-sans">R$ {Number(order.total || 0).toFixed(2)}</span>
                               </div>
                             </div>
                           </div>
@@ -4840,9 +4842,9 @@ export default function AdminPanel({
                               
                               <div className="bg-slate-50 p-1 rounded-lg border border-slate-100 text-[9px] mt-2 font-mono flex justify-between items-center">
                                 <span className="text-slate-400 font-sans">
-                                  {new Date(order.createdAt).toLocaleDateString("pt-BR")}
+                                  {new Date(order.createdAt || 0).toLocaleDateString("pt-BR")}
                                 </span>
-                                <span className="text-red-655 font-black font-sans">R$ {order.total.toFixed(2)}</span>
+                                <span className="text-red-655 font-black font-sans">R$ {Number(order.total || 0).toFixed(2)}</span>
                               </div>
                             </div>
                           </div>
@@ -4909,7 +4911,7 @@ export default function AdminPanel({
 
                       <p className="font-black text-black text-[9px] border-b border-black pb-0.5 mb-1">DETALHAMENTO DE ITENS:</p>
                       <ul className="list-none space-y-1.5 pl-0">
-                        {selectedReceiptOrder.items.map((it, i) => (
+                        {(selectedReceiptOrder.items || []).map((it, i) => (
                           <li key={i} className="border-b border-dashed border-black/25 pb-1">
                             <div className="flex justify-between items-start font-bold">
                               <span className="text-black font-black">
@@ -5126,7 +5128,7 @@ export default function AdminPanel({
                         <div key={order.id} className="bg-slate-900 border border-yellow-500/20 rounded-xl p-3 shadow space-y-2">
                           <div className="flex justify-between items-center font-bold font-mono text-xs text-yellow-400">
                             <span>#{order.orderNumber} • {order.address?.clientName || order.clientName || "Não informado"}</span>
-                            <span>R$ {order.total.toFixed(2)}</span>
+                            <span>R$ {Number(order.total || 0).toFixed(2)}</span>
                           </div>
                           
                           <div className="text-[10px] text-slate-350 space-y-1">

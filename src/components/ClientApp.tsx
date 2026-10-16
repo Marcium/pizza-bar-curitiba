@@ -267,13 +267,15 @@ export default function ClientApp({
   const [internalCart, setInternalCart] = useState<OrderItem[]>(() => {
     try {
       const saved = localStorage.getItem("pizza_saved_cart");
-      return saved ? JSON.parse(saved) : [];
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
     } catch {
       return [];
     }
   });
 
-  const cart = externalCart !== undefined ? externalCart : internalCart;
+  const cart = Array.isArray(externalCart) ? externalCart : (Array.isArray(internalCart) ? internalCart : []);
   const setCart = externalSetCart !== undefined ? externalSetCart : setInternalCart;
 
   useEffect(() => {
@@ -630,14 +632,14 @@ export default function ClientApp({
 
   // Real-time Estufa/Counter Slice monitor for the beautiful customer banner
   const estufaActiveOrders = useMemo(() => {
-    return orders.filter(o => o.orderType === "estufa" && o.status !== "cancelled");
+    return (Array.isArray(orders) ? orders : []).filter(o => o && o.orderType === "estufa" && o.status !== "cancelled");
   }, [orders]);
 
   const proximasPizzasEstufa = useMemo(() => {
     const flavors = new Set<string>();
     // Sort all active estufa orders by createdAt descending to get the newest first
     const sortedOrders = [...estufaActiveOrders].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
     );
     // Take only the 4 most recent orders
     const latest4Orders = sortedOrders.slice(0, 4);
@@ -669,9 +671,9 @@ export default function ClientApp({
   }, []);
 
   const latestEstufaOrder = useMemo(() => {
-    const estufaList = orders.filter(o => o.orderType === "estufa" && o.status !== "cancelled");
+    const estufaList = (Array.isArray(orders) ? orders : []).filter(o => o && o.orderType === "estufa" && o.status !== "cancelled");
     if (estufaList.length === 0) return null;
-    return [...estufaList].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+    return [...estufaList].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())[0];
   }, [orders]);
 
   const estufaTimeState = useMemo(() => {
@@ -1604,7 +1606,8 @@ export default function ClientApp({
   const clientCompletedOrders = useMemo(() => {
     const cleanPhone = phone.trim();
     if (!cleanPhone) return [];
-    return orders.filter(o => {
+    return (Array.isArray(orders) ? orders : []).filter(o => {
+      if (!o) return false;
       const match = (o.address?.phone || "") === cleanPhone;
       return match && o.status === "completed";
     });
@@ -3023,7 +3026,7 @@ export default function ClientApp({
                 <h4 className="text-xs font-black uppercase text-yellow-300 flex items-center gap-1.5">
                   📋 Resumo do que Você Pediu
                 </h4>
-                <span className="font-mono text-xs font-extrabold text-emerald-400">Total: R$ {activeOrder.total.toFixed(2)}</span>
+                <span className="font-mono text-xs font-extrabold text-emerald-400">Total: R$ {Number(activeOrder.total || 0).toFixed(2)}</span>
               </div>
               <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                 {activeOrder.items?.map((item, idx) => (
@@ -3042,7 +3045,7 @@ export default function ClientApp({
                         <p className="text-[9.5px] text-slate-400 italic">Obs: {item.observations || item.observation}</p>
                       )}
                     </div>
-                    <span className="font-mono font-bold text-slate-300">R$ {(item.price * item.quantity).toFixed(2)}</span>
+                    <span className="font-mono font-bold text-slate-300">R$ {(Number(item.price || 0) * Number(item.quantity || 1)).toFixed(2)}</span>
                   </div>
                 ))}
               </div>
@@ -3765,7 +3768,7 @@ export default function ClientApp({
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-850 text-xs">
-                        <span className="font-extrabold text-emerald-400 font-mono">Total: R$ {pOrder.total.toFixed(2)}</span>
+                        <span className="font-extrabold text-emerald-400 font-mono">Total: R$ {Number(pOrder.total || 0).toFixed(2)}</span>
                         <button
                           type="button"
                           onClick={() => handleRepeatOrder(pOrder)}
@@ -3852,7 +3855,7 @@ export default function ClientApp({
                               {item.selectedBorderPrice === 0 ? (
                                 <span className="bg-emerald-100 text-emerald-800 font-bold px-1 rounded uppercase text-[8px]">Grátis! 🎉</span>
                               ) : (
-                                <span className="text-slate-400 font-normal text-[8px]">(+ R$ {item.selectedBorderPrice.toFixed(2)})</span>
+                                <span className="text-slate-400 font-normal text-[8px]">(+ R$ {Number(item.selectedBorderPrice || 0).toFixed(2)})</span>
                               )}
                             </p>
                           )}
@@ -3864,7 +3867,7 @@ export default function ClientApp({
 
                         <div className="text-right shrink-0">
                           <span className="font-extrabold text-xs text-slate-900 font-mono">
-                            R$ {(item.price * item.quantity).toFixed(2)}
+                            R$ {(Number(item.price || 0) * Number(item.quantity || 1)).toFixed(2)}
                           </span>
                         </div>
                       </div>
@@ -3880,7 +3883,7 @@ export default function ClientApp({
                             <Plus className="w-2.5 h-2.5" />
                           </button>
                         </div>
-                        <span className="text-[9px] text-slate-400">(Unitário: R$ {item.price.toFixed(2)})</span>
+                        <span className="text-[9px] text-slate-400">(Unitário: R$ {Number(item.price || 0).toFixed(2)})</span>
                       </div>
                     </div>
                   ))}
@@ -5506,9 +5509,9 @@ export default function ClientApp({
                       <div key={c.code} className="bg-slate-50 border border-slate-150 rounded-2xl p-3 flex items-center justify-between text-left">
                         <div className="space-y-0.5">
                           <p className="font-bold text-slate-700 font-mono text-xs uppercase">{c.code}</p>
-                          <p className="text-slate-500 text-[10px] font-medium leading-none uppercase">{c.description.toUpperCase()}</p>
+                          <p className="text-slate-500 text-[10px] font-medium leading-none uppercase">{(c.description || "").toUpperCase()}</p>
                           {c.minOrderValue && c.minOrderValue > 0 && (
-                            <p className="text-[9px] text-slate-400 font-mono">Min. Pedido: R$ {c.minOrderValue.toFixed(2)}</p>
+                            <p className="text-[9px] text-slate-400 font-mono">Min. Pedido: R$ {Number(c.minOrderValue || 0).toFixed(2)}</p>
                           )}
                         </div>
                         <button

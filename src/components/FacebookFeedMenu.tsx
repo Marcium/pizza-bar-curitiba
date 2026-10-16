@@ -640,7 +640,7 @@ export default function FacebookFeedMenu({
                   </h2>
                   {!isPizza && (
                     <div className="text-red-700 font-black text-sm bg-red-50 border border-red-100 px-2 py-0.5 rounded-lg whitespace-nowrap">
-                      R$ {displayPrice.toFixed(2)}
+                      R$ {Number(displayPrice || 0).toFixed(2)}
                     </div>
                   )}
                 </div>

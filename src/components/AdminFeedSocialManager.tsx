@@ -422,9 +422,9 @@ export default function AdminFeedSocialManager({
 
                   <div className="absolute bottom-2.5 left-2.5 bg-black/60 backdrop-blur-xs text-white px-2.5 py-1 rounded-lg text-xs font-black shadow-xs">
                     {isPizza ? (
-                      <span>R$ {p30.toFixed(2)} (30cm) / R$ {p40.toFixed(2)} (40cm)</span>
+                      <span>R$ {Number(p30 || 0).toFixed(2)} (30cm) / R$ {Number(p40 || 0).toFixed(2)} (40cm)</span>
                     ) : (
-                      <span>R$ {item.price.toFixed(2)}</span>
+                      <span>R$ {Number(item?.price || 0).toFixed(2)}</span>
                     )}
                   </div>
                 </div>
