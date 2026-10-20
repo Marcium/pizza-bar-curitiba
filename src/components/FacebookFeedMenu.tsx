@@ -696,6 +696,12 @@ export default function FacebookFeedMenu({
                     alt={displayName} 
                     className="w-full max-h-[360px] object-cover transition duration-300 group-hover:scale-[1.01]"
                     referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes("pizzabar_logo")) {
+                        target.src = "/pizzabar_logo.webp";
+                      }
+                    }}
                   />
 
                   {/* Floating CTA badge on photo */}

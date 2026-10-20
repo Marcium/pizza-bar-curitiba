@@ -22,7 +22,7 @@ import {
   Star
 } from "lucide-react";
 import { MenuItem, Category, compressImage, formatPizzaName, getFixedPizzaFlavorType, enhanceFoodPhoto, isDrinkItem, isPizzaItem } from "../types";
-import { saveProductImageToStorage } from "../utils/imageStorage";
+import { saveProductImageToStorage, uploadProductImage } from "../utils/imageStorage";
 
 interface AdminFeedSocialManagerProps {
   menuItems: MenuItem[];
@@ -73,9 +73,13 @@ export default function AdminFeedSocialManager({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleSavePhoto = (item: MenuItem, newPhotoUrl: string) => {
-    if (!newPhotoUrl.trim()) return;
-    onUpdateMenuItem(item.id, { ...item, image: newPhotoUrl.trim() });
+  const handleSavePhoto = async (item: MenuItem, newPhotoUrl: string) => {
+    if (!item || !newPhotoUrl.trim()) return;
+    const finalUrl = newPhotoUrl.trim();
+    // Cache permanently in IndexedDB
+    await saveProductImageToStorage(item.id, finalUrl).catch(() => {});
+    // Save to App state and Firestore
+    onUpdateMenuItem(item.id, { ...item, image: finalUrl });
     playSound("status-change");
     showToast(`Foto de "${item.name}" atualizada com sucesso! 📸`);
     setEditingPhotoItem(null);
@@ -97,9 +101,12 @@ export default function AdminFeedSocialManager({
     setItemToDelete(null);
   };
 
-  const handleSaveFullEdit = (e: React.FormEvent) => {
+  const handleSaveFullEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingItem) return;
+    if (editingItem.image) {
+      await saveProductImageToStorage(editingItem.id, editingItem.image).catch(() => {});
+    }
     onUpdateMenuItem(editingItem.id, editingItem);
     playSound("status-change");
     showToast(`Produto "${editingItem.name}" atualizado com sucesso! ✅`);
@@ -404,6 +411,12 @@ export default function AdminFeedSocialManager({
                     alt={item.name}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                     referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.src.includes("pizzabar_logo")) {
+                        target.src = "/pizzabar_logo.webp";
+                      }
+                    }}
                   />
 
                   {/* Botão de Trocar Foto */}
@@ -524,21 +537,26 @@ export default function AdminFeedSocialManager({
               {(customPhotoInput || editingPhotoItem.image) && (
                 <button
                   type="button"
+                  disabled={isCompressingPhoto}
                   onClick={async () => {
                     try {
+                      setIsCompressingPhoto(true);
                       const targetImg = customPhotoInput || editingPhotoItem.image;
                       const enhanced = await enhanceFoodPhoto(targetImg, { saturation: 1.35, contrast: 1.10, brightness: 1.05, warmth: 1.06 });
-                      setCustomPhotoInput(enhanced);
-                      handleSavePhoto(editingPhotoItem, enhanced);
+                      const permanentUrl = await uploadProductImage(editingPhotoItem.id, enhanced);
+                      setCustomPhotoInput(permanentUrl);
+                      await handleSavePhoto(editingPhotoItem, permanentUrl);
                     } catch (e) {
                       console.error(e);
+                    } finally {
+                      setIsCompressingPhoto(false);
                     }
                   }}
-                  className="bg-amber-500 hover:bg-amber-600 text-white font-black text-[10px] uppercase px-2.5 py-1.5 rounded-xl flex items-center gap-1 shrink-0 transition-all shadow-xs cursor-pointer"
+                  className="bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white font-black text-[10px] uppercase px-2.5 py-1.5 rounded-xl flex items-center gap-1 shrink-0 transition-all shadow-xs cursor-pointer"
                   title="Realçar cores, saturação e apetite da foto"
                 >
                   <Sparkles className="w-3 h-3" />
-                  <span>+ Cores</span>
+                  <span>{isCompressingPhoto ? "Salvando..." : "+ Cores"}</span>
                 </button>
               )}
             </div>
@@ -551,11 +569,11 @@ export default function AdminFeedSocialManager({
               <label className="w-full bg-red-50 hover:bg-red-100 border-2 border-dashed border-red-200 rounded-xl p-3 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition text-center group">
                 <Upload className="w-5 h-5 text-red-600 group-hover:scale-110 transition" />
                 <span className="text-xs font-black text-red-700">
-                  {isCompressingPhoto ? "Otimizando imagem..." : "Clique para escolher uma foto"}
+                  {isCompressingPhoto ? "Otimizando e salvando imagem permanentemente..." : "Clique para escolher uma foto"}
                 </span>
                 <span className="text-[10px] text-red-500 font-bold flex items-center justify-center gap-1">
                   <Sparkles className="w-2.5 h-2.5 text-amber-500" />
-                  Cores vivas e apetitosas aplicadas automaticamente
+                  Salva no servidor e cardápio sem perda de qualidade
                 </span>
                 <input
                   type="file"
@@ -564,18 +582,20 @@ export default function AdminFeedSocialManager({
                   className="hidden"
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
-                    if (file) {
+                    if (file && editingPhotoItem) {
                       try {
                         setIsCompressingPhoto(true);
-                        const compressed = await compressImage(file, 640, 0.82, true);
+                        const compressed = await compressImage(file, 640, 0.80, true);
                         if (compressed) {
-                          setCustomPhotoInput(compressed);
-                          handleSavePhoto(editingPhotoItem, compressed);
+                          const permanentUrl = await uploadProductImage(editingPhotoItem.id, compressed);
+                          setCustomPhotoInput(permanentUrl);
+                          await handleSavePhoto(editingPhotoItem, permanentUrl);
                         }
                       } catch (err) {
-                        console.error(err);
+                        console.error("Erro ao enviar foto:", err);
                       } finally {
                         setIsCompressingPhoto(false);
+                        e.target.value = "";
                       }
                     }
                   }}
@@ -601,7 +621,12 @@ export default function AdminFeedSocialManager({
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleSavePhoto(editingPhotoItem, customPhotoInput)}
+                  onClick={async () => {
+                    if (editingPhotoItem && customPhotoInput.trim()) {
+                      const permanentUrl = await uploadProductImage(editingPhotoItem.id, customPhotoInput.trim());
+                      await handleSavePhoto(editingPhotoItem, permanentUrl);
+                    }
+                  }}
                   disabled={!customPhotoInput.trim() || customPhotoInput === editingPhotoItem.image}
                   className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold text-xs px-3 py-1.5 rounded-xl transition cursor-pointer shrink-0"
                 >
@@ -629,9 +654,9 @@ export default function AdminFeedSocialManager({
                   <button
                     key={photo.url}
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       setCustomPhotoInput(photo.url);
-                      handleSavePhoto(editingPhotoItem, photo.url);
+                      await handleSavePhoto(editingPhotoItem, photo.url);
                     }}
                     className={`p-1.5 rounded-xl border flex flex-col items-center gap-1 transition cursor-pointer text-center group hover:border-red-500 hover:bg-red-50 ${
                       editingPhotoItem.image === photo.url ? "border-red-600 bg-red-50 ring-2 ring-red-400" : "border-slate-200 bg-slate-50"
@@ -836,8 +861,17 @@ export default function AdminFeedSocialManager({
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         if (file) {
-                          const compressed = await compressImage(file, 520, 0.78);
-                          if (compressed) setNewItemImage(compressed);
+                          try {
+                            const compressed = await compressImage(file, 640, 0.80, true);
+                            if (compressed) {
+                              const permanentUrl = await uploadProductImage("feed_" + Date.now(), compressed);
+                              setNewItemImage(permanentUrl);
+                            }
+                          } catch (err) {
+                            console.error(err);
+                          } finally {
+                            e.target.value = "";
+                          }
                         }
                       }}
                     />
@@ -1040,9 +1074,18 @@ export default function AdminFeedSocialManager({
                       className="hidden"
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
-                        if (file) {
-                          const compressed = await compressImage(file, 520, 0.78);
-                          if (compressed) setEditingItem({ ...editingItem, image: compressed });
+                        if (file && editingItem) {
+                          try {
+                            const compressed = await compressImage(file, 640, 0.80, true);
+                            if (compressed) {
+                              const permanentUrl = await uploadProductImage(editingItem.id, compressed);
+                              setEditingItem({ ...editingItem, image: permanentUrl });
+                            }
+                          } catch (err) {
+                            console.error(err);
+                          } finally {
+                            e.target.value = "";
+                          }
                         }
                       }}
                     />

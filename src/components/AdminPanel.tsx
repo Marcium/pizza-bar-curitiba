@@ -45,7 +45,7 @@ import PizzaBarLogo from "./PizzaBarLogo";
 import logoUrl from "../assets/images/pizzabar_logo.webp";
 import DeliveryAreaMap from "./DeliveryAreaMap";
 import AdminFeedSocialManager from "./AdminFeedSocialManager";
-import { saveProductImageToStorage } from "../utils/imageStorage";
+import { saveProductImageToStorage, uploadProductImage } from "../utils/imageStorage";
 
 const isNoImageProduct = (_name?: string, _id?: string): boolean => {
   return false;
@@ -5718,14 +5718,17 @@ export default function AdminPanel({
                                               const file = e.target.files?.[0];
                                               if (file) {
                                                 try {
-                                                  const compressed = await compressImage(file, 480, 0.76);
+                                                  const compressed = await compressImage(file, 640, 0.80, true);
                                                   if (compressed) {
-                                                    saveProductImageToStorage(item.id, compressed);
-                                                    onUpdateMenuItem(item.id, { ...item, image: compressed });
+                                                    const permanentUrl = await uploadProductImage(item.id, compressed);
+                                                    await saveProductImageToStorage(item.id, permanentUrl).catch(() => {});
+                                                    onUpdateMenuItem(item.id, { ...item, image: permanentUrl });
                                                     playSound("status-change");
                                                   }
                                                 } catch (err) {
-                                                  console.error("Error compressing image:", err);
+                                                  console.error("Error compressing/uploading image:", err);
+                                                } finally {
+                                                  e.target.value = "";
                                                 }
                                               }
                                             }}
@@ -5734,19 +5737,31 @@ export default function AdminPanel({
                                         <div className="relative group/img">
                                           <button
                                             type="button"
-                                            onClick={() => {
+                                            onClick={async () => {
                                               const url = prompt("Cole a URL ou link da foto para " + item.name + ":", item.image || "");
                                               if (url !== null && url.trim() !== "") {
                                                 const finalUrl = url.trim();
-                                                saveProductImageToStorage(item.id, finalUrl);
-                                                onUpdateMenuItem(item.id, { ...item, image: finalUrl });
+                                                const permanentUrl = await uploadProductImage(item.id, finalUrl);
+                                                await saveProductImageToStorage(item.id, permanentUrl).catch(() => {});
+                                                onUpdateMenuItem(item.id, { ...item, image: permanentUrl });
                                                 playSound("status-change");
                                               }
                                             }}
                                             title="Clique para alterar foto colando uma URL"
                                             className="group relative cursor-pointer block"
                                           >
-                                            <img src={item.image} alt={item.name} className="w-14 h-14 rounded-lg object-cover bg-slate-100 border border-slate-200 self-center hover:opacity-80 transition-opacity" referrerPolicy="no-referrer" />
+                                            <img 
+                                              src={item.image} 
+                                              alt={item.name} 
+                                              className="w-14 h-14 rounded-lg object-cover bg-slate-100 border border-slate-200 self-center hover:opacity-80 transition-opacity" 
+                                              referrerPolicy="no-referrer"
+                                              onError={(e) => {
+                                                const target = e.currentTarget;
+                                                if (!target.src.includes("pizzabar_logo")) {
+                                                  target.src = "/pizzabar_logo.webp";
+                                                }
+                                              }}
+                                            />
                                             <span className="absolute bottom-0 inset-x-0 bg-black/75 text-white text-[7px] font-bold text-center py-0.5 rounded-b-lg opacity-0 group-hover:opacity-100 transition-opacity">ALTERAR 🔗</span>
                                           </button>
                                           {item.image && (
@@ -5756,8 +5771,9 @@ export default function AdminPanel({
                                                 e.stopPropagation();
                                                 try {
                                                   const enhanced = await enhanceFoodPhoto(item.image, { saturation: 1.35, contrast: 1.10, brightness: 1.05, warmth: 1.06 });
-                                                  saveProductImageToStorage(item.id, enhanced);
-                                                  onUpdateMenuItem(item.id, { ...item, image: enhanced });
+                                                  const permanentUrl = await uploadProductImage(item.id, enhanced);
+                                                  await saveProductImageToStorage(item.id, permanentUrl).catch(() => {});
+                                                  onUpdateMenuItem(item.id, { ...item, image: permanentUrl });
                                                   playSound("status-change");
                                                 } catch (err) {
                                                   console.error("Error enhancing photo:", err);
@@ -6381,13 +6397,16 @@ export default function AdminPanel({
                                   const file = e.target.files?.[0];
                                   if (file) {
                                     try {
-                                      const compressed = await compressImage(file, 640, 0.85, true);
+                                      const compressed = await compressImage(file, 640, 0.80, true);
                                       if (compressed) {
-                                        setNewItemImage(compressed);
+                                        const permanentUrl = await uploadProductImage("new_item_" + Date.now(), compressed);
+                                        setNewItemImage(permanentUrl);
                                         playSound("status-change");
                                       }
                                     } catch (err) {
                                       console.error("Error compressing image:", err);
+                                    } finally {
+                                      e.target.value = "";
                                     }
                                   }
                                 }}

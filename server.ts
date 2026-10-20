@@ -8,7 +8,56 @@ import { GoogleGenAI, Type } from "@google/genai";
 dotenv.config();
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+
+const uploadsDir = path.join(process.cwd(), "public", "uploads");
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+app.use("/uploads", express.static(uploadsDir));
+
+// API to permanently store food and product images on disk
+app.post("/api/upload-image", (req, res) => {
+  try {
+    const { image, id } = req.body;
+    if (!image || typeof image !== "string") {
+      return res.status(400).json({ success: false, error: "Nenhuma imagem fornecida." });
+    }
+
+    const trimmed = image.trim();
+    // If it is already a clean static URL or HTTP URL, return as-is
+    if (trimmed.startsWith("/uploads/") || trimmed.startsWith("http://") || trimmed.startsWith("https://") || (trimmed.startsWith("/") && !trimmed.startsWith("data:"))) {
+      return res.json({ success: true, url: trimmed });
+    }
+
+    // Parse base64
+    const matches = trimmed.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+    if (!matches || matches.length !== 3) {
+      return res.status(400).json({ success: false, error: "Formato base64 inválido." });
+    }
+
+    const mimeType = matches[1];
+    const base64Data = matches[2];
+    const buffer = Buffer.from(base64Data, "base64");
+
+    let ext = "jpg";
+    if (mimeType.includes("png")) ext = "png";
+    else if (mimeType.includes("webp")) ext = "webp";
+
+    const safeId = (id || "img").toString().replace(/[^a-zA-Z0-9_-]/g, "_").substring(0, 32);
+    const filename = `${safeId}_${Date.now()}.${ext}`;
+    const filePath = path.join(uploadsDir, filename);
+
+    fs.writeFileSync(filePath, buffer);
+    const publicUrl = `/uploads/${filename}`;
+    console.log(`[Upload Image] Foto salva com sucesso em disco: ${publicUrl} (${(buffer.length / 1024).toFixed(1)} KB)`);
+    return res.json({ success: true, url: publicUrl });
+  } catch (err: any) {
+    console.error("[Upload Image Error]:", err);
+    return res.status(500).json({ success: false, error: err.message || "Erro ao salvar imagem." });
+  }
+});
 
 const PORT = 3000;
 

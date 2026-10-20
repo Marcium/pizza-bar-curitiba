@@ -3655,7 +3655,18 @@ export default function ClientApp({
                         }`}
                       >
                         {!isNoImageProduct(item.name, item.id) && item.image && (
-                          <img src={item.image} alt={item.name} className="w-16 h-16 md:w-20 md:h-20 rounded-lg object-cover shrink-0 bg-slate-100 border border-slate-100" referrerPolicy="no-referrer" />
+                          <img 
+                            src={item.image} 
+                            alt={item.name} 
+                            className="w-16 h-16 md:w-20 md:h-20 rounded-lg object-cover shrink-0 bg-slate-100 border border-slate-100" 
+                            referrerPolicy="no-referrer" 
+                            onError={(e) => {
+                              const target = e.currentTarget;
+                              if (!target.src.includes("pizzabar_logo")) {
+                                target.src = "/pizzabar_logo.webp";
+                              }
+                            }}
+                          />
                         )}
                         
                         <div className="flex-grow flex flex-col justify-between min-w-0">

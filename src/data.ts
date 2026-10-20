@@ -597,10 +597,16 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
 ];
 
 export function resolvePizzaImage(name: string, categoryId?: string, currentImage?: string): string {
-  // Se o item já possui uma imagem definida pelo usuário (upload base64, blob ou URL externa):
+  // Se o item já possui uma imagem definida pelo usuário (upload base64, arquivo em /uploads/, blob ou URL externa):
   if (currentImage && typeof currentImage === "string" && currentImage.trim() !== "") {
     const trimmed = currentImage.trim();
-    if (trimmed.startsWith("data:") || trimmed.startsWith("blob:") || trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    if (
+      trimmed.startsWith("/uploads/") ||
+      trimmed.startsWith("data:") || 
+      trimmed.startsWith("blob:") || 
+      trimmed.startsWith("http://") || 
+      trimmed.startsWith("https://")
+    ) {
       return trimmed;
     }
     if (trimmed !== "/pizzabar_logo.webp") {

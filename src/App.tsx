@@ -374,8 +374,12 @@ export default function App() {
     loadAllProductImagesFromStorage().then(imgMap => {
       if (imgMap && Object.keys(imgMap).length > 0) {
         setMenuItems(prev => prev.map(item => {
-          if (imgMap[item.id] && (!item.image || item.image === "/pizzabar_logo.webp" || !item.image.startsWith("data:"))) {
-            return { ...item, image: imgMap[item.id] };
+          if (imgMap[item.id]) {
+            const currentImg = item.image || "";
+            const cachedImg = imgMap[item.id];
+            if (!currentImg || currentImg === "/pizzabar_logo.webp" || (cachedImg.startsWith("/uploads/") && !currentImg.startsWith("/uploads/"))) {
+              return { ...item, image: cachedImg };
+            }
           }
           return item;
         }));
@@ -1124,8 +1128,11 @@ export default function App() {
       loadAllProductImagesFromStorage().then(imgMap => {
         if (imgMap && Object.keys(imgMap).length > 0) {
           setMenuItems(prev => prev.map(item => {
-            if (imgMap[item.id] && (!item.image || item.image === "/pizzabar_logo.webp" || !item.image.startsWith("data:"))) {
-              return { ...item, image: imgMap[item.id] };
+            const cachedImg = imgMap[item.id];
+            if (!cachedImg) return item;
+            // Only restore if item has no image or placeholder logo
+            if (!item.image || item.image === "/pizzabar_logo.webp") {
+              return { ...item, image: cachedImg };
             }
             return item;
           }));
@@ -2165,8 +2172,8 @@ export default function App() {
       description: isPizza ? "" : (newItem.description || "")
     };
 
-    if (itemDoc.image && itemDoc.image.startsWith("data:")) {
-      saveProductImageToStorage(id, itemDoc.image);
+    if (itemDoc.image) {
+      saveProductImageToStorage(id, itemDoc.image).catch(() => {});
     }
     
     setMenuItems(prev => {
@@ -2211,8 +2218,8 @@ export default function App() {
   const handleUpdateMenuItem = (id: string, updatedItem: MenuItem) => {
     const itemWithId: MenuItem = { ...updatedItem, id };
 
-    if (itemWithId.image && itemWithId.image.startsWith("data:")) {
-      saveProductImageToStorage(id, itemWithId.image);
+    if (itemWithId.image) {
+      saveProductImageToStorage(id, itemWithId.image).catch(() => {});
     }
 
     setMenuItems(prev => {

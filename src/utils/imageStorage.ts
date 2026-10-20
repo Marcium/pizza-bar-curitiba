@@ -83,3 +83,34 @@ export async function loadAllProductImagesFromStorage(): Promise<Record<string, 
   } catch {}
   return result;
 }
+
+/**
+ * Prepares and returns a product image for permanent multi-device persistence in Firestore.
+ * Caches in IndexedDB locally and asynchronously backups to server if available,
+ * but ALWAYS returns the self-contained image data/URL so that it is persisted
+ * directly in the Firestore cloud document, visible on all computers and client devices.
+ */
+export async function uploadProductImage(id: string, base64OrUrl: string): Promise<string> {
+  if (!base64OrUrl || typeof base64OrUrl !== "string") return "";
+  const trimmed = base64OrUrl.trim();
+
+  // 1. Immediately cache in IndexedDB for instant zero-latency local availability
+  if (id) {
+    await saveProductImageToStorage(id, trimmed).catch(() => {});
+  }
+
+  // 2. Asynchronously backup to local server disk if it is a base64 payload
+  if (trimmed.startsWith("data:")) {
+    try {
+      fetch("/api/upload-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: trimmed, id: id || "prod" })
+      }).catch(() => {});
+    } catch {}
+  }
+
+  // 3. Return the base64 or URL directly so that Firestore stores the image in the cloud
+  return trimmed;
+}
+
