@@ -550,8 +550,12 @@ export default function FacebookFeedMenu({
             price40 = Number(pizzaCategoryPrices?.tradicional40cm ?? 54.90);
           }
 
+          const resolvedPrice30 = item.price30cm && item.price30cm > 0 ? item.price30cm : price30;
+          const resolvedPrice40 = item.price && item.price > 0 && item.price !== resolvedPrice30 ? item.price : price40;
+          const startingPrice = item.priceStartingAt || resolvedPrice30;
+
           const displayPrice = isPizza
-            ? (item.price30cm && item.price30cm > 0 ? item.price30cm : price30)
+            ? startingPrice
             : ((item.deliveryPrice !== undefined && item.deliveryPrice > 0) ? item.deliveryPrice : item.price);
 
           return (
@@ -638,7 +642,11 @@ export default function FacebookFeedMenu({
                   <h2 className="text-base font-black text-slate-950 uppercase tracking-tight flex items-center gap-1.5">
                     <span>{displayName}</span>
                   </h2>
-                  {!isPizza && (
+                  {isPizza ? (
+                    <div className="text-red-700 font-black text-xs sm:text-sm bg-red-50 border border-red-100 px-2 py-0.5 rounded-lg whitespace-nowrap">
+                      A partir de R$ {startingPrice.toFixed(2)}
+                    </div>
+                  ) : (
                     <div className="text-red-700 font-black text-sm bg-red-50 border border-red-100 px-2 py-0.5 rounded-lg whitespace-nowrap">
                       R$ {Number(displayPrice || 0).toFixed(2)}
                     </div>
@@ -703,6 +711,27 @@ export default function FacebookFeedMenu({
                       }
                     }}
                   />
+
+                  {/* Badge com Informação de Preços na Foto para Pizzas (30cm e 40cm com 'A partir de') */}
+                  {isPizza && (
+                    <div className="absolute bottom-3 left-3 z-10 pointer-events-none">
+                      <div className="bg-black/80 hover:bg-black/90 backdrop-blur-md text-white px-3 py-1.5 rounded-xl border border-white/20 shadow-xl flex items-center gap-2.5 transition">
+                        <div className="text-left">
+                          <span className="block text-[9.5px] font-black uppercase tracking-wider text-amber-400">
+                            A partir de
+                          </span>
+                          <span className="block text-base sm:text-lg font-black text-white leading-tight">
+                            R$ {startingPrice.toFixed(2)}
+                          </span>
+                        </div>
+                        <div className="h-7 w-px bg-white/25" />
+                        <div className="text-[10px] sm:text-[11px] font-bold text-slate-200 text-left flex flex-col justify-center leading-tight">
+                          <span>30cm • R$ {resolvedPrice30.toFixed(2)}</span>
+                          <span>40cm • R$ {resolvedPrice40.toFixed(2)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Floating CTA badge on photo */}
                   <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-md text-white px-2.5 py-1 rounded-full text-[10px] font-black border border-white/20 shadow-md flex items-center gap-1">
