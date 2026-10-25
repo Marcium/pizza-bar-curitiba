@@ -375,9 +375,11 @@ export default function App() {
       if (imgMap && Object.keys(imgMap).length > 0) {
         setMenuItems(prev => prev.map(item => {
           if (imgMap[item.id]) {
-            const currentImg = item.image || "";
-            const cachedImg = imgMap[item.id];
-            if (!currentImg || currentImg === "/pizzabar_logo.webp" || (cachedImg.startsWith("/uploads/") && !currentImg.startsWith("/uploads/"))) {
+            const currentImg = (item.image || "").trim();
+            const cachedImg = (imgMap[item.id] || "").trim();
+            // ONLY restore if current item has NO image or has the generic placeholder logo
+            // NEVER overwrite a valid external URL (like ImgBB or Unsplash)
+            if (!currentImg || currentImg === "" || currentImg === "/pizzabar_logo.webp") {
               return { ...item, image: cachedImg };
             }
           }
@@ -668,29 +670,19 @@ export default function App() {
     });
   }, []);
 
-  // 🔄 SISTEMA AUTOMÁTICO DE CACHE-BUSTER E CONTROLE DE VERSÃO
-  // Evita que o cliente fique preso em versões antigas do app ou com preços desatualizados no LocalStorage
+  // 🔄 CONTROLE DE VERSÃO E LIMPEZA DE CACHE OBSOLETO DO LOCALSTORAGE
   useEffect(() => {
-    const APP_CODE_VERSION = "v17_firebase_reconnect"; 
-    const storedVersion = localStorage.getItem("pizza_app_version");
-    if (storedVersion !== APP_CODE_VERSION) {
-      console.log("Nova versão detectada! Limpando cache do LocalStorage e recarregando para garantir preços corretos...");
-      
-      // Removemos dados estruturais que podem estar desatualizados, permitindo que o Firestore recarregue tudo limpo
-      localStorage.removeItem("pizza_menu_items_v2");
-      localStorage.removeItem("pizza_category_prices");
-      localStorage.removeItem("pizza_categories");
-      localStorage.removeItem("pizza_borders_v2");
-      localStorage.removeItem("pizza_ingredients");
-      localStorage.removeItem("pizza_neighborhoods");
-      localStorage.removeItem("pizza_contingency_local_only");
-      
-      // Gravamos a nova versão ativa
-      localStorage.setItem("pizza_app_version", APP_CODE_VERSION);
-      
-      // Força a recarga completa da página limpando cache do navegador para carregar o novo bundle de JavaScript
-      window.location.reload();
-    }
+    try {
+      const APP_CODE_VERSION = "v18_clean_images"; 
+      const storedVersion = localStorage.getItem("pizza_app_version");
+      if (storedVersion !== APP_CODE_VERSION) {
+        // Removemos dados que possam conter URLs locais antigas
+        localStorage.removeItem("pizza_menu_items_v2");
+        localStorage.removeItem("pizza_category_prices");
+        localStorage.removeItem("pizza_contingency_local_only");
+        localStorage.setItem("pizza_app_version", APP_CODE_VERSION);
+      }
+    } catch (e) {}
   }, []);
 
   // 📱 SINCRO-WAKEUP: Re-conecta e re-sincroniza dados com o Firestore instantaneamente
@@ -1132,7 +1124,9 @@ export default function App() {
             if (!cachedImg) return item;
             // Restore if item has no image, empty string, or placeholder logo
             if (!item.image || item.image.trim() === "" || item.image === "/pizzabar_logo.webp") {
-              return { ...item, image: cachedImg };
+              if (cachedImg && !cachedImg.startsWith("/uploads/")) {
+                return { ...item, image: cachedImg };
+              }
             }
             return item;
           }));
