@@ -19,7 +19,8 @@ import {
   MessageSquare, 
   Share2,
   Flame,
-  Star
+  Star,
+  ExternalLink
 } from "lucide-react";
 import { MenuItem, Category, compressImage, formatPizzaName, getFixedPizzaFlavorType, enhanceFoodPhoto, isDrinkItem, isPizzaItem } from "../types";
 import { saveProductImageToStorage, uploadProductImage } from "../utils/imageStorage";
@@ -561,19 +562,81 @@ export default function AdminFeedSocialManager({
               )}
             </div>
 
-            {/* Opção 1: Upload de Arquivo */}
-            <div className="space-y-1.5 text-left">
+            {/* Opção Recomendada: Colar Link Direto da Internet (ImgBB, PostImages, etc.) */}
+            <div className="space-y-2 text-left bg-emerald-50/70 p-3 rounded-xl border border-emerald-200">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-black text-emerald-900 flex items-center gap-1.5">
+                  <span className="bg-emerald-600 text-white text-[9px] px-1.5 py-0.5 rounded font-black uppercase">Recomendado</span>
+                  <span>Cole o Link Direto da Imagem (HTTPS)</span>
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <a
+                    href="https://imgbb.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[10px] font-bold text-blue-700 bg-white border border-blue-200 hover:bg-blue-50 px-2 py-0.5 rounded-lg flex items-center gap-1 transition"
+                    title="Site gratuito para hospedar fotos e pegar o link direto"
+                  >
+                    <span>🌐 ImgBB</span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                  <a
+                    href="https://postimages.org"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[10px] font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 px-2 py-0.5 rounded-lg flex items-center gap-1 transition"
+                    title="Outro site gratuito excelente para hospedar imagens"
+                  >
+                    <span>PostImages</span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                </div>
+              </div>
+
+              <p className="text-[10px] text-emerald-800 leading-snug">
+                <strong>Por que usar link direto?</strong> Fotos com link de sites como <strong>ImgBB</strong> ou <strong>PostImages</strong> abrem instantaneamente no celular de qualquer cliente, nunca quebram e não dependem do servidor da aplicação!
+              </p>
+
+              <div className="flex gap-2 pt-1">
+                <div className="relative flex-1">
+                  <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                  <input
+                    type="text"
+                    placeholder="Ex: https://i.ibb.co/xyz/minha-pizza.jpg"
+                    value={customPhotoInput}
+                    onChange={(e) => setCustomPhotoInput(e.target.value)}
+                    className="w-full bg-white border border-emerald-300 rounded-xl pl-8 pr-2.5 py-2 text-xs text-slate-800 outline-none focus:border-emerald-600 font-mono shadow-xs"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (editingPhotoItem && customPhotoInput.trim()) {
+                      const permanentUrl = await uploadProductImage(editingPhotoItem.id, customPhotoInput.trim());
+                      await handleSavePhoto(editingPhotoItem, permanentUrl);
+                    }
+                  }}
+                  disabled={!customPhotoInput.trim() || customPhotoInput === editingPhotoItem.image}
+                  className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold text-xs px-3.5 py-2 rounded-xl transition cursor-pointer shrink-0 shadow-sm flex items-center gap-1"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Salvar Link</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Opção 2: Upload de Arquivo do Dispositivo */}
+            <div className="space-y-1.5 text-left border-t border-slate-100 pt-3">
               <label className="text-[11px] font-bold text-slate-700 block">
-                Opção 1: Enviar Foto do seu Computador ou Celular
+                Opção 2: Ou Enviar Foto Direto do Celular / Computador
               </label>
-              <label className="w-full bg-red-50 hover:bg-red-100 border-2 border-dashed border-red-200 rounded-xl p-3 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition text-center group">
-                <Upload className="w-5 h-5 text-red-600 group-hover:scale-110 transition" />
-                <span className="text-xs font-black text-red-700">
-                  {isCompressingPhoto ? "Otimizando e salvando imagem permanentemente..." : "Clique para escolher uma foto"}
+              <label className="w-full bg-slate-50 hover:bg-slate-100 border-2 border-dashed border-slate-200 rounded-xl p-3 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition text-center group">
+                <Upload className="w-5 h-5 text-slate-500 group-hover:scale-110 transition" />
+                <span className="text-xs font-bold text-slate-700">
+                  {isCompressingPhoto ? "Otimizando e salvando imagem..." : "Clique para escolher uma foto do seu aparelho"}
                 </span>
-                <span className="text-[10px] text-red-500 font-bold flex items-center justify-center gap-1">
-                  <Sparkles className="w-2.5 h-2.5 text-amber-500" />
-                  Salva no servidor e cardápio sem perda de qualidade
+                <span className="text-[10px] text-slate-400">
+                  A imagem é otimizada para carregamento rápido
                 </span>
                 <input
                   type="file"
@@ -601,38 +664,6 @@ export default function AdminFeedSocialManager({
                   }}
                 />
               </label>
-            </div>
-
-            {/* Opção 2: Colar URL */}
-            <div className="space-y-1.5 text-left border-t border-slate-100 pt-3">
-              <label className="text-[11px] font-bold text-slate-700 block">
-                Opção 2: Ou Cole um Link da Internet (URL)
-              </label>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-                  <input
-                    type="text"
-                    placeholder="https://exemplo.com/foto.jpg"
-                    value={customPhotoInput}
-                    onChange={(e) => setCustomPhotoInput(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-red-500 font-mono"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (editingPhotoItem && customPhotoInput.trim()) {
-                      const permanentUrl = await uploadProductImage(editingPhotoItem.id, customPhotoInput.trim());
-                      await handleSavePhoto(editingPhotoItem, permanentUrl);
-                    }
-                  }}
-                  disabled={!customPhotoInput.trim() || customPhotoInput === editingPhotoItem.image}
-                  className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold text-xs px-3 py-1.5 rounded-xl transition cursor-pointer shrink-0"
-                >
-                  Salvar Link
-                </button>
-              </div>
             </div>
 
             {/* Opção 3: Escolher da Galeria de Fotos Oficiais da Pizzaria */}

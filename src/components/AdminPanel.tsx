@@ -6376,18 +6376,20 @@ export default function AdminPanel({
 
                         <div>
                           <div className="flex items-center justify-between mb-0.5">
-                            <label className="text-[10px] font-bold text-slate-500 uppercase block">Foto do Produto (URL ou Arquivo)</label>
-                            <span className="text-[9px] text-amber-600 font-bold flex items-center gap-0.5">
-                              <Sparkles className="w-2.5 h-2.5" /> Cores vivas automáticas
-                            </span>
+                            <label className="text-[10px] font-bold text-slate-500 uppercase block">Foto do Produto (Link Direto HTTPS ou Arquivo)</label>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[9px] text-emerald-700 font-bold">Hospedagem Gratuita:</span>
+                              <a href="https://imgbb.com" target="_blank" rel="noreferrer" className="text-[9px] text-blue-600 hover:underline font-bold bg-blue-50 px-1.5 py-0.5 rounded">ImgBB ↗</a>
+                              <a href="https://postimages.org" target="_blank" rel="noreferrer" className="text-[9px] text-slate-600 hover:underline font-bold bg-slate-100 px-1.5 py-0.5 rounded">PostImages ↗</a>
+                            </div>
                           </div>
                           <div className="flex gap-2 items-center">
                             <input
                               type="text"
-                              placeholder="Link https://... ou selecione um arquivo"
+                              placeholder="Cole o link direto https://... (ImgBB, PostImages, etc.)"
                               value={newItemImage}
                               onChange={(e) => setNewItemImage(e.target.value)}
-                              className="flex-1 bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none text-[10px]"
+                              className="flex-1 bg-white text-slate-800 border border-slate-200 rounded px-2.5 py-1.5 outline-none text-[10px] font-mono"
                             />
                             <label className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded px-2.5 py-1.5 text-[10px] font-bold flex items-center gap-1 cursor-pointer shrink-0 transition-all">
                               <Camera className="w-3 h-3" />
