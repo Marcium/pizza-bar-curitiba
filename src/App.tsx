@@ -1130,8 +1130,8 @@ export default function App() {
           setMenuItems(prev => prev.map(item => {
             const cachedImg = imgMap[item.id];
             if (!cachedImg) return item;
-            // Only restore if item has no image or placeholder logo
-            if (!item.image || item.image === "/pizzabar_logo.webp") {
+            // Restore if item has no image, empty string, or placeholder logo
+            if (!item.image || item.image.trim() === "" || item.image === "/pizzabar_logo.webp") {
               return { ...item, image: cachedImg };
             }
             return item;
@@ -1744,7 +1744,7 @@ export default function App() {
       try {
         const stripped = menuItems.map(item => ({
           ...item,
-          image: item.image?.startsWith("data:") ? "/pizzabar_logo.webp" : item.image
+          image: item.image?.startsWith("data:") ? "" : item.image
         }));
         localStorage.setItem("pizza_menu_items_v2", JSON.stringify(stripped));
       } catch (err) {}
@@ -2201,7 +2201,7 @@ export default function App() {
         try {
           const stripped = updated.map(item => ({
             ...item,
-            image: item.image?.startsWith("data:") ? "/pizzabar_logo.webp" : item.image
+            image: item.image?.startsWith("data:") ? "" : item.image
           }));
           localStorage.setItem("pizza_menu_items_v2", JSON.stringify(stripped));
         } catch {}
@@ -2230,7 +2230,7 @@ export default function App() {
         try {
           const stripped = updated.map(item => ({
             ...item,
-            image: item.image?.startsWith("data:") ? "/pizzabar_logo.webp" : item.image
+            image: item.image?.startsWith("data:") ? "" : item.image
           }));
           localStorage.setItem("pizza_menu_items_v2", JSON.stringify(stripped));
         } catch {}

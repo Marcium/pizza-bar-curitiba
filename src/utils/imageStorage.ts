@@ -86,9 +86,10 @@ export async function loadAllProductImagesFromStorage(): Promise<Record<string, 
 
 /**
  * Prepares and returns a product image for permanent multi-device persistence in Firestore.
- * Caches in IndexedDB locally and asynchronously backups to server if available,
- * but ALWAYS returns the self-contained image data/URL so that it is persisted
- * directly in the Firestore cloud document, visible on all computers and client devices.
+ * Caches in IndexedDB locally and stores permanently on the server disk (/uploads/),
+ * returning a lightweight, persistent URL (e.g. /uploads/p_calabresa_123.jpg) that is
+ * stored directly in Firestore, visible instantly on all computers and client devices
+ * without exceeding browser localStorage quotas.
  */
 export async function uploadProductImage(id: string, base64OrUrl: string): Promise<string> {
   if (!base64OrUrl || typeof base64OrUrl !== "string") return "";
@@ -99,18 +100,40 @@ export async function uploadProductImage(id: string, base64OrUrl: string): Promi
     await saveProductImageToStorage(id, trimmed).catch(() => {});
   }
 
-  // 2. Asynchronously backup to local server disk if it is a base64 payload
+  // 2. If it is already a server-hosted URL, external URL or static file, return as-is
+  if (
+    trimmed.startsWith("/uploads/") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    (trimmed.startsWith("/") && !trimmed.startsWith("data:"))
+  ) {
+    return trimmed;
+  }
+
+  // 3. For base64 uploads: save to permanent server disk storage
   if (trimmed.startsWith("data:")) {
     try {
-      fetch("/api/upload-image", {
+      const resp = await fetch("/api/upload-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ image: trimmed, id: id || "prod" })
-      }).catch(() => {});
-    } catch {}
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && data.success && data.url) {
+          // Update cache with the clean URL
+          if (id) {
+            await saveProductImageToStorage(id, data.url).catch(() => {});
+          }
+          return data.url;
+        }
+      }
+    } catch (err) {
+      console.warn("[uploadProductImage] Falha ao enviar para o servidor, usando base64 como fallback:", err);
+    }
   }
 
-  // 3. Return the base64 or URL directly so that Firestore stores the image in the cloud
+  // Fallback: return trimmed base64 if server upload was unreachable
   return trimmed;
 }
 

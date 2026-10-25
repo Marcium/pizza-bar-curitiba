@@ -597,28 +597,14 @@ const DEFAULT_MENU_ITEMS_RAW: MenuItem[] = [
 ];
 
 export function resolvePizzaImage(name: string, categoryId?: string, currentImage?: string): string {
-  // Se o item já possui uma imagem definida pelo usuário (upload base64, arquivo em /uploads/, blob ou URL externa):
+  // Se o item já possui qualquer imagem definida pelo usuário ou carregada do banco:
+  // NUNCA sobrescreve com imagens estáticas antigas!
   if (currentImage && typeof currentImage === "string" && currentImage.trim() !== "") {
-    const trimmed = currentImage.trim();
-    if (
-      trimmed.startsWith("/uploads/") ||
-      trimmed.startsWith("data:") || 
-      trimmed.startsWith("blob:") || 
-      trimmed.startsWith("http://") || 
-      trimmed.startsWith("https://")
-    ) {
-      return trimmed;
-    }
-    if (trimmed !== "/pizzabar_logo.webp") {
-      return trimmed;
-    }
+    return currentImage.trim();
   }
 
-  // Se o item for uma bebida / refrigerante:
+  // Se o item for uma bebida / refrigerante e não possui imagem:
   if (isDrinkItem(name, categoryId)) {
-    if (currentImage && typeof currentImage === "string" && currentImage.trim() !== "") {
-      return currentImage.trim();
-    }
     const n = (name || "").toLowerCase();
     if (n.includes("cerveja") || n.includes("chopp") || n.includes("heineken") || n.includes("brahma")) {
       return "https://images.unsplash.com/photo-1608270176051-14ca5099450b?w=500&auto=format&fit=crop&q=80";
@@ -630,45 +616,45 @@ export function resolvePizzaImage(name: string, categoryId?: string, currentImag
     return "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80";
   }
 
-  // Apenas se NÃO houver imagem ou se for o mock antigo do Unsplash para PIZZAS, aplica o padrão oficial inicial da pizzaria:
+  // Apenas se NÃO houver NENHUMA imagem definida (cadastro inicial sem foto):
   const norm = (name || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-_ ]/g, " ");
 
-  // 1. 2 Amores / Dois Amores -> Foto original enviada pelo usuário
+  // 1. 2 Amores / Dois Amores
   if (norm.includes("2 AMORES") || norm.includes("DOIS AMORES") || norm.includes("2AMORES") || norm.includes("DOISAMORES")) {
     return "/pizza_2_amores.jpg";
   }
 
-  // 2. Calabresa Acebolada -> Foto enviada pelo usuário
+  // 2. Calabresa Acebolada
   if (norm.includes("CALABRESA ACEBOLADA") || norm.includes("ACEBOLADA")) {
     return "/pizza_calabresa_acebolada.jpg";
   }
 
-  // 3. Alho -> Foto enviada pelo usuário
+  // 3. Alho
   if (norm.includes("ALHO") && !norm.includes("PALMITO")) {
     return "/pizza_alho.jpg";
   }
 
-  // 4. Calabresa -> Foto enviada pelo usuário
+  // 4. Calabresa
   if (norm.includes("CALABRESA")) {
     return "/pizza_calabresa.jpg";
   }
 
-  // 5. Marguerita -> Foto enviada pelo usuário
+  // 5. Marguerita
   if (norm.includes("MARGUERITA") || norm.includes("MARGHERITA")) {
     return "/pizza_marguerita.jpg";
   }
 
-  // 6. 4 Queijos / Quatro Queijos -> Foto enviada pelo usuário
+  // 6. 4 Queijos / Quatro Queijos
   if (norm.includes("4 QUEIJOS") || norm.includes("QUATRO QUEIJOS") || norm.includes("CINCO QUEIJOS")) {
     return "/pizza_quatro_queijos.jpg";
   }
 
-  // 7. Bacon -> Foto enviada pelo usuário
+  // 7. Bacon
   if (norm.includes("BACON")) {
     return "/pizza_bacon.jpg";
   }
 
-  // Demais pizzas e produtos: Foto oficial da Logo Pizza Bar!
+  // Demais pizzas e produtos: Foto oficial da Logo Pizza Bar
   return "/pizzabar_logo.webp";
 }
 

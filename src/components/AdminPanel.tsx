@@ -3079,7 +3079,10 @@ export default function AdminPanel({
 
     const drinkFallbackImage = "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=500&auto=format&fit=crop&q=80";
     const pizzaFallbackImage = "/pizzabar_logo.webp";
-    const imageUrl = newItemImage.trim() !== "" ? newItemImage.trim() : (isPizza ? pizzaFallbackImage : drinkFallbackImage);
+    const existingBeforeSave = editingMenuItemId ? menuItems.find(i => i.id === editingMenuItemId) : null;
+    const imageUrl = newItemImage.trim() !== "" 
+      ? newItemImage.trim() 
+      : (existingBeforeSave?.image ? existingBeforeSave.image : (isPizza ? pizzaFallbackImage : drinkFallbackImage));
 
     const isCombo = catObj?.id === "cat_combos" || 
                     (catObj?.name || "").toLowerCase().includes("combo") || 
