@@ -1030,7 +1030,9 @@ export default function App() {
             return;
           }
 
-          item.image = resolvePizzaImage(item.name, item.categoryId, item.image);
+          if (!item.image || item.image.trim() === "") {
+            item.image = resolvePizzaImage(item.name, item.categoryId, "");
+          }
           if (item.categoryId === "cat_salgada" || item.categoryId === "cat_doce" || (item.id && item.id.startsWith("p_")) || isPizzaItem(item)) {
             item.description = "";
           }
@@ -1074,7 +1076,7 @@ export default function App() {
         setDoc(doc(db, "menuItems", "guarana_lata_350ml"), guaranaItem).catch(err => console.error(err));
       }
 
-      // Reconcile and retain any locally created items that haven't synced yet
+      // Reconcile and retain any locally created items that haven't synced yet (in-memory only)
       try {
         const localSaved = localStorage.getItem("pizza_menu_items_v2");
         if (localSaved) {
@@ -1082,9 +1084,6 @@ export default function App() {
           localList.forEach(locItem => {
             if (locItem && locItem.id && !itemsMap.has(locItem.id) && !deletedIds.has(locItem.id)) {
               itemsMap.set(locItem.id, locItem);
-              if (isFirebaseReady) {
-                setDoc(doc(db, "menuItems", locItem.id), sanitizeForFirestore(locItem)).catch(() => {});
-              }
             }
           });
         }
@@ -1096,9 +1095,6 @@ export default function App() {
         prev.forEach(pItem => {
           if (pItem && pItem.id && !mergedMap.has(pItem.id) && !deletedIds.has(pItem.id)) {
             mergedMap.set(pItem.id, pItem);
-            if (isFirebaseReady) {
-              setDoc(doc(db, "menuItems", pItem.id), sanitizeForFirestore(pItem)).catch(() => {});
-            }
           }
         });
 
@@ -1376,27 +1372,6 @@ export default function App() {
             footerMessage: "Recibo de concordância do entregador. Obrigado!"
           }
         }).catch(err => console.error("Error bootstrapping systemSettings:", err));
-
-        // Bootstrap other collections only once during original setup
-        DEFAULT_CATEGORIES.forEach((cat) => {
-          setDoc(doc(db, "categories", cat.id), cat).catch(err => console.error("Error bootstrapping default categories:", err));
-        });
-        DEFAULT_MENU_ITEMS.forEach((item) => {
-          setDoc(doc(db, "menuItems", item.id), item).catch(err => console.error("Error bootstrapping default menuItems:", err));
-        });
-        DEFAULT_BORDERS.forEach((border) => {
-          setDoc(doc(db, "borders", border.id), border).catch(err => console.error("Error bootstrapping default borders:", err));
-        });
-        DEFAULT_COUPONS.forEach((coupon) => {
-          setDoc(doc(db, "coupons", coupon.code), coupon).catch(err => console.error("Error bootstrapping default coupons:", err));
-        });
-        DEFAULT_NEIGHBORHOODS.forEach((n) => {
-          const docId = n.name.replace(/[^a-zA-Z0-9]/g, "_");
-          setDoc(doc(db, "neighborhoods", docId), n).catch(err => console.error("Error bootstrapping default neighborhoods:", err));
-        });
-        DEFAULT_INGREDIENTS.forEach((ing) => {
-          setDoc(doc(db, "ingredients", ing.id), ing).catch(err => console.error("Error bootstrapping default ingredients:", err));
-        });
       }
     }, (error) => {
       handleFirestoreError(error, OperationType.GET, "systemSettings/global");
