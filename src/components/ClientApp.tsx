@@ -220,10 +220,11 @@ export default function ClientApp({
       const msg = customEvent.detail?.message || "";
       const type = customEvent.detail?.type || "info";
       
+      const toastType: "info" | "success" | "warning" = (type === "success" || type === "warning") ? type : "info";
       const newToast = {
         id: "toast_" + Date.now() + "_" + Math.random().toString(36).substring(2, 5),
         message: msg,
-        type: (type === "success" || type === "warning") ? type : "info"
+        type: toastType
       };
       
       setToasts(prev => [...prev, newToast]);
@@ -1207,7 +1208,7 @@ export default function ClientApp({
         (currentStatus === "completed" && prevStatus !== "completed") ||
         (currentStatus === "cancelled" && prevStatus !== "cancelled");
 
-      const shouldNotify = isStatusChanged && isGenuineTransition && !isAlreadyNotified && currentStatus !== "pending";
+      const shouldNotify = isStatusChanged && isGenuineTransition && !isAlreadyNotified && (currentStatus as string) !== "pending";
 
       if (shouldNotify && !isAlreadyNotified) {
         console.log(`[REALTIME CLIENT NOTIFICATION] Order #${activeOrder.orderNumber}: transição de ${prevStatus} -> ${currentStatus}`);
@@ -2986,7 +2987,7 @@ export default function ClientApp({
 
                 <div className="flex justify-between items-center text-[9.5px] border-t border-white/20 pt-1.5 mt-2 font-sans">
                   <span>Bairro: {activeOrder.address?.neighborhood || "Consumo Local"}</span>
-                  {activeOrder.status === "completed" || activeOrder.status === "cancelled" ? (
+                  {(activeOrder.status as string) === "completed" || (activeOrder.status as string) === "cancelled" ? (
                     <button
                       onClick={() => handleCloseActiveOrderTracking(activeOrder.id)}
                       className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black px-3 py-1 rounded cursor-pointer uppercase tracking-tight text-[10px] shadow-sm"

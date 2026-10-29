@@ -363,10 +363,11 @@ export default function AdminPanel({
       const msg = customEvent.detail?.message || "";
       const type = customEvent.detail?.type || "info";
       
+      const toastType: "info" | "success" | "warning" = (type === "success" || type === "warning") ? type : "info";
       const newToast = {
         id: "admin_toast_" + Date.now() + "_" + Math.random().toString(36).substring(2, 5),
         message: msg,
-        type: (type === "success" || type === "warning") ? type : "info"
+        type: toastType
       };
       
       setToasts(prev => [...prev, newToast]);

@@ -595,8 +595,8 @@ export default function App() {
     return localStorage.getItem("pizza_client_restricted") === "true";
   });
 
-  // Current Interface View: "admin" | "client"
-  const [portalMode, setPortalMode] = useState<"admin" | "client">(() => {
+  // Current Interface View: "admin" | "client" | "motoboy"
+  const [portalMode, setPortalMode] = useState<"admin" | "client" | "motoboy">(() => {
     const params = new URLSearchParams(window.location.search);
     const modeParam = params.get("mode");
     const appParam = params.get("app");
@@ -2929,7 +2929,7 @@ export default function App() {
                       setPortalMode("client");
                     }}
                     className={`px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
-                      portalMode === "client" 
+                      (portalMode as string) === "client" 
                         ? "bg-red-600 text-white shadow-md shadow-red-600/20" 
                         : "text-slate-400 hover:text-white"
                     }`}

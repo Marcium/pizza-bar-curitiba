@@ -38,6 +38,8 @@ export interface MenuItem {
   availableDays?: string[];
   isCustomPizzaMarker?: boolean;
   isPizzaFlavorCard?: boolean;
+  priceStartingAt?: number;
+  category?: string;
 }
 
 export interface Border {
@@ -75,6 +77,7 @@ export interface DeliveryCircle {
 
 export interface OrderItem {
   id: string;
+  name?: string;
   type: "simple" | "pizza_multi" | "combo";
   menuItem?: MenuItem;                 // Defined if type is 'simple'
   size?: "30cm" | "40cm";              // Defined if type is 'pizza_multi' or 'combo'
@@ -84,6 +87,7 @@ export interface OrderItem {
   selectedBorderPrice?: number;        // Stuffed border price
   price: number;                       // Computed single item final price
   observations?: string;
+  observation?: string;
   comboName?: string;                  // Name of the combo
   selectedDrink?: string;              // Selected soda/drink in combo
 }
@@ -121,6 +125,8 @@ export interface Order {
   changeValue?: number; // Change for cash payments
   orderType?: "entrega" | "retirada" | "mesa" | "viagem" | "estufa";
   clientName?: string;
+  phone?: string;
+  observations?: string;
   paymentStatus?: "pago" | "pendente";
   address: Address;
   status: OrderStatus;
