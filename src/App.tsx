@@ -762,9 +762,6 @@ export default function App() {
           case "pizza_categories":
             if (e.newValue) setCategories(JSON.parse(e.newValue));
             break;
-          case "pizza_menu_items_v2":
-            if (e.newValue) setMenuItems(JSON.parse(e.newValue));
-            break;
           case "pizza_borders_v2":
             if (e.newValue) setBorders(JSON.parse(e.newValue));
             break;

@@ -4,7 +4,7 @@
  */
 
 import { initializeApp, getApp, getApps } from 'firebase/app';
-import { getAuth, signInAnonymously } from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -59,11 +59,6 @@ try {
     if (db) {
       isFirebaseReady = true;
     }
-
-    // Standard silent anonymous sign-in so security rules work seamlessly if necessary
-    signInAnonymously(auth).catch((err) => {
-      console.warn("Unable to sign in anonymously to Firebase Auth:", err);
-    });
 
     // Validate connection
     const validateAndSetDb = async () => {

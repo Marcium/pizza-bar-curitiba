@@ -40,6 +40,8 @@ export interface MenuItem {
   isPizzaFlavorCard?: boolean;
   priceStartingAt?: number;
   category?: string;
+  imageUpdatedAt?: number;
+  updatedAt?: string;
 }
 
 export interface Border {
