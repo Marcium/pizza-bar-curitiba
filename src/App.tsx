@@ -34,7 +34,8 @@ import {
   query,
   orderBy,
   limit,
-  onSnapshot
+  onSnapshot,
+  runTransaction
 } from "firebase/firestore";
 import { 
   db, 
@@ -64,6 +65,19 @@ import PrintPage from "./components/PrintPage";
 import { playSound } from "./sound";
 import PizzaBarLogo from "./components/PizzaBarLogo";
 import { moderateChatMessage } from "./utils/moderation";
+
+// Resultado da criação de pedido — handleCreateOrder NUNCA lança erro
+// para falhas do Firestore. Quem chama decide o que mostrar: o cliente
+// só vê "sucesso" quando ok === true (pedido confirmado no servidor).
+// Chamadores do admin (PDV/balcão/estufa) ignoram o resultado e seguem
+// o fluxo local (impressão etc.), como antes — ver AGENTS.md (ACERTO BALCÃO).
+interface CreateOrderResult {
+  ok: boolean;
+  orderId: string;
+  orderNumber: string;
+  /** Mensagem amigável quando ok === false. */
+  error?: string;
+}
 
 export function checkStoreStatus(manualOpen: boolean | string, schedule: WeeklySchedule, date: Date = new Date()): boolean {
   if (manualOpen === "closed" || manualOpen === false || manualOpen === "false") {
@@ -2698,16 +2712,39 @@ export default function App() {
   const handleCreateOrder = async (
     orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed"> & { status?: OrderStatus },
     setAsActive: boolean = true
-  ): Promise<void> => {
+  ): Promise<CreateOrderResult> => {
     try {
       console.timeLog("envio_pedido", "3. Iniciando handleCreateOrder em App.tsx");
     } catch (e) {}
 
-    const maxOrderNum = orders.reduce((max, o) => {
-      const n = parseInt(o.orderNumber, 10);
-      return !isNaN(n) && n >= max ? n : max;
-    }, 100);
-    const orderNum = (maxOrderNum + 1).toString();
+    // Número do pedido por contador transacional no Firestore, para dois
+    // clientes ao mesmo tempo não receberem o mesmo número (o antigo
+    // max(local)+1 tinha essa corrida). Se a transação falhar (offline,
+    // por exemplo), cai para o max(local)+1 como antes — o pedido não
+    // pode ser perdido por causa do contador.
+    let orderNum: string;
+    try {
+      if (db && !localOnlyMode) {
+        const nextNum = await runTransaction(db, async (tx) => {
+          const counterRef = doc(db, "counters", "orders");
+          const snap = await tx.get(counterRef);
+          const current = snap.exists() ? Number((snap.data() as any).lastOrderNumber || 100) : 100;
+          const next = current + 1;
+          tx.set(counterRef, { lastOrderNumber: next }, { merge: true });
+          return next;
+        });
+        orderNum = nextNum.toString();
+      } else {
+        throw new Error("Firestore indisponível para o contador");
+      }
+    } catch (counterErr) {
+      console.warn("[PEDIDO] Contador transacional indisponível, usando max(local)+1:", counterErr);
+      const maxOrderNum = orders.reduce((max, o) => {
+        const n = parseInt(o.orderNumber, 10);
+        return !isNaN(n) && n >= max ? n : max;
+      }, 100);
+      orderNum = (maxOrderNum + 1).toString();
+    }
     const newId = "ord_" + Date.now().toString() + Math.random().toString(36).substring(2, 6);
     
     const newOrder: Order = {
@@ -2758,39 +2795,64 @@ export default function App() {
       }
     } catch (e) {}
 
-    // 3. Gravação resiliente no Firestore com timeout e sincronização automática
+    // 3. Gravação no Firestore com confirmação real — sem "sucesso falso".
+    // Antes: um Promise.race de 8 s; se estourasse, o erro virava só um
+    // console.warn e o cliente mesmo assim via "Pedido enviado com sucesso".
+    // Agora: até 3 tentativas (10 s cada, com espera de 1 s / 2 s entre
+    // elas) e, se todas falharem, a função RETORNA ok:false em vez de
+    // fingir sucesso. O pedido continua na fila offline
+    // (pizza_pending_offline_orders), que o sincronizador tenta a cada
+    // 2 s, e o cliente mantém o carrinho para tentar de novo ou enviar
+    // pelo WhatsApp — que continua sendo o canal de fallback dele.
+    // O setDoc em si não é cancelado pelo timeout de cada tentativa:
+    // se ele concluir depois, em segundo plano, a fila offline o
+    // remove ao confirmar que o documento já existe no servidor.
+    let confirmed = false;
+    let lastError: any = null;
     if (db && !localOnlyMode) {
       console.log("[PEDIDO FIRESTORE] Gravando pedido diretamente na nuvem...", newId, sanitizedPayload);
-      try {
-        const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload);
-        const timeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error("Timeout na nuvem")), 8000)
-        );
-        await Promise.race([writePromise, timeoutPromise]);
-        console.log("[PEDIDO FIRESTORE - SUCESSO] Pedido confirmado e gravado no Firestore:", newId);
-        
-        removeFromPendingQueue(newId);
-        setSyncStatus("connected");
-        setLastSyncTime(new Date());
+      const delaysMs = [1000, 2000];
+      for (let attempt = 1; attempt <= 3 && !confirmed; attempt++) {
+        try {
+          const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload);
+          const timeoutPromise = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("Timeout na nuvem")), 10000)
+          );
+          await Promise.race([writePromise, timeoutPromise]);
+          // Confirmação no servidor (não só no cache local).
+          const verifySnap = await getDocFromServer(doc(db, "orders", newId));
+          if (!verifySnap.exists()) throw new Error("Pedido não confirmado no servidor");
+          console.log("[PEDIDO FIRESTORE - SUCESSO] Pedido confirmado e gravado no Firestore:", newId);
+          confirmed = true;
+          removeFromPendingQueue(newId);
+          setSyncStatus("connected");
+          setLastSyncTime(new Date());
 
-        // Processamento de cupons de uso único
-        if (newOrder.couponCode) {
-          const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
-          usedCodes.forEach(code => {
-            const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
-            if (matched && matched.isSingleUse) {
-              deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
-            }
-          });
+          // Processamento de cupons de uso único (só após confirmação)
+          if (newOrder.couponCode) {
+            const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
+            usedCodes.forEach(code => {
+              const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
+              if (matched && matched.isSingleUse) {
+                deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
+              }
+            });
+          }
+        } catch (err: any) {
+          lastError = err;
+          console.warn(`[PEDIDO FIRESTORE] Tentativa ${attempt}/3 falhou para ${newId}:`, err);
+          if (attempt < 3) await new Promise(r => setTimeout(r, delaysMs[attempt - 1]));
         }
-      } catch (err: any) {
-        console.warn("[PEDIDO FIRESTORE - RETENTATIVA] Escrita diferida ou instabilidade transitória, pedido preservado na fila offline:", err);
-        // Dispara o sincronizador em segundo plano imediatamente para retentar a gravação
+      }
+      if (!confirmed) {
+        console.warn("[PEDIDO FIRESTORE - FALHA] Pedido preservado na fila offline, cliente será avisado:", lastError);
         setTimeout(syncPendingOfflineOrders, 1000);
       }
+    } else {
+      lastError = new Error("Banco de dados indisponível (offline)");
     }
 
-    if (newOrder.couponCode) {
+    if (confirmed && newOrder.couponCode) {
       const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
       setCoupons(prev => prev.filter(c => {
         const norm = c.code.toUpperCase().replace(/\s+/g, "");
@@ -2798,6 +2860,18 @@ export default function App() {
         return !(isUsed && c.isSingleUse);
       }));
     }
+
+    if (!confirmed) {
+      const msg = lastError?.code === "permission-denied"
+        ? "Permissão do banco negada pelo Firestore."
+        : lastError?.code === "resource-exhausted"
+          ? "Cota do Firestore esgotada no projeto."
+          : lastError?.code === "not-found"
+            ? "Coleção ou documento não encontrado no Firestore."
+            : "Não foi possível gravar o pedido na plataforma. Verifique sua internet e tente novamente — o pedido ficou salvo neste aparelho e será reenviado automaticamente.";
+      return { ok: false, orderId: newId, orderNumber: orderNum, error: msg };
+    }
+    return { ok: true, orderId: newId, orderNumber: orderNum };
   };
 
   // Client cancels their active tracking order

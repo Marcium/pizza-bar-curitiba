@@ -192,7 +192,7 @@ interface AdminPanelProps {
   onUpdateMotoboyLocation?: (orderId: string, latitude: number, longitude: number) => void;
   fixedMotoboy?: string | null;
   onSetFixedMotoboy?: (name: string | null) => void;
-  onCreateOrder?: (orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">, setAsActive?: boolean) => Promise<void> | void;
+  onCreateOrder?: (orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">, setAsActive?: boolean) => Promise<void | { ok: boolean; orderId: string; orderNumber: string; error?: string }> | void;
   pdvOnly?: boolean;
   deliveryTimeEstimate?: string;
   preparationTimeEstimate?: string;
