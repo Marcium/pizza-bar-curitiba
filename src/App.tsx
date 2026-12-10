@@ -776,6 +776,9 @@ export default function App() {
           case "pizza_categories":
             if (e.newValue) setCategories(JSON.parse(e.newValue));
             break;
+          case "pizza_menu_items_v2":
+            if (e.newValue) setMenuItems(JSON.parse(e.newValue));
+            break;
           case "pizza_borders_v2":
             if (e.newValue) setBorders(JSON.parse(e.newValue));
             break;
@@ -2709,9 +2712,15 @@ export default function App() {
   };
 
   // Client creates order
+  // onOrderNumber (opcional): chamado assim que o número do pedido é
+  // definido (contador transacional), ANTES da gravação no Firestore.
+  // O cliente usa isso para abrir o WhatsApp no contexto do clique —
+  // abrir a janela depois do await é bloqueado como popup pelo
+  // navegador, e o WhatsApp é o canal imprescindível para o dono.
   const handleCreateOrder = async (
     orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed"> & { status?: OrderStatus },
-    setAsActive: boolean = true
+    setAsActive: boolean = true,
+    onOrderNumber?: (orderNumber: string) => void
   ): Promise<CreateOrderResult> => {
     try {
       console.timeLog("envio_pedido", "3. Iniciando handleCreateOrder em App.tsx");
@@ -2745,6 +2754,9 @@ export default function App() {
       }, 100);
       orderNum = (maxOrderNum + 1).toString();
     }
+    // Avisa o número imediatamente, antes de gravar — é o que permite
+    // ao cliente abrir o WhatsApp no clique, sem esperar o Firestore.
+    try { onOrderNumber?.(orderNum); } catch (e) {}
     const newId = "ord_" + Date.now().toString() + Math.random().toString(36).substring(2, 6);
     
     const newOrder: Order = {

@@ -127,7 +127,7 @@ interface ClientAppProps {
   balcaoSchedule?: WeeklySchedule;
   deliveryManualOpen?: any;
   balcaoManualOpen?: any;
-  onCreateOrder: (order: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">, setAsActive?: boolean) => void | Promise<void | { ok: boolean; orderId: string; orderNumber: string; error?: string }>;
+  onCreateOrder: (order: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">, setAsActive?: boolean, onOrderNumber?: (orderNumber: string) => void) => void | Promise<void | { ok: boolean; orderId: string; orderNumber: string; error?: string }>;
   onCancelActiveOrder: (orderId: string) => void;
   onClearActiveOrder?: (orderIdToClear?: string) => void;
   onSendOrderChatMessage?: (orderId: string, sender: "admin" | "motoboy" | "client", text: string, to?: "admin" | "motoboy" | "client") => void;
@@ -2442,14 +2442,40 @@ export default function ClientApp({
         ...selectedAccumulatedCoupons
       ].filter(Boolean).join(" + ");
 
-      // 1. Grava PRIMEIRO na plataforma e só mostra "sucesso" depois da
-      // confirmação do Firestore (App.tsx retorna { ok, orderNumber }).
-      // Antes o WhatsApp abria antes de gravar e o banner de sucesso
-      // aparecia mesmo quando a gravação falhava — era o "pedido some".
-      // O WhatsApp continua sendo o canal de segurança: ele abre DEPOIS,
-      // com o número real e confirmado do pedido. Se a plataforma falhar,
-      // o WhatsApp abre mesmo assim (com o número pendente) e o carrinho
-      // NÃO é limpo, para o cliente poder tentar de novo.
+      // WHATSAPP PRIMEIRO, PLATAFORMA EM SEGUIDA — na ordem que o dono
+      // exige, porque o WhatsApp é imprescindível.
+      // Por que abrir a janela ANTES do await: depois de qualquer await
+      // o navegador trata window.open como popup e bloqueia — foi
+      // exatamente isso que aconteceu na versão anterior (chegou na
+      // plataforma, mas o WhatsApp não abriu). Abrindo a janela em
+      // branco no contexto do clique, o popup é permitido; assim que o
+      // número do pedido é definido (callback onOrderNumber, antes da
+      // gravação no Firestore), a janela é levada para o wa.me com a
+      // mensagem completa. A plataforma continua sendo gravada com
+      // confirmação real — só o "sucesso" e a limpeza do carrinho é
+      // que esperam essa confirmação.
+      let waWin: Window | null = null;
+      let waNavigated = false;
+      const openWhatsAppWithNumber = (orderNum: string) => {
+        try {
+          const whatsText = buildWhatsAppOrderText(orderNum);
+          const cleanPhone = getCleanStorePhone();
+          const whatsappUrl = `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(whatsText)}`;
+          if (waWin && !waWin.closed) {
+            waWin.location.href = whatsappUrl;
+            waNavigated = true;
+          } else if (!waWin) {
+            waWin = window.open(whatsappUrl, "_blank");
+            waNavigated = !!waWin && !waWin.closed;
+          }
+        } catch (e) {}
+      };
+      try {
+        // Janela em branco, aberta no clique: é ela que garante que o
+        // WhatsApp não seja bloqueado como popup.
+        waWin = window.open("", "_blank");
+      } catch (e) {}
+
       const createResult = await onCreateOrder({
         items: cart,
         subtotal: cartSubtotal,
@@ -2483,37 +2509,32 @@ export default function ClientApp({
               : selectedNeighborhood,
           reference: orderType === "entrega" ? (reference.trim().slice(0, 100) || undefined) : undefined,
         }
-      });
+      }, true, openWhatsAppWithNumber);
 
       const platformOk = !createResult || createResult.ok !== false;
       const confirmedOrderNum = createResult && typeof createResult === "object" ? createResult.orderNumber : undefined;
 
-      // Monta texto e link do WhatsApp com o número REAL do pedido.
-      const whatsText = buildWhatsAppOrderText(confirmedOrderNum);
-      const cleanPhone = getCleanStorePhone();
-      const whatsappUrl = `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(whatsText)}`;
-
-      // 2. Abre o WhatsApp com o pedido (confirmado ou, se a plataforma
-      // falhou, como fallback — o dono recebe a maioria dos pedidos por
-      // aqui). Pode ser bloqueado por popup após o await; nesse caso o
-      // redirecionamento abaixo cobre, e o banner de erro (quando houver)
-      // orienta a reenviar pelo acompanhamento do pedido.
-      let waWin: Window | null = null;
-      try {
-        waWin = window.open(whatsappUrl, "_blank");
-      } catch (e) {}
+      // Segurança: se o callback não navegou (ex.: janela fechada antes),
+      // tenta navegar agora com o número confirmado.
+      if (!waNavigated && confirmedOrderNum) {
+        openWhatsAppWithNumber(confirmedOrderNum);
+      }
+      const whatsappUrl = confirmedOrderNum
+        ? `https://wa.me/55${getCleanStorePhone()}?text=${encodeURIComponent(buildWhatsAppOrderText(confirmedOrderNum))}`
+        : "";
 
       if (!platformOk) {
         // Plataforma falhou: NÃO limpa o carrinho, NÃO mostra sucesso.
         // O pedido ficou na fila offline deste aparelho e será reenviado
-        // automaticamente enquanto a aba estiver aberta.
+        // automaticamente enquanto a aba estiver aberta. O WhatsApp já
+        // foi aberto antes, então a pizzaria não perde o pedido.
         playSound("error");
-        const waSent = !!waWin && !waWin.closed;
+        const waSent = waNavigated && !!waWin && !waWin.closed;
         setClientErrorBanner(
           "Não foi possível gravar o pedido na plataforma: " + (createResult?.error || "falha de conexão.") +
           (waSent
             ? " Enviamos pelo WhatsApp para a pizzaria não perder o pedido. Não feche esta aba — o envio para a plataforma será tentado novamente automaticamente, ou toque em Enviar pedido novamente."
-            : " O WhatsApp também foi bloqueado pelo navegador. Não feche esta aba — o envio para a plataforma será tentado novamente automaticamente, ou toque em Enviar pedido novamente.")
+            : " O WhatsApp também não abriu. Não feche esta aba — o envio para a plataforma será tentado novamente automaticamente, ou toque em Enviar pedido novamente.")
         );
         setIsSubmitting(false);
         console.timeEnd("envio_pedido");
@@ -2522,11 +2543,14 @@ export default function ClientApp({
 
       console.timeLog("envio_pedido", "6. Pedido criado e confirmado com sucesso!");
 
-      // Se a abertura popup foi bloqueada pelo navegador, redireciona suavemente
+      // Se a janela do WhatsApp foi bloqueada/fechada, redireciona
+      // suavemente (o carrinho já foi limpo abaixo, no fluxo de sucesso).
       if (!waWin || waWin.closed || typeof waWin.closed === "undefined") {
-        setTimeout(() => {
-          window.location.href = whatsappUrl;
-        }, 400);
+        if (whatsappUrl) {
+          setTimeout(() => {
+            window.location.href = whatsappUrl;
+          }, 400);
+        }
       }
 
       // Clear client structures
