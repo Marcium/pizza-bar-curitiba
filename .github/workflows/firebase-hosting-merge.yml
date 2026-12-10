@@ -20,8 +20,14 @@ jobs:
           node-version: 20
           cache: 'npm'
 
+      # npm ci falha porque package-lock.json está dessincronizado do
+      # package.json (faltam @types/react, @types/react-dom, csstype).
+      # Por isso nenhum deploy funcionava desde 15/10/2026: a etapa de
+      # instalação falhava e build/deploy nem executavam. npm install
+      # instala e sincroniza o lock; quando o lock for regenerado e
+      # commitado, pode-se voltar para npm ci.
       - name: Install dependencies
-        run: npm ci
+        run: npm install
 
       - name: Build production site
         run: npm run build
