@@ -242,6 +242,8 @@ export default function ClientApp({
 
   // Navigation: "browse" | "cart" | "checkout"
   const [view, setView] = useState<"browse" | "cart" | "checkout">("browse");
+  // FASE 1 UX: "Meus Pedidos Anteriores" recolhido por padrão.
+  const [showPastOrders, setShowPastOrders] = useState(false);
   const [showHoursHover, setShowHoursHover] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   
@@ -2324,7 +2326,7 @@ export default function ClientApp({
 
     console.time("envio_pedido");
     try {
-      console.timeLog("envio_pedido", "1. Clique em Finalizar Pedido recebido");
+      console.timeLog("envio_pedido", "1. Clique em Enviar pedido recebido");
     } catch (err) {}
     
     if (cart.length === 0) {
@@ -2637,10 +2639,10 @@ export default function ClientApp({
             }`}
           >
             <div className="flex-grow">
-              <p className="font-bold uppercase tracking-wider mb-0.5 text-[9px] text-slate-400">
+              <p className="font-bold uppercase tracking-wider mb-0.5 text-xs text-slate-400">
                 {t.type === "success" ? "✨ Notificação" : t.type === "warning" ? "⚠️ Alerta" : "ℹ️ Informativo"}
               </p>
-              <p className="leading-relaxed whitespace-pre-line text-[11px] font-medium">{t.message}</p>
+              <p className="leading-relaxed whitespace-pre-line text-xs font-medium">{t.message}</p>
             </div>
             <button
               onClick={() => setToasts(prev => prev.filter(item => item.id !== t.id))}
@@ -2652,62 +2654,48 @@ export default function ClientApp({
         ))}
       </div>
       
-      {/* Customer Responsive Header styled as Pizza Bar Web */}
-      <div className="bg-gradient-to-r from-red-700 via-red-600 to-orange-600 text-white p-4 md:p-6 shrink-0 shadow-md">
-        <div className="max-w-4xl mx-auto flex justify-between items-center">
-          <div className="flex items-center gap-3 md:gap-4.5">
-            <PizzaBarLogo className="w-20 h-20 md:w-28 md:h-28 -my-2 md:-my-4 hover:scale-105 transition-all duration-300 transform drop-shadow-[0_6px_15px_rgba(0,0,0,0.45)] select-none z-20" />
+      {/* Customer Responsive Header styled as Pizza Bar Web — FASE 1 UX:
+          cabeçalho compacto para o cardápio aparecer sem rolar muito:
+          logo 48px no celular / 56px no desktop, título menor, só
+          Meus Cupons e Meu Cadastro no header (Som e Alertas e o selo
+          PIZZA PLAYGROUND saíram daqui). */}
+      <div className="bg-gradient-to-r from-red-700 via-red-600 to-orange-600 text-white p-3 md:p-4 shrink-0 shadow-md">
+        <div className="max-w-4xl mx-auto flex justify-between items-center gap-2">
+          <div className="flex items-center gap-2.5">
+            <PizzaBarLogo className="w-12 h-12 md:w-14 md:h-14 hover:scale-105 transition-all duration-300 transform drop-shadow-[0_6px_15px_rgba(0,0,0,0.45)] select-none z-20" />
             <div>
-              <h2 className="font-lilita text-2xl md:text-4xl text-yellow-300 tracking-wide uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]">
+              <h2 className="font-lilita text-xl md:text-2xl text-yellow-300 tracking-wide uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]">
                 PIZZA BAR CURITIBA
               </h2>
-              <p className="text-[10px] md:text-[11.5px] text-red-50 tracking-wider font-extrabold uppercase">
+              <p className="text-xs text-red-50 tracking-wider font-extrabold uppercase">
                 🍕 CARDÁPIO DIGITAL & DELIVERY
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 relative">
-              <button
-                onClick={() => {
-                  playSound("click");
-                  setIsCouponsModalOpen(true);
-                }}
-                className="bg-yellow-400 hover:bg-yellow-500 hover:scale-105 transform text-slate-900 font-extrabold text-[10px] md:text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1 shadow-sm cursor-pointer shrink-0"
-              >
-                🏷️ Meus Cupons
-              </button>
-              <div className="text-[9px] font-black uppercase text-pink-400 bg-pink-950/50 border border-pink-500/30 px-2 py-1.5 rounded-lg shadow-sm animate-pulse flex items-center gap-1.5 leading-none shrink-0">
-                <span className="relative flex h-1.5 w-1.5 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-pink-500 shadow-[0_0_4px_#ec4899]"></span>
-                </span>
-                <span>PIZZA PLAYGROUND <span className="text-[8px] font-normal text-pink-300">(em breve)</span></span>
-              </div>
-            </div>
-            <button 
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            <button
               onClick={() => {
                 playSound("click");
-                setIsSoundModalOpen(true);
+                setIsCouponsModalOpen(true);
               }}
-              className="bg-black/25 hover:bg-black/45 hover:scale-105 transform text-white font-black text-[10px] md:text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 border border-white/10 shadow-sm cursor-pointer"
+              className="bg-yellow-400 hover:bg-yellow-500 hover:scale-105 transform text-slate-900 font-extrabold text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1 shadow-sm cursor-pointer shrink-0"
             >
-              🔊 Som e Alertas
+              🏷️ Meus Cupons
             </button>
             <button 
               onClick={() => {
                 playSound("click");
                 setIsProfileModalOpen(true);
               }}
-              className="bg-black/25 hover:bg-black/45 hover:scale-105 transform text-white font-black text-[10px] md:text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1 border border-white/10 shadow-sm cursor-pointer shrink-0"
+              className="bg-black/25 hover:bg-black/45 hover:scale-105 transform text-white font-black text-xs px-3.5 py-2 rounded-xl transition-all flex items-center gap-1 border border-white/10 shadow-sm cursor-pointer shrink-0"
             >
               👤 Meu Cadastro
             </button>
           </div>
         </div>
 
-        {/* Dynamic header fast info bar */}
-        <div className="max-w-4xl mx-auto bg-black/15 p-2.5 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between text-xs mt-3 gap-2">
+        {/* Dynamic header fast info bar — enxuta: endereço, tempos e status */}
+        <div className="max-w-4xl mx-auto bg-black/15 p-2 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between text-xs mt-2 gap-2">
           <div className="flex flex-col gap-1 text-left">
             <div className="flex flex-wrap items-center gap-2 font-medium text-yellow-100">
               <span>⭐ 4.9 • 📍 Av. Trajano Reis 289</span>
@@ -2716,13 +2704,12 @@ export default function ClientApp({
               <span className="hidden sm:inline text-white/35">•</span>
               <span className="text-white">Retirada: <strong className="text-yellow-300 font-extrabold">{preparationTimeEstimate}</strong></span>
             </div>
-            <p className="text-[9.5px] text-yellow-300/80 font-medium">⚠️ Plataforma em fase de testes: as estimativas de tempo podem variar e não ser 100% precisas.</p>
           </div>
           
           <div className="flex flex-col sm:items-end gap-1.5 self-start sm:self-auto">
             <div className="flex flex-wrap gap-1.5 items-center justify-start sm:justify-end">
               {/* Unified Store Status Indicator */}
-              <span className={`text-[10px] px-3 py-1 rounded-full font-black uppercase shrink-0 text-center text-white flex items-center gap-1.5 shadow-md border ${
+              <span className={`text-xs px-3 py-1 rounded-full font-black uppercase shrink-0 text-center text-white flex items-center gap-1.5 shadow-md border ${
                 isStoreOpen && (isDeliveryOpen || isBalcaoOpen)
                   ? "bg-emerald-950 border-emerald-600/50 text-emerald-200"
                   : "bg-red-950 border-red-600/50 text-red-200"
@@ -2747,19 +2734,19 @@ export default function ClientApp({
             >
               <button 
                 type="button"
-                className="text-[10px] text-yellow-300 font-black underline flex items-center gap-1 cursor-pointer hover:text-white transition-colors uppercase tracking-wider bg-transparent border-none p-0 outline-none"
+                className="text-xs text-yellow-300 font-black underline flex items-center gap-1 cursor-pointer hover:text-white transition-colors uppercase tracking-wider bg-transparent border-none p-0 outline-none"
               >
                 <Info className="w-3 h-3" /> Mais Informações
               </button>
               
               {showHoursHover && (
-                <div className="absolute right-0 sm:right-0 mt-2 w-72 bg-slate-950/95 border border-slate-800 p-3 rounded-xl shadow-2xl z-50 text-[10px] text-white font-sans space-y-2 animate-fade-in backdrop-blur-sm">
+                <div className="absolute right-0 sm:right-0 mt-2 w-72 bg-slate-950/95 border border-slate-800 p-3 rounded-xl shadow-2xl z-50 text-xs text-white font-sans space-y-2 animate-fade-in backdrop-blur-sm">
                   <div className="flex items-center gap-2 border-b border-slate-800 pb-1">
                     <span className="text-xs">🍕</span>
-                    <h5 className="font-extrabold uppercase text-[10px] text-yellow-300 tracking-wide font-mono">Horários de Funcionamento</h5>
+                    <h5 className="font-extrabold uppercase text-xs text-yellow-300 tracking-wide font-mono">Horários de Funcionamento</h5>
                   </div>
                   
-                  <div className="space-y-1 font-mono text-[9px]">
+                  <div className="space-y-1 font-mono text-xs">
                     {[
                       { index: 1, label: "Seg" },
                       { index: 2, label: "Ter" },
@@ -2776,7 +2763,7 @@ export default function ClientApp({
                         <div key={`info-day-${d.index}`} className="flex justify-between items-center gap-2 border-b border-slate-900/40 pb-0.5 last:border-none">
                           <span className="text-slate-400 font-bold w-8">{d.label}</span>
                           
-                          <div className="flex items-center gap-1.5 shrink-0 text-[8.5px]">
+                          <div className="flex items-center gap-1.5 shrink-0 text-xs">
                             <span className="text-sky-400 w-24 text-right">
                               {dS.status === "open" ? `🛵 ${dS.openTime}-${dS.closeTime}` : dS.status === "never" ? "🛵 Nunca" : "🛵 Fechada"}
                             </span>
@@ -2790,11 +2777,48 @@ export default function ClientApp({
                     })}
                   </div>
                   
-                  <p className="text-[8px] text-slate-400 italic text-center font-sans">Pediu, assou, chegou! 🍕✨</p>
+                  <p className="text-xs text-slate-400 italic text-center font-sans">Pediu, assou, chegou! 🍕✨</p>
                 </div>
               )}
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* FASE 1 UX — Stepper fixo de 4 passos (só visual, derivado de
+          view + pedido ativo; não cria estado de navegação nem muda
+          o fluxo): 1 Cardápio • 2 Carrinho • 3 Dados e envio •
+          4 Acompanhamento. Padrão iFood de progresso do pedido. */}
+      <div className="bg-white border-b border-slate-200 shrink-0" aria-label="Progresso do pedido">
+        <div className="max-w-4xl mx-auto px-4 py-2 flex items-center gap-1">
+          {([
+            { n: 1, label: "Cardápio", active: view === "browse" && !activeOrder, done: view !== "browse" || !!activeOrder },
+            { n: 2, label: "Carrinho", active: view === "cart", done: view === "checkout" || !!activeOrder },
+            { n: 3, label: "Dados e envio", active: view === "checkout", done: !!activeOrder },
+            { n: 4, label: "Acompanhamento", active: !!activeOrder, done: false },
+          ] as const).map((step, idx) => (
+            <div key={step.n} className="flex items-center gap-1 flex-1 min-w-0 last:flex-none">
+              <span
+                className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
+                  step.active
+                    ? "bg-red-600 text-white"
+                    : step.done
+                      ? "bg-emerald-600 text-white"
+                      : "bg-slate-200 text-slate-500"
+                }`}
+              >
+                {step.done && !step.active ? "✓" : step.n}
+              </span>
+              <span
+                className={`text-xs font-bold truncate ${
+                  step.active ? "text-red-600" : step.done ? "text-emerald-700" : "text-slate-400"
+                }`}
+              >
+                {step.label}
+              </span>
+              {idx < 3 && <span className="flex-1 h-0.5 bg-slate-200 min-w-2 mx-1" />}
+            </div>
+          ))}
         </div>
       </div>
 
@@ -2807,8 +2831,8 @@ export default function ClientApp({
             <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
             <div className="flex-grow space-y-2">
               <h4 className="font-extrabold text-xs text-red-900 uppercase tracking-tight">Aviso de Comunicação do Pedido</h4>
-              <p className="text-[11px] font-medium leading-normal">{clientErrorBanner}</p>
-              <div className="bg-white/90 p-3 rounded-xl border border-red-200 text-[11px] leading-relaxed text-slate-800 space-y-2 shadow-sm">
+              <p className="text-xs font-medium leading-normal">{clientErrorBanner}</p>
+              <div className="bg-white/90 p-3 rounded-xl border border-red-200 text-xs leading-relaxed text-slate-800 space-y-2 shadow-sm">
                 <p>
                   📲 <strong>Fique tranquilo(a)!</strong> Caso ocorra qualquer erro de conexão ou demora na confirmação, você pode enviar seu pedido diretamente para o WhatsApp da pizzaria <strong>(41) 3233-8581</strong> e nós confirmaremos seu pedido por lá!
                 </p>
@@ -2840,7 +2864,7 @@ export default function ClientApp({
             <Check className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             <div className="flex-grow space-y-1">
               <h4 className="font-extrabold text-xs text-emerald-900 uppercase tracking-tight">Pedido Recebido!</h4>
-              <p className="text-[11px] font-medium leading-normal">{clientSuccessBanner}</p>
+              <p className="text-xs font-medium leading-normal">{clientSuccessBanner}</p>
             </div>
             <button 
               onClick={() => { playSound("click"); setClientSuccessBanner(null); }}
@@ -2857,15 +2881,15 @@ export default function ClientApp({
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-full bg-red-600 text-white flex items-center justify-center font-black text-sm relative shrink-0 shadow-sm">
                 🛒
-                <span className="absolute -top-1.5 -right-1.5 bg-yellow-400 text-slate-950 text-[9px] h-4.5 w-4.5 rounded-full flex items-center justify-center font-black shadow">
+                <span className="absolute -top-1.5 -right-1.5 bg-yellow-400 text-slate-950 text-xs h-4.5 w-4.5 rounded-full flex items-center justify-center font-black shadow">
                   {cart.reduce((sum, item) => sum + item.quantity, 0)}
                 </span>
               </div>
               <div>
                 <h4 className="font-extrabold text-xs text-yellow-300 uppercase tracking-wide">
-                  Seu Pedido em Andamento
+                  Seu carrinho
                 </h4>
-                <p className="text-[10.5px] text-slate-300 font-medium">
+                <p className="text-xs text-slate-300 font-medium">
                   Subtotal: <strong className="text-emerald-400 font-mono font-bold">R$ {cartSubtotal.toFixed(2)}</strong>
                 </p>
               </div>
@@ -2876,32 +2900,19 @@ export default function ClientApp({
                 <button
                   type="button"
                   onClick={() => { playSound("click"); setView("cart"); }}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-md"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-md min-h-[44px]"
                 >
-                  🛒 Conferir Carrinho (R$ {cartSubtotal.toFixed(2)}) ➔
+                  🛒 Ver carrinho (R$ {cartSubtotal.toFixed(2)}) ➔
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => { playSound("click"); setView("browse"); }}
-                  className="bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition cursor-pointer flex items-center gap-1.5"
+                  className="bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition cursor-pointer flex items-center gap-1.5 min-h-[44px]"
                 >
                   👈 Continuar Pedindo / Cardápio
                 </button>
               )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (safeConfirm("Tem certeza que deseja esvaziar seu carrinho de compras?")) {
-                    playSound("click");
-                    setCart([]);
-                  }
-                }}
-                className="bg-red-950/80 hover:bg-red-900 border border-red-700/50 text-red-200 font-bold text-xs px-3 py-2 rounded-xl transition cursor-pointer flex items-center gap-1.5"
-              >
-                🗑️ Limpar Carrinho
-              </button>
             </div>
           </div>
         )}
@@ -2919,7 +2930,7 @@ export default function ClientApp({
                       O seu pedido <strong className="text-red-700">#{activeOrder.orderNumber}</strong> foi cancelado.
                     </p>
                     <div className="mt-2 bg-red-100/80 border border-red-200 p-3 rounded-xl">
-                      <span className="block text-[10px] text-red-600 font-extrabold uppercase tracking-wider">Motivo Informado:</span>
+                      <span className="block text-xs text-red-600 font-extrabold uppercase tracking-wider">Motivo Informado:</span>
                       <span className="text-xs font-black text-red-900 block mt-0.5 uppercase">
                         {activeOrder.cancelReason || "Solicitado pela pizzaria ou cliente"}
                       </span>
@@ -2929,7 +2940,7 @@ export default function ClientApp({
                 <div className="flex justify-end pt-1">
                   <button 
                     onClick={() => handleCloseActiveOrderTracking(activeOrder.id)}
-                    className="bg-red-600 hover:bg-red-700 text-white font-bold text-[10px] uppercase tracking-wider px-4 py-2 rounded-lg cursor-pointer transition shadow-sm"
+                    className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs uppercase tracking-wider px-4 py-2 rounded-lg cursor-pointer transition shadow-sm"
                   >
                     Ciente / Fazer Novo Pedido
                   </button>
@@ -2939,7 +2950,7 @@ export default function ClientApp({
               <div className="bg-gradient-to-r from-red-600 to-orange-500 text-white p-3.5 rounded-xl shadow-md space-y-2 relative overflow-hidden">
                 <div className="flex justify-between items-start">
                   <div>
-                    <span className="bg-yellow-400 text-red-950 text-[8px] font-black px-1.5 py-0.3 rounded-full uppercase block w-fit animate-bounce mb-1">AO VIVO</span>
+                    <span className="bg-yellow-400 text-red-950 text-xs font-black px-1.5 py-0.3 rounded-full uppercase block w-fit animate-bounce mb-1">AO VIVO</span>
                     <h3 className="font-bold text-xs">Acompanhe o Pedido #{activeOrder.orderNumber}!</h3>
                     
                     {/* Highlighted Order Type Badge */}
@@ -2948,16 +2959,16 @@ export default function ClientApp({
                         const isRet = activeOrder.orderType === "retirada" || activeOrder.address?.neighborhood?.toLowerCase().includes("retirada") || activeOrder.address?.street?.toLowerCase().includes("retirada");
                         const isMes = activeOrder.orderType === "mesa" || activeOrder.address?.neighborhood?.toLowerCase().includes("mesa") || activeOrder.address?.street?.toLowerCase().includes("mesa");
                         if (isRet) {
-                          return <span className="bg-amber-100 text-amber-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-amber-350 uppercase tracking-wider inline-flex items-center gap-1">🏪 Retirada no Balcão</span>;
+                          return <span className="bg-amber-100 text-amber-950 font-extrabold text-xs px-2 py-0.5 rounded border border-amber-350 uppercase tracking-wider inline-flex items-center gap-1">🏪 Retirada no Balcão</span>;
                         } else if (isMes) {
                           const tableText = activeOrder.address?.number && activeOrder.address?.number !== "N/A" ? `Mesa ${activeOrder.address?.number}` : "Consumo Local";
-                          return <span className="bg-teal-100 text-teal-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-teal-350 uppercase tracking-wider inline-flex items-center gap-1">🍽️ {tableText}</span>;
+                          return <span className="bg-teal-100 text-teal-950 font-extrabold text-xs px-2 py-0.5 rounded border border-teal-350 uppercase tracking-wider inline-flex items-center gap-1">🍽️ {tableText}</span>;
                         } else {
                           return (
                             <div className="flex flex-col gap-1">
-                              <span className="bg-blue-100 text-blue-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-blue-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit">🏍️ Entrega no Endereço</span>
+                              <span className="bg-blue-100 text-blue-950 font-extrabold text-xs px-2 py-0.5 rounded border border-blue-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit">🏍️ Entrega no Endereço</span>
                               {activeOrder.isScheduled && (
-                                <span className="bg-sky-100 text-sky-950 font-extrabold text-[9px] px-2 py-0.5 rounded border border-sky-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit animate-pulse">📅 Preparo Agendado: {activeOrder.scheduledDate} às {activeOrder.scheduledTime}</span>
+                                <span className="bg-sky-100 text-sky-950 font-extrabold text-xs px-2 py-0.5 rounded border border-sky-350 uppercase tracking-wider inline-flex items-center gap-1 w-fit animate-pulse">📅 Preparo Agendado: {activeOrder.scheduledDate} às {activeOrder.scheduledTime}</span>
                               )}
                             </div>
                           );
@@ -2966,13 +2977,13 @@ export default function ClientApp({
                     </div>
                   </div>
                   <div className="flex flex-col items-end text-right">
-                    <span className="text-[10px] bg-black/20 px-1.5 py-0.5 rounded font-mono">
+                    <span className="text-xs bg-black/20 px-1.5 py-0.5 rounded font-mono">
                       {routeStats ? `Tempo Estimado (GPS): ~${routeStats.timeRemainingMin} min` : deliveryTimeEstimate}
                     </span>
                   </div>
                 </div>
 
-                <p className="text-[10.5px] font-bold text-yellow-50 flex items-center gap-1 font-sans">
+                <p className="text-xs font-bold text-yellow-50 flex items-center gap-1 font-sans">
                   <Clock className="w-3.5 h-3.5 text-yellow-300 animate-spin" />
                   STATUS: 
                   <span className="normal-case underline decoration-yellow-300 font-sans">
@@ -2988,7 +2999,7 @@ export default function ClientApp({
                   <div className="bg-black/35 border border-yellow-300/40 rounded-xl p-2.5 text-left space-y-2 mt-1 backdrop-blur-sm shadow-inner">
                     <div className="flex items-start gap-2">
                       <span className="text-base leading-none">⏳</span>
-                      <div className="text-[10.5px] leading-snug text-yellow-100">
+                      <div className="text-xs leading-snug text-yellow-100">
                         <p className="font-extrabold text-amber-300 uppercase tracking-tight">Pedido em Análise pela Pizzaria</p>
                         <p className="text-slate-200 mt-0.5">
                           Seu pedido foi registrado e está na fila. A confirmação de aceite ocorrerá assim que a pizzaria aceitar e colocar em preparo. Você também pode enviar o resumo pelo WhatsApp <strong>(41) 3233-8581</strong> para agilizar o atendimento!
@@ -3015,30 +3026,30 @@ export default function ClientApp({
                     className="absolute left-1 top-3.5 h-0.5 bg-yellow-300 transition-all duration-300 -z-0"
                     style={{ width: `${((getStatusStep(activeOrder.status) - 1) / 3) * 100}%` }}
                   ></div>
-                  <div className="flex flex-col items-center relative z-10 text-[8px]">
+                  <div className="flex flex-col items-center relative z-10 text-xs">
                     <div className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${getStatusStep(activeOrder.status) >= 1 ? "bg-yellow-400 text-red-900" : "bg-white/20 text-white"}`}>1</div>
                     <span className="text-yellow-100 font-bold mt-0.5 scale-90">Na Fila</span>
                   </div>
-                  <div className="flex flex-col items-center relative z-10 text-[8px]">
+                  <div className="flex flex-col items-center relative z-10 text-xs">
                     <div className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${getStatusStep(activeOrder.status) >= 2 ? "bg-yellow-400 text-red-900" : "bg-white/20 text-white"}`}>2</div>
                     <span className="text-yellow-100 font-bold mt-0.5 scale-90 font-mono">Produção</span>
                   </div>
-                  <div className="flex flex-col items-center relative z-10 text-[8px]">
+                  <div className="flex flex-col items-center relative z-10 text-xs">
                     <div className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${getStatusStep(activeOrder.status) >= 3 ? "bg-yellow-400 text-red-900" : "bg-white/20 text-white"}`}>3</div>
                     <span className="text-yellow-100 font-bold mt-0.5 scale-90">Entrega</span>
                   </div>
-                  <div className="flex flex-col items-center relative z-10 text-[8px]">
+                  <div className="flex flex-col items-center relative z-10 text-xs">
                     <div className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${getStatusStep(activeOrder.status) >= 4 ? "bg-yellow-400 text-red-900" : "bg-white/20 text-white"}`}>✓</div>
                     <span className="text-yellow-100 font-bold mt-0.5 scale-90 font-mono">Pronto</span>
                   </div>
                 </div>
 
-                <div className="flex justify-between items-center text-[9.5px] border-t border-white/20 pt-1.5 mt-2 font-sans">
+                <div className="flex justify-between items-center text-xs border-t border-white/20 pt-1.5 mt-2 font-sans">
                   <span>Bairro: {activeOrder.address?.neighborhood || "Consumo Local"}</span>
                   {(activeOrder.status as string) === "completed" || (activeOrder.status as string) === "cancelled" ? (
                     <button
                       onClick={() => handleCloseActiveOrderTracking(activeOrder.id)}
-                      className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black px-3 py-1 rounded cursor-pointer uppercase tracking-tight text-[10px] shadow-sm"
+                      className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black px-3 py-1 rounded cursor-pointer uppercase tracking-tight text-xs shadow-sm"
                     >
                       ✓ Fechar e Fazer Novo Pedido
                     </button>
@@ -3047,7 +3058,7 @@ export default function ClientApp({
                       <button
                         type="button"
                         onClick={() => handleCloseActiveOrderTracking(activeOrder.id)}
-                        className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black px-2.5 py-0.5 rounded cursor-pointer uppercase tracking-tight text-[9.5px] shadow-sm"
+                        className="bg-yellow-400 hover:bg-yellow-500 text-red-950 font-black px-2.5 py-0.5 rounded cursor-pointer uppercase tracking-tight text-xs shadow-sm"
                         title="Fechar acompanhamento e fazer um novo pedido"
                       >
                         + Novo Pedido
@@ -3059,7 +3070,7 @@ export default function ClientApp({
                             onCancelActiveOrder(activeOrder.id);
                           }
                         }}
-                        className="bg-black/25 hover:bg-black/40 text-white px-2 py-0.5 rounded cursor-pointer text-[9.5px]"
+                        className="bg-black/25 hover:bg-black/40 text-white px-2 py-0.5 rounded cursor-pointer text-xs"
                       >
                         Cancelar
                       </button>
@@ -3079,26 +3090,26 @@ export default function ClientApp({
               </div>
               <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                 {activeOrder.items?.map((item, idx) => (
-                  <div key={idx} className="bg-slate-950 p-2 rounded-lg border border-slate-850 flex justify-between items-start text-[11px]">
+                  <div key={idx} className="bg-slate-950 p-2 rounded-lg border border-slate-850 flex justify-between items-start text-xs">
                     <div>
                       <p className="font-extrabold text-slate-100">
                         {item.quantity}x {item.type === "combo" ? item.comboName : (item.flavors?.length ? `Pizza ${item.size === "30cm" ? "Média" : "Gigante"} (${item.flavors.map(f => f.name).join(" / ")})` : (item.menuItem?.name || item.name))}
                       </p>
                       {item.selectedBorder && item.selectedBorder !== "Sem Borda Recheada" && (
-                        <p className="text-[9.5px] text-amber-400">↳ Borda: {item.selectedBorder}</p>
+                        <p className="text-xs text-amber-400">↳ Borda: {item.selectedBorder}</p>
                       )}
                       {item.selectedDrink && (
-                        <p className="text-[9.5px] text-sky-400">↳ Bebida: {item.selectedDrink}</p>
+                        <p className="text-xs text-sky-400">↳ Bebida: {item.selectedDrink}</p>
                       )}
                       {(item.observations || item.observation) && (
-                        <p className="text-[9.5px] text-slate-400 italic">Obs: {item.observations || item.observation}</p>
+                        <p className="text-xs text-slate-400 italic">Obs: {item.observations || item.observation}</p>
                       )}
                     </div>
                     <span className="font-mono font-bold text-slate-300">R$ {(Number(item.price || 0) * Number(item.quantity || 1)).toFixed(2)}</span>
                   </div>
                 ))}
               </div>
-              <div className="pt-2 border-t border-slate-800 flex flex-col gap-2 text-[10px] text-slate-400">
+              <div className="pt-2 border-t border-slate-800 flex flex-col gap-2 text-xs text-slate-400">
                 <div className="flex flex-wrap justify-between items-center">
                   <span>Pagamento: <strong className="text-slate-200">{activeOrder.paymentMethod === "dinheiro" ? "Dinheiro" : activeOrder.paymentMethod === "cartao_debito" ? "Débito" : activeOrder.paymentMethod === "cartao_credito" ? "Crédito" : "Pix"}</strong></span>
                   <span>Cliente: <strong className="text-slate-200">{activeOrder.address?.clientName || activeOrder.clientName || "Não informado"}</strong></span>
@@ -3121,19 +3132,19 @@ export default function ClientApp({
               <div className="bg-slate-900 border border-slate-800 text-slate-100 p-3.5 rounded-xl space-y-2">
                 <div className="flex justify-between items-center">
                   <h4 className="text-xs font-black uppercase text-green-400 flex items-center gap-1">🗺️ Trajeto do Motoboy (GPS)</h4>
-                  <span className="text-[9.5px] text-slate-400 font-mono">Acelerando pela Cidade</span>
+                  <span className="text-xs text-slate-400 font-mono">Acelerando pela Cidade</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-center">
                   <div className="bg-slate-950 p-2 rounded-lg border border-slate-850">
-                    <p className="text-[9px] uppercase text-slate-500 font-bold">Distância Restante</p>
+                    <p className="text-xs uppercase text-slate-500 font-bold">Distância Restante</p>
                     <p className="text-sm font-black text-white">{routeStats.distanceKm.toFixed(1)} km</p>
                   </div>
                   <div className="bg-slate-950 p-2 rounded-lg border border-slate-850 animate-pulse">
-                    <p className="text-[9px] uppercase text-slate-500 font-bold">Tempo até sua casa</p>
+                    <p className="text-xs uppercase text-slate-500 font-bold">Tempo até sua casa</p>
                     <p className="text-sm font-black text-green-400">~ {routeStats.timeRemainingMin} min</p>
                   </div>
                 </div>
-                <p className="text-[9.5px] text-slate-400 leading-snug">
+                <p className="text-xs text-slate-400 leading-snug">
                   🛵 O motoboy está se movimentando com sua pizza. Os tempos de entrega mudam de acordo com o GPS do entregador!
                 </p>
               </div>
@@ -3179,7 +3190,7 @@ export default function ClientApp({
                 // ================== STORE CHAT TAB ==================
                 <div className="space-y-2.5">
                   {activeOrder.status === "completed" || activeOrder.status === "cancelled" ? (
-                    <div className="bg-red-950/40 border border-red-900/40 p-3 rounded-lg text-slate-300 text-[10.5px] leading-relaxed">
+                    <div className="bg-red-950/40 border border-red-900/40 p-3 rounded-lg text-slate-300 text-xs leading-relaxed">
                       <p className="font-bold text-red-500 mb-0.5">🔒 Chat Encerrado (Pedido Resolvido)</p>
                       Como o seu pedido já foi finalizado ou cancelado, o chat interno do aplicativo não funciona mais. Caso precise de qualquer suporte adicional, fale conosco agora mesmo pelo nosso WhatsApp!
                       <div className="mt-2 text-center">
@@ -3187,7 +3198,7 @@ export default function ClientApp({
                           href={`https://wa.me/55${(printSettings?.storeWhatsApp && !printSettings.storeWhatsApp.includes("9123") ? printSettings.storeWhatsApp.replace(/\D/g, "") : "4132338581")}`} 
                           target="_blank" 
                           referrerPolicy="no-referrer"
-                          className="inline-block bg-green-600 hover:bg-green-700 text-white font-extrabold rounded px-3 py-1.5 text-[10px] uppercase tracking-wider transition cursor-pointer"
+                          className="inline-block bg-green-600 hover:bg-green-700 text-white font-extrabold rounded px-3 py-1.5 text-xs uppercase tracking-wider transition cursor-pointer"
                         >
                           Chamar no WhatsApp (41) 3233-8581 ➔
                         </a>
@@ -3196,9 +3207,9 @@ export default function ClientApp({
                   ) : (
                     <>
                       {/* Messages container list */}
-                      <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1 scrollbar-thin text-[11px] flex flex-col">
+                      <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1 scrollbar-thin text-xs flex flex-col">
                         {!activeOrder.chatMessages || activeOrder.chatMessages.filter(m => m.sender === "admin" || (m.sender === "client" && m.to === "admin")).length === 0 ? (
-                          <p className="text-slate-500 italic text-[10.5px] text-center py-5">
+                          <p className="text-slate-500 italic text-xs text-center py-5">
                             Inicie uma conversa com o suporte da Loja caso precise de ajuda.
                           </p>
                         ) : (
@@ -3211,10 +3222,10 @@ export default function ClientApp({
                                   <div className={`p-2 rounded-xl max-w-[85%] leading-normal ${
                                     isMe ? "bg-red-600 text-white font-extrabold" : "bg-slate-800 text-slate-100"
                                   }`}>
-                                    <p className="font-bold text-[8px] opacity-75 mb-0.5">{isMe ? "Você (Cliente)" : "Loja (Atendimento)"}</p>
+                                    <p className="font-bold text-xs opacity-75 mb-0.5">{isMe ? "Você (Cliente)" : "Loja (Atendimento)"}</p>
                                     <p className="whitespace-pre-wrap">{msg.text}</p>
                                   </div>
-                                  <span className="text-[7.5px] text-slate-500 font-mono mt-0.5">
+                                  <span className="text-xs text-slate-500 font-mono mt-0.5">
                                     {new Date(msg.timestamp).toLocaleTimeString("pt-BR", {hour: '2-digit', minute: '2-digit'})}
                                   </span>
                                 </div>
@@ -3261,7 +3272,7 @@ export default function ClientApp({
                 <div className="space-y-2.5">
                   {activeOrder.status === "completed" || activeOrder.status === "cancelled" ? (
                     // BLOCK CHAT RECIPIENT ON TRANSIT FINISHED (WhatsApp only)
-                    <div className="bg-red-950/40 border border-red-900/40 p-3 rounded-lg text-slate-300 text-[10.5px] leading-relaxed">
+                    <div className="bg-red-950/40 border border-red-900/40 p-3 rounded-lg text-slate-300 text-xs leading-relaxed">
                       <p className="font-bold text-red-500 mb-0.5">🔒 Canal com o Motoboy Encerrado</p>
                       Sua entrega já foi confirmada como concluída ou encerrada. Por segurança, o chat direto com o entregador foi finalizado. Qualquer dúvida adicional deve ser tratada exclusivamente através do nosso WhatsApp!
                       <div className="mt-2 text-center">
@@ -3269,7 +3280,7 @@ export default function ClientApp({
                           href={`https://wa.me/55${(printSettings?.storeWhatsApp && !printSettings.storeWhatsApp.includes("9123") ? printSettings.storeWhatsApp.replace(/\D/g, "") : "4132338581")}`} 
                           target="_blank" 
                           referrerPolicy="no-referrer"
-                          className="inline-block bg-green-600 hover:bg-green-700 text-white font-extrabold rounded px-3 py-1.5 text-[10px] uppercase tracking-wider transition cursor-pointer"
+                          className="inline-block bg-green-600 hover:bg-green-700 text-white font-extrabold rounded px-3 py-1.5 text-xs uppercase tracking-wider transition cursor-pointer"
                         >
                           Chamar no WhatsApp (41) 3233-8581 ➔
                         </a>
@@ -3277,16 +3288,16 @@ export default function ClientApp({
                     </div>
                   ) : activeOrder.status !== "delivery" ? (
                     // BLOCK CHAT RIDER ON NOT DEPARTED
-                    <div className="bg-slate-950 p-3.5 rounded-lg text-slate-400 text-[10.5px] leading-relaxed text-center italic border border-slate-850">
+                    <div className="bg-slate-950 p-3.5 rounded-lg text-slate-400 text-xs leading-relaxed text-center italic border border-slate-850">
                       ⏳ O motoboy ainda não saiu para a rota com seu pedido. O chat ficará ativo em tempo real assim que ele pegar sua pizza quente na cozinha e ligar o trajeto!
                     </div>
                   ) : (
                     // EN ROUTE ACTIVE DUAL CHAT
                     <>
                       {/* Messages container list */}
-                      <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1 scrollbar-thin text-[11px] flex flex-col">
+                      <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1 scrollbar-thin text-xs flex flex-col">
                         {!activeOrder.chatMessages || activeOrder.chatMessages.filter(m => m.sender === "motoboy" || (m.sender === "client" && m.to === "motoboy")).length === 0 ? (
-                          <p className="text-slate-500 italic text-[10.5px] text-center py-5">
+                          <p className="text-slate-500 italic text-xs text-center py-5">
                             Sem avisos com o motoboy ainda. Avise portão de cor diferente, campainha ou número de casa para agilizar!
                           </p>
                         ) : (
@@ -3299,10 +3310,10 @@ export default function ClientApp({
                                   <div className={`p-2 rounded-xl max-w-[85%] leading-normal ${
                                     isMe ? "bg-red-600 text-white font-extrabold" : "bg-green-600 text-slate-950 font-black"
                                   }`}>
-                                    <p className="font-bold text-[8px] opacity-75 mb-0.5">{isMe ? "Você (Cliente)" : "Motoqueiro (Motoboy)"}</p>
+                                    <p className="font-bold text-xs opacity-75 mb-0.5">{isMe ? "Você (Cliente)" : "Motoqueiro (Motoboy)"}</p>
                                     <p className="whitespace-pre-wrap">{msg.text}</p>
                                   </div>
-                                  <span className="text-[7.5px] text-slate-500 font-mono mt-0.5">
+                                  <span className="text-xs text-slate-500 font-mono mt-0.5">
                                     {new Date(msg.timestamp).toLocaleTimeString("pt-BR", {hour: '2-digit', minute: '2-digit'})}
                                   </span>
                                 </div>
@@ -3367,24 +3378,24 @@ export default function ClientApp({
                   <div className="bg-sky-950/60 border border-sky-400/30 p-2.5 rounded-xl flex items-center gap-2 text-xs">
                     <span className="text-base shrink-0">🏷️</span>
                     <div className="min-w-0">
-                      <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider">PIZZA10</span>
-                      <p className="text-[11px] font-bold text-sky-100 mt-0.5">(compra mínima R$ 45,00)</p>
+                      <span className="bg-yellow-400 text-slate-950 font-mono font-black text-xs px-1.5 py-0.5 rounded uppercase tracking-wider">PIZZA10</span>
+                      <p className="text-xs font-bold text-sky-100 mt-0.5">(compra mínima R$ 45,00)</p>
                     </div>
                   </div>
 
                   <div className="bg-sky-950/60 border border-sky-400/30 p-2.5 rounded-xl flex items-center gap-2 text-xs">
                     <span className="text-base shrink-0">🏷️</span>
                     <div className="min-w-0">
-                      <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider">PIZZA15</span>
-                      <p className="text-[11px] font-bold text-sky-100 mt-0.5">(compra mínima R$ 60,00)</p>
+                      <span className="bg-yellow-400 text-slate-950 font-mono font-black text-xs px-1.5 py-0.5 rounded uppercase tracking-wider">PIZZA15</span>
+                      <p className="text-xs font-bold text-sky-100 mt-0.5">(compra mínima R$ 60,00)</p>
                     </div>
                   </div>
 
                   <div className="bg-sky-950/60 border border-sky-400/30 p-2.5 rounded-xl flex items-center gap-2 text-xs">
                     <span className="text-base shrink-0">🏷️</span>
                     <div className="min-w-0">
-                      <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider">PIZZA20</span>
-                      <p className="text-[11px] font-bold text-sky-100 mt-0.5">(compra mínima R$ 75,00)</p>
+                      <span className="bg-yellow-400 text-slate-950 font-mono font-black text-xs px-1.5 py-0.5 rounded uppercase tracking-wider">PIZZA20</span>
+                      <p className="text-xs font-bold text-sky-100 mt-0.5">(compra mínima R$ 75,00)</p>
                     </div>
                   </div>
                 </div>
@@ -3392,7 +3403,7 @@ export default function ClientApp({
                 {/* Taxas Livres Delivery */}
                 <div className="bg-sky-950/70 border border-sky-400/40 p-2.5 rounded-xl flex items-center gap-2.5 text-xs text-yellow-300 font-extrabold">
                   <span className="text-lg shrink-0">🛵</span>
-                  <p className="text-[11.5px] leading-snug">
+                  <p className="text-xs leading-snug">
                     TAXAS LIVRES em toda nossa área de entrega para pedidos acima de R$ 65,00.
                   </p>
                 </div>
@@ -3405,7 +3416,7 @@ export default function ClientApp({
                 <span className="text-xl shrink-0 animate-pulse">🛍️</span>
                 <div>
                   <p className="font-extrabold uppercase text-sm tracking-wide text-amber-50">APENAS PEDIDOS PARA RETIRADA ATIVOS!</p>
-                  <p className="text-[11px] text-amber-100 font-medium leading-normal mt-0.5">
+                  <p className="text-xs text-amber-100 font-medium leading-normal mt-0.5">
                     No momento não temos motoboys disponíveis. Você ainda pode fazer o seu pedido online normalmente e vir <strong className="text-white underline">retirar diretamente no balcão da pizzaria ou consumir no local</strong>!
                   </p>
                 </div>
@@ -3429,7 +3440,7 @@ export default function ClientApp({
                 <span className="text-lg shrink-0">⚠️</span>
                 <div>
                   <p className="font-extrabold text-amber-950 uppercase">DELIVERY FECHADO TEMPORARIAMENTE!</p>
-                  <p className="text-[10px] text-slate-700 font-normal leading-normal">
+                  <p className="text-xs text-slate-700 font-normal leading-normal">
                     Não estamos realizando envios com motoboy nesta faixa de horário. <strong className="text-amber-950">Apenas Pedidos de Retirada no Balcão ou Consumo na Mesa estão liberados!</strong>
                   </p>
                 </div>
@@ -3441,7 +3452,7 @@ export default function ClientApp({
                 <span className="text-lg shrink-0">⚠️</span>
                 <div>
                   <p className="font-extrabold text-amber-950 uppercase">BALCÃO FECHADO TEMPORARIAMENTE!</p>
-                  <p className="text-[10px] text-slate-700 font-normal leading-normal">
+                  <p className="text-xs text-slate-700 font-normal leading-normal">
                     Nossa área física de retirada e consumo de pizzas está fora de expediente nesta faixa de horário. <strong className="text-amber-950">Apenas pedidos para Entrega (Delivery) estão liberados!</strong>
                   </p>
                 </div>
@@ -3462,10 +3473,10 @@ export default function ClientApp({
                     🍕
                   </div>
                   <div className="space-y-0.5 flex-grow">
-                    <span className="bg-yellow-400 text-slate-950 font-black text-[8px] px-2.5 py-0.5 rounded-full uppercase tracking-widest inline-block animate-pulse">
+                    <span className="bg-yellow-400 text-slate-950 font-black text-xs px-2.5 py-0.5 rounded-full uppercase tracking-widest inline-block animate-pulse">
                       🔥 FATIAS QUENTES DISPONÍVEIS
                     </span>
-                    <p className="text-[10px] text-white/95 leading-relaxed font-sans mt-1">
+                    <p className="text-xs text-white/95 leading-relaxed font-sans mt-1">
                       Temos pizzas em fatias no balcão, vários sabores !!!
                     </p>
                   </div>
@@ -3473,22 +3484,22 @@ export default function ClientApp({
 
                 {/* Real-time Dynamic Status section */}
                 <div className="bg-black/20 backdrop-blur-sm rounded-xl p-3 border border-white/10 relative z-10 text-xs">
-                  <div className="flex items-center gap-1.5 text-[10px] text-white uppercase font-black tracking-wider border-b border-white/10 pb-1.5 mb-2">
+                  <div className="flex items-center gap-1.5 text-xs text-white uppercase font-black tracking-wider border-b border-white/10 pb-1.5 mb-2">
                     <Sparkles className="w-3.5 h-3.5 text-yellow-300 animate-spin shrink-0" />
-                    <span className="text-[9.5px] text-orange-200">PROXIMAS PIZZAS CHEGANDO NA ESTUFA:</span>
-                    <span className="bg-yellow-400 text-slate-950 font-mono font-black text-[10.5px] px-2 py-0.2 rounded-md animate-pulse shrink-0">
+                    <span className="text-xs text-orange-200">PROXIMAS PIZZAS CHEGANDO NA ESTUFA:</span>
+                    <span className="bg-yellow-400 text-slate-950 font-mono font-black text-xs px-2 py-0.2 rounded-md animate-pulse shrink-0">
                       {estufaTimeState.countdownStr}
                     </span>
                   </div>
 
                   {proximasPizzasEstufa.length === 0 ? (
-                    <p className="text-[10px] text-slate-200 italic">
+                    <p className="text-xs text-slate-200 italic">
                       Sabores tradicionais saindo quentinhas a todo momento!
                     </p>
                   ) : (
                     <div className="flex flex-wrap gap-1">
                       {proximasPizzasEstufa.map(flav => (
-                        <span key={flav} className="bg-white/20 border border-white/25 text-white font-extrabold text-[9.5px] px-2 py-0.5 rounded-md uppercase tracking-wide">
+                        <span key={flav} className="bg-white/20 border border-white/25 text-white font-extrabold text-xs px-2 py-0.5 rounded-md uppercase tracking-wide">
                           🍕 {flav}
                         </span>
                       ))}
@@ -3498,16 +3509,16 @@ export default function ClientApp({
 
                 {/* PROMOS DIVERTIDAS DO BALCÃO */}
                 <div className="bg-amber-950/40 border border-yellow-400/20 rounded-xl p-3 space-y-2 relative z-10 text-xs">
-                  <div className="text-[10px] text-yellow-300 font-extrabold tracking-wider uppercase flex items-center gap-1">
+                  <div className="text-xs text-yellow-300 font-extrabold tracking-wider uppercase flex items-center gap-1">
                     ✨ COMBOS PROMOCIONAIS:
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="bg-black/25 rounded-lg p-2 border border-white/5 flex flex-col items-center justify-center">
-                      <span className="text-[10.5px] font-black tracking-wide text-orange-250 text-center">PIZZA + CHOOP 🍺</span>
+                      <span className="text-xs font-black tracking-wide text-orange-250 text-center">PIZZA + CHOOP 🍺</span>
                       <span className="text-xs font-black text-yellow-400 mt-0.5">R$ 16,00</span>
                     </div>
                     <div className="bg-black/25 rounded-lg p-2 border border-white/5 flex flex-col items-center justify-center">
-                      <span className="text-[10.5px] font-black tracking-wide text-orange-250 text-center">PIZZA + REFRI 🥤</span>
+                      <span className="text-xs font-black tracking-wide text-orange-250 text-center">PIZZA + REFRI 🥤</span>
                       <span className="text-xs font-black text-yellow-400 mt-0.5">R$ 12,00</span>
                     </div>
                   </div>
@@ -3516,97 +3527,55 @@ export default function ClientApp({
               </div>
             )}
 
-            {/* STICKY QUICK CART SUMMARY WIDGET */}
-            {cart.length > 0 && (
-              <div className="bg-gradient-to-r from-red-50 to-orange-50 border border-red-200/60 p-3 rounded-2xl shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 animate-scale-in">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-red-600 text-white flex items-center justify-center font-black text-sm relative shrink-0">
-                    🛒
-                    <span className="absolute -top-1.5 -right-1.5 bg-slate-900 text-white text-[8px] h-4 w-4 rounded-full flex items-center justify-center font-black">
-                      {cart.reduce((sum, item) => sum + item.quantity, 0)}
-                    </span>
-                  </div>
-                  <div>
-                    <h4 className="font-extrabold text-[#701a1a] text-xs uppercase">Seu Carrinho Ativo</h4>
-                    <p className="text-[10px] text-slate-500 font-medium">
-                      Total parcial: <span className="font-black text-slate-900 font-mono">R$ {cartSubtotal.toFixed(2)}</span>
-                    </p>
-                  </div>
-                </div>
+            {/* FASE 1 UX — o resumo do carrinho no meio do cardápio foi
+                removido: o carrinho já aparece no banner do topo
+                ("Seu Pedido em Andamento") e na barra inferior fixa.
+                Um só resumo, sem duplicar. */}
 
-                <div className="flex items-center gap-1.5 self-end sm:self-auto shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (safeConfirm("Deseja realmente esvaziar todo o seu carrinho de compras?")) {
-                        playSound("click");
-                        setCart([]);
-                        setAppliedCouponCode("");
-                        setCouponSuccess("");
-                      }
-                    }}
-                    className="bg-white border border-slate-200 hover:border-red-300 text-slate-500 hover:text-red-600 font-bold text-[10px] px-2.5 py-1.5 rounded-xl transition flex items-center gap-1 cursor-pointer shadow-xs"
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-red-600" /> Limpar Carrinho
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSound("click");
-                      setView("cart");
-                    }}
-                    className="bg-red-600 hover:bg-red-700 text-white font-extrabold text-[10px] sm:text-[10.5px] px-3.5 py-1.5 rounded-xl transition flex items-center gap-1 shadow cursor-pointer uppercase tracking-wider h-fit"
-                  >
-                    Finalizar Pedido ➔
-                  </button>
+            {/* FASE 1 UX — modo de cardápio: o tradicional é o padrão e
+                ocupa o lugar principal; o Feed Social vira um link
+                discreto abaixo, e não uma escolha lado a lado. */}
+            {menuViewMode === "grid" ? (
+              <div className="space-y-1.5">
+                <div className="bg-white p-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-xs shadow-sm border border-slate-200 font-black text-slate-900">
+                  <span>📋 Cardápio Tradicional</span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound("click");
+                    setMenuViewMode("facebook_feed");
+                    localStorage.setItem("pizza_menu_view_mode", "facebook_feed");
+                  }}
+                  className="w-full text-center text-xs text-blue-700 hover:text-blue-900 font-bold py-1 cursor-pointer bg-transparent border-none"
+                >
+                  📱 Ver em formato feed
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <div className="bg-blue-600 p-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-xs shadow-md font-black text-white">
+                  <span>📱 Feed Social (Estilo Facebook)</span>
+                  <span className="bg-amber-400 text-slate-950 font-black text-xs px-2 py-0.5 rounded-full uppercase">
+                    Experimental
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound("click");
+                    setMenuViewMode("grid");
+                    localStorage.setItem("pizza_menu_view_mode", "grid");
+                  }}
+                  className="w-full text-center text-xs text-slate-600 hover:text-slate-900 font-bold py-1 cursor-pointer bg-transparent border-none"
+                >
+                  ← Voltar ao cardápio tradicional
+                </button>
               </div>
             )}
 
-            {/* Seletor de Modo: Cardápio Tradicional vs Feed Social Estilo Facebook */}
-            <div className="bg-slate-100 p-1.5 rounded-2xl flex flex-col sm:flex-row items-stretch gap-2 shadow-sm border border-slate-200">
-              <button
-                type="button"
-                onClick={() => {
-                  playSound("click");
-                  setMenuViewMode("grid");
-                  localStorage.setItem("pizza_menu_view_mode", "grid");
-                }}
-                className={`py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-xs transition-all duration-150 cursor-pointer ${
-                  menuViewMode === "grid"
-                    ? "bg-white text-slate-900 shadow-sm font-black border border-slate-200"
-                    : "text-slate-600 hover:text-slate-900 font-bold hover:bg-slate-200/60"
-                }`}
-              >
-                <span>📋 Cardápio Tradicional</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  playSound("click");
-                  setMenuViewMode("facebook_feed");
-                  localStorage.setItem("pizza_menu_view_mode", "facebook_feed");
-                }}
-                className={`flex-1 py-2.5 px-4 rounded-xl flex flex-wrap items-center justify-center gap-2 text-xs transition-all duration-150 cursor-pointer ${
-                  menuViewMode === "facebook_feed"
-                    ? "bg-blue-600 text-white shadow-md font-black"
-                    : "bg-blue-50 text-blue-700 hover:bg-blue-100 font-extrabold border border-blue-200"
-                }`}
-              >
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm">📱</span>
-                  <span>Feed Social (Estilo Facebook)</span>
-                </div>
-                <span className="bg-amber-400 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded-full uppercase shadow-xs flex items-center gap-1 animate-pulse">
-                  <span>⚠️ Cardápio Experimental</span>
-                  <span className="opacity-80 font-bold">(Em fase de testes)</span>
-                </span>
-              </button>
-            </div>
-
             {menuViewMode === "facebook_feed" && (
-              <p className="text-[11.5px] font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-1.5 text-center shadow-xs">
+              <p className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-1.5 text-center shadow-xs">
                 ✨ Este é o novo formato interativo em estilo Feed Social. Você pode curtir, comentar e fazer pedidos rápidos!
               </p>
             )}
@@ -3639,7 +3608,7 @@ export default function ClientApp({
             </div>
 
             {/* Scrolling Dynamic Category Chips - Loaded LIVE from Categories list */}
-            <div className="flex gap-1.5 overflow-x-auto pb-1 text-[10px] no-scrollbar">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
               <button
                 onClick={() => { playSound("click"); setSelectedCategoryId("all"); }}
                 className={`py-1.5 px-3 rounded-full font-bold whitespace-nowrap transition cursor-pointer ${
@@ -3665,13 +3634,13 @@ export default function ClientApp({
                 disabled
                 className="py-1.5 px-3 rounded-full font-bold whitespace-nowrap bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-75 flex items-center gap-1.5"
               >
-                🍽️ CARDÁPIO BALCÃO <span className="text-[8px] font-medium text-slate-500">(em breve)</span>
+                🍽️ CARDÁPIO BALCÃO <span className="text-xs font-medium text-slate-500">(em breve)</span>
               </button>
             </div>
 
             {/* Menu item lists */}
             <div className="space-y-4">
-              <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Produtos do Cardápio</h4>
+              <h4 className="text-xs font-black uppercase text-slate-400 tracking-wider">Produtos do Cardápio</h4>
               
               {filteredMenuItems.length === 0 ? (
                 <div className="text-center bg-white p-6 rounded-lg text-slate-400 text-xs italic">
@@ -3727,14 +3696,14 @@ export default function ClientApp({
                               </span>
                             </div>
                             {!isPizza && item.description && (
-                              <p className="text-[10px] text-slate-400 line-clamp-2 mt-1 leading-snug">
+                              <p className="text-xs text-slate-400 line-clamp-2 mt-1 leading-snug">
                                 {item.description}
                               </p>
                             )}
                           </div>
 
                           <div className="flex justify-between items-center pt-2 border-t border-slate-50 mt-1.5">
-                            <span className="text-[8px] md:text-[9px] bg-slate-100 text-slate-500 font-bold uppercase rounded px-1.5 py-0.5">
+                            <span className="text-xs md:text-xs bg-slate-100 text-slate-500 font-bold uppercase rounded px-1.5 py-0.5">
                               {isPizza 
                                 ? (flavorType ? flavorType.toUpperCase() : "PIZZA") 
                                 : isDrink 
@@ -3749,7 +3718,7 @@ export default function ClientApp({
                                   isPizza
                                     ? "bg-red-600 hover:bg-red-700 text-white border-red-600" 
                                     : "bg-red-50 hover:bg-red-100 text-red-600 border-red-100"
-                                } font-bold text-[9px] md:text-xs px-2.5 py-1 rounded-lg border transition duration-150 cursor-pointer flex items-center gap-1 shadow-xs`}
+                                } font-bold text-xs md:text-xs px-2.5 py-1 rounded-lg border transition duration-150 cursor-pointer flex items-center gap-1 shadow-xs`}
                               >
                                 {isPizza ? (
                                   <>
@@ -3762,7 +3731,7 @@ export default function ClientApp({
                                 )}
                               </button>
                             ) : (
-                              <span className="text-[9px] text-slate-400 font-bold bg-slate-100 p-1.5 rounded">
+                              <span className="text-xs text-slate-400 font-bold bg-slate-100 p-1.5 rounded">
                                 ⏸️ Esgotado / Pausado
                               </span>
                             )}
@@ -3777,37 +3746,49 @@ export default function ClientApp({
           </div>
         )}
 
-            {/* SEÇÃO: MEUS PEDIDOS ANTERIORES */}
+            {/* SEÇÃO: MEUS PEDIDOS ANTERIORES — FASE 1 UX: recolhida por
+                padrão; o cliente expande só se quiser pedir de novo. */}
             {pastOrders.length > 0 && (
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 text-slate-100 space-y-3.5 shadow-lg animate-fade-in mt-6">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+                <button
+                  type="button"
+                  onClick={() => { playSound("click"); setShowPastOrders(prev => !prev); }}
+                  className="w-full flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5 cursor-pointer bg-transparent border-x-0 border-t-0 text-left"
+                  aria-expanded={showPastOrders}
+                >
                   <div className="flex items-center gap-2">
                     <span className="text-xl">📋</span>
                     <div>
                       <h3 className="font-extrabold text-sm text-yellow-300 uppercase tracking-wide">Meus Pedidos Anteriores</h3>
-                      <p className="text-[10px] text-slate-400">Histórico de compras recentes. Repita qualquer pedido com 1 clique!</p>
+                      <p className="text-xs text-slate-400">Repita qualquer pedido com 1 clique! ({pastOrders.length} {pastOrders.length === 1 ? "pedido" : "pedidos"})</p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleClearPastOrders}
-                    className="bg-red-950/70 hover:bg-red-900 border border-red-800/50 text-red-300 font-bold text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1"
-                  >
-                    🗑️ Limpar Histórico
-                  </button>
-                </div>
+                  <span className="text-yellow-300 font-black text-xs">{showPastOrders ? "▲ Recolher" : "▼ Ver pedidos"}</span>
+                </button>
 
-                <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
-                  {pastOrders.map(pOrder => (
+                {showPastOrders && (
+                  <>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={handleClearPastOrders}
+                        className="bg-red-950/70 hover:bg-red-900 border border-red-800/50 text-red-300 font-bold text-xs uppercase tracking-wider px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1"
+                      >
+                        🗑️ Limpar Histórico
+                      </button>
+                    </div>
+
+                    <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+                      {pastOrders.map(pOrder => (
                     <div key={pOrder.id} className="bg-slate-950 p-3 rounded-xl border border-slate-850 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div className="flex items-center gap-2 font-bold">
                           <span className="text-slate-300">Pedido #{pOrder.orderNumber}</span>
-                          <span className="text-[9.5px] text-slate-500 font-mono">
+                          <span className="text-xs text-slate-500 font-mono">
                             {new Date(pOrder.createdAt).toLocaleDateString("pt-BR")}
                           </span>
                         </div>
-                        <span className={`text-[9.5px] font-black uppercase px-2 py-0.5 rounded ${
+                        <span className={`text-xs font-black uppercase px-2 py-0.5 rounded ${
                           pOrder.status === "completed" ? "bg-emerald-950 text-emerald-300 border border-emerald-700/50" :
                           pOrder.status === "cancelled" ? "bg-red-950 text-red-300 border border-red-700/50" :
                           pOrder.status === "delivery" ? "bg-blue-950 text-blue-300 border border-blue-700/50" :
@@ -3819,7 +3800,7 @@ export default function ClientApp({
                         </span>
                       </div>
 
-                      <div className="text-[11px] text-slate-300 space-y-1 bg-slate-900/60 p-2 rounded-lg border border-slate-850">
+                      <div className="text-xs text-slate-300 space-y-1 bg-slate-900/60 p-2 rounded-lg border border-slate-850">
                         {pOrder.items?.map((it, idx) => (
                           <p key={idx} className="font-medium text-slate-200">
                             • {it.quantity}x {it.type === "combo" ? it.comboName : (it.flavors?.length ? `Pizza ${it.size === "30cm" ? "Média" : "Gigante"} (${it.flavors.map(f => f.name).join(" / ")})` : (it.menuItem?.name || it.name))}
@@ -3839,7 +3820,9 @@ export default function ClientApp({
                       </div>
                     </div>
                   ))}
-                </div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -3868,9 +3851,9 @@ export default function ClientApp({
                       setCouponSuccess("");
                     }
                   }}
-                  className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-[10px] font-extrabold px-3 py-1 rounded-xl transition cursor-pointer flex items-center gap-1 uppercase tracking-tight"
+                  className="text-xs text-red-600 hover:text-red-800 font-bold px-2 py-1 cursor-pointer bg-transparent border-none underline underline-offset-2"
                 >
-                  <Trash2 className="w-3 h-3" /> Limpar Carrinho
+                  Limpar carrinho
                 </button>
               )}
             </div>
@@ -3879,7 +3862,7 @@ export default function ClientApp({
               <div className="text-center p-8 bg-white rounded-2xl flex flex-col items-center justify-center border border-slate-100 py-12">
                 <ShoppingBag className="w-10 h-10 text-slate-300 mb-2" />
                 <p className="text-xs text-slate-400">Carrinho vazio no momento...</p>
-                <button onClick={() => { playSound("click"); setView("browse"); }} className="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold py-1.5 px-4 rounded mt-3">Ver Cardápio</button>
+                <button onClick={() => { playSound("click"); setView("browse"); }} className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-1.5 px-4 rounded mt-3">Ver Cardápio</button>
               </div>
             ) : (
               <div className="space-y-3">
@@ -3891,37 +3874,37 @@ export default function ClientApp({
                           {item.type === "combo" ? (
                             <div>
                               <h4 className="font-bold text-xs text-amber-600 leading-tight">{formatDisplayName(item.comboName || "Combo", "cat_combos")}</h4>
-                              <p className="text-[10px] text-slate-500 font-sans italic leading-tight">
+                              <p className="text-xs text-slate-500 font-sans italic leading-tight">
                                 Pizza {item.size === "30cm" ? "Média 30cm" : "Família 40cm"} ({item.flavors?.map(f => formatDisplayName(f.name, f.categoryId)).join(" / ")}) + {formatDisplayName(item.selectedDrink || "", "cat_refri")}
                               </p>
                             </div>
                           ) : item.type === "simple" ? (
                             <div>
                               <h4 className="font-bold text-xs text-slate-900 leading-tight">{formatDisplayName(item.menuItem?.name || "", item.menuItem?.categoryId)}</h4>
-                              <p className="text-[9.5px] text-slate-400 font-mono">Item Individual</p>
+                              <p className="text-xs text-slate-400 font-mono">Item Individual</p>
                             </div>
                           ) : (
                             <div>
                               <h4 className="font-bold text-xs text-red-600 leading-tight">Pizza {item.size === "30cm" ? "30 cm(Méd)" : "40 cm(Fam)"}</h4>
-                              <p className="text-[10px] text-slate-500 font-sans italic leading-tight">
+                              <p className="text-xs text-slate-500 font-sans italic leading-tight">
                                 Sabores: {item.flavors?.map(f => formatDisplayName(f.name, f.categoryId)).join(" / ")}
                               </p>
                             </div>
                           )}
 
                           {item.selectedBorder && item.selectedBorder !== "Sem Borda Recheada" && (
-                            <p className="text-[9px] text-amber-700 font-semibold bg-amber-50 px-1.5 py-0.5 rounded w-fit mt-0.5 flex items-center gap-1">
+                            <p className="text-xs text-amber-700 font-semibold bg-amber-50 px-1.5 py-0.5 rounded w-fit mt-0.5 flex items-center gap-1">
                               <span>✨ Borda: {item.selectedBorder}</span>
                               {item.selectedBorderPrice === 0 ? (
-                                <span className="bg-emerald-100 text-emerald-800 font-bold px-1 rounded uppercase text-[8px]">Grátis! 🎉</span>
+                                <span className="bg-emerald-100 text-emerald-800 font-bold px-1 rounded uppercase text-xs">Grátis! 🎉</span>
                               ) : (
-                                <span className="text-slate-400 font-normal text-[8px]">(+ R$ {Number(item.selectedBorderPrice || 0).toFixed(2)})</span>
+                                <span className="text-slate-400 font-normal text-xs">(+ R$ {Number(item.selectedBorderPrice || 0).toFixed(2)})</span>
                               )}
                             </p>
                           )}
 
                           {item.observations && (
-                            <p className="text-[8px] bg-slate-50 text-slate-400 font-mono p-1 rounded mt-1">Obs: "{item.observations}"</p>
+                            <p className="text-xs bg-slate-50 text-slate-400 font-mono p-1 rounded mt-1">Obs: "{item.observations}"</p>
                           )}
                         </div>
 
@@ -3934,7 +3917,7 @@ export default function ClientApp({
 
                       {/* Qty action */}
                       <div className="flex justify-between items-center border-t border-slate-50 mt-2.5 pt-2">
-                        <div className="flex items-center gap-1.5 bg-slate-100 p-0.5 rounded text-[10px]">
+                        <div className="flex items-center gap-1.5 bg-slate-100 p-0.5 rounded text-xs">
                           <button onClick={() => handleUpdateCartQty(item.id, -1)} className="p-1 px-1.5 bg-white rounded font-bold hover:bg-slate-200">
                             {item.quantity === 1 ? <Trash2 className="w-2.5 h-2.5 text-red-600" /> : <Minus className="w-2 h-0.5" />}
                           </button>
@@ -3943,7 +3926,7 @@ export default function ClientApp({
                             <Plus className="w-2.5 h-2.5" />
                           </button>
                         </div>
-                        <span className="text-[9px] text-slate-400">(Unitário: R$ {Number(item.price || 0).toFixed(2)})</span>
+                        <span className="text-xs text-slate-400">(Unitário: R$ {Number(item.price || 0).toFixed(2)})</span>
                       </div>
                     </div>
                   ))}
@@ -3951,7 +3934,7 @@ export default function ClientApp({
 
                 {/* Coupon Code Applying Box */}
                 <div className="bg-white p-3 rounded-xl border border-slate-100 shadow-xs space-y-2">
-                  <div className="flex justify-between items-center text-[10.5px] font-bold text-red-600">
+                  <div className="flex justify-between items-center text-xs font-bold text-red-600">
                     <span className="flex items-center gap-0.5"><Tag className="w-3.5 h-3.5" /> Cupom de Desconto</span>
                   </div>
 
@@ -3966,12 +3949,12 @@ export default function ClientApp({
                       }}
                       className="flex-grow bg-slate-50 text-slate-800 border border-slate-100 rounded px-2 py-1 text-xs uppercase font-mono"
                     />
-                    <button onClick={handleApplyCoupon} className="bg-slate-900 text-white font-bold text-[10px] px-3 py-1 rounded">Aplicar</button>
+                    <button onClick={handleApplyCoupon} className="bg-slate-900 text-white font-bold text-xs px-3 py-1 rounded">Aplicar</button>
                   </div>
 
-                  {couponError && <p className="text-[9px] text-red-600 font-bold">{couponError}</p>}
+                  {couponError && <p className="text-xs text-red-600 font-bold">{couponError}</p>}
                   {couponSuccess && (
-                    <p className="text-[9.5px] text-green-700 font-bold bg-green-50 p-1 rounded flex items-center gap-1">
+                    <p className="text-xs text-green-700 font-bold bg-green-50 p-1 rounded flex items-center gap-1">
                       <Check className="w-3 h-3 text-green-700" /> {couponSuccess}
                     </p>
                   )}
@@ -3985,13 +3968,13 @@ export default function ClientApp({
                   </div>
                   {couponDiscount > 0 && (
                     <div className="flex justify-between text-green-600 font-bold">
-                      <span className="uppercase text-[10px] tracking-wider">{discountLabel}:</span>
+                      <span className="uppercase text-xs tracking-wider">{discountLabel}:</span>
                       <span className="font-mono">- R$ {couponDiscount.toFixed(2)}</span>
                     </div>
                   )}
                   {scheduledDiscount > 0 && (
                     <div className="flex justify-between text-emerald-600 font-bold">
-                      <span className="uppercase text-[10px] tracking-wider">Desconto Entrega Programada:</span>
+                      <span className="uppercase text-xs tracking-wider">Desconto Entrega Programada:</span>
                       <span className="font-mono">- R$ {scheduledDiscount.toFixed(2)}</span>
                     </div>
                   )}
@@ -4004,10 +3987,23 @@ export default function ClientApp({
                   {!isStoreOpen && (
                     <div className="bg-red-50 border border-red-200 text-red-850 font-sans p-3 rounded-xl mt-3 text-center text-xs leading-normal font-bold">
                       🔒 RECEBIMENTO DESATIVADO!<br/>
-                      <span className="text-[10.5px] text-slate-500 font-normal block mt-1">
+                      <span className="text-xs text-slate-500 font-normal block mt-1">
                         A loja está fechada para novos pedidos no momento.
                       </span>
                     </div>
+                  )}
+
+                  {/* FASE 1 UX — pedido mínimo visível antes do erro: a
+                      regra continua a mesma (R$ 35,00, alert ao tentar
+                      avançar), mas o cliente já vê quanto falta. */}
+                  {cartSubtotal < 35.00 ? (
+                    <p className="bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold p-2 rounded-lg mt-2">
+                      Pedido mínimo R$ 35,00 — faltam R$ {(35.00 - cartSubtotal).toFixed(2)} para prosseguir.
+                    </p>
+                  ) : (
+                    <p className="text-xs text-emerald-700 font-bold mt-2">
+                      ✓ Pedido mínimo de R$ 35,00 atingido.
+                    </p>
                   )}
 
                   {isStoreOpen && (
@@ -4021,9 +4017,9 @@ export default function ClientApp({
                         playSound("click"); 
                         setView("checkout"); 
                       }}
-                      className="w-full text-white text-[11px] font-bold py-2.5 rounded-lg mt-3 uppercase tracking-wider flex items-center justify-center gap-1 cursor-pointer transition-all bg-red-600 hover:bg-red-700"
+                      className="w-full text-white text-xs font-bold py-2.5 rounded-lg mt-3 uppercase tracking-wider flex items-center justify-center gap-1 cursor-pointer transition-all bg-red-600 hover:bg-red-700 min-h-[44px]"
                     >
-                      CONFIRMAR DETALHES DO PEDIDO... <ChevronRight className="w-3.5 h-3.5" />
+                      Continuar para dados e envio <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
@@ -4046,7 +4042,7 @@ export default function ClientApp({
               
               {/* Seletor de Tipo de Pedido */}
               <div className="bg-white p-3.5 rounded-xl border-2 border-red-500 space-y-2 text-left">
-                <label className="text-[10px] uppercase font-black text-red-600 block mb-1 tracking-wider">
+                <label className="text-xs uppercase font-black text-red-600 block mb-1 tracking-wider">
                   📍 Como deseja receber seu pedido?
                 </label>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -4054,7 +4050,7 @@ export default function ClientApp({
                     type="button"
                     disabled={!isDeliveryOpen || !isStoreOpen}
                     onClick={() => { playSound("click"); setOrderType("entrega"); }}
-                    className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-[10.5px] flex flex-col items-center justify-center gap-1 transition ${
+                    className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-xs flex flex-col items-center justify-center gap-1 transition ${
                       !isDeliveryOpen || !isStoreOpen
                         ? "opacity-40 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400" 
                         : orderType === "entrega" 
@@ -4065,14 +4061,14 @@ export default function ClientApp({
                     <Bike className="w-4 h-4" />
                     <span>Entrega</span>
                     {(!isDeliveryOpen || !isStoreOpen) && (
-                      <span className="text-[8px] text-red-500 font-extrabold uppercase">Fechado</span>
+                      <span className="text-xs text-red-500 font-extrabold uppercase">Fechado</span>
                     )}
                   </button>
                   <button
                     type="button"
                     disabled={!isStoreOpen}
                     onClick={() => { playSound("click"); setOrderType("retirada"); }}
-                    className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-[10.5px] cursor-pointer flex flex-col items-center justify-center gap-1 transition ${
+                    className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-xs cursor-pointer flex flex-col items-center justify-center gap-1 transition ${
                       !isStoreOpen
                         ? "opacity-40 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400"
                         : orderType === "retirada" 
@@ -4087,7 +4083,7 @@ export default function ClientApp({
                     type="button"
                     disabled={!isBalcaoOpen || !isStoreOpen}
                     onClick={() => { playSound("click"); setOrderType("mesa"); }}
-                    className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-[10.5px] flex flex-col items-center justify-center gap-1 transition ${
+                    className={`p-2 py-2.5 rounded-lg border text-center font-bold tracking-tight text-xs flex flex-col items-center justify-center gap-1 transition ${
                       !isBalcaoOpen || !isStoreOpen
                         ? "opacity-40 cursor-not-allowed bg-slate-100 border-slate-200 text-slate-400" 
                         : orderType === "mesa" 
@@ -4097,7 +4093,7 @@ export default function ClientApp({
                   >
                     <User className="w-4 h-4" />
                     <span>Consumo na Mesa</span>
-                    {(!isBalcaoOpen || !isStoreOpen) && <span className="text-[8px] text-red-500 font-extrabold uppercase">Fechado</span>}
+                    {(!isBalcaoOpen || !isStoreOpen) && <span className="text-xs text-red-500 font-extrabold uppercase">Fechado</span>}
                   </button>
                 </div>
               </div>
@@ -4105,11 +4101,11 @@ export default function ClientApp({
               {/* Form client info */}
               <div className="bg-white p-3 rounded-xl border border-slate-100 space-y-2.5">
                 <div className="flex justify-between items-center border-b border-red-50 pb-1">
-                  <h4 className="font-bold text-red-600 text-[11px] flex items-center gap-0.5">
+                  <h4 className="font-bold text-red-600 text-xs flex items-center gap-0.5">
                     <User className="w-3.5 h-3.5" /> Informações Pessoais
                   </h4>
                   {localStorage.getItem("pizza_saved_clientName") && (
-                    <span className="text-[9px] bg-emerald-50 text-emerald-700 font-bold px-1.5 py-0.5 rounded-full border border-emerald-100 flex items-center gap-0.5">
+                    <span className="text-xs bg-emerald-50 text-emerald-700 font-bold px-1.5 py-0.5 rounded-full border border-emerald-100 flex items-center gap-0.5">
                       ✓ Auto-preenchido
                     </span>
                   )}
@@ -4117,7 +4113,7 @@ export default function ClientApp({
                 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Nome Completo</label>
+                    <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Nome Completo</label>
                     <input 
                       type="text" 
                       required
@@ -4128,7 +4124,7 @@ export default function ClientApp({
                     />
                   </div>
                   <div>
-                    <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">WhatsApp / Celular</label>
+                    <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">WhatsApp / Celular</label>
                     <input 
                       type="tel" 
                       required
@@ -4152,7 +4148,7 @@ export default function ClientApp({
                     }}
                     className="w-3.5 h-3.5 accent-red-600 rounded text-red-600 cursor-pointer"
                   />
-                  <label htmlFor="saveUserDataOnOrder" className="text-[9.5px] font-bold text-slate-500 cursor-pointer select-none">
+                  <label htmlFor="saveUserDataOnOrder" className="text-xs font-bold text-slate-500 cursor-pointer select-none">
                     💾 Lembrar meu cadastro para os próximos pedidos
                   </label>
                 </div>
@@ -4161,11 +4157,11 @@ export default function ClientApp({
               {/* Specific table form if Local Consumption */}
               {orderType === "mesa" && (
                 <div className="bg-white p-3 rounded-xl border border-slate-100 space-y-2 text-left">
-                  <h4 className="font-bold text-teal-700 text-[11.5px] border-b border-teal-100 pb-1 flex items-center gap-1 font-sans">
+                  <h4 className="font-bold text-teal-700 text-xs border-b border-teal-100 pb-1 flex items-center gap-1 font-sans">
                     🍽️ Consumo Local na Mesa
                   </h4>
                   <div>
-                    <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Número da sua Mesa</label>
+                    <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Número da sua Mesa</label>
                     <input 
                       type="text" 
                       required
@@ -4175,7 +4171,7 @@ export default function ClientApp({
                       className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-black outline-none focus:ring-1 focus:ring-teal-500"
                     />
                   </div>
-                  <p className="text-[10px] text-slate-500 leading-normal">
+                  <p className="text-xs text-slate-500 leading-normal">
                     Fique à vontade! O seu pedido será preparado e servido diretamente na sua mesa assim que estiver pronto.
                   </p>
                 </div>
@@ -4184,13 +4180,13 @@ export default function ClientApp({
               {/* Form Delivery - SHOW ONLY FOR ENTREGA */}
               {orderType === "entrega" && (
                 <div className="bg-white p-3 rounded-xl border border-slate-100 space-y-3 text-left">
-                  <h4 className="font-bold text-red-600 text-[11px] border-b border-red-50 pb-1 flex items-center gap-0.5"><MapPin className="w-3.5 h-3.5" /> Endereço de Destino</h4>
+                  <h4 className="font-bold text-red-600 text-xs border-b border-red-50 pb-1 flex items-center gap-0.5"><MapPin className="w-3.5 h-3.5" /> Endereço de Destino</h4>
 
                   <div className="space-y-3">
                     {/* 1. RUA E NÚMERO PRIMEIRO (CONFORME REQUISITO: VALIDAR RUA PRIMEIRO) */}
                     <div className="grid grid-cols-3 gap-2">
                       <div className="col-span-2">
-                        <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Rua / Logradouro</label>
+                        <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Rua / Logradouro</label>
                         <input 
                           type="text" 
                           required
@@ -4204,7 +4200,7 @@ export default function ClientApp({
                         />
                       </div>
                       <div>
-                        <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Número</label>
+                        <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Número</label>
                         <input 
                           type="text" 
                           required
@@ -4221,7 +4217,7 @@ export default function ClientApp({
 
                     {/* 2. BAIRRO DE REFERENCIA (AUTOCOMPLETAR E SUGESTÕES DE CURITIBA) */}
                     <div>
-                      <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Bairro do Endereço (Ajuda a achar no mapa)</label>
+                      <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Bairro do Endereço (Ajuda a achar no mapa)</label>
                       <input 
                         type="text" 
                         list="curitiba-bairros-list"
@@ -4265,7 +4261,7 @@ export default function ClientApp({
 
                     {/* 3. COMPLEMENTO */}
                     <div>
-                      <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Ponto de Referência / Complemento</label>
+                      <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Ponto de Referência / Complemento</label>
                       <input 
                         type="text" 
                         placeholder="Ex: Próximo ao supermercado, Ap. 302"
@@ -4284,16 +4280,16 @@ export default function ClientApp({
                         type="button"
                         disabled={isCalculatingDistance || !street.trim() || !number.trim()}
                         onClick={() => triggerAddressValidation(street, number, neighborhoodInput)}
-                        className="bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-extrabold text-[10px] px-2.5 py-1 rounded transition cursor-pointer"
+                        className="bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-extrabold text-xs px-2.5 py-1 rounded transition cursor-pointer"
                       >
                         {isCalculatingDistance ? "Validando..." : "Validar Endereço"}
                       </button>
-                      <span className="text-[8px] text-slate-400 font-medium font-mono">Validação Automática Segura</span>
+                      <span className="text-xs text-slate-400 font-medium font-mono">Validação Automática Segura</span>
                     </div>
 
                     {/* 4. FEEDBACK VISUAL EM TEMPO REAL */}
                     {addressFeedback && (
-                      <div className={`p-2.5 rounded-lg border text-[10px] leading-relaxed font-bold ${
+                      <div className={`p-2.5 rounded-lg border text-xs leading-relaxed font-bold ${
                         addressFeedback.includes("✅") 
                           ? "bg-emerald-50 border-emerald-200 text-emerald-800" 
                           : addressFeedback.includes("❌") 
@@ -4306,18 +4302,18 @@ export default function ClientApp({
 
                     {/* 5. BAIRRO DETERMINADO AUTOMATICAMENTE & SELETOR MANUAL DE APOIO */}
                     <div>
-                      <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Bairro de Entrega Atribuído</label>
+                      <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Bairro de Entrega Atribuído</label>
                       {selectedNeighborhood ? (
                         <div className="w-full bg-slate-100 text-slate-800 border border-slate-300 rounded px-2.5 py-1.5 text-xs font-bold flex justify-between items-center shadow-xs">
                           <span className="flex items-center gap-1">📍 Bairro: <strong className="text-slate-900 uppercase font-extrabold">{selectedNeighborhood}</strong></span>
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
+                          <span className={`px-2 py-0.5 rounded text-xs font-black ${
                             deliveryFee === 0 ? "bg-emerald-100 text-emerald-800 border border-emerald-200" : "bg-red-50 text-red-700 border border-red-100"
                           }`}>
                             Taxa: {deliveryFee === 0 ? "Grátis (Taxa Zero)" : `R$ ${deliveryFee.toFixed(2)}`}
                           </span>
                         </div>
                       ) : (
-                        <div className="w-full bg-slate-50 text-slate-500 border border-slate-200 border-dashed rounded px-2.5 py-2 text-[10.5px] font-medium text-center leading-relaxed">
+                        <div className="w-full bg-slate-50 text-slate-500 border border-slate-200 border-dashed rounded px-2.5 py-2 text-xs font-medium text-center leading-relaxed">
                           Aguardando validação ou selecione abaixo:
                         </div>
                       )}
@@ -4361,7 +4357,7 @@ export default function ClientApp({
                   </div>
 
                   {selectedNeighborhood === "Retirada no Balcão" && (
-                    <div className="p-2 bg-yellow-50 text-yellow-850 rounded text-[10.5px]">
+                    <div className="p-2 bg-yellow-50 text-yellow-850 rounded text-xs">
                       <strong>🏪 Modo Balcão Selecionado!</strong> O pedido estará pronto para você retirar na Av. Trajano Reis 289 em {preparationTimeEstimate} sem taxa de transporte.
                     </div>
                   )}
@@ -4371,10 +4367,10 @@ export default function ClientApp({
               {/* Specific info text for Pickup */}
               {orderType === "retirada" && (
                 <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-xl text-left space-y-1 text-amber-900 leading-normal">
-                  <p className="font-extrabold text-[11.5px] uppercase tracking-wide flex items-center gap-1.5 font-sans">
+                  <p className="font-extrabold text-xs uppercase tracking-wide flex items-center gap-1.5 font-sans">
                     <span>🏪 Retirada Direta no Balcão</span>
                   </p>
-                  <p className="text-[10.5px] leading-relaxed">
+                  <p className="text-xs leading-relaxed">
                     Você optou por retirar seu pedido pessoalmente na nossa pizzaria. <br />
                     📍 <strong>Endereço:</strong> Av. Trajano Reis, 289.<br />
                     ⏱️ <strong>Tempo Estimado:</strong> Estará pronto para retirada em cerca de <strong>{preparationTimeEstimate}</strong>. Não há cobrança de taxa de entrega!
@@ -4385,13 +4381,13 @@ export default function ClientApp({
               {/* Payment details - SHOW ONLY FOR ENTREGA */}
               {orderType === "entrega" && (
                 <div className="bg-white p-3 rounded-xl border border-slate-100 space-y-2.5 text-left">
-                  <h4 className="font-bold text-red-600 text-[11px] border-b border-red-50 pb-1 flex items-center gap-0.5"><DollarSign className="w-3.5 h-3.5" /> Pagamento na Entrega</h4>
+                  <h4 className="font-bold text-red-600 text-xs border-b border-red-50 pb-1 flex items-center gap-0.5"><DollarSign className="w-3.5 h-3.5" /> Pagamento na Entrega</h4>
 
                   <div className="grid grid-cols-3 gap-1.5">
                     <button
                       type="button"
                       onClick={() => { playSound("click"); setPaymentMethod("dinheiro"); }}
-                      className={`p-2 rounded-lg border text-center font-bold tracking-tight text-[10px] cursor-pointer flex flex-col items-center gap-1 ${
+                      className={`p-2 rounded-lg border text-center font-bold tracking-tight text-xs cursor-pointer flex flex-col items-center gap-1 ${
                         paymentMethod === "dinheiro" ? "bg-red-50 border-red-400 text-red-700" : "bg-white border-slate-100 text-slate-500"
                       }`}
                     >
@@ -4400,7 +4396,7 @@ export default function ClientApp({
                     <button
                       type="button"
                       onClick={() => { playSound("click"); setPaymentMethod("cartao_credito"); }}
-                      className={`p-2 rounded-lg border text-center font-bold tracking-tight text-[10px] cursor-pointer flex flex-col items-center gap-1 ${
+                      className={`p-2 rounded-lg border text-center font-bold tracking-tight text-xs cursor-pointer flex flex-col items-center gap-1 ${
                         paymentMethod === "cartao_credito" ? "bg-red-50 border-red-400 text-red-700" : "bg-white border-slate-100 text-slate-500"
                       }`}
                     >
@@ -4409,7 +4405,7 @@ export default function ClientApp({
                     <button
                       type="button"
                       onClick={() => { playSound("click"); setPaymentMethod("cartao_debito"); }}
-                      className={`p-2 rounded-lg border text-center font-bold tracking-tight text-[10px] cursor-pointer flex flex-col items-center gap-1 ${
+                      className={`p-2 rounded-lg border text-center font-bold tracking-tight text-xs cursor-pointer flex flex-col items-center gap-1 ${
                         paymentMethod === "cartao_debito" ? "bg-red-50 border-red-400 text-red-700" : "bg-white border-slate-100 text-slate-500"
                       }`}
                     >
@@ -4419,7 +4415,7 @@ export default function ClientApp({
 
                   {paymentMethod === "dinheiro" && (
                     <div className="bg-slate-50 p-2.5 rounded border border-slate-200">
-                      <label className="text-[9.5px] uppercase font-bold text-slate-500 block mb-1">Deseja receber troco para quanto?</label>
+                      <label className="text-xs uppercase font-bold text-slate-500 block mb-1">Deseja receber troco para quanto?</label>
                       <input 
                         type="text" 
                         placeholder="Ex: Troco para R$ 100"
@@ -4427,7 +4423,7 @@ export default function ClientApp({
                         onChange={(e) => setCashChangeText(e.target.value)}
                         className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none"
                       />
-                      <p className="text-[9px] text-slate-400 mt-0.5">Caso não declare troco, entendemos que o valor será exato.</p>
+                      <p className="text-xs text-slate-400 mt-0.5">Caso não declare troco, entendemos que o valor será exato.</p>
                     </div>
                   )}
                 </div>
@@ -4453,13 +4449,13 @@ export default function ClientApp({
                 )}
                 {couponDiscount > 0 && (
                   <div className="flex justify-between text-green-400 font-bold">
-                    <span className="uppercase text-[10px] tracking-wider">{discountLabel}:</span>
+                    <span className="uppercase text-xs tracking-wider">{discountLabel}:</span>
                     <span>- R$ {couponDiscount.toFixed(2)}</span>
                   </div>
                 )}
                 {scheduledDiscount > 0 && (
                   <div className="flex justify-between text-emerald-400 font-bold">
-                    <span className="uppercase text-[10px] tracking-wider">Desconto Entrega Programada:</span>
+                    <span className="uppercase text-xs tracking-wider">Desconto Entrega Programada:</span>
                     <span>- R$ {scheduledDiscount.toFixed(2)}</span>
                   </div>
                 )}
@@ -4471,7 +4467,7 @@ export default function ClientApp({
                   <span className="text-yellow-400 font-mono font-black text-base">R$ {cartTotal.toFixed(2)}</span>
                 </div>
 
-                <p className="text-[9px] text-slate-400 leading-tight pt-1 flex items-center gap-1.5">
+                <p className="text-xs text-slate-400 leading-tight pt-1 flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 text-yellow-400 fill-slate-950 shrink-0" />
                   {orderType === "entrega" 
                     ? "Pagamento direto no ato da entrega para o motoboy. Simples e rápido!" 
@@ -4481,7 +4477,7 @@ export default function ClientApp({
                 </p>
 
                 {/* Mensagem explicativa de envio integrado (Plataforma + WhatsApp) */}
-                <div className="bg-emerald-950/85 border border-emerald-500/40 text-emerald-100 p-3.5 rounded-xl text-[11px] leading-relaxed font-sans space-y-1.5 my-2.5 text-left shadow-sm">
+                <div className="bg-emerald-950/85 border border-emerald-500/40 text-emerald-100 p-3.5 rounded-xl text-xs leading-relaxed font-sans space-y-1.5 my-2.5 text-left shadow-sm">
                   <p className="font-extrabold text-emerald-300 uppercase tracking-tight flex items-center gap-1.5 text-xs">
                     <span>📲</span> Envio Integrado e Seguro
                   </p>
@@ -4495,7 +4491,7 @@ export default function ClientApp({
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className={`w-full text-white font-black text-xs sm:text-sm py-3.5 px-4 rounded-xl shadow-lg transition duration-200 uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer border border-emerald-400/40 ${
+                      className={`w-full text-white font-black text-xs sm:text-sm py-3.5 px-4 rounded-xl shadow-lg transition duration-200 uppercase tracking-wider flex flex-col items-center justify-center gap-0.5 cursor-pointer border border-emerald-400/40 min-h-[44px] ${
                         isSubmitting
                           ? "bg-slate-500 cursor-not-allowed opacity-80"
                           : "bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] shadow-emerald-950/40"
@@ -4505,7 +4501,8 @@ export default function ClientApp({
                         <>⏳ Enviando para Plataforma & WhatsApp...</>
                       ) : (
                         <>
-                          <span className="text-base">💬</span> ENVIAR PEDIDO VIA WHATSAPP ({getFormattedStorePhone()})
+                          <span className="flex items-center gap-2"><span className="text-base">💬</span> Enviar pedido</span>
+                          <span className="text-xs font-bold normal-case tracking-normal text-emerald-100">Plataforma + WhatsApp • ({getFormattedStorePhone()})</span>
                         </>
                       )}
                     </button>
@@ -4513,7 +4510,7 @@ export default function ClientApp({
                 ) : (
                   <div className="bg-red-950/90 border border-red-500/60 text-red-100 p-4 rounded-xl text-center text-xs mt-3 leading-snug font-sans shadow-lg space-y-1">
                     <strong className="text-red-400 uppercase tracking-wider font-extrabold block text-sm">🔒 LOJA FECHADA NO MOMENTO</strong>
-                    <span className="text-[11px] text-slate-300 block">
+                    <span className="text-xs text-slate-300 block">
                       A loja está fechada e não está recebendo novos pedidos no momento. Por favor, tente novamente durante o horário de funcionamento.
                     </span>
                   </div>
@@ -4527,7 +4524,7 @@ export default function ClientApp({
       </div>
 
       {/* FIXED CUSTOM MOBILE BOTTOM NAVIGATION BAR FOR FLOW DESIGN */}
-      <div className="bg-white border-t border-slate-200 h-14 flex items-center justify-around text-slate-400 text-[10px] shrink-0 font-bold">
+      <div className="bg-white border-t border-slate-200 h-14 flex items-center justify-around text-slate-400 text-xs shrink-0 font-bold">
         <button 
           onClick={() => { playSound("click"); setView("browse"); }}
           className={`flex flex-col items-center transition cursor-pointer ${view === "browse" ? "text-red-600" : "hover:text-slate-600"}`}
@@ -4545,7 +4542,7 @@ export default function ClientApp({
           <div className="relative">
             <ShoppingBag className="w-5 h-5 mb-0.5" />
             {cart.length > 0 && (
-              <span className="absolute -top-1 -right-1.5 bg-red-600 text-white text-[8px] h-4 w-4 rounded-full flex items-center justify-center font-black animate-scale-in">
+              <span className="absolute -top-1 -right-1.5 bg-red-600 text-white text-xs h-4 w-4 rounded-full flex items-center justify-center font-black animate-scale-in">
                 {cart.reduce((sum, it) => sum + it.quantity, 0)}
               </span>
             )}
@@ -4588,7 +4585,7 @@ export default function ClientApp({
               
               {/* Step 1: Tamanho do disco de Pizza */}
               <div className="space-y-1.5">
-                <span className="text-[10px] uppercase font-black text-slate-400">Passo 1: Tamanho do Disco de Massa</span>
+                <span className="text-xs uppercase font-black text-slate-400">Passo 1: Tamanho do Disco de Massa</span>
                 
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -4598,8 +4595,8 @@ export default function ClientApp({
                       multiSize === "30cm" ? "bg-red-50 border-red-500 text-red-700 font-extrabold" : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
                     }`}
                   >
-                    <p className="text-[11px] font-bold">🍕 Média - 30cm</p>
-                    <span className="text-[9px] text-slate-400 font-normal">8 fatias, até 2 sabores</span>
+                    <p className="text-xs font-bold">🍕 Média - 30cm</p>
+                    <span className="text-xs text-slate-400 font-normal">Até 2 sabores</span>
                   </button>
 
                   <button
@@ -4609,23 +4606,23 @@ export default function ClientApp({
                       multiSize === "40cm" ? "bg-red-50 border-red-500 text-red-700 font-extrabold" : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
                     }`}
                   >
-                    <p className="text-[11px] font-bold">🍕 Família - 40cm</p>
-                    <span className="text-[9px] text-slate-400 font-normal">12 fatias, até 3 sabores</span>
+                    <p className="text-xs font-bold">🍕 Família - 40cm</p>
+                    <span className="text-xs text-slate-400 font-normal">Até 3 sabores</span>
                   </button>
                 </div>
               </div>
 
               {/* Step 2: Sabores check selections */}
               <div className="space-y-1.5">
-                <div className="flex justify-between items-center text-[10px] uppercase font-black tracking-wider text-slate-400">
+                <div className="flex justify-between items-center text-xs uppercase font-black tracking-wider text-slate-400">
                   <span>Passo 2: Escolha e Ajuste os Sabores</span>
-                  <span className="bg-red-100 text-red-800 px-1.5 py-0.2 rounded font-bold">
-                    {selectedFlavorIds.length} de {flavorMaxCount} fatias
+                  <span className="bg-red-100 text-red-800 px-1.5 py-0.2 rounded font-bold normal-case">
+                    {new Set(selectedFlavorIds).size} de {multiSize === "30cm" ? 2 : 3} sabores
                   </span>
                 </div>
 
-                <p className="text-[9.5px] font-sans text-slate-400 pb-1">
-                  * Você pode selecionar até {flavorMaxCount} fatias para uma pizza de {multiSize}. Aumente ou diminua as porções ao lado de cada sabor. O preço será a média ponderada dos sabores selecionados.
+                <p className="text-xs font-sans text-slate-400 pb-1">
+                  * Escolha até {multiSize === "30cm" ? 2 : 3} sabores para uma pizza de {multiSize}. Aumente ou diminua a quantidade de cada sabor. Se os sabores têm preços diferentes, o valor final é a média entre eles.
                 </p>
 
                 {availablePizzaFlavors.length === 0 ? (
@@ -4650,7 +4647,7 @@ export default function ClientApp({
                               if (!isSelected) {
                                 playSound("click");
                                 if (selectedFlavorIds.length >= flavorMaxCount) {
-                                  alert(`Você já atingiu o limite de ${flavorMaxCount} fatias para pizza de ${multiSize}!`);
+                                  alert(`Você já escolheu o máximo de sabores para esta pizza!`);
                                   return;
                                 }
                                 setSelectedFlavorIds(prev => [...prev, flavor.id]);
@@ -4660,16 +4657,16 @@ export default function ClientApp({
                           >
                             <div className={`w-5 h-5 rounded border flex items-center justify-center ${isSelected ? "bg-red-650 border-red-700 text-white font-extrabold" : "bg-white border-slate-300"} shrink-0`}>
                               {isSelected ? (
-                                <span className="text-[10px]">{count}</span>
+                                <span className="text-xs">{count}</span>
                               ) : (
                                 <span className="text-slate-300 text-xs text-center font-bold font-sans">+</span>
                               )}
                             </div>
                             <div className="flex flex-col min-w-0 text-left">
                               <span className="truncate text-xs font-bold leading-tight text-slate-950">{flavor.name}</span>
-                              <span className="text-[8px] font-black uppercase text-slate-400 leading-none">
+                              <span className="text-xs font-black uppercase text-slate-400 leading-none">
                                 ⭐ {getFixedPizzaFlavorType(flavor.name)}{isSweetPizzaName(flavor.name) ? " (doce)" : ""} 
-                                {isSelected && ` • (${count}/${flavorMaxCount} fatias)`}
+                                {isSelected && ` • (${count} porções)`}
                               </span>
                             </div>
                           </div>
@@ -4692,31 +4689,31 @@ export default function ClientApp({
                                       return prev;
                                     });
                                   }}
-                                  className="w-6 h-6 text-xs font-black text-slate-600 hover:text-red-600 flex items-center justify-center border-r border-slate-150 hover:bg-slate-100 rounded-l-lg cursor-pointer"
+                                  className="w-11 h-11 min-h-[44px] min-w-[44px] text-xs font-black text-slate-600 hover:text-red-600 flex items-center justify-center border-r border-slate-150 hover:bg-slate-100 rounded-l-lg cursor-pointer"
                                 >
                                   -
                                 </button>
-                                <span className="font-sans font-black text-[10.5px] text-slate-800 px-1.5 min-w-[15px] text-center">
+                                <span className="font-sans font-black text-xs text-slate-800 px-1.5 min-w-[15px] text-center">
                                   {count}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => {
                                     if (selectedFlavorIds.length >= flavorMaxCount) {
-                                      alert(`Você atingiu o limite máximo de ${flavorMaxCount} fatias para pizza de ${multiSize}.`);
+                                      alert(`Você já escolheu o máximo de sabores para esta pizza.`);
                                       return;
                                     }
                                     playSound("click");
                                     setSelectedFlavorIds(prev => [...prev, flavor.id]);
                                   }}
-                                  className="w-6 h-6 text-xs font-black text-slate-600 hover:text-emerald-600 flex items-center justify-center border-l border-slate-150 hover:bg-slate-100 rounded-r-lg cursor-pointer"
+                                  className="w-11 h-11 min-h-[44px] min-w-[44px] text-xs font-black text-slate-600 hover:text-emerald-600 flex items-center justify-center border-l border-slate-150 hover:bg-slate-100 rounded-r-lg cursor-pointer"
                                 >
                                   +
                                 </button>
                               </div>
                             )}
 
-                            <span className="font-mono text-slate-700 font-extrabold text-[10px] shrink-0">
+                            <span className="font-mono text-slate-700 font-extrabold text-xs shrink-0">
                               R$ {(() => {
                                 const type = getFixedPizzaFlavorType(flavor.name);
                                 if (multiSize === "30cm") {
@@ -4741,9 +4738,9 @@ export default function ClientApp({
               {/* Step 3: Stuffed pizza borders */}
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center">
-                  <span className="text-[10px] uppercase font-black text-slate-400 block">Passo 4: Borda Recheada opcional</span>
+                  <span className="text-xs uppercase font-black text-slate-400 block">Passo 3: Borda Recheada opcional</span>
                   {isEligibleForFreeBorderPromo && (
-                    <span className="text-[9px] font-black text-emerald-600 animate-pulse bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                    <span className="text-xs font-black text-emerald-600 animate-pulse bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                       🎉 BORDA GRÁTIS ATIVADA!
                     </span>
                   )}
@@ -4760,12 +4757,12 @@ export default function ClientApp({
                           isBorderSelected ? "bg-amber-50 border-amber-300 text-amber-900 font-bold" : "bg-white border-slate-100 hover:bg-slate-50 text-slate-600"
                         }`}
                       >
-                        <span className="text-[10.5px]">{border.name}</span>
-                        <span className="text-[10px] font-bold text-amber-700">
+                        <span className="text-xs">{border.name}</span>
+                        <span className="text-xs font-bold text-amber-700">
                           {border.id === "b0" ? (
                             "Sem custo"
                           ) : isEligibleForFreeBorderPromo ? (
-                            <span className="text-emerald-600 font-extrabold uppercase text-[9px]">Grátis 🎉</span>
+                            <span className="text-emerald-600 font-extrabold uppercase text-xs">Grátis 🎉</span>
                           ) : border.price === 0 && !border.price30cm && !border.price40cm ? (
                             "Sem custo"
                           ) : (
@@ -4784,12 +4781,12 @@ export default function ClientApp({
               {/* Quantity or Observasions */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-1">
-                  <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Quantidade</label>
+                  <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Quantidade</label>
                   <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg">
                     <button 
                       type="button"
                       onClick={() => { playSound("click"); setMultiQty(prev => Math.max(1, prev - 1)); }}
-                      className="w-5 h-5 rounded bg-white hover:bg-slate-200 text-slate-800 font-bold flex items-center justify-center"
+                      className="w-11 h-11 min-h-[44px] min-w-[44px] rounded bg-white hover:bg-slate-200 text-slate-800 font-bold flex items-center justify-center"
                     >
                       -
                     </button>
@@ -4797,7 +4794,7 @@ export default function ClientApp({
                     <button 
                       type="button"
                       onClick={() => { playSound("click"); setMultiQty(prev => prev + 1); }}
-                      className="w-5 h-5 rounded bg-white hover:bg-slate-200 text-slate-800 font-bold flex items-center justify-center"
+                      className="w-11 h-11 min-h-[44px] min-w-[44px] rounded bg-white hover:bg-slate-200 text-slate-800 font-bold flex items-center justify-center"
                     >
                       +
                     </button>
@@ -4805,7 +4802,7 @@ export default function ClientApp({
                 </div>
 
                 <div className="col-span-2">
-                  <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Observações especiais</label>
+                  <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Observações especiais</label>
                   <input
                     type="text"
                     placeholder="Sem cebola, bem assada..."
@@ -4821,7 +4818,7 @@ export default function ClientApp({
             {/* Modal footer calculated cost */}
             <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between shrink-0">
               <div>
-                <span className="text-[9px] uppercase text-slate-400 font-bold block">Preço por Unidade</span>
+                <span className="text-xs uppercase text-slate-400 font-bold block">Preço por Unidade</span>
                 <span className="font-mono text-base font-black text-red-600">R$ {computedMultiPizzaUnitPrice.toFixed(2)}</span>
               </div>
 
@@ -4829,7 +4826,7 @@ export default function ClientApp({
                 type="button"
                 onClick={handleAddMultiPizzaToCart}
                 disabled={selectedFlavorIds.length === 0}
-                className="bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-extrabold text-[11px] py-2 px-4 rounded-xl shadow transition duration-200 uppercase cursor-pointer"
+                className="bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-extrabold text-xs py-2 px-4 rounded-xl shadow transition duration-200 uppercase cursor-pointer"
               >
                 🛒 Adicionar ao Carrinho
               </button>
@@ -4865,7 +4862,7 @@ export default function ClientApp({
             <div className="flex-grow p-3 overflow-y-auto space-y-3.5 text-xs text-slate-700">
               
               {/* Info section */}
-              <div className="bg-amber-50 border border-amber-100 p-2.5 rounded-xl text-[10.5px] text-amber-900 leading-tight">
+              <div className="bg-amber-50 border border-amber-100 p-2.5 rounded-xl text-xs text-amber-900 leading-tight">
                 <span className="font-bold">✨ Incluso neste Combo:</span>
                 <p className="mt-1">1 Pizza {selectedCombo.targetSize === "30cm" ? "Média (30cm)" : "Gigante (40cm)"} com até 2 sabores de sua escolha + 1 Refrigerante gelado!</p>
               </div>
@@ -4873,13 +4870,13 @@ export default function ClientApp({
               {/* Step 1: Sabores check selections */}
               <div className="space-y-1.5">
                 <div className="flex justify-between items-baseline">
-                  <span className="text-[10px] uppercase font-black text-slate-400">Passo 1: Selecione os Sabores da Pizza</span>
-                  <span className="text-[9.5px] font-black text-amber-600 uppercase">
+                  <span className="text-xs uppercase font-black text-slate-400">Passo 1: Selecione os Sabores da Pizza</span>
+                  <span className="text-xs font-black text-amber-600 uppercase">
                     ({comboSelectedFlavorIds.length}/2 Fatias)
                   </span>
                 </div>
 
-                <p className="text-[10px] text-slate-400 font-medium">Selecione até 2 sabores. Se escolher 1 sabor, a pizza será inteira deste sabor. Se escolher 2 sabores, será metade/metade.</p>
+                <p className="text-xs text-slate-400 font-medium">Selecione até 2 sabores. Se escolher 1 sabor, a pizza será inteira deste sabor. Se escolher 2 sabores, será metade/metade.</p>
 
                 <div className="space-y-1 max-h-[160px] overflow-y-auto border border-slate-100 p-1.5 rounded-xl bg-slate-50">
                   {(() => {
@@ -4927,7 +4924,7 @@ export default function ClientApp({
                           />
                           <div className="flex flex-col min-w-0 text-left">
                             <span className="truncate text-xs font-bold leading-tight text-slate-950">{flavor.name}</span>
-                            <span className="text-[8px] font-black uppercase text-slate-400 leading-none">
+                            <span className="text-xs font-black uppercase text-slate-400 leading-none">
                               ⭐ {(flavor.flavorType || getFixedPizzaFlavorType(flavor.name) || "tradicional")}{isSweetPizzaName(flavor.name) ? " (doce)" : ""} 
                               {isSelected && ` • (${count === 1 && comboSelectedFlavorIds.length === 1 ? "Inteira" : "Meia"})`}
                             </span>
@@ -4942,7 +4939,7 @@ export default function ClientApp({
                                 playSound("click");
                                 setComboSelectedFlavorIds(prev => [...prev, flavor.id]);
                               }}
-                              className="bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-[8px] px-2 py-0.5 rounded uppercase cursor-pointer"
+                              className="bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-xs px-2 py-0.5 rounded uppercase cursor-pointer"
                             >
                               Fazer Meia / Meia
                             </button>
@@ -4956,7 +4953,7 @@ export default function ClientApp({
 
               {/* Step 2: Drink Options */}
               <div className="space-y-1.5">
-                <span className="text-[10px] uppercase font-black text-slate-400">Passo 2: Escolha o Refrigerante Incluso</span>
+                <span className="text-xs uppercase font-black text-slate-400">Passo 2: Escolha o Refrigerante Incluso</span>
                 
                 <div className="grid grid-cols-2 gap-1.5">
                   {(() => {
@@ -4975,7 +4972,7 @@ export default function ClientApp({
                       key={drinkOpt}
                       type="button"
                       onClick={() => { playSound("click"); setComboSelectedDrink(drinkOpt); }}
-                      className={`p-2 rounded-xl border text-center transition cursor-pointer text-[11px] font-bold ${
+                      className={`p-2 rounded-xl border text-center transition cursor-pointer text-xs font-bold ${
                         comboSelectedDrink === drinkOpt 
                           ? "bg-amber-50 border-amber-500 text-amber-900" 
                           : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
@@ -4989,7 +4986,7 @@ export default function ClientApp({
 
               {/* Step 3: Borda Recheada */}
               <div className="space-y-1.5">
-                <span className="text-[10px] uppercase font-black text-slate-400">Passo 3: Borda Recheada (Opcional)</span>
+                <span className="text-xs uppercase font-black text-slate-400">Passo 3: Borda Recheada (Opcional)</span>
                 
                 <div className="grid grid-cols-3 gap-1">
                   {(() => {
@@ -5016,8 +5013,8 @@ export default function ClientApp({
                           isSelected ? "bg-amber-50 border-amber-500 text-amber-900 font-extrabold" : "bg-white border-slate-200 hover:bg-slate-50 text-slate-600"
                         }`}
                       >
-                        <p className="text-[9px] font-bold truncate w-full">{b.name}</p>
-                        <span className="text-[8px] font-mono font-black text-amber-600">
+                        <p className="text-xs font-bold truncate w-full">{b.name}</p>
+                        <span className="text-xs font-mono font-black text-amber-600">
                           {price === 0 ? "Grátis" : `+R$ ${price.toFixed(2)}`}
                         </span>
                       </button>
@@ -5028,7 +5025,7 @@ export default function ClientApp({
 
               {/* Step 4: Observações */}
               <div className="space-y-1">
-                <label className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">Observações especiais</label>
+                <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Observações especiais</label>
                 <input
                   type="text"
                   placeholder="Sem cebola, bem assada..."
@@ -5043,7 +5040,7 @@ export default function ClientApp({
             {/* Modal footer calculated cost */}
             <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between shrink-0">
               <div>
-                <span className="text-[9px] uppercase text-slate-400 font-bold block">Preço do Combo</span>
+                <span className="text-xs uppercase text-slate-400 font-bold block">Preço do Combo</span>
                 <span className="font-mono text-base font-black text-amber-600">
                   R$ {(() => {
                     const borderObj = activeBorders.find(b => b.id === comboSelectedBorderId);
@@ -5062,7 +5059,7 @@ export default function ClientApp({
                 type="button"
                 onClick={handleSaveComboToCart}
                 disabled={comboSelectedFlavorIds.length === 0}
-                className="bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-extrabold text-[11px] py-2 px-4 rounded-xl shadow transition duration-200 uppercase cursor-pointer"
+                className="bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-extrabold text-xs py-2 px-4 rounded-xl shadow transition duration-200 uppercase cursor-pointer"
               >
                 🛒 Confirmar Combo
               </button>
@@ -5089,7 +5086,7 @@ export default function ClientApp({
                 </div>
                 <div>
                   <h3 className="font-extrabold text-xs uppercase text-white tracking-wider">Meu Cadastro de Cliente</h3>
-                  <p className="text-[10px] text-red-100 font-semibold">Preencha uma vez para agilizar todos os pedidos!</p>
+                  <p className="text-xs text-red-100 font-semibold">Preencha uma vez para agilizar todos os pedidos!</p>
                 </div>
               </div>
               <button 
@@ -5106,13 +5103,13 @@ export default function ClientApp({
             {/* Modal Body / Profile Form */}
             <div className="p-5 space-y-4 text-slate-700 text-xs text-left">
               <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 space-y-3">
-                <h4 className="font-extrabold text-[11px] text-red-600 uppercase border-b border-red-100 pb-1 flex items-center gap-1">
+                <h4 className="font-extrabold text-xs text-red-600 uppercase border-b border-red-100 pb-1 flex items-center gap-1">
                   <User className="w-3.5 h-3.5" /> Informações de Contato
                 </h4>
 
                 <div className="space-y-2.5">
                   <div>
-                    <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Nome Completo</label>
+                    <label className="text-xs uppercase font-bold text-slate-400 block mb-1">Nome Completo</label>
                     <input 
                       type="text"
                       placeholder="Ex: Pedro Lopes"
@@ -5122,7 +5119,7 @@ export default function ClientApp({
                     />
                   </div>
                   <div>
-                    <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">WhatsApp / Telefone Celular</label>
+                    <label className="text-xs uppercase font-bold text-slate-400 block mb-1">WhatsApp / Telefone Celular</label>
                     <input 
                       type="tel"
                       placeholder="Ex: (11) 99321-1224"
@@ -5135,7 +5132,7 @@ export default function ClientApp({
               </div>
 
               <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 space-y-3">
-                <h4 className="font-extrabold text-[11px] text-red-600 uppercase border-b border-red-100 pb-1 flex items-center gap-1">
+                <h4 className="font-extrabold text-xs text-red-600 uppercase border-b border-red-100 pb-1 flex items-center gap-1">
                   <MapPin className="w-3.5 h-3.5" /> Endereço de Entrega Padrão
                 </h4>
 
@@ -5143,7 +5140,7 @@ export default function ClientApp({
                   {/* 1. RUA E NÚMERO FIRST */}
                   <div className="grid grid-cols-3 gap-2">
                     <div className="col-span-2">
-                      <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Rua / Logradouro</label>
+                      <label className="text-xs uppercase font-bold text-slate-400 block mb-1">Rua / Logradouro</label>
                       <input 
                         type="text"
                         placeholder="Ex: Av. Sete de Setembro"
@@ -5156,7 +5153,7 @@ export default function ClientApp({
                       />
                     </div>
                     <div>
-                      <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Número</label>
+                      <label className="text-xs uppercase font-bold text-slate-400 block mb-1">Número</label>
                       <input 
                         type="text"
                         placeholder="Ex: 405"
@@ -5172,7 +5169,7 @@ export default function ClientApp({
 
                   {/* 2. BAIRRO DE REFERENCIA (OPCIONAL - BUSCA PRECISA) */}
                   <div>
-                    <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Bairro do Endereço (Ajuda a achar no mapa)</label>
+                    <label className="text-xs uppercase font-bold text-slate-400 block mb-1">Bairro do Endereço (Ajuda a achar no mapa)</label>
                     <input 
                       type="text"
                       list="curitiba-bairros-list-profile"
@@ -5213,7 +5210,7 @@ export default function ClientApp({
 
                   {/* 3. COMPLEMENTO */}
                   <div>
-                    <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Complemento / Ponto de Referência</label>
+                    <label className="text-xs uppercase font-bold text-slate-400 block mb-1">Complemento / Ponto de Referência</label>
                     <input 
                       type="text"
                       placeholder="Ex: Ap. 302, Próximo ao mercado"
@@ -5232,16 +5229,16 @@ export default function ClientApp({
                       type="button"
                       disabled={isCalculatingDistance || !street.trim() || !number.trim()}
                       onClick={() => triggerAddressValidation(street, number, neighborhoodInput)}
-                      className="bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-extrabold text-[10px] px-2.5 py-1.5 rounded-xl transition cursor-pointer"
+                      className="bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-extrabold text-xs px-2.5 py-1.5 rounded-xl transition cursor-pointer"
                     >
                       {isCalculatingDistance ? "Validando..." : "Validar Endereço"}
                     </button>
-                    <span className="text-[8px] text-slate-400 font-mono">Segurança e Precisão</span>
+                    <span className="text-xs text-slate-400 font-mono">Segurança e Precisão</span>
                   </div>
 
                   {/* 5. FEEDBACK VISUAL */}
                   {addressFeedback && (
-                    <div className={`p-2 rounded-xl border text-[10.5px] leading-relaxed font-bold ${
+                    <div className={`p-2 rounded-xl border text-xs leading-relaxed font-bold ${
                       addressFeedback.includes("✅") 
                         ? "bg-emerald-50 border-emerald-200 text-emerald-800" 
                         : addressFeedback.includes("❌") 
@@ -5254,18 +5251,18 @@ export default function ClientApp({
 
                   {/* 6. BAIRRO DETERMINADO */}
                   <div>
-                    <label className="text-[9.5px] uppercase font-bold text-slate-400 block mb-1">Bairro Habitual Definido</label>
+                    <label className="text-xs uppercase font-bold text-slate-400 block mb-1">Bairro Habitual Definido</label>
                     {selectedNeighborhood ? (
                       <div className="w-full bg-white text-slate-800 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold flex justify-between items-center shadow-xs">
                         <span className="flex items-center gap-1 text-slate-700">📍 Bairro: <strong className="text-slate-900 uppercase font-black">{selectedNeighborhood}</strong></span>
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        <span className={`px-2 py-0.5 rounded text-xs font-bold ${
                           deliveryFee === 0 ? "bg-emerald-100 text-emerald-800 border border-emerald-200" : "bg-red-50 text-red-700 border border-red-100"
                         }`}>
                           Taxa: {deliveryFee === 0 ? "Grátis (Taxa Zero)" : `R$ ${deliveryFee.toFixed(2)}`}
                         </span>
                       </div>
                     ) : (
-                      <div className="w-full bg-slate-100 text-slate-400 border border-slate-200 border-dashed rounded-xl px-3 py-2 text-[10px] font-medium text-center">
+                      <div className="w-full bg-slate-100 text-slate-400 border border-slate-200 border-dashed rounded-xl px-3 py-2 text-xs font-medium text-center">
                         Digite rua, número e bairro acima ou selecione abaixo:
                       </div>
                     )}
@@ -5310,7 +5307,7 @@ export default function ClientApp({
 
               <div className="bg-emerald-50 text-emerald-800 p-3 rounded-2xl flex items-start gap-2.5 border border-emerald-100">
                 <Info className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <p className="text-[10px] leading-relaxed">
+                <p className="text-xs leading-relaxed">
                   <strong>Segurança dos Seus Dados:</strong> Seus dados de contato e entrega ficam armazenados em segurança no cache do seu próprio dispositivo, de forma privativa. Eles nunca são transmitidos para terceiros!
                 </p>
               </div>
@@ -5370,7 +5367,7 @@ export default function ClientApp({
                 </div>
                 <div className="text-left">
                   <h3 className="font-extrabold text-sm uppercase text-slate-900 tracking-wider">Sons e Alertas</h3>
-                  <p className="text-[10px] text-slate-400 font-semibold">Escolha o seu toque de notificação</p>
+                  <p className="text-xs text-slate-400 font-semibold">Escolha o seu toque de notificação</p>
                 </div>
               </div>
               <button 
@@ -5386,7 +5383,7 @@ export default function ClientApp({
 
             {/* Modal Body */}
             <div className="space-y-4 text-left">
-              <p className="text-[11px] text-slate-500 leading-relaxed">
+              <p className="text-xs text-slate-500 leading-relaxed">
                 Personalize o som de notificação que toca quando o status do seu pedido mudar (ex: quando sair para entrega) ou quando a pizzaria enviar uma nova mensagem de chat.
               </p>
 
@@ -5417,7 +5414,7 @@ export default function ClientApp({
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-650 block flex justify-between items-center">
                   <span>Volume da Notificação</span>
-                  <span className="text-red-600 font-mono text-[11px]">{Math.round(clientSoundVolume * 100)}%</span>
+                  <span className="text-red-600 font-mono text-xs">{Math.round(clientSoundVolume * 100)}%</span>
                 </label>
                 <div className="flex items-center gap-3">
                   <Volume2 className="text-slate-400 w-4 h-4 shrink-0" />
@@ -5483,14 +5480,14 @@ export default function ClientApp({
                     📁 Escolher Arquivo de Áudio
                   </label>
                 </div>
-                <span className="text-[10px] text-red-600 font-mono block truncate" title={clientCustomSoundName}>
+                <span className="text-xs text-red-600 font-mono block truncate" title={clientCustomSoundName}>
                   Ativo: {clientCustomSoundName}
                 </span>
               </div>
 
               {/* Dica mobile */}
               <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100">
-                <p className="text-[10px] text-slate-500 leading-normal">
+                <p className="text-xs text-slate-500 leading-normal">
                   💡 <strong>Importante para celulares:</strong> Toque no botão de testar toque abaixo para autorizar o navegador a tocar notificações e alertas no seu aparelho!
                 </p>
               </div>
@@ -5538,7 +5535,7 @@ export default function ClientApp({
                 </div>
                 <div>
                   <h3 className="font-extrabold text-xs uppercase text-slate-900 tracking-wider leading-none">Meus Cupons</h3>
-                  <p className="text-[9px] text-slate-800 font-bold tracking-tight">Consulte os cupons disponíveis para usar em seus pedidos</p>
+                  <p className="text-xs text-slate-800 font-bold tracking-tight">Consulte os cupons disponíveis para usar em seus pedidos</p>
                 </div>
               </div>
               <button 
@@ -5557,21 +5554,21 @@ export default function ClientApp({
               
               {/* General Active Store Coupons */}
               <div className="space-y-2">
-                <h4 className="font-extrabold text-[10.5px] text-red-605 uppercase flex items-center gap-1 border-b border-red-100 pb-1">
+                <h4 className="font-extrabold text-xs text-red-605 uppercase flex items-center gap-1 border-b border-red-100 pb-1">
                   <span>🏷️</span> Cupons Disponíveis na Loja
                 </h4>
 
                 <div className="space-y-2">
                   {coupons.filter(c => c.isActive !== false && !c.isScratchReward).length === 0 ? (
-                    <p className="text-[10px] text-slate-400 italic">Nenhum cupom público ativo no momento.</p>
+                    <p className="text-xs text-slate-400 italic">Nenhum cupom público ativo no momento.</p>
                   ) : (
                     coupons.filter(c => c.isActive !== false && !c.isScratchReward).map(c => (
                       <div key={c.code} className="bg-slate-50 border border-slate-150 rounded-2xl p-3 flex items-center justify-between text-left">
                         <div className="space-y-0.5">
                           <p className="font-bold text-slate-700 font-mono text-xs uppercase">{c.code}</p>
-                          <p className="text-slate-500 text-[10px] font-medium leading-none uppercase">{(c.description || "").toUpperCase()}</p>
+                          <p className="text-slate-500 text-xs font-medium leading-none uppercase">{(c.description || "").toUpperCase()}</p>
                           {c.minOrderValue && c.minOrderValue > 0 && (
-                            <p className="text-[9px] text-slate-400 font-mono">Min. Pedido: R$ {Number(c.minOrderValue || 0).toFixed(2)}</p>
+                            <p className="text-xs text-slate-400 font-mono">Min. Pedido: R$ {Number(c.minOrderValue || 0).toFixed(2)}</p>
                           )}
                         </div>
                         <button
@@ -5582,7 +5579,7 @@ export default function ClientApp({
                             setCouponSuccess(`Cupom ${c.code} aplicado!`);
                             setIsCouponsModalOpen(false);
                           }}
-                          className="bg-slate-200 hover:bg-slate-900 hover:text-white text-slate-700 font-bold uppercase text-[9.5px] px-3 py-1.5 rounded-lg transition-all cursor-pointer shrink-0"
+                          className="bg-slate-200 hover:bg-slate-900 hover:text-white text-slate-700 font-bold uppercase text-xs px-3 py-1.5 rounded-lg transition-all cursor-pointer shrink-0"
                         >
                           Usar
                         </button>
@@ -5599,7 +5596,7 @@ export default function ClientApp({
               <button
                 type="button"
                 onClick={() => setIsCouponsModalOpen(false)}
-                className="bg-slate-900 text-white font-bold uppercase text-[10.5px] py-2 px-5 rounded-xl cursor-pointer hover:bg-black transition"
+                className="bg-slate-900 text-white font-bold uppercase text-xs py-2 px-5 rounded-xl cursor-pointer hover:bg-black transition"
               >
                 Voltar ao Cardápio
               </button>
