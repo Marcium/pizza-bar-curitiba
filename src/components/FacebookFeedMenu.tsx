@@ -323,6 +323,15 @@ export default function FacebookFeedMenu({
     if (feedCategoryFilter !== "all") {
       const selectedCat = categories.find(c => c.id.toLowerCase() === feedCategoryFilter.toLowerCase() || c.name.toLowerCase() === feedCategoryFilter.toLowerCase());
       list = list.filter(item => {
+        // Grupo "Bebidas": refrigerantes e sucos (categorias cat_refri e
+        // cat_suco que já existem) — cerveja tem grupo próprio.
+        if (feedCategoryFilter === "bebidas") {
+          if (!isDrinkItem(item.name, item.categoryId, categories)) return false;
+          const catB = categories.find(c => c.id.toLowerCase() === (item.categoryId || "").toLowerCase());
+          const nameLowerB = (item.name || "").toLowerCase();
+          const isBeerB = (catB && (catB.name.toLowerCase().includes("cerveja") || catB.name.toLowerCase().includes("chopp"))) || nameLowerB.includes("cerveja") || nameLowerB.includes("heineken") || nameLowerB.includes("brahma") || nameLowerB.includes("skol") || nameLowerB.includes("amstel");
+          return !isBeerB;
+        }
         if (feedCategoryFilter === "pizza") {
           return isPizzaItem(item, categories);
         }
@@ -413,109 +422,76 @@ export default function FacebookFeedMenu({
         </div>
       </div>
 
-      {/* Stories Carousel (Estilo Facebook Stories) */}
-      <div className="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-xs">
-        <div className="flex items-center justify-between mb-2 px-1">
-          <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
-            <span className="flex h-2 w-2 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-red-600"></span>
-            </span>
-            <span>Stories do Forno • Fornadas de Hoje</span>
-          </div>
-          <span className="text-[10px] text-slate-400 font-semibold">Atualizado ao vivo</span>
-        </div>
-
-        <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-thin">
-          {/* Story 1: Pizza Bar Oficial */}
-          <div className="shrink-0 w-20 flex flex-col items-center gap-1 group cursor-pointer text-center">
-            <div className="w-14 h-14 rounded-full p-0.5 bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-600 shadow-xs transition transform group-hover:scale-105">
-              <div className="w-full h-full rounded-full bg-red-600 flex items-center justify-center text-white font-black text-xl border-2 border-white">
-                🍕
-              </div>
-            </div>
-            <span className="text-[10px] font-bold text-slate-700 truncate w-full">Pizza Bar</span>
-          </div>
-
-          {/* Dynamic stories from highlighted pizzas */}
-          {menuItems.slice(0, 6).map((item, idx) => (
-            <div 
-              key={item.id || idx}
-              onClick={() => onQuickAddSingle(item)}
-              className="shrink-0 w-20 flex flex-col items-center gap-1 group cursor-pointer text-center"
-            >
-              <div className="w-14 h-14 rounded-full p-0.5 bg-gradient-to-tr from-amber-400 via-red-600 to-rose-600 shadow-xs transition transform group-hover:scale-105">
-                <img 
-                  src={item.image || "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=200&auto=format&fit=crop&q=80"} 
-                  alt={item.name} 
-                  className="w-full h-full rounded-full object-cover border-2 border-white"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
-              <span className="text-[10px] font-medium text-slate-600 truncate w-full">{formatDisplayName(item.name, item.categoryId)}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Feed Filters & Search Bar */}
-      <div className="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-xs space-y-2.5">
+      {/* Barra de seleção do feed — FIXA no topo ao rolar, para o cliente
+          achar pizza, bebida ou cerveja sem rolar o feed inteiro.
+          Grupos grandes (Pizzas, Bebidas, Cervejas, Combos) usam as
+          categorias que já existem; tocar no grupo ativo volta a "Todos". */}
+      <div className="sticky top-0 z-30 bg-white rounded-2xl p-4 border border-slate-200 shadow-lg space-y-3">
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input 
-            type="text" 
-            placeholder="Buscar sabor, recheio ou bebida no feed social..."
+          <Search className="w-5 h-5 text-slate-400 absolute left-3 top-3.5" />
+          <input
+            type="text"
+            placeholder="Buscar sabor, recheio ou bebida no feed..."
             value={feedSearchTerm}
             onChange={(e) => setFeedSearchTerm(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-red-400 focus:bg-white font-medium"
+            className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-10 py-3 text-sm md:text-base text-slate-800 placeholder-slate-400 outline-none focus:border-red-400 focus:bg-white font-medium"
           />
+          {feedSearchTerm.trim() !== "" && (
+            <button
+              type="button"
+              aria-label="Limpar busca"
+              onClick={() => setFeedSearchTerm("")}
+              className="absolute right-2 top-3 w-7 h-7 rounded-full bg-slate-200 text-slate-600 font-black text-xs flex items-center justify-center cursor-pointer"
+            >
+              ✕
+            </button>
+          )}
         </div>
 
-        {/* Category Pills - Totalmente sincronizadas com as categorias dinâmicas */}
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-thin text-xs">
-          <button
-            onClick={() => { playSound("click"); setFeedCategoryFilter("all"); }}
-            className={`px-3 py-1 rounded-full font-bold whitespace-nowrap transition cursor-pointer ${
-              feedCategoryFilter === "all" ? "bg-red-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            🔥 Todas as Postagens
-          </button>
-          <button
-            onClick={() => { playSound("click"); setFeedCategoryFilter("pizza"); }}
-            className={`px-3 py-1 rounded-full font-bold whitespace-nowrap transition cursor-pointer ${
-              feedCategoryFilter === "pizza" ? "bg-red-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            🍕 Pizzas
-          </button>
-          {categories
-            .filter(c => c.isAvailable !== false)
-            .map(cat => {
-              const icon = cat.id === "cat_salgada" 
-                ? "🧀" 
-                : cat.id === "cat_doce" 
-                ? "🍫" 
-                : cat.id === "cat_refri" 
-                ? "🥤" 
-                : cat.id === "cat_cerveja" 
-                ? "🍺" 
-                : cat.id === "cat_combos" 
-                ? "🔥" 
-                : "🍽️";
-              return (
-                <button
-                  key={cat.id}
-                  onClick={() => { playSound("click"); setFeedCategoryFilter(cat.id); }}
-                  className={`px-3 py-1 rounded-full font-bold whitespace-nowrap transition cursor-pointer ${
-                    feedCategoryFilter === cat.id ? "bg-red-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {cat.name.startsWith(icon) ? cat.name : `${icon} ${cat.name}`}
-                </button>
-              );
-            })}
+        {/* Grupos em destaque — toque filtra o feed; toque de novo volta a Todos */}
+        <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-thin" role="group" aria-label="Filtrar o feed por grupo">
+          {([
+            { key: "all", label: "🔥 Todos", filter: "all" },
+            { key: "pizza", label: "🍕 Pizzas", filter: "pizza" },
+            { key: "bebidas", label: "🥤 Bebidas", filter: "bebidas" },
+            { key: "cerveja", label: "🍺 Cervejas", filter: "cat_cerveja" },
+            { key: "sucos", label: "🧃 Sucos", filter: "cat_suco" },
+            { key: "combos", label: "🔥 Combos", filter: "cat_combos" },
+          ] as const).map((group) => {
+            const isActive = feedCategoryFilter === group.filter;
+            return (
+              <button
+                key={group.key}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => {
+                  playSound("click");
+                  setFeedCategoryFilter(isActive ? "all" : group.filter);
+                }}
+                className={`min-h-[48px] px-5 py-2.5 rounded-full font-black text-base whitespace-nowrap transition cursor-pointer shrink-0 ${
+                  isActive ? "bg-red-600 text-white shadow-md" : "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200"
+                }`}
+              >
+                {group.label}
+              </button>
+            );
+          })}
         </div>
+
+        {(feedCategoryFilter !== "all" || feedSearchTerm.trim() !== "") && (
+          <div className="flex items-center justify-between text-xs font-bold text-slate-500 px-1">
+            <span>
+              Mostrando {displayFeedItems.length} {displayFeedItems.length === 1 ? "item" : "itens"} no feed
+            </span>
+            <button
+              type="button"
+              onClick={() => { playSound("click"); setFeedCategoryFilter("all"); setFeedSearchTerm(""); }}
+              className="text-red-600 hover:text-red-800 underline cursor-pointer"
+            >
+              Limpar filtros
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Empty State */}

@@ -944,6 +944,13 @@ export default function ClientApp({
     return [...comboOptions, ...pizzaOptions, ...pizzaFlavorItems, ...matchedDrinks].filter(item => item && item.isAvailable !== false);
   }, [menuItems, searchTerm, selectedCategoryId, availableCategories, categories]);
 
+  // Fase 2a — "Monte sua pizza" em destaque: os cards de montar (30/40 cm,
+  // isCustomPizzaMarker) ficam numa seção própria no topo do cardápio; o
+  // resto vai para "Sabores prontos". Só separação visual da mesma lista,
+  // na mesma ordem — sem mudar preço, foto ou lógica de montagem.
+  const customPizzaItems = useMemo(() => filteredMenuItems.filter(i => i.isCustomPizzaMarker), [filteredMenuItems]);
+  const regularMenuItems = useMemo(() => filteredMenuItems.filter(i => !i.isCustomPizzaMarker), [filteredMenuItems]);
+
   // Separate Pizzas for the multi-flavor builder tool
   const availablePizzaFlavors = useMemo(() => {
     return menuItems.filter(item => {
@@ -1601,6 +1608,36 @@ export default function ClientApp({
   });
   const [clientErrorBanner, setClientErrorBanner] = useState<string | null>(null);
   const [clientSuccessBanner, setClientSuccessBanner] = useState<string | null>(null);
+
+  // Erros de validação do checkout, mostrados EM LINHA (borda vermelha +
+  // mensagem curta embaixo do campo) em vez de alert() — Fase 2a.
+  // As REGRAS são exatamente as mesmas de handleSubmitOrder; só muda
+  // onde o erro aparece. A chave é o campo; o valor é a mensagem curta.
+  const [checkoutErrors, setCheckoutErrors] = useState<Record<string, string>>({});
+  const clearCheckoutFieldError = (key: string) => {
+    setCheckoutErrors(prev => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+  // Rola até o primeiro campo com erro (na ordem das validações) e dá
+  // foco nele, para o cliente não ter que procurar o campo.
+  const focusFirstCheckoutError = (errors: Record<string, string>) => {
+    const order = ["clientName", "phone", "street", "number", "neighborhood", "tableNumber", "cashChange"];
+    const firstKey = order.find(k => errors[k]);
+    if (!firstKey) return;
+    setTimeout(() => {
+      const el = document.getElementById(`checkout-field-${firstKey}`) as HTMLElement | null;
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (typeof (el as HTMLInputElement).focus === "function") {
+          try { (el as HTMLInputElement).focus({ preventScroll: true }); } catch (e) {}
+        }
+      }
+    }, 60);
+  };
 
   // Loyalty Program States & Calculations
   const [selectedAccumulatedCoupons, setSelectedAccumulatedCoupons] = useState<string[]>([]);
@@ -2318,9 +2355,23 @@ export default function ClientApp({
     e.preventDefault();
     if (isSubmitting) return;
 
-    if (!isStoreOpen) {
+    // Validação inline (Fase 2a): as MESMAS regras de antes, na MESMA
+    // ordem — mas em vez de um alert() por erro, os erros de campo são
+    // reunidos em `fieldErrors` e mostrados embaixo de cada campo, com a
+    // tela rolando até o primeiro. Erros que não são de um campo (loja
+    // fechada, carrinho vazio, mínimo, fora da área) vão para o banner
+    // de erro no topo, que já existe — também sem alert().
+    const fieldErrors: Record<string, string> = {};
+    const failValidation = (bannerMessage?: string) => {
       playSound("error");
-      alert("A loja está fechada no momento. Não é possível enviar novos pedidos!");
+      if (bannerMessage) setClientErrorBanner(bannerMessage);
+      setCheckoutErrors(fieldErrors);
+      focusFirstCheckoutError(fieldErrors);
+      console.timeEnd("envio_pedido");
+    };
+
+    if (!isStoreOpen) {
+      failValidation("A loja está fechada no momento. Não é possível enviar novos pedidos!");
       return;
     }
 
@@ -2330,31 +2381,21 @@ export default function ClientApp({
     } catch (err) {}
     
     if (cart.length === 0) {
-      playSound("error");
-      alert("Seu carrinho está vazio!");
-      console.timeEnd("envio_pedido");
+      failValidation("Seu carrinho está vazio!");
       return;
     }
 
     if (cartSubtotal < 35.00) {
-      playSound("error");
-      alert("O valor mínimo do pedido na pizzaria é de R$ 35,00 (sem contar a taxa de entrega). Adicione mais itens para prosseguir!");
-      console.timeEnd("envio_pedido");
+      failValidation("O valor mínimo do pedido na pizzaria é de R$ 35,00 (sem contar a taxa de entrega). Adicione mais itens para prosseguir!");
       return;
     }
 
     if (!clientName.trim()) {
-      playSound("error");
-      alert("Por favor insira o Nome.");
-      console.timeEnd("envio_pedido");
-      return;
+      fieldErrors.clientName = "Informe o nome.";
     }
 
     if (!phone.trim()) {
-      playSound("error");
-      alert("Por favor insira o seu WhatsApp / Celular para envio integrado e confirmação.");
-      console.timeEnd("envio_pedido");
-      return;
+      fieldErrors.phone = "Informe o seu WhatsApp / Celular para envio e confirmação.";
     }
 
     let cleanPhoneDigits = phone.replace(/\D/g, "");
@@ -2367,58 +2408,49 @@ export default function ClientApp({
       cleanPhoneDigits = cleanPhoneDigits.slice(1);
     }
 
-    if (cleanPhoneDigits.length < 10 || cleanPhoneDigits.length > 11) {
-      playSound("error");
-      alert("Por favor, insira um número de WhatsApp válido com DDD (ex: 41999998888) para contato.");
-      console.timeEnd("envio_pedido");
-      return;
+    if (!fieldErrors.phone && (cleanPhoneDigits.length < 10 || cleanPhoneDigits.length > 11)) {
+      fieldErrors.phone = "Informe um número de WhatsApp válido com DDD (ex: 41999998888).";
     }
-    if (/^(\d)\1+$/.test(cleanPhoneDigits)) {
-      playSound("error");
-      alert("O número de WhatsApp inserido é inválido. Por favor, forneça um número de telefone real.");
-      console.timeEnd("envio_pedido");
-      return;
+    if (!fieldErrors.phone && /^(\d)\1+$/.test(cleanPhoneDigits)) {
+      fieldErrors.phone = "O número de WhatsApp inserido é inválido. Informe um número real.";
     }
     const ddd = parseInt(cleanPhoneDigits.slice(0, 2), 10);
-    if (ddd < 11 || ddd > 99) {
-      playSound("error");
-      alert("O DDD do WhatsApp informado é inválido. Por favor, insira um DDD brasileiro válido (entre 11 e 99).");
-      console.timeEnd("envio_pedido");
+    if (!fieldErrors.phone && (ddd < 11 || ddd > 99)) {
+      fieldErrors.phone = "O DDD do WhatsApp informado é inválido. Informe um DDD brasileiro válido (entre 11 e 99).";
+    }
+
+    if (Object.keys(fieldErrors).length > 0) {
+      failValidation();
       return;
     }
 
     if (orderType === "entrega") {
       if (isScheduled && !isScheduledTimeValid) {
-        playSound("error");
-        alert("Atenção: O horário escolhido para agendamento está fora do nosso horário de funcionamento. Por favor, selecione outro horário em que a pizzaria esteja aberta.");
-        console.timeEnd("envio_pedido");
+        failValidation("Atenção: O horário escolhido para agendamento está fora do nosso horário de funcionamento. Por favor, selecione outro horário em que a pizzaria esteja aberta.");
         return;
       }
       if (detectedIsExcluded) {
-        playSound("error");
-        alert("Desculpe, o endereço inserido está fora da nossa área de entrega! Não é possível enviar o pedido.");
-        console.timeEnd("envio_pedido");
+        failValidation("Desculpe, o endereço inserido está fora da nossa área de entrega! Não é possível enviar o pedido.");
         return;
       }
       if (!selectedNeighborhood) {
-        playSound("error");
-        alert("Por favor insira um endereço válido para entrega.");
-        console.timeEnd("envio_pedido");
-        return;
+        fieldErrors.neighborhood = "Escolha um bairro válido para entrega.";
       }
-      if (!street.trim() || !number.trim()) {
-        playSound("error");
-        alert("Endereço (Rua e Número) são obrigatórios para entrega.");
-        console.timeEnd("envio_pedido");
-        return;
+      if (!street.trim()) {
+        fieldErrors.street = "Informe a rua.";
+      }
+      if (!number.trim()) {
+        fieldErrors.number = "Informe o número.";
       }
     } else if (orderType === "mesa") {
       if (!tableNumber.trim()) {
-        playSound("error");
-        alert("Por favor informe o número da sua mesa.");
-        console.timeEnd("envio_pedido");
-        return;
+        fieldErrors.tableNumber = "Informe o número da sua mesa.";
       }
+    }
+
+    if (Object.keys(fieldErrors).length > 0) {
+      failValidation();
+      return;
     }
 
     let changeNum: number | undefined = undefined;
@@ -2427,12 +2459,14 @@ export default function ClientApp({
       if (isNaN(changeNum)) {
         changeNum = undefined;
       } else if (changeNum < cartTotal) {
-        playSound("error");
-        alert("O valor de troco não pode ser inferior ao valor total de R$ " + cartTotal.toFixed(2));
-        console.timeEnd("envio_pedido");
+        fieldErrors.cashChange = "O valor de troco não pode ser inferior ao valor total de R$ " + cartTotal.toFixed(2) + ".";
+        failValidation();
         return;
       }
     }
+
+    // Validação passou: limpa erros de uma tentativa anterior.
+    if (Object.keys(checkoutErrors).length > 0) setCheckoutErrors({});
 
     // Process creation Order
     setIsSubmitting(true);
@@ -2575,6 +2609,7 @@ export default function ClientApp({
         localStorage.setItem("pizza_auto_save_profile", "true");
       }
 
+      setCheckoutErrors({});
       setView("browse");
       playSound("click");
       setClientSuccessBanner("Pedido enviado com sucesso para a plataforma e WhatsApp! Aguardando aceite da pizzaria...");
@@ -2620,6 +2655,106 @@ export default function ClientApp({
       case "completed": return 4;
       default: return 0;
     }
+  };
+
+  // Fase 2a — card de produto do cardápio, reutilizado pelas duas seções
+  // ("Monte sua pizza" e "Sabores prontos"). Só apresentação: preço,
+  // foto, botão e a lógica de adicionar ao carrinho continuam iguais.
+  const renderMenuItemCard = (item: MenuItem) => {
+                    const isPizza = item.isCustomPizzaMarker || item.isPizzaFlavorCard || isPizzaItem(item);
+                    const isDrink = isDrinkItem(item.name, item.categoryId);
+                    const isCombo = isComboItem(item);
+                    const flavorType = item.flavorType || getFixedPizzaFlavorType(item.name);
+                    
+                    let basePrice = 41.90;
+                    if (flavorType === "tradicional") basePrice = Number(pizzaCategoryPrices?.tradicional30cm ?? 46.90);
+                    else if (flavorType === "especial") basePrice = Number(pizzaCategoryPrices?.especial30cm ?? 58.90);
+                    else basePrice = Number(pizzaCategoryPrices?.promocional30cm ?? 41.90);
+
+                    const resolvedPrice = item.isCustomPizzaMarker
+                      ? item.price
+                      : isPizza
+                      ? (item.priceStartingAt || item.price30cm || basePrice)
+                      : ((item.deliveryPrice !== undefined && item.deliveryPrice > 0) ? item.deliveryPrice : item.price);
+
+                    return (
+                      <div 
+                        key={item.id} 
+                        className={item.isCustomPizzaMarker
+                          ? `bg-gradient-to-br from-red-50 via-white to-amber-50 rounded-xl p-3 border-2 border-red-400 flex gap-3 shadow-md transition duration-200 ${
+                              !item.isAvailable ? "opacity-60" : "hover:shadow-lg"
+                            }`
+                          : `bg-white rounded-xl p-3 border border-slate-100 flex gap-3 shadow-xs transition duration-200 ${
+                              !item.isAvailable ? "opacity-60" : "hover:border-red-100 hover:shadow-md"
+                            }`}
+                      >
+                        {!isNoImageProduct(item.name, item.id) && item.image && (
+                          <img 
+                            src={item.image} 
+                            alt={item.name} 
+                            className={item.isCustomPizzaMarker ? "w-20 h-20 md:w-24 md:h-24 rounded-lg object-cover shrink-0 bg-slate-100 border-2 border-red-200" : "w-16 h-16 md:w-20 md:h-20 rounded-lg object-cover shrink-0 bg-slate-100 border border-slate-100"} 
+                            referrerPolicy="no-referrer" 
+                            onError={(e) => {
+                              const target = e.currentTarget;
+                              if (!target.src.includes("pizzabar_logo")) {
+                                target.src = "/pizzabar_logo.webp";
+                              }
+                            }}
+                          />
+                        )}
+                        
+                        <div className="flex-grow flex flex-col justify-between min-w-0">
+                          <div>
+                            <div className="flex justify-between items-start gap-1">
+                              <h4 className="font-bold text-xs md:text-sm text-slate-900 leading-tight truncate">{formatDisplayName(item.name, item.categoryId)}</h4>
+                              <span className="text-red-600 font-extrabold text-xs md:text-sm whitespace-nowrap">
+                                {isPizza ? "A partir de " : ""}R$ {resolvedPrice.toFixed(2)}
+                              </span>
+                            </div>
+                            {!isPizza && item.description && (
+                              <p className="text-xs text-slate-400 line-clamp-2 mt-1 leading-snug">
+                                {item.description}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex justify-between items-center pt-2 border-t border-slate-50 mt-1.5">
+                            <span className="text-xs md:text-xs bg-slate-100 text-slate-500 font-bold uppercase rounded px-1.5 py-0.5">
+                              {isPizza 
+                                ? (flavorType ? flavorType.toUpperCase() : "PIZZA") 
+                                : isDrink 
+                                ? (categories.find(c => c.id === item.categoryId)?.name || "Bebida") 
+                                : (categories.find(c => c.id === item.categoryId)?.name || "Combo")}
+                            </span>
+
+                            {item.isAvailable ? (
+                              <button
+                                onClick={() => handleQuickAddSingle(item)}
+                                className={`${
+                                  isPizza
+                                    ? "bg-red-600 hover:bg-red-700 text-white border-red-600" 
+                                    : "bg-red-50 hover:bg-red-100 text-red-600 border-red-100"
+                                } font-bold rounded-lg border transition duration-150 cursor-pointer flex items-center gap-1 shadow-xs min-h-[44px] {item.isCustomPizzaMarker ? "text-sm px-4 py-2.5" : "text-xs md:text-xs px-2.5 py-1"}`}
+                              >
+                                {isPizza ? (
+                                  <>
+                                    <Pizza className="w-3.5 h-3.5 animate-pulse" /> {item.isCustomPizzaMarker ? "Montar Pizza" : "Pedir Sabor"}
+                                  </>
+                                ) : (
+                                  <>
+                                    <Plus className="w-3 h-3" /> Adicionar
+                                  </>
+                                )}
+                              </button>
+                            ) : (
+                              <span className="text-xs text-slate-400 font-bold bg-slate-100 p-1.5 rounded">
+                                ⏸️ Esgotado / Pausado
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
   };
 
   return (
@@ -3647,99 +3782,30 @@ export default function ClientApp({
                   Nenhum produto disponível nesta seção no momento.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {filteredMenuItems.map(item => {
-                    const isPizza = item.isCustomPizzaMarker || item.isPizzaFlavorCard || isPizzaItem(item);
-                    const isDrink = isDrinkItem(item.name, item.categoryId);
-                    const isCombo = isComboItem(item);
-                    const flavorType = item.flavorType || getFixedPizzaFlavorType(item.name);
-                    
-                    let basePrice = 41.90;
-                    if (flavorType === "tradicional") basePrice = Number(pizzaCategoryPrices?.tradicional30cm ?? 46.90);
-                    else if (flavorType === "especial") basePrice = Number(pizzaCategoryPrices?.especial30cm ?? 58.90);
-                    else basePrice = Number(pizzaCategoryPrices?.promocional30cm ?? 41.90);
-
-                    const resolvedPrice = item.isCustomPizzaMarker
-                      ? item.price
-                      : isPizza
-                      ? (item.priceStartingAt || item.price30cm || basePrice)
-                      : ((item.deliveryPrice !== undefined && item.deliveryPrice > 0) ? item.deliveryPrice : item.price);
-
-                    return (
-                      <div 
-                        key={item.id} 
-                        className={`bg-white rounded-xl p-3 border border-slate-100 flex gap-3 shadow-xs transition duration-200 ${
-                          !item.isAvailable ? "opacity-60" : "hover:border-red-100 hover:shadow-md"
-                        }`}
-                      >
-                        {!isNoImageProduct(item.name, item.id) && item.image && (
-                          <img 
-                            src={item.image} 
-                            alt={item.name} 
-                            className="w-16 h-16 md:w-20 md:h-20 rounded-lg object-cover shrink-0 bg-slate-100 border border-slate-100" 
-                            referrerPolicy="no-referrer" 
-                            onError={(e) => {
-                              const target = e.currentTarget;
-                              if (!target.src.includes("pizzabar_logo")) {
-                                target.src = "/pizzabar_logo.webp";
-                              }
-                            }}
-                          />
-                        )}
-                        
-                        <div className="flex-grow flex flex-col justify-between min-w-0">
-                          <div>
-                            <div className="flex justify-between items-start gap-1">
-                              <h4 className="font-bold text-xs md:text-sm text-slate-900 leading-tight truncate">{formatDisplayName(item.name, item.categoryId)}</h4>
-                              <span className="text-red-600 font-extrabold text-xs md:text-sm whitespace-nowrap">
-                                {isPizza ? "A partir de " : ""}R$ {resolvedPrice.toFixed(2)}
-                              </span>
-                            </div>
-                            {!isPizza && item.description && (
-                              <p className="text-xs text-slate-400 line-clamp-2 mt-1 leading-snug">
-                                {item.description}
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="flex justify-between items-center pt-2 border-t border-slate-50 mt-1.5">
-                            <span className="text-xs md:text-xs bg-slate-100 text-slate-500 font-bold uppercase rounded px-1.5 py-0.5">
-                              {isPizza 
-                                ? (flavorType ? flavorType.toUpperCase() : "PIZZA") 
-                                : isDrink 
-                                ? (categories.find(c => c.id === item.categoryId)?.name || "Bebida") 
-                                : (categories.find(c => c.id === item.categoryId)?.name || "Combo")}
-                            </span>
-
-                            {item.isAvailable ? (
-                              <button
-                                onClick={() => handleQuickAddSingle(item)}
-                                className={`${
-                                  isPizza
-                                    ? "bg-red-600 hover:bg-red-700 text-white border-red-600" 
-                                    : "bg-red-50 hover:bg-red-100 text-red-600 border-red-100"
-                                } font-bold text-xs md:text-xs px-2.5 py-1 rounded-lg border transition duration-150 cursor-pointer flex items-center gap-1 shadow-xs`}
-                              >
-                                {isPizza ? (
-                                  <>
-                                    <Pizza className="w-3.5 h-3.5 animate-pulse" /> {item.isCustomPizzaMarker ? "Montar Pizza" : "Pedir Sabor"}
-                                  </>
-                                ) : (
-                                  <>
-                                    <Plus className="w-3 h-3" /> Adicionar
-                                  </>
-                                )}
-                              </button>
-                            ) : (
-                              <span className="text-xs text-slate-400 font-bold bg-slate-100 p-1.5 rounded">
-                                ⏸️ Esgotado / Pausado
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                <div className="space-y-5">
+                  {/* Seção própria no topo: os cards de montar (30/40 cm),
+                      os mais usados, em destaque visual. */}
+                  {customPizzaItems.length > 0 && (
+                    <section aria-label="Monte sua pizza">
+                      <div className="bg-gradient-to-r from-red-600 to-orange-500 rounded-2xl p-3.5 text-white shadow-md">
+                        <h3 className="font-black text-base md:text-lg leading-tight">🍕 Monte sua pizza</h3>
+                        <p className="text-xs md:text-sm text-red-100 font-medium mt-0.5">Escolha o tamanho e os sabores</p>
                       </div>
-                    );
-                  })}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+                        {customPizzaItems.map((item) => renderMenuItemCard(item))}
+                      </div>
+                    </section>
+                  )}
+                  {/* Demais produtos: sabores prontos, combos e bebidas. */}
+                  {regularMenuItems.length > 0 && (
+                    <section aria-label="Sabores prontos">
+                      <h3 className="text-sm font-black uppercase text-slate-500 tracking-wider">Sabores prontos</h3>
+                      <p className="text-xs text-slate-400 font-medium mt-0.5">Peça um sabor do jeito que ele vem — ou monte a sua pizza acima.</p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2.5">
+                        {regularMenuItems.map((item) => renderMenuItemCard(item))}
+                      </div>
+                    </section>
+                  )}
                 </div>
               )}
             </div>
@@ -4114,25 +4180,33 @@ export default function ClientApp({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Nome Completo</label>
-                    <input 
-                      type="text" 
+                    <input
+                      id="checkout-field-clientName"
+                      type="text"
                       required
                       placeholder="Ex: Pedro Lopes"
                       value={clientName}
-                      onChange={(e) => setClientName(e.target.value)}
-                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none"
+                      onChange={(e) => { setClientName(e.target.value); clearCheckoutFieldError("clientName"); }}
+                      className={`w-full bg-slate-50 text-slate-800 border rounded px-2 py-1 text-xs outline-none ${checkoutErrors.clientName ? "border-red-500 bg-red-50" : "border-slate-200"}`}
                     />
+                    {checkoutErrors.clientName && (
+                      <p className="text-xs text-red-600 font-bold mt-0.5">⚠ {checkoutErrors.clientName}</p>
+                    )}
                   </div>
                   <div>
                     <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">WhatsApp / Celular</label>
-                    <input 
-                      type="tel" 
+                    <input
+                      id="checkout-field-phone"
+                      type="tel"
                       required
                       placeholder="Ex: (41) 99999-8888"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none"
+                      onChange={(e) => { setPhone(e.target.value); clearCheckoutFieldError("phone"); }}
+                      className={`w-full bg-slate-50 text-slate-800 border rounded px-2 py-1 text-xs outline-none ${checkoutErrors.phone ? "border-red-500 bg-red-50" : "border-slate-200"}`}
                     />
+                    {checkoutErrors.phone && (
+                      <p className="text-xs text-red-600 font-bold mt-0.5">⚠ {checkoutErrors.phone}</p>
+                    )}
                   </div>
                 </div>
 
@@ -4162,14 +4236,18 @@ export default function ClientApp({
                   </h4>
                   <div>
                     <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Número da sua Mesa</label>
-                    <input 
-                      type="text" 
+                    <input
+                      id="checkout-field-tableNumber"
+                      type="text"
                       required
                       placeholder="Ex: 5, 12, Balcão 2"
                       value={tableNumber}
-                      onChange={(e) => setTableNumber(e.target.value)}
-                      className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-black outline-none focus:ring-1 focus:ring-teal-500"
+                      onChange={(e) => { setTableNumber(e.target.value); clearCheckoutFieldError("tableNumber"); }}
+                      className={`w-full bg-slate-50 text-slate-800 border rounded-lg px-2.5 py-2 text-xs font-black outline-none focus:ring-1 focus:ring-teal-500 ${checkoutErrors.tableNumber ? "border-red-500 bg-red-50" : "border-slate-200"}`}
                     />
+                    {checkoutErrors.tableNumber && (
+                      <p className="text-xs text-red-600 font-bold mt-0.5">⚠ {checkoutErrors.tableNumber}</p>
+                    )}
                   </div>
                   <p className="text-xs text-slate-500 leading-normal">
                     Fique à vontade! O seu pedido será preparado e servido diretamente na sua mesa assim que estiver pronto.
@@ -4187,45 +4265,57 @@ export default function ClientApp({
                     <div className="grid grid-cols-3 gap-2">
                       <div className="col-span-2">
                         <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Rua / Logradouro</label>
-                        <input 
-                          type="text" 
+                        <input
+                          id="checkout-field-street"
+                          type="text"
                           required
                           placeholder="Ex: Av. Sete de Setembro"
                           value={street}
                           onChange={(e) => {
                             setStreet(e.target.value);
+                            clearCheckoutFieldError("street");
                             localStorage.setItem("pizza_saved_street", e.target.value);
                           }}
-                          className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none focus:border-red-400 font-medium"
+                          className={`w-full bg-slate-50 text-slate-800 border rounded px-2 py-1 text-xs outline-none focus:border-red-400 font-medium ${checkoutErrors.street ? "border-red-500 bg-red-50" : "border-slate-200"}`}
                         />
+                        {checkoutErrors.street && (
+                          <p className="text-xs text-red-600 font-bold mt-0.5">⚠ {checkoutErrors.street}</p>
+                        )}
                       </div>
                       <div>
                         <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Número</label>
-                        <input 
-                          type="text" 
+                        <input
+                          id="checkout-field-number"
+                          type="text"
                           required
                           placeholder="Ex: 405"
                           value={number}
                           onChange={(e) => {
                             setNumber(e.target.value);
+                            clearCheckoutFieldError("number");
                             localStorage.setItem("pizza_saved_number", e.target.value);
                           }}
-                          className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none focus:border-red-400 font-medium"
+                          className={`w-full bg-slate-50 text-slate-800 border rounded px-2 py-1 text-xs outline-none focus:border-red-400 font-medium ${checkoutErrors.number ? "border-red-500 bg-red-50" : "border-slate-200"}`}
                         />
+                        {checkoutErrors.number && (
+                          <p className="text-xs text-red-600 font-bold mt-0.5">⚠ {checkoutErrors.number}</p>
+                        )}
                       </div>
                     </div>
 
                     {/* 2. BAIRRO DE REFERENCIA (AUTOCOMPLETAR E SUGESTÕES DE CURITIBA) */}
                     <div>
                       <label className="text-xs uppercase font-bold text-slate-400 block mb-0.5">Bairro do Endereço (Ajuda a achar no mapa)</label>
-                      <input 
-                        type="text" 
+                      <input
+                        id="checkout-field-neighborhood"
+                        type="text"
                         list="curitiba-bairros-list"
                         placeholder="Ex: São Francisco, Centro, Batel, Mercês..."
                         value={neighborhoodInput}
                         onChange={(e) => {
                           const val = e.target.value;
                           setNeighborhoodInput(val);
+                          clearCheckoutFieldError("neighborhood");
                           localStorage.setItem("pizza_saved_neighborhoodInput", val);
                           
                           // Reconhecimento instantâneo ao digitar ou selecionar da lista
@@ -4248,7 +4338,7 @@ export default function ClientApp({
                             }
                           }
                         }}
-                        className="w-full bg-slate-50 text-slate-800 border border-slate-200 rounded px-2 py-1.5 text-xs outline-none focus:border-red-400 font-medium placeholder-slate-400"
+                        className={`w-full bg-slate-50 text-slate-800 border rounded px-2 py-1.5 text-xs outline-none focus:border-red-400 font-medium placeholder-slate-400 ${checkoutErrors.neighborhood ? "border-red-500 bg-red-50" : "border-slate-200"}`}
                       />
                       <datalist id="curitiba-bairros-list">
                         {neighborhoods.filter(n => n.isActive !== false && n.name !== "Retirada no Balcão").map((n) => (
@@ -4257,6 +4347,9 @@ export default function ClientApp({
                           </option>
                         ))}
                       </datalist>
+                      {checkoutErrors.neighborhood && (
+                        <p className="text-xs text-red-600 font-bold mt-0.5">⚠ {checkoutErrors.neighborhood}</p>
+                      )}
                     </div>
 
                     {/* 3. COMPLEMENTO */}
@@ -4325,6 +4418,7 @@ export default function ClientApp({
                           onChange={(e) => {
                             const val = e.target.value;
                             setSelectedNeighborhood(val);
+                            clearCheckoutFieldError("neighborhood");
                             setNeighborhoodInput(val);
                             localStorage.setItem("pizza_saved_neighborhood", val);
                             localStorage.setItem("pizza_saved_neighborhoodInput", val);
@@ -4416,13 +4510,17 @@ export default function ClientApp({
                   {paymentMethod === "dinheiro" && (
                     <div className="bg-slate-50 p-2.5 rounded border border-slate-200">
                       <label className="text-xs uppercase font-bold text-slate-500 block mb-1">Deseja receber troco para quanto?</label>
-                      <input 
-                        type="text" 
+                      <input
+                        id="checkout-field-cashChange"
+                        type="text"
                         placeholder="Ex: Troco para R$ 100"
                         value={cashChangeText}
-                        onChange={(e) => setCashChangeText(e.target.value)}
-                        className="w-full bg-white text-slate-800 border border-slate-200 rounded px-2 py-1 text-xs outline-none"
+                        onChange={(e) => { setCashChangeText(e.target.value); clearCheckoutFieldError("cashChange"); }}
+                        className={`w-full bg-white text-slate-800 border rounded px-2 py-1 text-xs outline-none ${checkoutErrors.cashChange ? "border-red-500 bg-red-50" : "border-slate-200"}`}
                       />
+                      {checkoutErrors.cashChange && (
+                        <p className="text-xs text-red-600 font-bold mt-0.5">⚠ {checkoutErrors.cashChange}</p>
+                      )}
                       <p className="text-xs text-slate-400 mt-0.5">Caso não declare troco, entendemos que o valor será exato.</p>
                     </div>
                   )}
