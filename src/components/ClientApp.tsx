@@ -1188,21 +1188,37 @@ export default function ClientApp({
 
       // Initialize ref if empty or if order changed
       if (!lastNotifiedStatusRef.current || lastNotifiedStatusRef.current.orderId !== currentOrderId) {
-        lastNotifiedStatusRef.current = { 
-          orderId: currentOrderId, 
-          status: storedLastStatus || currentStatus 
-        };
-        // Ao carregar a página ou vincular o pedido pela primeira vez, NÃO disparar notificações históricas antigas.
-        // Apenas registra o status inicial para detectar transições reais posteriores.
-        try {
-          if (!storedLastStatus) {
-            localStorage.setItem(storageKey, currentStatus);
-          }
-          if (currentStatus !== "pending") {
-            localStorage.setItem(notifiedKey, "true");
-          }
-        } catch (e) {}
-        return;
+        // Fluxo novo (11/12/2026): se o cliente recarregar/voltar DEPOIS
+        // do aceite e ainda não tiver visto o aviso, o modal de aceite
+        // TEM que aparecer — antes o código marcava como já notificado
+        // na primeira carga e o cliente nunca via. Só vale para pedido
+        // recente (criado há menos de 12h) em preparing/delivery e ainda
+        // não notificado; pedido antigo/concluído/cancelado continua sem
+        // disparar aviso histórico.
+        const createdMs = Date.parse(activeOrder.createdAt || "");
+        const isRecentOrder = !createdMs || (Date.now() - createdMs < 12 * 60 * 60 * 1000);
+        const unseenAcceptance =
+          isRecentOrder &&
+          !isAlreadyNotified &&
+          (currentStatus === "preparing" || currentStatus === "delivery");
+        if (!unseenAcceptance) {
+          lastNotifiedStatusRef.current = {
+            orderId: currentOrderId,
+            status: storedLastStatus || currentStatus
+          };
+          try {
+            if (!storedLastStatus) {
+              localStorage.setItem(storageKey, currentStatus);
+            }
+            if (currentStatus !== "pending") {
+              localStorage.setItem(notifiedKey, "true");
+            }
+          } catch (e) {}
+          return;
+        }
+        // Aceite ainda não visto: trata como transição pending -> atual
+        // para o modal abaixo disparar normalmente (e marcar notified).
+        lastNotifiedStatusRef.current = { orderId: currentOrderId, status: "pending" };
       }
 
       const prevStatus = lastNotifiedStatusRef.current.status;
@@ -1231,8 +1247,8 @@ export default function ClientApp({
         if (currentStatus === "preparing") {
           playSound("new-order");
           setStatusAlertModal({
-            title: "🔥 SEU PEDIDO FOI CONFIRMADO!",
-            message: "A pizzaria aceitou seu pedido e ele já entrou em preparação na cozinha! Em breve estará no forno! 🍕",
+            title: "✅ PEDIDO ACEITO!",
+            message: `Chegou na pizzaria! Seu pedido #${activeOrder.orderNumber} foi aceito e já está em preparação na cozinha. 🍕\n\nSe quiser, agora você pode enviar também pelo WhatsApp no botão do acompanhamento.`,
             type: "preparing"
           });
           if ("speechSynthesis" in window) {
@@ -1608,6 +1624,11 @@ export default function ClientApp({
   });
   const [clientErrorBanner, setClientErrorBanner] = useState<string | null>(null);
   const [clientSuccessBanner, setClientSuccessBanner] = useState<string | null>(null);
+  // Rede de segurança MANUAL: só é preenchido se a gravação na
+  // plataforma falhar. Aí o banner de erro mostra o botão
+  // "Enviar pelo WhatsApp" para o cliente tocar (clique manual, sem
+  // abertura automática). Guarda o número do pedido, se houver.
+  const [failedOrderWhatsApp, setFailedOrderWhatsApp] = useState<{ orderNumber?: string } | null>(null);
 
   // Erros de validação do checkout, mostrados EM LINHA (borda vermelha +
   // mensagem curta embaixo do campo) em vez de alert() — Fase 2a.
@@ -2186,9 +2207,9 @@ export default function ClientApp({
       ...selectedAccumulatedCoupons
     ].filter(Boolean).join(" + ");
 
-    let text = expectedOrderNum 
-      ? `🍕 *NOVO PEDIDO #${expectedOrderNum} (INTEGRADO)* 🍕\n\n`
-      : `🍕 *NOVO PEDIDO (INTEGRADO PLATAFORMA + WHATSAPP)* 🍕\n\n`;
+    let text = expectedOrderNum
+      ? `🍕 *NOVO PEDIDO #${expectedOrderNum}* 🍕\n\n`
+      : `🍕 *NOVO PEDIDO* 🍕\n\n`;
 
     text += `👤 *Cliente:* ${clientName.trim()}\n`;
     text += `📞 *WhatsApp:* ${phone.trim()}\n`;
@@ -2262,13 +2283,14 @@ export default function ClientApp({
       }
     }
 
-    text += `\n📲 *INTEGRAÇÃO AUTOMÁTICA:* Este pedido foi enviado simultaneamente para a plataforma da pizzaria e para o WhatsApp para assegurar que sempre chegue até a loja com total praticidade e segurança!`;
-    text += `\nPor favor, confirme o recebimento do meu pedido! Fico no aguardo por aqui. Obrigado!`;
+    text += `\n📲 Envio pelo WhatsApp a pedido do cliente. Por favor, confirme o recebimento do meu pedido! Fico no aguardo por aqui. Obrigado!`;
 
     return text;
   };
 
-  const handleSendWhatsAppContingency = () => {
+  // Envio MANUAL pelo WhatsApp (rede de segurança quando a plataforma
+  // falha). Só roda no clique do cliente — nunca automaticamente.
+  const handleSendWhatsAppContingency = (orderNumber?: string) => {
     if (cart.length === 0) {
       alert("Seu carrinho está vazio!");
       return;
@@ -2282,17 +2304,19 @@ export default function ClientApp({
       return;
     }
 
-    const text = buildWhatsAppOrderText();
+    const text = buildWhatsAppOrderText(orderNumber);
     const cleanPhone = getCleanStorePhone();
     const whatsappUrl = `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(text)}`;
     
+    // Abre em aba nova, no clique manual. Nunca redireciona esta aba:
+    // o cliente não pode perder a tela de acompanhamento.
     try {
       const win = window.open(whatsappUrl, "_blank");
       if (!win || win.closed || typeof win.closed === "undefined") {
-        window.location.href = whatsappUrl;
+        alert("Não foi possível abrir o WhatsApp. Toque no botão novamente.");
       }
     } catch (e) {
-      window.location.href = whatsappUrl;
+      alert("Não foi possível abrir o WhatsApp. Toque no botão novamente.");
     }
   };
 
@@ -2478,40 +2502,16 @@ export default function ClientApp({
         ...selectedAccumulatedCoupons
       ].filter(Boolean).join(" + ");
 
-      // WHATSAPP PRIMEIRO, PLATAFORMA EM SEGUIDA — na ordem que o dono
-      // exige, porque o WhatsApp é imprescindível.
-      // Por que abrir a janela ANTES do await: depois de qualquer await
-      // o navegador trata window.open como popup e bloqueia — foi
-      // exatamente isso que aconteceu na versão anterior (chegou na
-      // plataforma, mas o WhatsApp não abriu). Abrindo a janela em
-      // branco no contexto do clique, o popup é permitido; assim que o
-      // número do pedido é definido (callback onOrderNumber, antes da
-      // gravação no Firestore), a janela é levada para o wa.me com a
-      // mensagem completa. A plataforma continua sendo gravada com
-      // confirmação real — só o "sucesso" e a limpeza do carrinho é
-      // que esperam essa confirmação.
-      let waWin: Window | null = null;
-      let waNavigated = false;
-      const openWhatsAppWithNumber = (orderNum: string) => {
-        try {
-          const whatsText = buildWhatsAppOrderText(orderNum);
-          const cleanPhone = getCleanStorePhone();
-          const whatsappUrl = `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(whatsText)}`;
-          if (waWin && !waWin.closed) {
-            waWin.location.href = whatsappUrl;
-            waNavigated = true;
-          } else if (!waWin) {
-            waWin = window.open(whatsappUrl, "_blank");
-            waNavigated = !!waWin && !waWin.closed;
-          }
-        } catch (e) {}
-      };
-      try {
-        // Janela em branco, aberta no clique: é ela que garante que o
-        // WhatsApp não seja bloqueado como popup.
-        waWin = window.open("", "_blank");
-      } catch (e) {}
-
+      // FLUXO NOVO (11/12/2026, aprovado pelo dono): o pedido vai SÓ
+      // para a plataforma no envio — NADA de WhatsApp automático, nem
+      // janela em branco, nem redirecionamento da aba. O cliente fica
+      // no site, na tela de acompanhamento, aguardando o aceite; o
+      // WhatsApp só aparece DEPOIS do aceite (botão manual no
+      // acompanhamento) ou, se a plataforma falhar, como rede de
+      // segurança manual no banner de erro. A gravação continua com
+      // confirmação real (handleCreateOrder: contador transacional,
+      // tentativas, cupom só após confirmação, fila offline).
+      setFailedOrderWhatsApp(null);
       const createResult = await onCreateOrder({
         items: cart,
         subtotal: cartSubtotal,
@@ -2545,32 +2545,23 @@ export default function ClientApp({
               : selectedNeighborhood,
           reference: orderType === "entrega" ? (reference.trim().slice(0, 100) || undefined) : undefined,
         }
-      }, true, openWhatsAppWithNumber);
+      }, true);
 
       const platformOk = !createResult || createResult.ok !== false;
       const confirmedOrderNum = createResult && typeof createResult === "object" ? createResult.orderNumber : undefined;
 
-      // Segurança: se o callback não navegou (ex.: janela fechada antes),
-      // tenta navegar agora com o número confirmado.
-      if (!waNavigated && confirmedOrderNum) {
-        openWhatsAppWithNumber(confirmedOrderNum);
-      }
-      const whatsappUrl = confirmedOrderNum
-        ? `https://wa.me/55${getCleanStorePhone()}?text=${encodeURIComponent(buildWhatsAppOrderText(confirmedOrderNum))}`
-        : "";
-
       if (!platformOk) {
-        // Plataforma falhou: NÃO limpa o carrinho, NÃO mostra sucesso.
-        // O pedido ficou na fila offline deste aparelho e será reenviado
-        // automaticamente enquanto a aba estiver aberta. O WhatsApp já
-        // foi aberto antes, então a pizzaria não perde o pedido.
+        // Plataforma falhou: NÃO limpa o carrinho, NÃO mostra sucesso e
+        // NÃO abre WhatsApp sozinho. O pedido ficou na fila offline
+        // deste aparelho e será reenviado automaticamente enquanto a
+        // aba estiver aberta. Como rede de segurança, o banner de erro
+        // mostra o botão manual "Enviar pelo WhatsApp" com a mensagem
+        // completa e o número do pedido, se houver.
         playSound("error");
-        const waSent = waNavigated && !!waWin && !waWin.closed;
+        setFailedOrderWhatsApp({ orderNumber: confirmedOrderNum || undefined });
         setClientErrorBanner(
           "Não foi possível gravar o pedido na plataforma: " + (createResult?.error || "falha de conexão.") +
-          (waSent
-            ? " Enviamos pelo WhatsApp para a pizzaria não perder o pedido. Não feche esta aba — o envio para a plataforma será tentado novamente automaticamente, ou toque em Enviar pedido novamente."
-            : " O WhatsApp também não abriu. Não feche esta aba — o envio para a plataforma será tentado novamente automaticamente, ou toque em Enviar pedido novamente.")
+          " Seu carrinho foi mantido e o envio para a plataforma será tentado novamente automaticamente enquanto esta aba estiver aberta. Se preferir, toque em \"Enviar pelo WhatsApp\" abaixo para mandar o pedido completo para a pizzaria agora."
         );
         setIsSubmitting(false);
         console.timeEnd("envio_pedido");
@@ -2578,16 +2569,6 @@ export default function ClientApp({
       }
 
       console.timeLog("envio_pedido", "6. Pedido criado e confirmado com sucesso!");
-
-      // Se a janela do WhatsApp foi bloqueada/fechada, redireciona
-      // suavemente (o carrinho já foi limpo abaixo, no fluxo de sucesso).
-      if (!waWin || waWin.closed || typeof waWin.closed === "undefined") {
-        if (whatsappUrl) {
-          setTimeout(() => {
-            window.location.href = whatsappUrl;
-          }, 400);
-        }
-      }
 
       // Clear client structures
       setCart([]);
@@ -2610,10 +2591,21 @@ export default function ClientApp({
       }
 
       setCheckoutErrors({});
+      setFailedOrderWhatsApp(null);
       setView("browse");
       playSound("click");
-      setClientSuccessBanner("Pedido enviado com sucesso para a plataforma e WhatsApp! Aguardando aceite da pizzaria...");
-      setTimeout(() => setClientSuccessBanner(null), 7000);
+      setClientSuccessBanner(
+        confirmedOrderNum
+          ? `Pedido #${confirmedOrderNum} enviado! Aguardando a pizzaria aceitar... Você acompanha o aceite aqui nesta tela.`
+          : "Pedido enviado! Aguardando a pizzaria aceitar... Você acompanha o aceite aqui nesta tela."
+      );
+      setTimeout(() => setClientSuccessBanner(null), 12000);
+      // Cliente fica no site: rola até o acompanhamento em destaque.
+      setTimeout(() => {
+        try {
+          document.getElementById("acompanhamento-pedido")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        } catch (e) {}
+      }, 150);
     } catch (err: any) {
       console.error('Erro detalhado no Firebase:', err);
       console.error("[ERRO DETALHADO NO FIREBASE - CLIENTE]", {
@@ -2639,7 +2631,8 @@ export default function ClientApp({
         errMsg = "Erro de serialização (campos indefinidos). Objeto higienizado pelo sanitizador.";
       }
       
-      setClientErrorBanner("Não foi possível enviar o seu pedido: " + errMsg);
+      setFailedOrderWhatsApp({});
+      setClientErrorBanner("Não foi possível enviar o seu pedido: " + errMsg + " Seu carrinho foi mantido. Se preferir, toque em \"Enviar pelo WhatsApp\" abaixo para mandar o pedido completo para a pizzaria agora.");
     } finally {
       setIsSubmitting(false);
       console.timeEnd("envio_pedido");
@@ -2967,26 +2960,26 @@ export default function ClientApp({
             <div className="flex-grow space-y-2">
               <h4 className="font-extrabold text-xs text-red-900 uppercase tracking-tight">Aviso de Comunicação do Pedido</h4>
               <p className="text-xs font-medium leading-normal">{clientErrorBanner}</p>
-              <div className="bg-white/90 p-3 rounded-xl border border-red-200 text-xs leading-relaxed text-slate-800 space-y-2 shadow-sm">
-                <p>
-                  📲 <strong>Fique tranquilo(a)!</strong> Caso ocorra qualquer erro de conexão ou demora na confirmação, você pode enviar seu pedido diretamente para o WhatsApp da pizzaria <strong>(41) 3233-8581</strong> e nós confirmaremos seu pedido por lá!
-                </p>
-                {cart.length > 0 && (
+              {failedOrderWhatsApp && cart.length > 0 && (
+                <div className="bg-white/90 p-3 rounded-xl border border-red-200 text-xs leading-relaxed text-slate-800 space-y-2 shadow-sm">
+                  <p>
+                    📲 <strong>Fique tranquilo(a)!</strong> Se preferir, você pode enviar o pedido completo diretamente para o WhatsApp da pizzaria <strong>(41) 3233-8581</strong> tocando no botão abaixo.
+                  </p>
                   <button
                     type="button"
                     onClick={() => {
                       playSound("click");
-                      handleSendWhatsAppContingency();
+                      handleSendWhatsAppContingency(failedOrderWhatsApp.orderNumber);
                     }}
-                    className="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-xs py-2.5 px-3 rounded-xl shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-500/30"
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-xs py-2.5 px-3 rounded-xl shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-500/30 min-h-[44px]"
                   >
-                    <span className="text-sm">💬</span> Enviar Itens do Pedido no WhatsApp (41) 3233-8581
+                    <span className="text-sm">💬</span> Enviar pelo WhatsApp{failedOrderWhatsApp.orderNumber ? ` (pedido #${failedOrderWhatsApp.orderNumber})` : ""}
                   </button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
-            <button 
-              onClick={() => { playSound("click"); setClientErrorBanner(null); }}
+            <button
+              onClick={() => { playSound("click"); setClientErrorBanner(null); setFailedOrderWhatsApp(null); }}
               className="p-1 hover:bg-red-100 rounded-lg text-red-800 shrink-0 cursor-pointer transition"
             >
               <X className="w-4 h-4" />
@@ -2998,8 +2991,8 @@ export default function ClientApp({
           <div className="bg-emerald-50 border border-emerald-550/35 text-emerald-950 p-4 rounded-2xl shadow-xl flex items-start gap-3 animate-fade-in relative z-[60]">
             <Check className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             <div className="flex-grow space-y-1">
-              <h4 className="font-extrabold text-xs text-emerald-900 uppercase tracking-tight">Pedido Recebido!</h4>
-              <p className="text-xs font-medium leading-normal">{clientSuccessBanner}</p>
+              <h4 className="font-extrabold text-sm text-emerald-900 uppercase tracking-tight">Pedido enviado!</h4>
+              <p className="text-sm font-semibold leading-normal">{clientSuccessBanner}</p>
             </div>
             <button 
               onClick={() => { playSound("click"); setClientSuccessBanner(null); }}
@@ -3054,7 +3047,7 @@ export default function ClientApp({
 
         {/* VIEW MONITOR: ACTIVE LIVE ORDER TRACKING BANNER CARD */}
         {activeOrder && (
-          <div className="space-y-3">
+          <div className="space-y-3" id="acompanhamento-pedido">
             {activeOrder.status === "cancelled" ? (
               <div className="bg-red-50 border-2 border-red-500 rounded-2xl p-4 shadow-xl flex flex-col gap-3 animate-fade-in relative z-50">
                 <div className="flex items-start gap-3">
@@ -3086,7 +3079,7 @@ export default function ClientApp({
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="bg-yellow-400 text-red-950 text-xs font-black px-1.5 py-0.3 rounded-full uppercase block w-fit animate-bounce mb-1">AO VIVO</span>
-                    <h3 className="font-bold text-xs">Acompanhe o Pedido #{activeOrder.orderNumber}!</h3>
+                    <h3 className="font-black text-base">Acompanhe o Pedido #{activeOrder.orderNumber}!</h3>
                     
                     {/* Highlighted Order Type Badge */}
                     <div className="mt-1.5">
@@ -3118,40 +3111,41 @@ export default function ClientApp({
                   </div>
                 </div>
 
-                <p className="text-xs font-bold text-yellow-50 flex items-center gap-1 font-sans">
-                  <Clock className="w-3.5 h-3.5 text-yellow-300 animate-spin" />
-                  STATUS: 
-                  <span className="normal-case underline decoration-yellow-300 font-sans">
-                    {activeOrder.status === "pending" && "⏳ AGUARDANDO ACEITE DA PIZZARIA..."}
-                    {activeOrder.status === "preparing" && "🔥 Pedido CONFIRMADO! Em preparação no forno! 🔥"}
-                    {activeOrder.status === "delivery" && "🏍️ O motoboy sairá em instantes para entrega! 🍕"}
-                    {activeOrder.status === "completed" && "🎉 PEDIDO ENTREGUE / CONCLUÍDO COM SUCESSO! 🎉"}
-                  </span>
-                </p>
+                <div className="bg-black/35 border border-yellow-300/40 rounded-xl p-3 text-center shadow-inner">
+                  <p className="text-base sm:text-lg font-black leading-snug text-yellow-50">
+                    {activeOrder.status === "pending" && "⏳ Pedido enviado! Aguardando a pizzaria aceitar..."}
+                    {activeOrder.status === "preparing" && "✅ Pedido aceito! Chegou na pizzaria e já está em preparação 🔥"}
+                    {activeOrder.status === "delivery" && "🏍️ Pedido a caminho! O motoboy já saiu para entrega 🍕"}
+                    {activeOrder.status === "completed" && "🎉 Pedido entregue / concluído com sucesso!"}
+                  </p>
+                  {activeOrder.status === "pending" && (
+                    <p className="text-xs text-yellow-100 mt-1">
+                      Fique nesta tela: assim que a pizzaria aceitar, o aviso aparece aqui na hora.
+                    </p>
+                  )}
+                </div>
 
-                {/* WhatsApp reassurance and instant send notice for pending confirmation */}
+                {/* WhatsApp SÓ depois do aceite: enquanto pending, nenhum
+                    botão de WhatsApp no acompanhamento — só o texto discreto. */}
                 {activeOrder.status === "pending" && (
-                  <div className="bg-black/35 border border-yellow-300/40 rounded-xl p-2.5 text-left space-y-2 mt-1 backdrop-blur-sm shadow-inner">
-                    <div className="flex items-start gap-2">
-                      <span className="text-base leading-none">⏳</span>
-                      <div className="text-xs leading-snug text-yellow-100">
-                        <p className="font-extrabold text-amber-300 uppercase tracking-tight">Pedido em Análise pela Pizzaria</p>
-                        <p className="text-slate-200 mt-0.5">
-                          Seu pedido foi registrado e está na fila. A confirmação de aceite ocorrerá assim que a pizzaria aceitar e colocar em preparo. Você também pode enviar o resumo pelo WhatsApp <strong>(41) 3233-8581</strong> para agilizar o atendimento!
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playSound("click");
-                        sendActiveOrderWhatsApp(activeOrder);
-                      }}
-                      className="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-extrabold text-xs py-2 px-3 rounded-lg shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-400/50"
-                    >
-                      <span className="text-sm">📲</span> Enviar Resumo no WhatsApp (41) 3233-8581
-                    </button>
-                  </div>
+                  <p className="text-xs text-yellow-100/90 text-center">
+                    Após o aceite, você poderá enviar também pelo WhatsApp, se quiser.
+                  </p>
+                )}
+
+                {/* Depois do aceite (preparing em diante): botão manual
+                    "Enviar também pelo WhatsApp". */}
+                {(activeOrder.status === "preparing" || activeOrder.status === "delivery" || activeOrder.status === "completed") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("click");
+                      sendActiveOrderWhatsApp(activeOrder);
+                    }}
+                    className="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-extrabold text-xs py-2.5 px-3 rounded-lg shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-400/50 min-h-[44px]"
+                  >
+                    <span className="text-sm">📲</span> Enviar também pelo WhatsApp
+                  </button>
                 )}
 
                 {/* Stepper bar */}
@@ -3249,16 +3243,18 @@ export default function ClientApp({
                   <span>Pagamento: <strong className="text-slate-200">{activeOrder.paymentMethod === "dinheiro" ? "Dinheiro" : activeOrder.paymentMethod === "cartao_debito" ? "Débito" : activeOrder.paymentMethod === "cartao_credito" ? "Crédito" : "Pix"}</strong></span>
                   <span>Cliente: <strong className="text-slate-200">{activeOrder.address?.clientName || activeOrder.clientName || "Não informado"}</strong></span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound("click");
-                    sendActiveOrderWhatsApp(activeOrder);
-                  }}
-                  className="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-black text-xs py-2 px-3 rounded-lg shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-400/40 mt-1"
-                >
-                  <span className="text-sm">📲</span> Enviar Resumo deste Pedido no WhatsApp (41) 3233-8581
-                </button>
+                {(activeOrder.status === "preparing" || activeOrder.status === "delivery" || activeOrder.status === "completed") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound("click");
+                      sendActiveOrderWhatsApp(activeOrder);
+                    }}
+                    className="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-black text-xs py-2 px-3 rounded-lg shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-400/40 mt-1 min-h-[44px]"
+                  >
+                    <span className="text-sm">📲</span> Enviar também pelo WhatsApp
+                  </button>
+                )}
               </div>
             </div>
 
@@ -4574,13 +4570,14 @@ export default function ClientApp({
                       : "Pague no balcão ao finalizar sua refeição maravilhosa na casa!"}
                 </p>
 
-                {/* Mensagem explicativa de envio integrado (Plataforma + WhatsApp) */}
+                {/* Como funciona: plataforma primeiro, aceite na tela,
+                    WhatsApp só depois do aceite (se o cliente quiser). */}
                 <div className="bg-emerald-950/85 border border-emerald-500/40 text-emerald-100 p-3.5 rounded-xl text-xs leading-relaxed font-sans space-y-1.5 my-2.5 text-left shadow-sm">
                   <p className="font-extrabold text-emerald-300 uppercase tracking-tight flex items-center gap-1.5 text-xs">
-                    <span>📲</span> Envio Integrado e Seguro
+                    <span>📲</span> Como funciona o envio
                   </p>
                   <p className="text-emerald-100 font-medium leading-relaxed">
-                    Para sua segurança, o envio para o whats e o envio para a plataforma estao integradas, assegurando que o seu pedido sempre chega ate nós. Avisaremos tambem pelo whats que seu pedido foi enviado...maior segurança e praticidade em um só botão
+                    Seu pedido vai direto para a plataforma da pizzaria. Você fica nesta tela aguardando o aceite — assim que a pizzaria aceitar, avisamos aqui na hora. Depois do aceite, se quiser, você pode enviar também pelo WhatsApp.
                   </p>
                 </div>
 
@@ -4596,11 +4593,11 @@ export default function ClientApp({
                       }`}
                     >
                       {isSubmitting ? (
-                        <>⏳ Enviando para Plataforma & WhatsApp...</>
+                        <>⏳ Enviando pedido...</>
                       ) : (
                         <>
-                          <span className="flex items-center gap-2"><span className="text-base">💬</span> Enviar pedido</span>
-                          <span className="text-xs font-bold normal-case tracking-normal text-emerald-100">Plataforma + WhatsApp • ({getFormattedStorePhone()})</span>
+                          <span className="flex items-center gap-2"><span className="text-base">🍕</span> Enviar pedido</span>
+                          <span className="text-xs font-bold normal-case tracking-normal text-emerald-100">Você acompanha o aceite aqui na tela</span>
                         </>
                       )}
                     </button>
