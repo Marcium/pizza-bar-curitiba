@@ -295,6 +295,46 @@ export default function ClientApp({
   const [couponError, setCouponError] = useState("");
   const [couponSuccess, setCouponSuccess] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Anti-clique-duplo (12/12/2026): guard SÍNCRONO (ref), porque o
+  // estado isSubmitting só muda no próximo render — dois toques rápidos
+  // no celular passavam os dois e reservavam dois números no contador.
+  const submitGuardRef = useRef(false);
+  // Depois do sucesso, o botão NÃO volta a ficar verde ativo para o
+  // mesmo carrinho: fica "PEDIDO ENVIADO" até o cliente montar um
+  // carrinho novo (aí o efeito abaixo limpa este estado).
+  const [submittedSuccess, setSubmittedSuccess] = useState<{ orderNumber?: string } | null>(null);
+  // Modal pós-envio: avisa que o pedido foi para a plataforma (ou que
+  // não confirmou) e abre o WhatsApp em seguida, com contagem curta.
+  const [whatsAppRedirect, setWhatsAppRedirect] = useState<{ url: string; orderNumber?: string; platformOk: boolean; errorCode?: string } | null>(null);
+  const [whatsAppCountdown, setWhatsAppCountdown] = useState(3);
+
+  // Carrinho novo depois de um pedido enviado: libera o botão de novo.
+  useEffect(() => {
+    if (cart.length > 0 && submittedSuccess) {
+      setSubmittedSuccess(null);
+      submitGuardRef.current = false;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart.length]);
+
+  // Contagem do modal pós-envio: ao fim, navega na MESMA aba para o
+  // wa.me (window.open depois de await é bloqueado como popup no
+  // celular; location.href não é). Tocar em "Abrir o WhatsApp agora"
+  // vai na hora; "Ficar no site" cancela a contagem.
+  useEffect(() => {
+    if (!whatsAppRedirect) return;
+    setWhatsAppCountdown(3);
+    const interval = setInterval(() => {
+      setWhatsAppCountdown((c) => Math.max(0, c - 1));
+    }, 1000);
+    const timeout = setTimeout(() => {
+      window.location.href = whatsAppRedirect.url;
+    }, 3000);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [whatsAppRedirect]);
 
   // Status alert modal for order progress updates
   const [statusAlertModal, setStatusAlertModal] = useState<{
@@ -1624,10 +1664,11 @@ export default function ClientApp({
   });
   const [clientErrorBanner, setClientErrorBanner] = useState<string | null>(null);
   const [clientSuccessBanner, setClientSuccessBanner] = useState<string | null>(null);
-  // Rede de segurança MANUAL: só é preenchido se a gravação na
-  // plataforma falhar. Aí o banner de erro mostra o botão
-  // "Enviar pelo WhatsApp" para o cliente tocar (clique manual, sem
-  // abertura automática). Guarda o número do pedido, se houver.
+  // Rede de segurança: só é preenchido se a gravação na plataforma
+  // falhar. O modal pós-envio abre o WhatsApp automaticamente; se o
+  // cliente escolher ficar no site, o banner/caixa de erro continua
+  // mostrando o botão manual "Enviar pelo WhatsApp". Guarda o número
+  // do pedido, se houver.
   const [failedOrderWhatsApp, setFailedOrderWhatsApp] = useState<{ orderNumber?: string } | null>(null);
 
   // Erros de validação do checkout, mostrados EM LINHA (borda vermelha +
@@ -2212,7 +2253,7 @@ export default function ClientApp({
     return "(41) 3233-8581";
   };
 
-  const buildWhatsAppOrderText = (expectedOrderNum?: string) => {
+  const buildWhatsAppOrderText = (expectedOrderNum?: string, platformStatus?: "confirmed" | "failed") => {
     const formattedNum = (val: number) => "R$ " + (val || 0).toFixed(2);
     const combinedCoupons = [
       couponSuccess ? appliedCouponCode.toUpperCase() : null,
@@ -2295,13 +2336,20 @@ export default function ClientApp({
       }
     }
 
-    text += `\n📲 Envio pelo WhatsApp a pedido do cliente. Por favor, confirme o recebimento do meu pedido! Fico no aguardo por aqui. Obrigado!`;
+    if (platformStatus === "confirmed") {
+      text += `\n📲 Pedido já enviado para a plataforma da pizzaria. Estou confirmando por aqui também, para ter contato direto com a Pizza Bar. Por favor, confirme o recebimento! Obrigado!`;
+    } else if (platformStatus === "failed") {
+      text += `\n📲 Não consegui confirmar o pedido na plataforma, então estou enviando completo por aqui pelo WhatsApp para garantir que chegue. Por favor, confirme o recebimento! Obrigado!`;
+    } else {
+      text += `\n📲 Envio pelo WhatsApp a pedido do cliente. Por favor, confirme o recebimento do meu pedido! Fico no aguardo por aqui. Obrigado!`;
+    }
 
     return text;
   };
 
   // Envio MANUAL pelo WhatsApp (rede de segurança quando a plataforma
-  // falha). Só roda no clique do cliente — nunca automaticamente.
+  // falha e o cliente escolhe ficar no site em vez de ir ao WhatsApp
+  // pelo modal pós-envio). Só roda no clique do cliente.
   const handleSendWhatsAppContingency = (orderNumber?: string) => {
     if (cart.length === 0) {
       alert("Seu carrinho está vazio!");
@@ -2389,7 +2437,12 @@ export default function ClientApp({
   // Submit delivery form
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    // Anti-clique-duplo: guard síncrono + botão desabilitado já no
+    // clique. Sem isso, o cliente toca de novo enquanto o envio
+    // demora e cada toque reserva um número no contador.
+    if (submitGuardRef.current || isSubmitting || submittedSuccess) return;
+    submitGuardRef.current = true;
+    setIsSubmitting(true);
 
     // Validação inline (Fase 2a): as MESMAS regras de antes, na MESMA
     // ordem — mas em vez de um alert() por erro, os erros de campo são
@@ -2399,6 +2452,10 @@ export default function ClientApp({
     // de erro no topo, que já existe — também sem alert().
     const fieldErrors: Record<string, string> = {};
     const failValidation = (bannerMessage?: string) => {
+      // Validação falhou: libera o botão para o cliente corrigir e
+      // tentar de novo.
+      submitGuardRef.current = false;
+      setIsSubmitting(false);
       playSound("error");
       // Erro de validação não é falha da plataforma: sem botão de
       // WhatsApp de emergência junto ao Enviar pedido.
@@ -2507,8 +2564,8 @@ export default function ClientApp({
     // Validação passou: limpa erros de uma tentativa anterior.
     if (Object.keys(checkoutErrors).length > 0) setCheckoutErrors({});
 
-    // Process creation Order
-    setIsSubmitting(true);
+    // Process creation Order (botão já desabilitado desde o clique)
+    let orderConfirmed = false;
     try {
       console.log("[CLIENT ORDER SUBMIT] Enviando pedido para processamento...", { clientName, orderType, cartTotal });
 
@@ -2517,15 +2574,30 @@ export default function ClientApp({
         ...selectedAccumulatedCoupons
       ].filter(Boolean).join(" + ");
 
-      // FLUXO NOVO (11/12/2026, aprovado pelo dono): o pedido vai SÓ
-      // para a plataforma no envio — NADA de WhatsApp automático, nem
-      // janela em branco, nem redirecionamento da aba. O cliente fica
-      // no site, na tela de acompanhamento, aguardando o aceite; o
-      // WhatsApp só aparece DEPOIS do aceite (botão manual no
-      // acompanhamento) ou, se a plataforma falhar, como rede de
-      // segurança manual no banner de erro. A gravação continua com
-      // confirmação real (handleCreateOrder: contador transacional,
-      // tentativas, cupom só após confirmação, fila offline).
+      // FLUXO (12/12/2026, pedido do dono após testar no celular):
+      // 1) o pedido vai PRIMEIRO para a plataforma, com confirmação
+      //    real (handleCreateOrder: contador transacional, pedido
+      //    enxuto, tentativas, cupom só após confirmação, fila
+      //    offline); 2) um modal grande avisa o resultado; 3) em
+      //    seguida abre o WhatsApp com o pedido pronto, para contato
+      //    direto com a Pizza Bar. O fluxo anterior (ficar na tela
+      //    aguardando o aceite, WhatsApp só depois) foi rejeitado no
+      //    teste real: demorava, o botão voltava a ficar verde e o
+      //    cliente tocava de novo.
+      //
+      // Captura o texto do WhatsApp a partir do carrinho AGORA, antes
+      // de enviar/limpar — depois do sucesso o carrinho é limpo e o
+      // texto não poderia mais ser montado. São duas versões (rodapé
+      // de confirmado / de falha); o número do pedido entra depois,
+      // substituindo o cabeçalho.
+      const whatsAppTextConfirmed = buildWhatsAppOrderText(undefined, "confirmed");
+      const whatsAppTextFailed = buildWhatsAppOrderText(undefined, "failed");
+      const buildWhatsAppUrl = (baseText: string, orderNumber?: string) => {
+        const text = orderNumber
+          ? baseText.replace("*NOVO PEDIDO*", `*NOVO PEDIDO #${orderNumber}*`)
+          : baseText;
+        return `https://wa.me/55${getCleanStorePhone()}?text=${encodeURIComponent(text)}`;
+      };
       setFailedOrderWhatsApp(null);
       const createResult = await onCreateOrder({
         items: cart,
@@ -2566,21 +2638,26 @@ export default function ClientApp({
       const confirmedOrderNum = createResult && typeof createResult === "object" ? createResult.orderNumber : undefined;
 
       if (!platformOk) {
-        // Plataforma falhou: NÃO limpa o carrinho, NÃO mostra sucesso e
-        // NÃO abre WhatsApp sozinho. O pedido ficou na fila offline
-        // deste aparelho e será reenviado automaticamente enquanto a
-        // aba estiver aberta. Como rede de segurança, o banner de erro
-        // mostra o botão manual "Enviar pelo WhatsApp" com a mensagem
-        // completa e o número do pedido, se houver.
+        // Plataforma falhou: NÃO limpa o carrinho e NÃO finge que
+        // gravou. O pedido ficou na fila offline deste aparelho e
+        // será reenviado automaticamente enquanto a aba estiver
+        // aberta. O modal avisa com honestidade e abre o WhatsApp
+        // com o pedido completo (e o número reservado, se houver),
+        // para garantir que ele chegue. Se o cliente ficar no site,
+        // o botão manual de WhatsApp continua junto ao Enviar.
         playSound("error");
         setFailedOrderWhatsApp({ orderNumber: confirmedOrderNum || undefined });
         setClientErrorBanner(
           "Não foi possível gravar o pedido na plataforma: " + (createResult?.error || "falha de conexão.") +
           (createResult?.errorCode ? ` (código do erro: ${createResult.errorCode})` : "") +
-          " Seu carrinho foi mantido e o envio para a plataforma será tentado novamente automaticamente enquanto esta aba estiver aberta. Se preferir, toque em \"Enviar pelo WhatsApp\" abaixo para mandar o pedido completo para a pizzaria agora."
+          " Seu carrinho foi mantido e o envio para a plataforma será tentado novamente automaticamente enquanto esta aba estiver aberta. Vamos abrir o WhatsApp com o seu pedido para garantir que ele chegue à pizzaria."
         );
-        scrollToSubmitError();
-        setIsSubmitting(false);
+        setWhatsAppRedirect({
+          url: buildWhatsAppUrl(whatsAppTextFailed, confirmedOrderNum || undefined),
+          orderNumber: confirmedOrderNum || undefined,
+          platformOk: false,
+          errorCode: createResult?.errorCode || undefined,
+        });
         console.timeEnd("envio_pedido");
         return;
       }
@@ -2609,20 +2686,24 @@ export default function ClientApp({
 
       setCheckoutErrors({});
       setFailedOrderWhatsApp(null);
-      setView("browse");
       playSound("click");
+      // Sucesso: carrinho já limpo acima e botão travado em "PEDIDO
+      // ENVIADO" (submittedSuccess) — voltar nesta página não reenvia
+      // o mesmo carrinho. O modal avisa que foi para a plataforma e
+      // abre o WhatsApp em seguida (contagem de 3 s).
+      orderConfirmed = true;
+      setSubmittedSuccess({ orderNumber: confirmedOrderNum || undefined });
       setClientSuccessBanner(
         confirmedOrderNum
-          ? `Pedido #${confirmedOrderNum} enviado! Aguardando a pizzaria aceitar... Você acompanha o aceite aqui nesta tela.`
-          : "Pedido enviado! Aguardando a pizzaria aceitar... Você acompanha o aceite aqui nesta tela."
+          ? `✅ Pedido #${confirmedOrderNum} enviado para a plataforma! Abrindo o WhatsApp para você confirmar com a pizzaria...`
+          : "✅ Pedido enviado para a plataforma! Abrindo o WhatsApp para você confirmar com a pizzaria..."
       );
       setTimeout(() => setClientSuccessBanner(null), 12000);
-      // Cliente fica no site: rola até o acompanhamento em destaque.
-      setTimeout(() => {
-        try {
-          document.getElementById("acompanhamento-pedido")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        } catch (e) {}
-      }, 150);
+      setWhatsAppRedirect({
+        url: buildWhatsAppUrl(whatsAppTextConfirmed, confirmedOrderNum || undefined),
+        orderNumber: confirmedOrderNum || undefined,
+        platformOk: true,
+      });
     } catch (err: any) {
       console.error('Erro detalhado no Firebase:', err);
       console.error("[ERRO DETALHADO NO FIREBASE - CLIENTE]", {
@@ -2649,10 +2730,26 @@ export default function ClientApp({
       }
       
       setFailedOrderWhatsApp({});
-      setClientErrorBanner("Não foi possível enviar o seu pedido: " + errMsg + (err?.code && !errMsg.includes(err.code) ? ` (código do erro: ${err.code})` : "") + " Seu carrinho foi mantido. Se preferir, toque em \"Enviar pelo WhatsApp\" abaixo para mandar o pedido completo para a pizzaria agora.");
-      scrollToSubmitError();
+      setClientErrorBanner("Não foi possível enviar o seu pedido: " + errMsg + (err?.code && !errMsg.includes(err.code) ? ` (código do erro: ${err.code})` : "") + " Seu carrinho foi mantido. Vamos abrir o WhatsApp com o seu pedido para garantir que ele chegue à pizzaria.");
+      // Exceção = falha da plataforma: mesmo modal honesto + WhatsApp.
+      // O carrinho não foi limpo, então o texto ainda pode ser montado.
+      try {
+        const failedText = buildWhatsAppOrderText(undefined, "failed");
+        setWhatsAppRedirect({
+          url: `https://wa.me/55${getCleanStorePhone()}?text=${encodeURIComponent(failedText)}`,
+          platformOk: false,
+          errorCode: err?.code || undefined,
+        });
+      } catch (e) {
+        scrollToSubmitError();
+      }
     } finally {
       setIsSubmitting(false);
+      // Falha/exceção: libera o guard para nova tentativa se o
+      // cliente ficar no site. Sucesso: guard continua travado (e o
+      // botão em "PEDIDO ENVIADO") até montar um carrinho novo —
+      // efeito em cart.length libera os dois.
+      if (!orderConfirmed) submitGuardRef.current = false;
       console.timeEnd("envio_pedido");
     }
   };
@@ -4588,14 +4685,14 @@ export default function ClientApp({
                       : "Pague no balcão ao finalizar sua refeição maravilhosa na casa!"}
                 </p>
 
-                {/* Como funciona: plataforma primeiro, aceite na tela,
-                    WhatsApp só depois do aceite (se o cliente quiser). */}
+                {/* Como funciona: plataforma primeiro, aviso na tela e
+                    em seguida WhatsApp com o pedido pronto (12/12/2026). */}
                 <div className="bg-emerald-950/85 border border-emerald-500/40 text-emerald-100 p-3.5 rounded-xl text-xs leading-relaxed font-sans space-y-1.5 my-2.5 text-left shadow-sm">
                   <p className="font-extrabold text-emerald-300 uppercase tracking-tight flex items-center gap-1.5 text-xs">
                     <span>📲</span> Como funciona o envio
                   </p>
                   <p className="text-emerald-100 font-medium leading-relaxed">
-                    Seu pedido vai direto para a plataforma da pizzaria. Você fica nesta tela aguardando o aceite — assim que a pizzaria aceitar, avisamos aqui na hora. Depois do aceite, se quiser, você pode enviar também pelo WhatsApp.
+                    Seu pedido vai primeiro para a plataforma da pizzaria. Em seguida, abrimos o WhatsApp com o seu pedido pronto — é só tocar em enviar lá. O envio pelo WhatsApp serve para você ter contato direto com a Pizza Bar, facilitando a comunicação sobre o seu pedido.
                   </p>
                 </div>
 
@@ -4603,26 +4700,34 @@ export default function ClientApp({
                   <div className="mt-3">
                     <button
                       type="submit"
-                      disabled={isSubmitting}
-                      className={`w-full text-white font-black text-xs sm:text-sm py-3.5 px-4 rounded-xl shadow-lg transition duration-200 uppercase tracking-wider flex flex-col items-center justify-center gap-0.5 cursor-pointer border border-emerald-400/40 min-h-[44px] ${
-                        isSubmitting
+                      disabled={isSubmitting || !!submittedSuccess}
+                      className={`w-full text-white font-black text-xs sm:text-sm py-3.5 px-4 rounded-xl shadow-lg transition duration-200 uppercase tracking-wider flex flex-col items-center justify-center gap-0.5 border border-emerald-400/40 min-h-[44px] ${
+                        isSubmitting || submittedSuccess
                           ? "bg-slate-500 cursor-not-allowed opacity-80"
-                          : "bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] shadow-emerald-950/40"
+                          : "bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] shadow-emerald-950/40 cursor-pointer"
                       }`}
                     >
                       {isSubmitting ? (
-                        <>⏳ Enviando pedido...</>
+                        <>
+                          <span className="flex items-center gap-2">⏳ Enviando pedido...</span>
+                          <span className="text-xs font-bold normal-case tracking-normal text-slate-200">Aguarde, não toque de novo</span>
+                        </>
+                      ) : submittedSuccess ? (
+                        <>
+                          <span className="flex items-center gap-2">✅ Pedido enviado{submittedSuccess.orderNumber ? ` #${submittedSuccess.orderNumber}` : ""}</span>
+                          <span className="text-xs font-bold normal-case tracking-normal text-slate-200">Enviado para a plataforma</span>
+                        </>
                       ) : (
                         <>
                           <span className="flex items-center gap-2"><span className="text-base">🍕</span> Enviar pedido</span>
-                          <span className="text-xs font-bold normal-case tracking-normal text-emerald-100">Você acompanha o aceite aqui na tela</span>
+                          <span className="text-xs font-bold normal-case tracking-normal text-emerald-100">Vai para a plataforma e abre o WhatsApp</span>
                         </>
                       )}
                     </button>
-                    {/* Erro de gravação JUNTO do botão (não só no topo):
-                        o cliente está olhando para cá quando o botão
-                        volta a ficar verde. Inclui o botão manual de
-                        WhatsApp de emergência, sem abertura automática. */}
+                    {/* Erro de gravação JUNTO do botão (não só no topo),
+                        para quem escolheu ficar no site no modal
+                        pós-envio: botão manual de WhatsApp continua
+                        disponível aqui. */}
                     {failedOrderWhatsApp && clientErrorBanner && cart.length > 0 && (
                       <div id="erro-envio-pedido" className="mt-3 bg-red-50 border-2 border-red-500 text-red-950 p-4 rounded-xl text-left shadow-lg space-y-3 animate-fade-in">
                         <p className="font-extrabold text-sm text-red-900 uppercase tracking-tight">⚠️ O pedido não foi gravado na plataforma</p>
@@ -5735,6 +5840,74 @@ export default function ClientApp({
               </button>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* Modal pós-envio: plataforma primeiro, WhatsApp em seguida
+          (12/12/2026). Sucesso e falha têm textos honestos e
+          diferentes; a contagem navega na mesma aba para o wa.me. */}
+      {whatsAppRedirect && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[10000] flex items-center justify-center p-4 animate-in fade-in duration-300" role="dialog" aria-modal="true">
+          <div className={`bg-slate-900 border-2 rounded-2xl p-6 max-w-md w-full shadow-2xl text-center relative overflow-hidden ${whatsAppRedirect.platformOk ? "border-emerald-500/60" : "border-amber-500/60"}`}>
+            <div className={`absolute top-0 left-0 right-0 h-1.5 animate-pulse ${whatsAppRedirect.platformOk ? "bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-500" : "bg-gradient-to-r from-amber-500 via-red-400 to-amber-500"}`} />
+            <div className="text-5xl mb-4">{whatsAppRedirect.platformOk ? "✅" : "⚠️"}</div>
+            {whatsAppRedirect.platformOk ? (
+              <>
+                <h3 className="text-xl font-extrabold text-white mb-3 tracking-tight leading-snug">
+                  Pedido{whatsAppRedirect.orderNumber ? ` #${whatsAppRedirect.orderNumber}` : ""} enviado para a plataforma!
+                </h3>
+                <p className="text-slate-300 text-sm leading-relaxed mb-2">
+                  Agora vamos abrir o WhatsApp com o seu pedido — é só tocar em <strong className="text-white">enviar</strong> lá para confirmar com a pizzaria.
+                </p>
+                <p className="text-slate-400 text-xs leading-relaxed mb-5">
+                  O envio pelo WhatsApp serve para você ter contato direto com a Pizza Bar, facilitando a comunicação sobre o seu pedido.
+                </p>
+              </>
+            ) : (
+              <>
+                <h3 className="text-xl font-extrabold text-white mb-3 tracking-tight leading-snug">
+                  Não conseguimos confirmar na plataforma
+                </h3>
+                <p className="text-slate-300 text-sm leading-relaxed mb-2">
+                  Mas não se preocupe: vamos abrir o WhatsApp com o seu pedido{whatsAppRedirect.orderNumber ? ` #${whatsAppRedirect.orderNumber}` : ""} para garantir que ele chegue. É só tocar em <strong className="text-white">enviar</strong> lá.
+                </p>
+                <p className="text-slate-400 text-xs leading-relaxed mb-5">
+                  O envio pelo WhatsApp serve para você ter contato direto com a Pizza Bar, facilitando a comunicação sobre o seu pedido.
+                  {whatsAppRedirect.errorCode ? ` (código do erro: ${whatsAppRedirect.errorCode})` : ""}
+                </p>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => { window.location.href = whatsAppRedirect.url; }}
+              className="w-full py-3.5 px-4 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black rounded-xl shadow-lg transition-all transform active:scale-98 cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide text-sm min-h-[48px]"
+            >
+              <span>💬</span> Abrir o WhatsApp agora
+            </button>
+            <p className="text-slate-400 text-xs mt-3">
+              Abrindo o WhatsApp em {whatsAppCountdown}s...
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                const wasOk = whatsAppRedirect.platformOk;
+                setWhatsAppRedirect(null);
+                if (wasOk) {
+                  setView("browse");
+                  setTimeout(() => {
+                    try {
+                      document.getElementById("acompanhamento-pedido")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    } catch (e) {}
+                  }, 150);
+                } else {
+                  scrollToSubmitError();
+                }
+              }}
+              className="mt-3 text-slate-400 hover:text-slate-200 text-xs font-bold underline underline-offset-2 cursor-pointer py-2 px-3"
+            >
+              {whatsAppRedirect.platformOk ? "Ficar no site e acompanhar o pedido" : "Ficar no site e tentar de novo"}
+            </button>
           </div>
         </div>
       )}
