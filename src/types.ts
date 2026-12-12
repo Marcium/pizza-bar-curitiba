@@ -40,8 +40,6 @@ export interface MenuItem {
   isPizzaFlavorCard?: boolean;
   priceStartingAt?: number;
   category?: string;
-  imageUpdatedAt?: number;
-  updatedAt?: string;
 }
 
 export interface Border {
@@ -55,7 +53,7 @@ export interface Border {
 
 export type OrderStatus = "pending" | "preparing" | "delivery" | "completed" | "cancelled";
 
-export type PaymentMethod = "dinheiro" | "cartao_credito" | "cartao_debito";
+export type PaymentMethod = "dinheiro" | "cartao_credito" | "cartao_debito" | "pix";
 
 export interface Address {
   clientName: string;
@@ -152,6 +150,10 @@ export interface Order {
   scheduledTime?: string;
   cancelReason?: string;
   isLocalPDV?: boolean;
+  /** Pedido de teste criado pelo botão "🧪 Pedido de teste" do painel.
+   *  Grava e imprime como um pedido real, mas não é venda: fica fora
+   *  do faturamento e deve ser cancelado depois do teste. */
+  isTest?: boolean;
   statusPing?: number;
   statusUpdatedAt?: string;
   statusEpoch?: number;
@@ -600,8 +602,3 @@ export function compressImage(
     reader.readAsDataURL(file);
   });
 }
-
-
-
-
-

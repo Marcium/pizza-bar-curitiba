@@ -192,7 +192,7 @@ interface AdminPanelProps {
   onUpdateMotoboyLocation?: (orderId: string, latitude: number, longitude: number) => void;
   fixedMotoboy?: string | null;
   onSetFixedMotoboy?: (name: string | null) => void;
-  onCreateOrder?: (orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">, setAsActive?: boolean, onOrderNumber?: (orderNumber: string) => void) => Promise<void | { ok: boolean; orderId: string; orderNumber: string; error?: string }> | void;
+  onCreateOrder?: (orderData: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed"> & { status?: OrderStatus }, setAsActive?: boolean, onOrderNumber?: (orderNumber: string) => void) => Promise<void | { ok: boolean; orderId: string; orderNumber: string; error?: string; errorCode?: string }> | void;
   pdvOnly?: boolean;
   deliveryTimeEstimate?: string;
   preparationTimeEstimate?: string;
@@ -410,6 +410,20 @@ export default function AdminPanel({
   const [selectedFluxoMotoboy, setSelectedFluxoMotoboy] = useState<string>("all");
   const [fluxoMotoboyQuickName, setFluxoMotoboyQuickName] = useState<string>("");
   const [showClearEsteiraModal, setShowClearEsteiraModal] = useState(false);
+
+  // Pedido de teste confiável (botão na esteira de pedidos): cria UM pedido
+  // pelo mesmo onCreateOrder do cliente e só mostra sucesso com ok === true
+  // (gravação confirmada no servidor). Não confundir com o simulador antigo,
+  // que cria pedidos falsos aleatórios sem aguardar confirmação.
+  const [testOrder, setTestOrder] = useState<{
+    phase: "idle" | "creating" | "success" | "error";
+    orderId?: string;
+    orderNumber?: string;
+    createdAt?: string;
+    error?: string;
+    errorCode?: string;
+    cancelled?: boolean;
+  }>({ phase: "idle" });
   
   // Active Cardapio Subtab: "categorias" | "sabores" | "bordas" | "componentes" | "feed_social"
   const [cardapioSubtab, setCardapioSubtab] = useState<"categorias" | "sabores" | "bordas" | "componentes" | "feed_social">("sabores");
@@ -444,6 +458,7 @@ export default function AdminPanel({
       const pendingExternalOrders = orders.filter(
         order => order.status === "pending" &&
         !order.isLocalPDV &&
+        !order.isTest &&
         order.orderType !== "estufa"
       );
 
@@ -464,6 +479,7 @@ export default function AdminPanel({
         order => !lastOrderIdsRef.current.has(order.id) && 
         (order.status === "pending" || order.status === "preparing") &&
         !order.isLocalPDV &&
+        !order.isTest &&
         order.orderType !== "estufa"
       );
 
@@ -1231,7 +1247,7 @@ export default function AdminPanel({
 
     // Populate counts
     orders.forEach(order => {
-      if (order.status === "cancelled") return;
+      if (order.status === "cancelled" || order.isTest) return;
       if (!order.items) return;
       order.items.forEach(item => {
         const q = item.quantity || 1;
@@ -1754,6 +1770,133 @@ export default function AdminPanel({
     };
   }, [isSimulationActive, simMinInterval, simMaxInterval, menuItems, borders, coupons, deliveryCircles, neighborhoods, deliveryConfigMode, excludedNeighborhoods]);
 
+
+  // ============================================================
+  // PEDIDO DE TESTE CONFIÁVEL (botão "🧪 Pedido de teste")
+  // Cria UM pedido pelo MESMO caminho do cliente (onCreateOrder do
+  // App.tsx: contador transacional, gravação enxuta sem foto
+  // embutida, confirmação no servidor, fila offline) e AGUARDA o
+  // resultado: sucesso na tela só com ok === true. Como nasce
+  // pending + printed=false, a impressão automática imprime a
+  // comanda igual a um pedido real — é assim que o dono confere
+  // gravação + impressão sem entrar no site do cliente.
+  // NÃO usar o simulador antigo para isso: ele cria pedidos
+  // falsos aleatórios, não aguarda confirmação e loga sucesso
+  // de imediato.
+  // ============================================================
+  const handleCreateTestOrder = async () => {
+    if (testOrder.phase === "creating") return;
+    playSound("click");
+    if (!onCreateOrder) {
+      setTestOrder({ phase: "error", error: "A função de criar pedido não está disponível no painel." });
+      return;
+    }
+    setTestOrder({ phase: "creating" });
+    try {
+      // Sabor de pizza mais barato do cardápio em memória, com o
+      // preço real de 30cm pela mesma tabela de categorias.
+      const flavors = (menuItems || []).filter(
+        mi => mi.isAvailable && (mi.categoryId === "cat_salgada" || mi.categoryId === "cat_doce")
+      );
+      let item: any = null;
+      let price = 0;
+      if (flavors.length > 0) {
+        const cheapest = flavors
+          .map(fl => ({ fl, p: calculatePresencialPizzaPrice([fl.name], "30cm") }))
+          .filter(x => x.p > 0)
+          .sort((a, b) => a.p - b.p)[0];
+        if (cheapest) {
+          price = Number(cheapest.p.toFixed(2));
+          item = {
+            id: "teste_item_" + Date.now().toString(),
+            type: "pizza_multi",
+            size: "30cm",
+            flavors: [cheapest.fl],
+            selectedBorder: "Sem Borda Recheada",
+            selectedBorderPrice: 0,
+            quantity: 1,
+            price,
+            observations: "PEDIDO DE TESTE - NAO PRODUZIR"
+          };
+        }
+      }
+      if (!item) {
+        // Sem sabor de pizza no cardápio: item simples mais barato.
+        const simple = (menuItems || [])
+          .filter(mi => mi.isAvailable && Number(mi.price) > 0)
+          .sort((a, b) => Number(a.price) - Number(b.price))[0];
+        if (!simple) {
+          setTestOrder({ phase: "error", error: "Nenhum item disponível no cardápio para montar o pedido de teste." });
+          return;
+        }
+        price = Number(Number(simple.price).toFixed(2));
+        item = {
+          id: "teste_item_" + Date.now().toString(),
+          type: "simple",
+          menuItem: simple,
+          quantity: 1,
+          price,
+          observations: "PEDIDO DE TESTE - NAO PRODUZIR"
+        };
+      }
+
+      const result = await onCreateOrder({
+        items: [item],
+        subtotal: price,
+        deliveryFee: 0,
+        discount: 0,
+        total: price,
+        paymentMethod: "pix",
+        paymentStatus: "pendente",
+        orderType: "retirada",
+        status: "pending",
+        isTest: true,
+        clientName: "TESTE - NAO PRODUZIR",
+        phone: "",
+        observations: "PEDIDO DE TESTE - NAO PRODUZIR",
+        address: {
+          clientName: "TESTE - NAO PRODUZIR",
+          phone: "",
+          street: "Retirada no balcão",
+          number: "",
+          neighborhood: "",
+          reference: "PEDIDO DE TESTE - NAO PRODUZIR"
+        }
+      }, false);
+
+      if (result && typeof result === "object" && result.ok) {
+        setTestOrder({
+          phase: "success",
+          orderId: result.orderId,
+          orderNumber: result.orderNumber,
+          createdAt: new Date().toISOString()
+        });
+      } else {
+        setTestOrder({
+          phase: "error",
+          orderId: (result as any)?.orderId,
+          orderNumber: (result as any)?.orderNumber,
+          error: (result as any)?.error || "O pedido de teste não foi confirmado na plataforma.",
+          errorCode: (result as any)?.errorCode
+        });
+      }
+    } catch (err: any) {
+      setTestOrder({
+        phase: "error",
+        error: err?.message || "Erro inesperado ao criar o pedido de teste.",
+        errorCode: err?.code
+      });
+    }
+  };
+
+  const handleCancelTestOrder = () => {
+    if (!testOrder.orderId) return;
+    if (!window.confirm(`Cancelar o pedido de teste #${testOrder.orderNumber || ""}? Ele sai da esteira e não entra como venda.`)) return;
+    playSound("click");
+    onCancelOrder(testOrder.orderId, "PEDIDO DE TESTE");
+    setTestOrder(prev => ({ ...prev, cancelled: true }));
+  };
+
   // AI Order Assistant States for Admin Desk
   const [aiText, setAiText] = useState("");
   const [isListening, setIsListening] = useState(false);
@@ -2211,7 +2354,7 @@ export default function AdminPanel({
   // System statistics
   const dashboardStats = useMemo(() => {
     const safeOrders = (orders || []).filter(Boolean);
-    const completedOrders = safeOrders.filter(o => o.status === "completed");
+    const completedOrders = safeOrders.filter(o => o.status === "completed" && !o.isTest);
     const totalEarnings = completedOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
     const pendingCount = safeOrders.filter(o => o.status === "pending" && o.orderType === "entrega").length;
     const itemsCount = (menuItems || []).length;
@@ -3960,6 +4103,16 @@ export default function AdminPanel({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    disabled={testOrder.phase === "creating"}
+                    onClick={handleCreateTestOrder}
+                    className="flex items-center gap-1 px-2.5 py-1.5 text-[9.5px] font-extrabold uppercase tracking-widest bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white rounded-lg transition-all cursor-pointer shadow-sm border border-purple-700"
+                    title="Cria um pedido de teste pelo mesmo caminho do cliente, para conferir gravação na plataforma e impressão automática"
+                  >
+                    <span>🧪</span>
+                    <span>{testOrder.phase === "creating" ? "Criando teste..." : "Pedido de teste"}</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       playSound("click");
                       localStorage.removeItem("pizza_orders");
@@ -3988,6 +4141,58 @@ export default function AdminPanel({
                   </div>
                 </div>
               </div>
+
+
+              {/* Resultado do pedido de teste — junto ao botão, sem fingir sucesso */}
+              {testOrder.phase !== "idle" && (() => {
+                const liveTestOrder = testOrder.orderId
+                  ? (orders || []).find(o => o.id === testOrder.orderId)
+                  : undefined;
+                const testCancelled = testOrder.cancelled || liveTestOrder?.status === "cancelled";
+                return (
+                  <div className={`p-3 rounded-xl border-2 text-xs font-sans ${
+                    testOrder.phase === "error"
+                      ? "bg-red-50 border-red-300 text-red-900"
+                      : testOrder.phase === "success"
+                        ? "bg-purple-50 border-purple-300 text-purple-950"
+                        : "bg-slate-50 border-slate-300 text-slate-800"
+                  }`}>
+                    {testOrder.phase === "creating" && (
+                      <p className="font-black">🧪 Criando pedido de teste... aguardando a plataforma confirmar a gravação.</p>
+                    )}
+                    {testOrder.phase === "error" && (
+                      <div className="space-y-1">
+                        <p className="font-black">⚠️ O pedido de teste NÃO foi gravado na plataforma{testOrder.orderNumber ? ` (número reservado: #${testOrder.orderNumber})` : ""}.</p>
+                        <p>{testOrder.error}{testOrder.errorCode ? ` (código do erro: ${testOrder.errorCode})` : ""}</p>
+                      </div>
+                    )}
+                    {testOrder.phase === "success" && (
+                      <div className="space-y-1.5">
+                        <p className="font-black">
+                          🧪 Pedido de teste #{testOrder.orderNumber} gravado e confirmado na plataforma
+                          {testOrder.createdAt ? ` às ${new Date(testOrder.createdAt).toLocaleTimeString("pt-BR")}` : ""}.
+                        </p>
+                        <p>
+                          {liveTestOrder
+                            ? <>Ele está na lista de Novos Pedidos com o selo TESTE. <strong>Impressão automática: {liveTestOrder.printed ? "já imprimiu ✓ — confira a comanda física" : "ainda não — confira se o programa de impressão está ligado no PC"}</strong>.</>
+                            : "Aguardando ele aparecer na lista de pedidos..."}
+                        </p>
+                        {testCancelled ? (
+                          <p className="font-bold">Pedido de teste cancelado. Ele não entra como venda.</p>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleCancelTestOrder}
+                            className="bg-purple-600 hover:bg-purple-700 text-white font-black text-[10px] uppercase tracking-wider px-3 py-1.5 rounded-lg transition active:scale-95 cursor-pointer"
+                          >
+                            Cancelar pedido de teste
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {pedidosSubTab === "esteira" && (
                 <div className="grid grid-cols-1 lg:grid-cols-11 gap-4 h-full min-h-[450px]">
@@ -4032,6 +4237,9 @@ export default function AdminPanel({
                         <div className="flex justify-between items-center font-black text-xs text-slate-900 border-b border-slate-100 pb-1.5 mb-2">
                           <div className="flex flex-col gap-1">
                             <span className="bg-red-100 text-red-800 px-1.5 py-0.5 rounded font-mono w-fit">#{order.orderNumber}</span>
+                            {order.isTest && (
+                              <span className="bg-purple-600 text-white font-black text-[9px] px-1.5 py-0.5 rounded uppercase border border-purple-700 w-fit animate-pulse">🧪 TESTE — NÃO PRODUZIR</span>
+                            )}
                             {(() => {
                               if (order.orderType === "estufa") {
                                 return <span className="bg-amber-500 text-slate-950 font-black text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-amber-400 w-fit">🔥 Estufa</span>;
@@ -4214,6 +4422,9 @@ export default function AdminPanel({
                         <div className="flex justify-between items-center font-bold text-xs text-slate-950 border-b border-slate-50 pb-1 mb-2">
                           <div className="flex flex-col gap-1">
                             <span className="bg-orange-100 text-orange-800 px-1.5 py-0.5 rounded font-mono w-fit">#{order.orderNumber}</span>
+                            {order.isTest && (
+                              <span className="bg-purple-600 text-white font-black text-[9px] px-1.5 py-0.5 rounded uppercase border border-purple-700 w-fit animate-pulse">🧪 TESTE — NÃO PRODUZIR</span>
+                            )}
                             {(() => {
                               if (order.orderType === "estufa") {
                                 return <span className="bg-amber-500 text-slate-950 font-black text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-amber-400 w-fit font-sans">🔥 Estufa</span>;
@@ -4414,6 +4625,9 @@ export default function AdminPanel({
                         <div className="flex justify-between items-center font-bold text-xs text-slate-950 border-b border-slate-100 pb-1 pb-1">
                           <div className="flex flex-col gap-1">
                             <span className="bg-green-100 text-green-800 px-1.5 py-0.5 rounded font-mono w-fit">#{order.orderNumber}</span>
+                            {order.isTest && (
+                              <span className="bg-purple-600 text-white font-black text-[9px] px-1.5 py-0.5 rounded uppercase border border-purple-700 w-fit animate-pulse">🧪 TESTE — NÃO PRODUZIR</span>
+                            )}
                             <span className="bg-blue-105 text-blue-800 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-blue-200 w-fit">Entrega</span>
                           </div>
                           <span className="text-emerald-700">R$ {Number(order.total || 0).toFixed(2)}</span>
@@ -5382,7 +5596,7 @@ export default function AdminPanel({
                     <h3 className="text-xs font-black uppercase text-emerald-400 tracking-wider">
                       FECHAMENTO DE HOJE ({
                         orders.filter(o => 
-                          (o.status === "completed") && 
+                          (o.status === "completed") && !o.isTest &&
                           (selectedFluxoMotoboy === "all" ? !!o.assignedMotoboy : o.assignedMotoboy === selectedFluxoMotoboy)
                         ).length
                       } entregas)
@@ -5393,7 +5607,7 @@ export default function AdminPanel({
                     {/* STATS Renders */}
                     {(() => {
                       const completedExt = orders.filter(o => 
-                        o.status === "completed" && 
+                        o.status === "completed" && !o.isTest &&
                         (selectedFluxoMotoboy === "all" ? !!o.assignedMotoboy : o.assignedMotoboy === selectedFluxoMotoboy)
                       );
                       const pendingSettle = completedExt.filter(o => !o.motoboySettled);
@@ -7848,7 +8062,7 @@ export default function AdminPanel({
                   <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Total Repasses Devidos</span>
                   <div className="flex items-baseline gap-1 mt-1">
                     <span className="text-xl font-black text-emerald-600">
-                      R$ {orders.filter(o => o.status === "completed" && !o.motoboySettled).reduce((sum, o) => sum + (o.deliveryFee || 0), 0).toFixed(2)}
+                      R$ {orders.filter(o => o.status === "completed" && !o.isTest && !o.motoboySettled).reduce((sum, o) => sum + (o.deliveryFee || 0), 0).toFixed(2)}
                     </span>
                   </div>
                   <span className="text-[9px] text-slate-500 font-mono">
@@ -7872,7 +8086,7 @@ export default function AdminPanel({
                   <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Dinheiro em Mãos (Prestar)</span>
                   <div className="flex items-baseline gap-1 mt-1">
                     <span className="text-xl font-black text-amber-600">
-                      R$ {orders.filter(o => o.status === "completed" && !o.motoboySettled && o.paymentMethod === "dinheiro").reduce((sum, o) => sum + o.total, 0).toFixed(2)}
+                      R$ {orders.filter(o => o.status === "completed" && !o.isTest && !o.motoboySettled && o.paymentMethod === "dinheiro").reduce((sum, o) => sum + o.total, 0).toFixed(2)}
                     </span>
                   </div>
                   <span className="text-[9px] text-slate-500 font-mono">
@@ -7884,7 +8098,7 @@ export default function AdminPanel({
                   <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Créditos/Cartão/Pix</span>
                   <div className="flex items-baseline gap-1 mt-1">
                     <span className="text-xl font-black text-cyan-600">
-                      R$ {orders.filter(o => o.status === "completed" && !o.motoboySettled && o.paymentMethod !== "dinheiro").reduce((sum, o) => sum + o.total, 0).toFixed(2)}
+                      R$ {orders.filter(o => o.status === "completed" && !o.isTest && !o.motoboySettled && o.paymentMethod !== "dinheiro").reduce((sum, o) => sum + o.total, 0).toFixed(2)}
                     </span>
                   </div>
                   <span className="text-[9px] text-slate-500 font-mono">
@@ -8005,7 +8219,7 @@ export default function AdminPanel({
                       motoboys.map(name => {
                         const driverLink = `${window.location.origin}${window.location.pathname}?motoboy=${encodeURIComponent(name)}`;
                         const unpaidOrders = orders.filter(
-                          o => o.assignedMotoboy === name && o.status === "completed" && !o.motoboySettled
+                          o => o.assignedMotoboy === name && o.status === "completed" && !o.isTest && !o.motoboySettled
                         );
                         const unpaidEarnings = unpaidOrders.reduce((sum, o) => sum + o.deliveryFee, 0);
 
@@ -10667,7 +10881,7 @@ export default function AdminPanel({
       {settlingMotoboy && (() => {
         const name = settlingMotoboy;
         const unpaidOrders = orders.filter(
-          o => o.assignedMotoboy === name && o.status === "completed" && !o.motoboySettled
+          o => o.assignedMotoboy === name && o.status === "completed" && !o.isTest && !o.motoboySettled
         );
         const unpaidEarnings = unpaidOrders.reduce((sum, o) => sum + o.deliveryFee, 0);
 
@@ -11220,7 +11434,7 @@ export default function AdminPanel({
         } else if (settlingMotoboy) {
           const name = settlingMotoboy;
           const unpaidOrders = orders.filter(
-            o => o.assignedMotoboy === name && o.status === "completed" && !o.motoboySettled
+            o => o.assignedMotoboy === name && o.status === "completed" && !o.isTest && !o.motoboySettled
           );
           const unpaidEarnings = unpaidOrders.reduce((sum, o) => sum + o.deliveryFee, 0);
 
