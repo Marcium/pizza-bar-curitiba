@@ -77,6 +77,67 @@ interface CreateOrderResult {
   orderNumber: string;
   /** Mensagem amigável quando ok === false. */
   error?: string;
+  /** Código do erro do Firestore (ex.: invalid-argument), p/ diagnóstico. */
+  errorCode?: string;
+}
+
+// Pedido ENXUTO para gravar (Firestore, fila offline e localStorage).
+// O carrinho embute menuItem/flavors completos, incluindo `image` — e
+// neste navegador as fotos podem vir do IndexedDB como base64
+// (loadAllProductImagesFromStorage injeta nos itens placeholder).
+// Com várias fotos embutidas, o documento passa do limite de 1 MiB do
+// Firestore e o setDoc falha nas 3 tentativas, enquanto o contador
+// (documento pequeno) grava normal: o número é reservado, mas o
+// pedido não chega na plataforma (foi o que aconteceu com os
+// números 115-118 em 12/12/2026). Painel, comanda, WhatsApp e
+// acompanhamento não usam a imagem embutida do item do pedido — só
+// id/nome/preço/categoria/tipo do sabor. Por isso gravamos só o
+// essencial, com image vazia.
+function slimMenuItemForOrder(item: any): MenuItem {
+  const src = item && typeof item === "object" ? item : {};
+  return {
+    id: src.id || "",
+    name: src.name || (typeof item === "string" ? item : ""),
+    price: typeof src.price === "number" ? src.price : 0,
+    categoryId: src.categoryId || "",
+    image: "",
+    isAvailable: src.isAvailable !== false,
+    ...(src.flavorType ? { flavorType: src.flavorType } : {}),
+    ...(src.category ? { category: src.category } : {}),
+  };
+}
+
+function slimOrderItemForStorage(item: OrderItem): OrderItem {
+  const src: any = item || {};
+  return {
+    id: src.id,
+    ...(src.name ? { name: src.name } : {}),
+    type: src.type,
+    ...(src.menuItem ? { menuItem: slimMenuItemForOrder(src.menuItem) } : {}),
+    ...(src.size ? { size: src.size } : {}),
+    ...(Array.isArray(src.flavors)
+      ? { flavors: src.flavors.map((f: any) => slimMenuItemForOrder(f)) }
+      : {}),
+    quantity: src.quantity,
+    ...(src.selectedBorder ? { selectedBorder: src.selectedBorder } : {}),
+    ...(typeof src.selectedBorderPrice === "number"
+      ? { selectedBorderPrice: src.selectedBorderPrice }
+      : {}),
+    price: src.price,
+    ...(src.observations ? { observations: src.observations } : {}),
+    ...(src.observation ? { observation: src.observation } : {}),
+    ...(src.comboName ? { comboName: src.comboName } : {}),
+    ...(src.selectedDrink ? { selectedDrink: src.selectedDrink } : {}),
+  };
+}
+
+function slimOrderForStorage(order: Order): Order {
+  return {
+    ...order,
+    items: Array.isArray(order.items)
+      ? order.items.map(slimOrderItemForStorage)
+      : [],
+  };
 }
 
 export function checkStoreStatus(manualOpen: boolean | string, schedule: WeeklySchedule, date: Date = new Date()): boolean {
@@ -1652,13 +1713,18 @@ export default function App() {
             continue; // Já sincronizado, remove da fila offline!
           }
 
-          // Se realmente não existe no banco, grava o pedido original inicial
-          const sanitized = sanitizeForFirestore(order);
+          // Se realmente não existe no banco, grava o pedido original
+          // inicial — ENXUTO (sem foto embutida nos itens), para
+          // pedidos antigos presos na fila com base64 conseguirem
+          // gravar em vez de estourar o limite de 1 MiB para sempre.
+          const sanitized = sanitizeForFirestore(slimOrderForStorage(order));
+          console.log(`[Sync Offline] Gravando pedido #${order.orderNumber} (${order.id}), payload enxuto ~${(JSON.stringify(sanitized).length / 1024).toFixed(1)} KB`);
           await setDoc(orderRef, sanitized, { merge: true });
           console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado no Firestore com sucesso!`);
         } catch (err) {
           console.warn(`[Sync Offline] ⏳ Tentativa diferida para pedido #${order.orderNumber}:`, err);
-          remaining.push(order);
+          // Guarda já enxuto: a fila não fica carregando foto embutida.
+          remaining.push(slimOrderForStorage(order));
         }
       }
 
@@ -2759,7 +2825,11 @@ export default function App() {
     try { onOrderNumber?.(orderNum); } catch (e) {}
     const newId = "ord_" + Date.now().toString() + Math.random().toString(36).substring(2, 6);
     
-    const newOrder: Order = {
+    // Versão enxuta desde o nascimento: é ela que vai para o estado
+    // otimista, localStorage, BroadcastChannel, fila offline e
+    // Firestore. Sem foto embutida nos itens, o documento fica em
+    // poucos KB e não estoura o limite de 1 MiB do Firestore.
+    const newOrder: Order = slimOrderForStorage({
       ...orderData,
       id: newId,
       orderNumber: orderNum,
@@ -2767,7 +2837,7 @@ export default function App() {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       printed: false
-    };
+    });
 
     const sanitizedPayload = sanitizeForFirestore(newOrder);
 
@@ -2822,7 +2892,7 @@ export default function App() {
     let confirmed = false;
     let lastError: any = null;
     if (db && !localOnlyMode) {
-      console.log("[PEDIDO FIRESTORE] Gravando pedido diretamente na nuvem...", newId, sanitizedPayload);
+      console.log(`[PEDIDO FIRESTORE] Gravando pedido #${orderNum} (${newId}) na nuvem, payload enxuto ~${(JSON.stringify(sanitizedPayload).length / 1024).toFixed(1)} KB`);
       const delaysMs = [1000, 2000];
       for (let attempt = 1; attempt <= 3 && !confirmed; attempt++) {
         try {
@@ -2874,14 +2944,18 @@ export default function App() {
     }
 
     if (!confirmed) {
-      const msg = lastError?.code === "permission-denied"
+      const errorCode: string | undefined =
+        typeof lastError?.code === "string" ? lastError.code : undefined;
+      const msg = errorCode === "permission-denied"
         ? "Permissão do banco negada pelo Firestore."
-        : lastError?.code === "resource-exhausted"
+        : errorCode === "resource-exhausted"
           ? "Cota do Firestore esgotada no projeto."
-          : lastError?.code === "not-found"
+          : errorCode === "not-found"
             ? "Coleção ou documento não encontrado no Firestore."
-            : "Não foi possível gravar o pedido na plataforma. Verifique sua internet e tente novamente — o pedido ficou salvo neste aparelho e será reenviado automaticamente.";
-      return { ok: false, orderId: newId, orderNumber: orderNum, error: msg };
+            : errorCode === "invalid-argument"
+              ? "O pedido foi recusado pelo banco (dados inválidos ou pedido grande demais)."
+              : "Não foi possível gravar o pedido na plataforma. Verifique sua internet e tente novamente — o pedido ficou salvo neste aparelho e será reenviado automaticamente.";
+      return { ok: false, orderId: newId, orderNumber: orderNum, error: msg, errorCode };
     }
     return { ok: true, orderId: newId, orderNumber: orderNum };
   };

@@ -127,7 +127,7 @@ interface ClientAppProps {
   balcaoSchedule?: WeeklySchedule;
   deliveryManualOpen?: any;
   balcaoManualOpen?: any;
-  onCreateOrder: (order: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">, setAsActive?: boolean, onOrderNumber?: (orderNumber: string) => void) => void | Promise<void | { ok: boolean; orderId: string; orderNumber: string; error?: string }>;
+  onCreateOrder: (order: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">, setAsActive?: boolean, onOrderNumber?: (orderNumber: string) => void) => void | Promise<void | { ok: boolean; orderId: string; orderNumber: string; error?: string; errorCode?: string }>;
   onCancelActiveOrder: (orderId: string) => void;
   onClearActiveOrder?: (orderIdToClear?: string) => void;
   onSendOrderChatMessage?: (orderId: string, sender: "admin" | "motoboy" | "client", text: string, to?: "admin" | "motoboy" | "client") => void;
@@ -1660,6 +1660,18 @@ export default function ClientApp({
     }, 60);
   };
 
+  // Falha ao gravar na plataforma: rola até o aviso de erro que fica
+  // JUNTO do botão Enviar pedido (#erro-envio-pedido). Antes o aviso
+  // só existia no topo da página e o cliente/dono não via erro
+  // nenhum — só o botão voltando a ficar verde (12/12/2026).
+  const scrollToSubmitError = () => {
+    setTimeout(() => {
+      try {
+        document.getElementById("erro-envio-pedido")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch (e) {}
+    }, 120);
+  };
+
   // Loyalty Program States & Calculations
   const [selectedAccumulatedCoupons, setSelectedAccumulatedCoupons] = useState<string[]>([]);
 
@@ -2388,6 +2400,9 @@ export default function ClientApp({
     const fieldErrors: Record<string, string> = {};
     const failValidation = (bannerMessage?: string) => {
       playSound("error");
+      // Erro de validação não é falha da plataforma: sem botão de
+      // WhatsApp de emergência junto ao Enviar pedido.
+      setFailedOrderWhatsApp(null);
       if (bannerMessage) setClientErrorBanner(bannerMessage);
       setCheckoutErrors(fieldErrors);
       focusFirstCheckoutError(fieldErrors);
@@ -2561,8 +2576,10 @@ export default function ClientApp({
         setFailedOrderWhatsApp({ orderNumber: confirmedOrderNum || undefined });
         setClientErrorBanner(
           "Não foi possível gravar o pedido na plataforma: " + (createResult?.error || "falha de conexão.") +
+          (createResult?.errorCode ? ` (código do erro: ${createResult.errorCode})` : "") +
           " Seu carrinho foi mantido e o envio para a plataforma será tentado novamente automaticamente enquanto esta aba estiver aberta. Se preferir, toque em \"Enviar pelo WhatsApp\" abaixo para mandar o pedido completo para a pizzaria agora."
         );
+        scrollToSubmitError();
         setIsSubmitting(false);
         console.timeEnd("envio_pedido");
         return;
@@ -2632,7 +2649,8 @@ export default function ClientApp({
       }
       
       setFailedOrderWhatsApp({});
-      setClientErrorBanner("Não foi possível enviar o seu pedido: " + errMsg + " Seu carrinho foi mantido. Se preferir, toque em \"Enviar pelo WhatsApp\" abaixo para mandar o pedido completo para a pizzaria agora.");
+      setClientErrorBanner("Não foi possível enviar o seu pedido: " + errMsg + (err?.code && !errMsg.includes(err.code) ? ` (código do erro: ${err.code})` : "") + " Seu carrinho foi mantido. Se preferir, toque em \"Enviar pelo WhatsApp\" abaixo para mandar o pedido completo para a pizzaria agora.");
+      scrollToSubmitError();
     } finally {
       setIsSubmitting(false);
       console.timeEnd("envio_pedido");
@@ -2955,7 +2973,7 @@ export default function ClientApp({
         
         {/* On-screen floating warning/error toast notifications */}
         {clientErrorBanner && (
-          <div className="bg-red-50 border border-red-500/40 text-red-950 p-4 rounded-2xl shadow-xl flex items-start gap-3 animate-fade-in relative z-[60]">
+          <div id="aviso-erro-pedido" className="bg-red-50 border border-red-500/40 text-red-950 p-4 rounded-2xl shadow-xl flex items-start gap-3 animate-fade-in relative z-[60]">
             <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
             <div className="flex-grow space-y-2">
               <h4 className="font-extrabold text-xs text-red-900 uppercase tracking-tight">Aviso de Comunicação do Pedido</h4>
@@ -4601,6 +4619,26 @@ export default function ClientApp({
                         </>
                       )}
                     </button>
+                    {/* Erro de gravação JUNTO do botão (não só no topo):
+                        o cliente está olhando para cá quando o botão
+                        volta a ficar verde. Inclui o botão manual de
+                        WhatsApp de emergência, sem abertura automática. */}
+                    {failedOrderWhatsApp && clientErrorBanner && cart.length > 0 && (
+                      <div id="erro-envio-pedido" className="mt-3 bg-red-50 border-2 border-red-500 text-red-950 p-4 rounded-xl text-left shadow-lg space-y-3 animate-fade-in">
+                        <p className="font-extrabold text-sm text-red-900 uppercase tracking-tight">⚠️ O pedido não foi gravado na plataforma</p>
+                        <p className="text-xs font-medium leading-normal">{clientErrorBanner}</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSound("click");
+                            handleSendWhatsAppContingency(failedOrderWhatsApp.orderNumber);
+                          }}
+                          className="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-xs py-3 px-3 rounded-xl shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-500/30 min-h-[44px]"
+                        >
+                          <span className="text-sm">💬</span> Enviar pelo WhatsApp{failedOrderWhatsApp.orderNumber ? ` (pedido #${failedOrderWhatsApp.orderNumber})` : ""}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="bg-red-950/90 border border-red-500/60 text-red-100 p-4 rounded-xl text-center text-xs mt-3 leading-snug font-sans shadow-lg space-y-1">
