@@ -127,7 +127,7 @@ interface ClientAppProps {
   balcaoSchedule?: WeeklySchedule;
   deliveryManualOpen?: any;
   balcaoManualOpen?: any;
-  onCreateOrder: (order: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">, setAsActive?: boolean, onOrderNumber?: (orderNumber: string) => void) => void | Promise<void | { ok: boolean; orderId: string; orderNumber: string; error?: string; errorCode?: string }>;
+  onCreateOrder: (order: Omit<Order, "id" | "orderNumber" | "status" | "createdAt" | "updatedAt" | "printed">, setAsActive?: boolean, onOrderNumber?: (orderNumber: string) => void) => void | Promise<void | { ok: boolean; orderId: string; orderNumber: string; error?: string; errorCode?: string; diagnostic?: string }>;
   onCancelActiveOrder: (orderId: string) => void;
   onClearActiveOrder?: (orderIdToClear?: string) => void;
   onSendOrderChatMessage?: (orderId: string, sender: "admin" | "motoboy" | "client", text: string, to?: "admin" | "motoboy" | "client") => void;
@@ -1669,7 +1669,7 @@ export default function ClientApp({
   // cliente escolher ficar no site, o banner/caixa de erro continua
   // mostrando o botão manual "Enviar pelo WhatsApp". Guarda o número
   // do pedido, se houver.
-  const [failedOrderWhatsApp, setFailedOrderWhatsApp] = useState<{ orderNumber?: string } | null>(null);
+  const [failedOrderWhatsApp, setFailedOrderWhatsApp] = useState<{ orderNumber?: string; diagnostic?: string } | null>(null);
 
   // Erros de validação do checkout, mostrados EM LINHA (borda vermelha +
   // mensagem curta embaixo do campo) em vez de alert() — Fase 2a.
@@ -2253,7 +2253,7 @@ export default function ClientApp({
     return "(41) 3233-8581";
   };
 
-  const buildWhatsAppOrderText = (expectedOrderNum?: string, platformStatus?: "confirmed" | "failed") => {
+  const buildWhatsAppOrderText = (expectedOrderNum?: string, platformStatus?: "confirmed" | "failed", diagnostic?: string) => {
     const formattedNum = (val: number) => "R$ " + (val || 0).toFixed(2);
     const combinedCoupons = [
       couponSuccess ? appliedCouponCode.toUpperCase() : null,
@@ -2340,6 +2340,12 @@ export default function ClientApp({
       text += `\n📲 Pedido já enviado para a plataforma da pizzaria. Estou confirmando por aqui também, para ter contato direto com a Pizza Bar. Por favor, confirme o recebimento! Obrigado!`;
     } else if (platformStatus === "failed") {
       text += `\n📲 Não consegui confirmar o pedido na plataforma, então estou enviando completo por aqui pelo WhatsApp para garantir que chegue. Por favor, confirme o recebimento! Obrigado!`;
+      // Diagnóstico discreto (12/12/2026, pedido #126): sem isto, o
+      // código do erro ficava só no modal do cliente e o dono não
+      // tinha como repassar a causa. Ex.: [diagnóstico: timeout, 1,2 KB, 3 tentativas]
+      if (diagnostic) {
+        text += `\n[diagnóstico: ${diagnostic}]`;
+      }
     } else {
       text += `\n📲 Envio pelo WhatsApp a pedido do cliente. Por favor, confirme o recebimento do meu pedido! Fico no aguardo por aqui. Obrigado!`;
     }
@@ -2350,7 +2356,7 @@ export default function ClientApp({
   // Envio MANUAL pelo WhatsApp (rede de segurança quando a plataforma
   // falha e o cliente escolhe ficar no site em vez de ir ao WhatsApp
   // pelo modal pós-envio). Só roda no clique do cliente.
-  const handleSendWhatsAppContingency = (orderNumber?: string) => {
+  const handleSendWhatsAppContingency = (orderNumber?: string, diagnostic?: string) => {
     if (cart.length === 0) {
       alert("Seu carrinho está vazio!");
       return;
@@ -2364,7 +2370,7 @@ export default function ClientApp({
       return;
     }
 
-    const text = buildWhatsAppOrderText(orderNumber);
+    const text = diagnostic ? buildWhatsAppOrderText(orderNumber, "failed", diagnostic) : buildWhatsAppOrderText(orderNumber);
     const cleanPhone = getCleanStorePhone();
     const whatsappUrl = `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(text)}`;
     
@@ -2591,7 +2597,8 @@ export default function ClientApp({
       // de confirmado / de falha); o número do pedido entra depois,
       // substituindo o cabeçalho.
       const whatsAppTextConfirmed = buildWhatsAppOrderText(undefined, "confirmed");
-      const whatsAppTextFailed = buildWhatsAppOrderText(undefined, "failed");
+      // O texto de falha é reconstruído no caminho de falha, com o
+      // diagnóstico da gravação (código/tamanho/tentativas).
       const buildWhatsAppUrl = (baseText: string, orderNumber?: string) => {
         const text = orderNumber
           ? baseText.replace("*NOVO PEDIDO*", `*NOVO PEDIDO #${orderNumber}*`)
@@ -2646,14 +2653,19 @@ export default function ClientApp({
         // para garantir que ele chegue. Se o cliente ficar no site,
         // o botão manual de WhatsApp continua junto ao Enviar.
         playSound("error");
-        setFailedOrderWhatsApp({ orderNumber: confirmedOrderNum || undefined });
+        setFailedOrderWhatsApp({ orderNumber: confirmedOrderNum || undefined, diagnostic: createResult?.diagnostic || createResult?.errorCode || undefined });
         setClientErrorBanner(
           "Não foi possível gravar o pedido na plataforma: " + (createResult?.error || "falha de conexão.") +
           (createResult?.errorCode ? ` (código do erro: ${createResult.errorCode})` : "") +
           " Seu carrinho foi mantido e o envio para a plataforma será tentado novamente automaticamente enquanto esta aba estiver aberta. Vamos abrir o WhatsApp com o seu pedido para garantir que ele chegue à pizzaria."
         );
         setWhatsAppRedirect({
-          url: buildWhatsAppUrl(whatsAppTextFailed, confirmedOrderNum || undefined),
+          // Reconstrói o texto de falha agora, com o diagnóstico da
+          // gravação (o carrinho ainda está intacto neste caminho).
+          url: buildWhatsAppUrl(
+            buildWhatsAppOrderText(undefined, "failed", createResult?.diagnostic || createResult?.errorCode || undefined),
+            confirmedOrderNum || undefined
+          ),
           orderNumber: confirmedOrderNum || undefined,
           platformOk: false,
           errorCode: createResult?.errorCode || undefined,
@@ -2729,12 +2741,12 @@ export default function ClientApp({
         errMsg = "Erro de serialização (campos indefinidos). Objeto higienizado pelo sanitizador.";
       }
       
-      setFailedOrderWhatsApp({});
+      setFailedOrderWhatsApp({ diagnostic: err?.code || "excecao" });
       setClientErrorBanner("Não foi possível enviar o seu pedido: " + errMsg + (err?.code && !errMsg.includes(err.code) ? ` (código do erro: ${err.code})` : "") + " Seu carrinho foi mantido. Vamos abrir o WhatsApp com o seu pedido para garantir que ele chegue à pizzaria.");
       // Exceção = falha da plataforma: mesmo modal honesto + WhatsApp.
       // O carrinho não foi limpo, então o texto ainda pode ser montado.
       try {
-        const failedText = buildWhatsAppOrderText(undefined, "failed");
+        const failedText = buildWhatsAppOrderText(undefined, "failed", err?.code || "excecao");
         setWhatsAppRedirect({
           url: `https://wa.me/55${getCleanStorePhone()}?text=${encodeURIComponent(failedText)}`,
           platformOk: false,
@@ -3084,7 +3096,7 @@ export default function ClientApp({
                     type="button"
                     onClick={() => {
                       playSound("click");
-                      handleSendWhatsAppContingency(failedOrderWhatsApp.orderNumber);
+                      handleSendWhatsAppContingency(failedOrderWhatsApp.orderNumber, failedOrderWhatsApp.diagnostic);
                     }}
                     className="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-xs py-2.5 px-3 rounded-xl shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-500/30 min-h-[44px]"
                   >
@@ -4736,7 +4748,7 @@ export default function ClientApp({
                           type="button"
                           onClick={() => {
                             playSound("click");
-                            handleSendWhatsAppContingency(failedOrderWhatsApp.orderNumber);
+                            handleSendWhatsAppContingency(failedOrderWhatsApp.orderNumber, failedOrderWhatsApp.diagnostic);
                           }}
                           className="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-black text-xs py-3 px-3 rounded-xl shadow transition cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wide border border-emerald-500/30 min-h-[44px]"
                         >

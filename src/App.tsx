@@ -65,6 +65,7 @@ import PrintPage from "./components/PrintPage";
 import { playSound } from "./sound";
 import PizzaBarLogo from "./components/PizzaBarLogo";
 import { moderateChatMessage } from "./utils/moderation";
+import firebaseConfig from "../firebase-applet-config.json";
 
 // Resultado da criação de pedido — handleCreateOrder NUNCA lança erro
 // para falhas do Firestore. Quem chama decide o que mostrar: o cliente
@@ -79,6 +80,8 @@ interface CreateOrderResult {
   error?: string;
   /** Código do erro do Firestore (ex.: invalid-argument), p/ diagnóstico. */
   errorCode?: string;
+  /** Linha discreta de diagnóstico p/ rodapé de falha do WhatsApp. */
+  diagnostic?: string;
 }
 
 // Pedido ENXUTO para gravar (Firestore, fila offline e localStorage).
@@ -138,6 +141,161 @@ function slimOrderForStorage(order: Order): Order {
       ? order.items.map(slimOrderItemForStorage)
       : [],
   };
+}
+
+// ------------------------------------------------------------------
+// Fallback de gravação via Firestore REST (12/12/2026, pedido #126).
+// O contador transacional do cliente funcionou (número reservado),
+// mas o setDoc via SDK falhou nas tentativas e o documento nunca
+// gravou — o pedido só chegou pelo WhatsApp. O SDK usa um canal
+// persistente (long-polling/WebChannel) que algumas operadoras/
+// proxies travam; um fetch HTTPS comum (REST) costuma passar onde
+// o canal do SDK não passa. Por isso: se o SDK falhar, tentamos
+// gravar o MESMO documento enxuto, com o MESMO id, via REST
+// (PATCH + GET de confirmação) antes de declarar falha. É
+// idempotente: se o SDK gravar depois em segundo plano, grava o
+// mesmo conteúdo no mesmo documento. A apiKey web é pública (vai
+// no bundle do site); nenhum segredo é exposto aqui.
+// ------------------------------------------------------------------
+function toFirestoreRestValue(value: any): any {
+  if (value === null || value === undefined) return { nullValue: null };
+  if (typeof value === "boolean") return { booleanValue: value };
+  if (typeof value === "number") {
+    if (!isFinite(value)) return { doubleValue: 0 };
+    return Number.isInteger(value)
+      ? { integerValue: String(value) }
+      : { doubleValue: value };
+  }
+  if (typeof value === "string") return { stringValue: value };
+  if (Array.isArray(value)) {
+    return { arrayValue: { values: value.map(toFirestoreRestValue) } };
+  }
+  if (typeof value === "object") {
+    const fields: Record<string, any> = {};
+    for (const key of Object.keys(value)) {
+      if (value[key] === undefined) continue;
+      fields[key] = toFirestoreRestValue(value[key]);
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(value) };
+}
+
+function toFirestoreRestFields(payload: Record<string, any>): Record<string, any> {
+  const fields: Record<string, any> = {};
+  for (const key of Object.keys(payload || {})) {
+    if (payload[key] === undefined) continue;
+    fields[key] = toFirestoreRestValue(payload[key]);
+  }
+  return fields;
+}
+
+function firestoreRestDocUrl(collectionName: string, docId: string): string | null {
+  const cfg: any = firebaseConfig as any;
+  if (!cfg?.projectId || !cfg?.apiKey || cfg.apiKey === "PLACEHOLDER") return null;
+  const databaseId = cfg.firestoreDatabaseId || "(default)";
+  return (
+    `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}` +
+    `/databases/${encodeURIComponent(databaseId)}/documents/` +
+    `${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}` +
+    `?key=${encodeURIComponent(cfg.apiKey)}`
+  );
+}
+
+function restErrorCode(status: number, body: any): string {
+  const raw = String(body?.error?.status || "").toLowerCase().replace(/_/g, "-");
+  return raw || `http-${status}`;
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal, keepalive: true });
+  } catch (err: any) {
+    if (err?.name === "AbortError") {
+      const e: any = new Error("Timeout na gravação via REST");
+      e.code = "timeout";
+      throw e;
+    }
+    const e: any = new Error(err?.message || "Falha de rede na gravação via REST");
+    e.code = "network";
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** GET REST: true se o documento existe, false se 404, lança em erro. */
+async function firestoreRestDocExists(collectionName: string, docId: string): Promise<boolean> {
+  const url = firestoreRestDocUrl(collectionName, docId);
+  if (!url) {
+    const e: any = new Error("Configuração do Firestore indisponível para REST");
+    e.code = "rest-indisponivel";
+    throw e;
+  }
+  const resp = await fetchWithTimeout(url, { method: "GET" }, 5000);
+  if (resp.status === 404) return false;
+  if (!resp.ok) {
+    const body = await resp.json().catch(() => null);
+    const e: any = new Error(`REST GET falhou (HTTP ${resp.status})`);
+    e.code = restErrorCode(resp.status, body);
+    throw e;
+  }
+  return true;
+}
+
+/**
+ * Grava o documento via REST (PATCH = substitui o documento inteiro,
+ * como o setDoc sem merge) e confirma com GET, conferindo o
+ * orderNumber quando houver. Lança erro com .code em qualquer falha.
+ */
+async function writeOrderViaRest(docId: string, payload: Record<string, any>): Promise<void> {
+  const url = firestoreRestDocUrl("orders", docId);
+  if (!url) {
+    const e: any = new Error("Configuração do Firestore indisponível para REST");
+    e.code = "rest-indisponivel";
+    throw e;
+  }
+  const patchResp = await fetchWithTimeout(url, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: toFirestoreRestFields(payload) }),
+  }, 8000);
+  if (!patchResp.ok) {
+    const body = await patchResp.json().catch(() => null);
+    const e: any = new Error(`REST PATCH falhou (HTTP ${patchResp.status})`);
+    e.code = restErrorCode(patchResp.status, body);
+    throw e;
+  }
+  const getResp = await fetchWithTimeout(url, { method: "GET" }, 5000);
+  if (!getResp.ok) {
+    const body = await getResp.json().catch(() => null);
+    const e: any = new Error(`REST GET de confirmação falhou (HTTP ${getResp.status})`);
+    e.code = getResp.status === 404 ? "not-confirmed" : restErrorCode(getResp.status, body);
+    throw e;
+  }
+  const docJson: any = await getResp.json().catch(() => null);
+  const expected = payload?.orderNumber != null ? String(payload.orderNumber) : null;
+  const got = docJson?.fields?.orderNumber?.stringValue;
+  if (expected && got !== expected) {
+    const e: any = new Error("Documento REST não confirmado (orderNumber divergente)");
+    e.code = "not-confirmed";
+    throw e;
+  }
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, code: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => {
+        const e: any = new Error("Timeout na nuvem");
+        e.code = code;
+        reject(e);
+      }, timeoutMs)
+    ),
+  ]);
 }
 
 export function checkStoreStatus(manualOpen: boolean | string, schedule: WeeklySchedule, date: Date = new Date()): boolean {
@@ -1689,8 +1847,13 @@ export default function App() {
 
   // 🔄 WORKER DE SINCRONIZAÇÃO AUTOMÁTICA EM SEGUNDO PLANO DE PEDIDOS PENDENTES
   // Garante que nenhum pedido enviado por clientes seja perdido por instabilidade de rede ou fechamento de aba
+  const syncInFlightRef = React.useRef(false);
   const syncPendingOfflineOrders = React.useCallback(async () => {
     if (!isFirebaseReady || !db) return;
+    // O intervalo é de 2 s e uma tentativa travada no SDK passava
+    // disso: sem esta trava, várias sincronizações empilhavam.
+    if (syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
     try {
       const rawPending = localStorage.getItem("pizza_pending_offline_orders");
       if (!rawPending) return;
@@ -1705,7 +1868,9 @@ export default function App() {
           const orderRef = doc(db, "orders", order.id);
 
           // Verifica se o documento já existe no Firestore (em qualquer status: pending, preparing, etc.)
-          const serverDoc = await getDoc(orderRef);
+          // Com timeout: getDoc sem prazo, num canal SDK travado,
+          // prendia a fila inteira (hipótese do #126).
+          const serverDoc = await withTimeout(getDoc(orderRef), 5000, "timeout");
           if (serverDoc.exists()) {
             // Se já existe no Firestore, o pedido JÁ FOI SINCRONIZADO!
             // NUNCA chamamos setDoc novamente para não arriscar sobrescrever o status com "pending".
@@ -1719,12 +1884,27 @@ export default function App() {
           // gravar em vez de estourar o limite de 1 MiB para sempre.
           const sanitized = sanitizeForFirestore(slimOrderForStorage(order));
           console.log(`[Sync Offline] Gravando pedido #${order.orderNumber} (${order.id}), payload enxuto ~${(JSON.stringify(sanitized).length / 1024).toFixed(1)} KB`);
-          await setDoc(orderRef, sanitized, { merge: true });
+          await withTimeout(setDoc(orderRef, sanitized, { merge: true }), 5000, "timeout");
           console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado no Firestore com sucesso!`);
         } catch (err) {
-          console.warn(`[Sync Offline] ⏳ Tentativa diferida para pedido #${order.orderNumber}:`, err);
-          // Guarda já enxuto: a fila não fica carregando foto embutida.
-          remaining.push(slimOrderForStorage(order));
+          // SDK falhou/travou: tenta o mesmo documento via REST
+          // (fetch comum) antes de devolver para a fila. GET antes
+          // do PATCH para nunca sobrescrever um pedido que já
+          // existe no servidor (ex.: já aceito no painel).
+          try {
+            const exists = await firestoreRestDocExists("orders", order.id);
+            if (exists) {
+              console.log(`[Sync Offline] Pedido #${order.orderNumber} (${order.id}) já existe no servidor (REST). Liberado da fila.`);
+              continue;
+            }
+            const sanitizedRest = sanitizeForFirestore(slimOrderForStorage(order));
+            await writeOrderViaRest(order.id, sanitizedRest);
+            console.log(`[Sync Offline] ✅ Pedido #${order.orderNumber} (${order.id}) sincronizado via REST!`);
+          } catch (restErr) {
+            console.warn(`[Sync Offline] ⏳ Tentativa diferida para pedido #${order.orderNumber}:`, err, restErr);
+            // Guarda já enxuto: a fila não fica carregando foto embutida.
+            remaining.push(slimOrderForStorage(order));
+          }
         }
       }
 
@@ -1735,6 +1915,8 @@ export default function App() {
       }
     } catch (e) {
       console.warn("Erro no worker de sincronização offline de pedidos:", e);
+    } finally {
+      syncInFlightRef.current = false;
     }
   }, [isFirebaseReady, db]);
 
@@ -2878,60 +3060,91 @@ export default function App() {
     } catch (e) {}
 
     // 3. Gravação no Firestore com confirmação real — sem "sucesso falso".
-    // Antes: um Promise.race de 8 s; se estourasse, o erro virava só um
-    // console.warn e o cliente mesmo assim via "Pedido enviado com sucesso".
-    // Agora: até 3 tentativas (10 s cada, com espera de 1 s / 2 s entre
-    // elas) e, se todas falharem, a função RETORNA ok:false em vez de
-    // fingir sucesso. O pedido continua na fila offline
-    // (pizza_pending_offline_orders), que o sincronizador tenta a cada
-    // 2 s, e o cliente mantém o carrinho para tentar de novo ou enviar
-    // pelo WhatsApp — que continua sendo o canal de fallback dele.
-    // O setDoc em si não é cancelado pelo timeout de cada tentativa:
-    // se ele concluir depois, em segundo plano, a fila offline o
-    // remove ao confirmar que o documento já existe no servidor.
+    // Caminho normal: SDK, 2 tentativas curtas (5 s cada, incluindo a
+    // verificação no servidor — antes a verificação não tinha timeout
+    // e podia travar o cliente esperando). Se o SDK falhar (canal
+    // travado por operadora/proxy é a hipótese do #126, em que o
+    // contador gravou mas o pedido não), fallback via REST (fetch
+    // HTTPS comum, PATCH + GET de confirmação, mesmo id e mesmo
+    // payload enxuto) ANTES de declarar falha — porque, declarada a
+    // falha, a aba navega para o WhatsApp e a fila offline deste
+    // aparelho morre junto. Sucesso só com documento confirmado no
+    // servidor, por SDK ou por REST. O setDoc não é cancelado pelo
+    // timeout: se concluir depois em segundo plano, grava o mesmo
+    // conteúdo no mesmo documento (idempotente).
     let confirmed = false;
     let lastError: any = null;
-    if (db && !localOnlyMode) {
-      console.log(`[PEDIDO FIRESTORE] Gravando pedido #${orderNum} (${newId}) na nuvem, payload enxuto ~${(JSON.stringify(sanitizedPayload).length / 1024).toFixed(1)} KB`);
-      const delaysMs = [1000, 2000];
-      for (let attempt = 1; attempt <= 3 && !confirmed; attempt++) {
-        try {
-          const writePromise = setDoc(doc(db, "orders", newId), sanitizedPayload);
-          const timeoutPromise = new Promise((_, reject) =>
-            setTimeout(() => reject(new Error("Timeout na nuvem")), 10000)
-          );
-          await Promise.race([writePromise, timeoutPromise]);
-          // Confirmação no servidor (não só no cache local).
-          const verifySnap = await getDocFromServer(doc(db, "orders", newId));
-          if (!verifySnap.exists()) throw new Error("Pedido não confirmado no servidor");
-          console.log("[PEDIDO FIRESTORE - SUCESSO] Pedido confirmado e gravado no Firestore:", newId);
-          confirmed = true;
-          removeFromPendingQueue(newId);
-          setSyncStatus("connected");
-          setLastSyncTime(new Date());
-
-          // Processamento de cupons de uso único (só após confirmação)
-          if (newOrder.couponCode) {
-            const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
-            usedCodes.forEach(code => {
-              const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
-              if (matched && matched.isSingleUse) {
-                deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
-              }
-            });
+    let attempts = 0;
+    const payloadKb = JSON.stringify(sanitizedPayload).length / 1024;
+    const confirmSuccess = () => {
+      confirmed = true;
+      removeFromPendingQueue(newId);
+      setSyncStatus("connected");
+      setLastSyncTime(new Date());
+      // Processamento de cupons de uso único (só após confirmação)
+      if (newOrder.couponCode) {
+        const usedCodes = newOrder.couponCode.split("+").map(c => c.trim().toUpperCase().replace(/\s+/g, ""));
+        usedCodes.forEach(code => {
+          const matched = coupons.find(c => c.code.toUpperCase().replace(/\s+/g, "") === code);
+          if (matched && matched.isSingleUse) {
+            deleteDoc(doc(db, "coupons", matched.code)).catch(err => console.error("Error deleting single use coupon:", err));
           }
+        });
+      }
+    };
+    if (db && !localOnlyMode) {
+      console.log(`[PEDIDO FIRESTORE] Gravando pedido #${orderNum} (${newId}) na nuvem, payload enxuto ~${payloadKb.toFixed(1)} KB`);
+      for (let attempt = 1; attempt <= 2 && !confirmed; attempt++) {
+        attempts++;
+        try {
+          await withTimeout((async () => {
+            await setDoc(doc(db, "orders", newId), sanitizedPayload);
+            // Confirmação no servidor (não só no cache local).
+            const verifySnap = await getDocFromServer(doc(db, "orders", newId));
+            if (!verifySnap.exists()) {
+              const e: any = new Error("Pedido não confirmado no servidor");
+              e.code = "not-confirmed";
+              throw e;
+            }
+          })(), 5000, "timeout");
+          console.log("[PEDIDO FIRESTORE - SUCESSO] Pedido confirmado via SDK:", newId);
+          confirmSuccess();
         } catch (err: any) {
           lastError = err;
-          console.warn(`[PEDIDO FIRESTORE] Tentativa ${attempt}/3 falhou para ${newId}:`, err);
-          if (attempt < 3) await new Promise(r => setTimeout(r, delaysMs[attempt - 1]));
+          console.warn(`[PEDIDO FIRESTORE] Tentativa SDK ${attempt}/2 falhou para ${newId}:`, err);
+          // Erro determinístico: repetir no SDK não adianta; vai
+          // direto para o REST, que devolve o código HTTP/status.
+          if (err?.code === "invalid-argument" || err?.code === "permission-denied") break;
+          if (attempt < 2) await new Promise(r => setTimeout(r, 800));
         }
-      }
-      if (!confirmed) {
-        console.warn("[PEDIDO FIRESTORE - FALHA] Pedido preservado na fila offline, cliente será avisado:", lastError);
-        setTimeout(syncPendingOfflineOrders, 1000);
       }
     } else {
       lastError = new Error("Banco de dados indisponível (offline)");
+      (lastError as any).code = "sdk-indisponivel";
+    }
+    if (!confirmed && !localOnlyMode) {
+      // Fallback REST: mesmo documento, mesmo id, fetch comum.
+      attempts++;
+      try {
+        console.log(`[PEDIDO REST] SDK falhou; tentando gravar #${orderNum} (${newId}) via REST...`);
+        await writeOrderViaRest(newId, sanitizedPayload);
+        console.log("[PEDIDO REST - SUCESSO] Pedido confirmado via REST:", newId);
+        confirmSuccess();
+      } catch (err: any) {
+        // Mantém o erro do SDK se o REST só falhou por rede/timeout
+        // genérico? Não: o erro do REST é o mais recente e o que vai
+        // no diagnóstico, junto do código do SDK quando diferente.
+        const sdkCode = typeof lastError?.code === "string" ? lastError.code : null;
+        lastError = err;
+        if (sdkCode && err?.code && sdkCode !== err.code) {
+          (lastError as any).sdkCode = sdkCode;
+        }
+        console.warn(`[PEDIDO REST] Fallback REST falhou para ${newId}:`, err);
+      }
+    }
+    if (!confirmed) {
+      console.warn("[PEDIDO FIRESTORE - FALHA] Pedido preservado na fila offline, cliente será avisado:", lastError);
+      setTimeout(syncPendingOfflineOrders, 1000);
     }
 
     if (confirmed && newOrder.couponCode) {
@@ -2955,7 +3168,11 @@ export default function App() {
             : errorCode === "invalid-argument"
               ? "O pedido foi recusado pelo banco (dados inválidos ou pedido grande demais)."
               : "Não foi possível gravar o pedido na plataforma. Verifique sua internet e tente novamente — o pedido ficou salvo neste aparelho e será reenviado automaticamente.";
-      return { ok: false, orderId: newId, orderNumber: orderNum, error: msg, errorCode };
+      const diagnostic =
+        `${errorCode || "sem-codigo"}` +
+        `${lastError?.sdkCode ? `, sdk: ${lastError.sdkCode}` : ""}` +
+        `, ${payloadKb.toFixed(1).replace(".", ",")} KB, ${attempts} tentativas`;
+      return { ok: false, orderId: newId, orderNumber: orderNum, error: msg, errorCode, diagnostic };
     }
     return { ok: true, orderId: newId, orderNumber: orderNum };
   };
