@@ -332,6 +332,116 @@ export function checkStoreStatus(manualOpen: boolean | string, schedule: WeeklyS
   return currentMs >= openMs && currentMs <= closeMs;
 }
 
+// ---------------------------------------------------------------------------
+// Verificação de versão do site (anti-cache antigo) — CORRECAO-CACHE
+//
+// Problema: sem Cache-Control no hosting, o navegador do cliente guarda
+// o index.html/JS antigos por dias e continua rodando a versão velha
+// mesmo depois de um deploy (foi o que deixou clientes sem o fallback
+// REST de gravação). Os headers do firebase.json resolvem a próxima
+// visita; esta verificação resolve quem JÁ está com a versão velha.
+//
+// Como funciona (só no carregamento inicial da página, nunca no meio
+// de um pedido):
+//  1. Busca /version.json SEM cache (gerado a cada build pelo plugin
+//     em vite.config.ts). Se a versão do servidor for diferente da
+//     embutida neste bundle (__APP_BUILD_ID__), recarrega UMA vez.
+//  2. Plano B, independente do version.json: busca o index.html fresco
+//     (fetch com cache "no-store") e compara o arquivo JS com hash
+//     (/assets/index-*.js) que o servidor está servindo com o que está
+//     rodando nesta aba. Se for diferente, recarrega UMA vez.
+//  - Proteção contra loop: sessionStorage guarda o alvo do reload por
+//    10 min; se já recarregou para aquele alvo, não recarrega de novo.
+//  - Se qualquer busca falhar (offline, version.json ausente etc.),
+//    não faz nada. Nunca lança erro.
+// ---------------------------------------------------------------------------
+declare const __APP_BUILD_ID__: string | undefined;
+const RUNNING_BUILD_ID: string | null =
+  typeof __APP_BUILD_ID__ !== "undefined" && __APP_BUILD_ID__
+    ? String(__APP_BUILD_ID__)
+    : null;
+
+const VERSION_RELOAD_GUARD_KEY = "pizza_version_reload_guard";
+
+function reloadOnceForNewVersion(targetId: string): void {
+  try {
+    const raw = sessionStorage.getItem(VERSION_RELOAD_GUARD_KEY);
+    if (raw) {
+      const guard = JSON.parse(raw);
+      if (guard && guard.target === targetId && Date.now() - (guard.at || 0) < 10 * 60 * 1000) {
+        return; // já recarregou para esta versão há pouco — não entrar em loop
+      }
+    }
+    sessionStorage.setItem(
+      VERSION_RELOAD_GUARD_KEY,
+      JSON.stringify({ target: targetId, at: Date.now() })
+    );
+  } catch (e) {}
+  window.location.reload();
+}
+
+function clearVersionReloadGuard(): void {
+  try {
+    sessionStorage.removeItem(VERSION_RELOAD_GUARD_KEY);
+  } catch (e) {}
+}
+
+async function checkSiteVersionOnLoad(): Promise<void> {
+  try {
+    if (typeof window === "undefined" || typeof fetch === "undefined") return;
+
+    // 1) /version.json gerado no build
+    try {
+      const resp = await fetch(`/version.json?ts=${Date.now()}`, { cache: "no-store" });
+      if (resp.ok) {
+        const contentType = resp.headers.get("content-type") || "";
+        // Se o arquivo não existir, o hosting devolve o index.html
+        // (rewrite) — só aceitar resposta JSON de verdade.
+        if (contentType.includes("json")) {
+          const data: any = await resp.json().catch(() => null);
+          const serverVersion = data && data.version ? String(data.version) : null;
+          if (serverVersion && RUNNING_BUILD_ID) {
+            if (serverVersion !== RUNNING_BUILD_ID) {
+              reloadOnceForNewVersion(serverVersion);
+              return;
+            }
+            clearVersionReloadGuard();
+            return; // versão confere — nada mais a fazer
+          }
+        }
+      }
+    } catch (e) {}
+
+    // 2) Plano B: comparar o JS com hash do index.html fresco com o
+    // JS que está rodando nesta aba.
+    const htmlResp = await fetch(`/?vcheck=${Date.now()}`, { cache: "no-store" });
+    if (!htmlResp.ok) return;
+    const html = await htmlResp.text();
+    const match = html.match(/\/assets\/[A-Za-z0-9._-]+\.js/);
+    if (!match) return;
+    const serverAsset = match[0];
+    let runningAsset: string | null = null;
+    const scripts = Array.from(document.scripts || []);
+    for (const s of scripts) {
+      try {
+        const p = new URL(s.src).pathname;
+        if (p.startsWith("/assets/") && p.endsWith(".js")) {
+          runningAsset = p;
+          break;
+        }
+      } catch (e) {}
+    }
+    if (!runningAsset) return; // dev mode ou formato inesperado — não fazer nada
+    if (runningAsset !== serverAsset) {
+      reloadOnceForNewVersion(serverAsset);
+    } else {
+      clearVersionReloadGuard();
+    }
+  } catch (e) {
+    // Offline ou qualquer falha: não fazer nada.
+  }
+}
+
 // Hierarquia de status do pedido para proteção estrita contra regressões/rollbacks acidentais (anti-rollback)
 const STATUS_RANK: Record<string, number> = {
   pending: 0,
@@ -600,6 +710,15 @@ export default function App() {
       setNowDate(new Date());
     }, 10000); // Check every 10 seconds
     return () => clearInterval(timer);
+  }, []);
+
+  // Verificação de versão (anti-cache antigo): roda UMA vez, só no
+  // carregamento inicial da página. Se o servidor já estiver numa
+  // versão mais nova que a desta aba, recarrega uma única vez. Nunca
+  // roda de novo durante a sessão, então não interrompe pedido em
+  // andamento. Ver checkSiteVersionOnLoad acima.
+  useEffect(() => {
+    checkSiteVersionOnLoad();
   }, []);
 
   // Restore any user-uploaded photos cached in IndexedDB
