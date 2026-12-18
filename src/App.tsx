@@ -2565,8 +2565,10 @@ export default function App() {
     }
   };
 
-  const handleUpdateMenuItem = (id: string, updatedItem: MenuItem) => {
+  const handleUpdateMenuItem = async (id: string, updatedItem: MenuItem): Promise<{ ok: boolean; error?: string }> => {
     const itemWithId: MenuItem = { ...updatedItem, id };
+    const previousItem = menuItems.find(item => item.id === id);
+    const availabilityChanged = previousItem !== undefined && previousItem.isAvailable !== itemWithId.isAvailable;
 
     if (itemWithId.image) {
       saveProductImageToStorage(id, itemWithId.image).catch(() => {});
@@ -2588,9 +2590,23 @@ export default function App() {
       return updated;
     });
 
-    if (isFirebaseReady) {
-      setDoc(doc(db, "menuItems", id), sanitizeForFirestore(itemWithId))
-        .catch(err => handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`));
+    if (!isFirebaseReady) {
+      return { ok: false, error: "O Firebase não está conectado nesta sessão (modo local). A alteração NÃO foi salva no servidor." };
+    }
+
+    try {
+      await setDoc(doc(db, "menuItems", id), sanitizeForFirestore(itemWithId));
+      if (availabilityChanged) {
+        const verifySnap = await getDocFromServer(doc(db, "menuItems", id));
+        if (!verifySnap.exists() || verifySnap.data().isAvailable !== itemWithId.isAvailable) {
+          return { ok: false, error: "A confirmação lida do servidor não bate com a disponibilidade enviada." };
+        }
+      }
+      return { ok: true };
+    } catch (err) {
+      try { handleFirestoreError(err, OperationType.WRITE, `menuItems/${id}`); } catch {}
+      const message = err instanceof Error ? err.message : String(err);
+      return { ok: false, error: message };
     }
   };
 

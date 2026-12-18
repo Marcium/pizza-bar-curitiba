@@ -174,7 +174,7 @@ interface AdminPanelProps {
   onDeleteCategory: (id: string) => void;
   // Menu item callbacks
   onAddMenuItem: (item: Omit<MenuItem, "id">) => void;
-  onUpdateMenuItem: (id: string, item: MenuItem) => void;
+  onUpdateMenuItem: (id: string, item: MenuItem) => Promise<{ ok: boolean; error?: string }>;
   onDeleteMenuItem: (id: string) => void;
   // Border callbacks
   onAddBorder: (border: Omit<Border, "id">) => void;
@@ -6013,9 +6013,21 @@ export default function AdminPanel({
                                       <div className="flex flex-wrap items-center gap-1.5 select-none">
                                         <select
                                           value={item.isAvailable ? "disponivel" : "pausado"}
-                                          onChange={(e) => {
+                                          onChange={async (e) => {
                                             const available = e.target.value === "disponivel";
-                                            onUpdateMenuItem(item.id, { ...item, isAvailable: available });
+                                            let result: { ok: boolean; error?: string } | undefined;
+                                            try {
+                                              result = await onUpdateMenuItem(item.id, { ...item, isAvailable: available });
+                                            } catch (err) {
+                                              result = { ok: false, error: err instanceof Error ? err.message : String(err) };
+                                            }
+                                            if (result && !result.ok) {
+                                              // Não salvou no servidor: reverte o estado local para o valor anterior
+                                              try { await onUpdateMenuItem(item.id, { ...item }); } catch {}
+                                              playSound("error");
+                                              alert(`Não foi possível ${available ? "despausar" : "pausar"} "${item.name}".\n\nA alteração NÃO foi salva no servidor e o item continua como estava. Confira a conexão e tente de novo.${result.error ? `\n\nDetalhe: ${result.error}` : ""}`);
+                                              return;
+                                            }
                                             playSound("status-change");
                                           }}
                                           className={`px-1.5 py-0.5 text-[9px] font-black rounded cursor-pointer border tracking-wider outline-none ${

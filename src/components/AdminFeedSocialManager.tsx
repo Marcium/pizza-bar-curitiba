@@ -28,7 +28,7 @@ import { saveProductImageToStorage, uploadProductImage } from "../utils/imageSto
 interface AdminFeedSocialManagerProps {
   menuItems: MenuItem[];
   categories: Category[];
-  onUpdateMenuItem: (id: string, updatedItem: MenuItem) => void;
+  onUpdateMenuItem: (id: string, updatedItem: MenuItem) => Promise<{ ok: boolean; error?: string }>;
   onDeleteMenuItem: (id: string) => void;
   onAddMenuItem: (item: Omit<MenuItem, "id">) => void;
   playSound: (type: any) => void;
@@ -87,9 +87,21 @@ export default function AdminFeedSocialManager({
     setCustomPhotoInput("");
   };
 
-  const handleToggleAvailability = (item: MenuItem) => {
+  const handleToggleAvailability = async (item: MenuItem) => {
     const nextStatus = item.isAvailable === false ? true : false;
-    onUpdateMenuItem(item.id, { ...item, isAvailable: nextStatus });
+    let result: { ok: boolean; error?: string } | undefined;
+    try {
+      result = await onUpdateMenuItem(item.id, { ...item, isAvailable: nextStatus });
+    } catch (err) {
+      result = { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+    if (result && !result.ok) {
+      // Não salvou no servidor: reverte o estado local para o valor anterior
+      try { await onUpdateMenuItem(item.id, { ...item }); } catch {}
+      playSound("error");
+      alert(`Não foi possível ${nextStatus ? "despausar" : "pausar"} "${item.name}".\n\nA alteração NÃO foi salva no servidor e o item continua como estava. Confira a conexão e tente de novo.${result.error ? `\n\nDetalhe: ${result.error}` : ""}`);
+      return;
+    }
     playSound(nextStatus ? "status-change" : "click");
     showToast(`"${item.name}" agora está ${nextStatus ? "DISPONÍVEL" : "PAUSADO / ESGOTADO"}!`);
   };
