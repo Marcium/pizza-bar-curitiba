@@ -1,0 +1,38 @@
+rules_version = '2';
+
+// ============================================================================
+// REGRAS DO FIREBASE STORAGE — Pizza Bar Curitiba (fotos do cardápio)
+// ============================================================================
+// COMO APLICAR: estas regras NÃO sobem sozinhas na publicação do site
+// (o deploy automático só publica o site — Firebase Hosting). É preciso
+// colar este conteúdo no Console do Firebase:
+//   Firebase Console -> projeto pizza-bar-39e23 -> Storage -> aba "Regras"
+//   -> Editar regras -> colar -> Publicar.
+//
+// LEITURA PÚBLICA: qualquer pessoa pode VER as fotos. É o necessário para
+// o cardápio (site do cliente) mostrar as fotos sem login.
+//
+// ⚠️ ESCRITA ABERTA — RISCO CONHECIDO E ACEITO POR ENQUANTO:
+// "allow write: if true" significa que, tecnicamente, qualquer pessoa com
+// conhecimento técnico poderia enviar/substituir arquivos neste bucket.
+// É EXATAMENTE o mesmo risco que já existe hoje nas regras do Firestore
+// (firestore.rules também está aberto) e foi aceito pelo dono até a etapa
+// de segurança. O upload das fotos pelo painel só funciona com a escrita
+// aberta porque o painel NÃO tem login de verdade (a "senha" é só uma
+// trava na tela, não é autenticação do Firebase).
+//
+// PARA FECHAR A ESCRITA NO FUTURO (fila de segurança):
+// primeiro o painel precisa ganhar login real no Firebase Auth; aí esta
+// regra vira algo como:  allow write: if request.auth != null;
+// Não feche a escrita antes disso, senão o envio de fotos pelo painel
+// para de funcionar.
+// ============================================================================
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read: if true;
+      allow write: if true;
+    }
+  }
+}

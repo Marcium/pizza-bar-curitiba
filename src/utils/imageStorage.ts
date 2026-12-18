@@ -4,6 +4,9 @@
  * that user-uploaded photos for pizzas and beverages are permanently preserved across reloads.
  */
 
+import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
+import { storage } from "../firebase";
+
 const DB_NAME = "pizza_app_media_v1";
 const STORE_NAME = "product_images";
 
@@ -85,11 +88,49 @@ export async function loadAllProductImagesFromStorage(): Promise<Record<string, 
 }
 
 /**
+ * Converte uma data URL (base64) em Blob + tipo, para envio ao Firebase Storage.
+ * Retorna null se a data URL estiver malformada.
+ */
+function dataUrlToBlob(dataUrl: string): { blob: Blob; contentType: string; ext: string } | null {
+  const match = /^data:([^;,]*)?(;base64)?,([\s\S]*)$/.exec(dataUrl);
+  if (!match) return null;
+  const contentType = match[1] || "image/jpeg";
+  const isBase64 = !!match[2];
+  const payload = match[3] || "";
+  try {
+    let bytes: Uint8Array;
+    if (isBase64) {
+      const binary = atob(payload.replace(/\s/g, ""));
+      bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    } else {
+      bytes = new TextEncoder().encode(decodeURIComponent(payload));
+    }
+    const extByType: Record<string, string> = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/gif": "gif",
+    };
+    return { blob: new Blob([bytes.buffer as ArrayBuffer], { type: contentType }), contentType, ext: extByType[contentType] || "jpg" };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Prepares and returns a product image for permanent multi-device persistence in Firestore.
- * Caches in IndexedDB locally and stores permanently on the server disk (/uploads/),
- * returning a lightweight, persistent URL (e.g. /uploads/p_calabresa_123.jpg) that is
- * stored directly in Firestore, visible instantly on all computers and client devices
- * without exceeding browser localStorage quotas.
+ * Caches in IndexedDB locally and uploads the file to Firebase Storage,
+ * returning the public download URL (https://firebasestorage.googleapis.com/...)
+ * that is stored directly in Firestore, visible instantly on all computers
+ * and client devices without exceeding Firestore document limits.
+ *
+ * Se o envio ao Storage falhar, a funcao LANCa um erro claro (e avisa na
+ * tela): ela NUNCA devolve o base64 gigante como fallback silencioso, porque
+ * esse base64 era gravado no documento do item no Firestore (teto de 1 MiB)
+ * e so aparecia no navegador de quem enviou. Com o erro, quem chamou
+ * (AdminPanel/AdminFeedSocialManager) cancela a gravacao e o item mantem a
+ * foto anterior.
  */
 export async function uploadProductImage(id: string, base64OrUrl: string): Promise<string> {
   if (!base64OrUrl || typeof base64OrUrl !== "string") return "";
@@ -110,30 +151,46 @@ export async function uploadProductImage(id: string, base64OrUrl: string): Promi
     return trimmed;
   }
 
-  // 3. For base64 uploads: save to permanent server disk storage
+  // 3. For base64 uploads: send the file to Firebase Storage and return the
+  //    public URL. (The old path, POST /api/upload-image -> server disk, only
+  //    existed in the local Express server; it never ran on the published
+  //    static site, so every upload silently fell back to base64.)
   if (trimmed.startsWith("data:")) {
-    try {
-      const resp = await fetch("/api/upload-image", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: trimmed, id: id || "prod" })
-      });
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data && data.success && data.url) {
-          // Update cache with the clean URL
-          if (id) {
-            await saveProductImageToStorage(id, data.url).catch(() => {});
-          }
-          return data.url;
-        }
+    const failUpload = (detail: string): never => {
+      const message =
+        "Não foi possível enviar a foto para o armazenamento do site (Firebase Storage). " +
+        "A foto NÃO foi salva e o item continua com a foto anterior. " +
+        "Confira a internet e tente de novo. Detalhe: " + detail;
+      console.error("[uploadProductImage] " + message);
+      if (typeof window !== "undefined" && typeof window.alert === "function") {
+        try { window.alert(message); } catch {}
       }
-    } catch (err) {
-      console.warn("[uploadProductImage] Falha ao enviar para o servidor, usando base64 como fallback:", err);
+      throw new Error(message);
+    };
+
+    if (!storage) {
+      failUpload("o Firebase Storage não inicializou neste navegador.");
+    }
+    const parsed = dataUrlToBlob(trimmed);
+    if (!parsed) {
+      failUpload("a imagem enviada está em um formato que não foi reconhecido.");
+    }
+    const safeId = String(id || "prod").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const objectPath = `menu-items/${safeId}/${Date.now()}.${parsed!.ext}`;
+    try {
+      const fileRef = storageRef(storage, objectPath);
+      await uploadBytes(fileRef, parsed!.blob, { contentType: parsed!.contentType });
+      const downloadUrl = await getDownloadURL(fileRef);
+      // Update cache with the clean public URL
+      if (id) {
+        await saveProductImageToStorage(id, downloadUrl).catch(() => {});
+      }
+      return downloadUrl;
+    } catch (err: any) {
+      failUpload(err?.message || String(err));
     }
   }
 
-  // Fallback: return trimmed base64 if server upload was unreachable
+  // Non-data, non-URL values are returned untouched (comportamento anterior).
   return trimmed;
 }
-

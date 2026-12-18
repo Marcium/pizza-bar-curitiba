@@ -4,8 +4,9 @@
  */
 
 import { initializeApp, getApp, getApps } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getAuth, signInAnonymously } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../firebase-applet-config.json';
 
 export enum OperationType {
@@ -37,6 +38,7 @@ interface FirestoreErrorInfo {
 let app;
 let db: any = null;
 let auth: any = null;
+let storage: any = null;
 let isFirebaseReady = false;
 let firebaseInitError: string | null = null;
 let dbId: string | null = null;
@@ -56,9 +58,23 @@ try {
     }
 
     auth = getAuth(app);
+    // Firebase Storage: destino permanente das fotos dos produtos (URLs
+    // publicas gravadas em menuItem.image). O bucket vem de
+    // firebase-applet-config.json (storageBucket).
+    try {
+      storage = getStorage(app);
+    } catch (storageErr: any) {
+      console.error("Failed to initialize Firebase Storage:", storageErr);
+      storage = null;
+    }
     if (db) {
       isFirebaseReady = true;
     }
+
+    // Standard silent anonymous sign-in so security rules work seamlessly if necessary
+    signInAnonymously(auth).catch((err) => {
+      console.warn("Unable to sign in anonymously to Firebase Auth:", err);
+    });
 
     // Validate connection
     const validateAndSetDb = async () => {
@@ -84,7 +100,7 @@ try {
   firebaseInitError = `Critical Init Error: ${error.message || error}`;
 }
 
-export { db, auth, isFirebaseReady, firebaseInitError };
+export { db, auth, storage, isFirebaseReady, firebaseInitError };
 
 /**
  * Recursively cleans any undefined properties from an object so Firestore doesn't fail.

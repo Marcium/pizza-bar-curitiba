@@ -1,0 +1,575 @@
+CORRECAO DAS FOTOS DO CARDAPIO — FOTOS NO FIREBASE STORAGE (correcao definitiva)
+Pizza Bar Curitiba — 18/12/2026
+Instrucao para o Google AI Studio: substituir cada arquivo abaixo pelo conteudo correspondente, cada um no seu caminho exato, sem alterar nada alem disso. Esta correcao troca SO o destino do upload de fotos do painel: em vez de tentar gravar num servidor que nao existe no site publicado (POST /api/upload-image), a foto vai para o Firebase Storage e o item do cardapio guarda a URL publica dela. Nao mexer nos cardapios (ClientApp.tsx / FacebookFeedMenu.tsx), nao mexer no fluxo de pedidos, nao remover o guard anti-clique-duplo, o botao "Pedido de teste", o fallback REST, o diagnostico no WhatsApp, a verificacao de versao, os headers de cache do firebase.json, nem as regras de balcao (ACERTO BALCAO).
+ATENCAO: sao 3 arquivos. O arquivo 1 fica em src/firebase.ts. O arquivo 2 fica em src/utils/imageStorage.ts (pasta src/utils/). O arquivo 3, storage.rules, fica na RAIZ do projeto e e apenas REFERENCIA: as regras do Storage NAO sao publicadas pelo deploy do site — elas precisam ser coladas manualmente no Console do Firebase (Storage -> Regras), conforme o relatorio FOTOS-FIREBASE-STORAGE.md.
+
+=================================================================
+ARQUIVO 1 de 3: src/firebase.ts
+=================================================================
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { initializeApp, getApp, getApps } from 'firebase/app';
+import { getAuth, signInAnonymously } from 'firebase/auth';
+import { getFirestore, doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
+import firebaseConfig from '../firebase-applet-config.json';
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+let app;
+let db: any = null;
+let auth: any = null;
+let storage: any = null;
+let isFirebaseReady = false;
+let firebaseInitError: string | null = null;
+let dbId: string | null = null;
+
+// Safe initialization to prevent crashing with default placeholder config
+try {
+  if (firebaseConfig && firebaseConfig.apiKey !== "PLACEHOLDER") {
+    app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+    
+    // Attempt initialization. If a custom database fails, we log it and can fallback if needed.
+    try {
+      dbId = (firebaseConfig as any).firestoreDatabaseId;
+      db = dbId ? getFirestore(app, dbId) : getFirestore(app);
+    } catch (dbErr: any) {
+      console.error("Failed to initialize custom database, falling back to default database:", dbErr);
+      db = getFirestore(app);
+    }
+
+    auth = getAuth(app);
+    // Firebase Storage: destino permanente das fotos dos produtos (URLs
+    // publicas gravadas em menuItem.image). O bucket vem de
+    // firebase-applet-config.json (storageBucket).
+    try {
+      storage = getStorage(app);
+    } catch (storageErr: any) {
+      console.error("Failed to initialize Firebase Storage:", storageErr);
+      storage = null;
+    }
+    if (db) {
+      isFirebaseReady = true;
+    }
+
+    // Standard silent anonymous sign-in so security rules work seamlessly if necessary
+    signInAnonymously(auth).catch((err) => {
+      console.warn("Unable to sign in anonymously to Firebase Auth:", err);
+    });
+
+    // Validate connection
+    const validateAndSetDb = async () => {
+      try {
+        await getDocFromServer(doc(db, 'test', 'connection'));
+        console.log("Successfully connected to Firestore database:", dbId || "(default)");
+      } catch (error: any) {
+        console.log("Firestore instance active:", dbId || "(default)");
+      }
+      isFirebaseReady = true;
+      if (onFirebaseReadyCallback) {
+        try { onFirebaseReadyCallback(); } catch(e) {}
+      }
+    };
+
+    validateAndSetDb();
+  } else {
+    console.info("Firebase integration: Awaiting real credentials. Operating in Offline fallback.");
+    firebaseInitError = "Offline: Config is PLACEHOLDER";
+  }
+} catch (error: any) {
+  console.error("Firebase Initialization Critical Error. Operating in Offline fallback mode:", error);
+  firebaseInitError = `Critical Init Error: ${error.message || error}`;
+}
+
+export { db, auth, storage, isFirebaseReady, firebaseInitError };
+
+/**
+ * Recursively cleans any undefined properties from an object so Firestore doesn't fail.
+ */
+export function sanitizeForFirestore(obj: any): any {
+  if (obj === undefined) return null;
+  if (obj === null) return null;
+  
+  if (typeof obj === "number") {
+    if (isNaN(obj) || !isFinite(obj)) return 0;
+    return obj;
+  }
+
+  if (obj instanceof Date) {
+    return obj.toISOString();
+  }
+
+  if (Array.isArray(obj)) {
+    return obj
+      .map(item => sanitizeForFirestore(item))
+      .filter(item => item !== undefined);
+  }
+  
+  if (typeof obj === "object") {
+    const cleaned: any = {};
+    for (const key of Object.keys(obj)) {
+      const val = obj[key];
+      if (val !== undefined && typeof val !== "function" && typeof val !== "symbol") {
+        const sanitized = sanitizeForFirestore(val);
+        if (sanitized !== undefined) {
+          cleaned[key] = sanitized;
+        }
+      }
+    }
+    return cleaned;
+  }
+  
+  return obj;
+}
+
+export let onFirebaseError: ((err: string) => void) | null = null;
+export let onFirebaseReadyCallback: (() => void) | null = null;
+export let onFirebaseConnectionSuccess: (() => void) | null = null;
+
+export function registerFirebaseConnectionSuccessListener(listener: () => void) {
+  onFirebaseConnectionSuccess = listener;
+}
+
+export function registerFirebaseReadyListener(listener: () => void) {
+  onFirebaseReadyCallback = listener;
+  if (isFirebaseReady) {
+    try { listener(); } catch(e) {}
+  }
+}
+
+export function registerFirebaseErrorListener(listener: (err: string) => void) {
+  onFirebaseError = listener;
+  if (firebaseInitError) {
+    listener(firebaseInitError);
+  }
+}
+
+/**
+ * Standardized Firestore Error Handler for the application.
+ * Formats errors into a structural JSON schema for high-precision debugging.
+ */
+export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
+  const currentAuth = auth;
+  const errMsg = error instanceof Error ? error.message : String(error);
+  const errMsgLower = errMsg.toLowerCase();
+  const isQuotaError = errMsgLower.includes("quota") || errMsgLower.includes("exhausted") || errMsgLower.includes("resource-exhausted");
+  
+  const errInfo: FirestoreErrorInfo = {
+    error: errMsg,
+    authInfo: {
+      userId: currentAuth?.currentUser?.uid || null,
+      email: currentAuth?.currentUser?.email || null,
+      emailVerified: currentAuth?.currentUser?.emailVerified || null,
+      isAnonymous: currentAuth?.currentUser?.isAnonymous || null,
+      tenantId: currentAuth?.currentUser?.tenantId || null,
+      providerInfo: currentAuth?.currentUser?.providerData?.map((provider: any) => ({
+        providerId: provider.providerId,
+        email: provider.email,
+      })) || [],
+    },
+    operationType,
+    path,
+  };
+  
+  if (isQuotaError) {
+    console.warn(`[Firestore Quota] [${operationType.toUpperCase()} ${path || ""}] Cota gratuita do Firestore atingida. Operando normalmente via armazenamento local (localStorage / BroadcastChannel).`);
+    if (onFirebaseError) {
+      try { onFirebaseError("Cota diária do Firestore excedida (Modo Local/Broadcast ativo)"); } catch (e) {}
+    }
+    return;
+  }
+
+  const formattedError = `[${operationType.toUpperCase()} ${path || ""}] ${errMsg}`;
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  
+  if (onFirebaseError) {
+    try {
+      onFirebaseError(formattedError);
+    } catch (e) {
+      console.error("Failed to notify Firebase error listener", e);
+    }
+  }
+
+  throw new Error(JSON.stringify(errInfo));
+}
+
+/**
+ * Enhanced onSnapshot listener wrapper with Exponential Backoff and Jitter retry logic.
+ * This prevents the application from entering Local Contingency Mode due to transient network drops,
+ * micro-outages, or temporary quota thresholds.
+ */
+export function onSnapshotWithRetry<T>(
+  ref: any,
+  onNext: (snapshot: any) => void,
+  onError: (error: any) => void,
+  maxAttempts: number = 5,
+  baseDelayMs: number = 1500,
+  maxDelayMs: number = 30000
+): () => void {
+  let attempt = 0;
+  let activeUnsubscribe: (() => void) | null = null;
+  let retryTimeoutId: any = null;
+  let isCancelled = false;
+
+  function startListening() {
+    if (isCancelled) return;
+
+    // Clear previous subscription if it exists
+    if (activeUnsubscribe) {
+      try {
+        activeUnsubscribe();
+      } catch (e) {
+        // ignore
+      }
+      activeUnsubscribe = null;
+    }
+
+    activeUnsubscribe = onSnapshot(ref,
+      (snapshot) => {
+        // Reset retry attempts on successful read/connection
+        attempt = 0;
+        if (onFirebaseConnectionSuccess) {
+          try { onFirebaseConnectionSuccess(); } catch (e) {}
+        }
+        if (!isCancelled) {
+          onNext(snapshot);
+        }
+      },
+      (error: any) => {
+        if (isCancelled) return;
+
+        attempt++;
+        const errMsg = error?.message || String(error);
+        const errMsgLower = errMsg.toLowerCase();
+        const isQuota = error?.code === "resource-exhausted" || errMsgLower.includes("quota") || errMsgLower.includes("exhausted") || errMsgLower.includes("resource-exhausted");
+
+        if (isQuota) {
+          console.warn(`[Firestore Listener] Cota do Firestore excedida em "${ref.path || 'collection'}". Ativando modo contingência local.`);
+          onError(error);
+          return;
+        }
+
+        if (attempt <= maxAttempts) {
+          // Exponential backoff delay calculation
+          const exponentialDelay = baseDelayMs * Math.pow(2, attempt - 1);
+          const cappedDelay = Math.min(maxDelayMs, exponentialDelay);
+          // Decorrelation Jitter (up to 1500ms randomized) to stagger reconnects
+          const jitter = Math.random() * 1500;
+          const finalDelay = cappedDelay + jitter;
+
+          console.warn(
+            `[Firestore Resilient Listener] Temporary drop on "${ref.path || 'collection'}". ` +
+            `Attempt ${attempt}/${maxAttempts}. Re-establishing in ${Math.round(finalDelay)}ms... ` +
+            `Error details: ${errMsg}`
+          );
+
+          // Teardown the failed listener so we can re-open it clean
+          if (activeUnsubscribe) {
+            try {
+              activeUnsubscribe();
+            } catch (e) {}
+            activeUnsubscribe = null;
+          }
+
+          // Schedule reconnection attempt
+          retryTimeoutId = setTimeout(() => {
+            startListening();
+          }, finalDelay);
+        } else {
+          console.error(
+            `[Firestore Resilient Listener] All ${maxAttempts} retry attempts exhausted for "${ref.path || 'collection'}". ` +
+            `Escalating error to activate Local Contingency mode. Error: ${errMsg}`
+          );
+          onError(error);
+        }
+      }
+    );
+  }
+
+  startListening();
+
+  // Return the master unsubscribe method
+  return () => {
+    isCancelled = true;
+    if (retryTimeoutId) {
+      clearTimeout(retryTimeoutId);
+    }
+    if (activeUnsubscribe) {
+      try {
+        activeUnsubscribe();
+      } catch (e) {
+        // ignore
+      }
+    }
+  };
+}
+
+=================================================================
+ARQUIVO 2 de 3: src/utils/imageStorage.ts
+=================================================================
+/**
+ * Robust IndexedDB storage for product and flavor photos.
+ * Prevents localStorage QuotaExceeded errors and guarantees
+ * that user-uploaded photos for pizzas and beverages are permanently preserved across reloads.
+ */
+
+import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
+import { storage } from "../firebase";
+
+const DB_NAME = "pizza_app_media_v1";
+const STORE_NAME = "product_images";
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") {
+      return reject(new Error("IndexedDB not available"));
+    }
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function saveProductImageToStorage(id: string, base64OrUrl: string): Promise<void> {
+  if (!id || !base64OrUrl) return;
+  try {
+    const db = await openDb();
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    tx.objectStore(STORE_NAME).put(base64OrUrl, id);
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (e) {
+    // Fallback: try localStorage with short prefix if quota allows
+    try {
+      localStorage.setItem(`img_cache_${id}`, base64OrUrl);
+    } catch {}
+  }
+}
+
+export async function getProductImageFromStorage(id: string): Promise<string | null> {
+  if (!id) return null;
+  try {
+    const db = await openDb();
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const req = tx.objectStore(STORE_NAME).get(id);
+    return new Promise<string | null>((resolve) => {
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch {
+    try {
+      return localStorage.getItem(`img_cache_${id}`) || null;
+    } catch {
+      return null;
+    }
+  }
+}
+
+export async function loadAllProductImagesFromStorage(): Promise<Record<string, string>> {
+  const result: Record<string, string> = {};
+  try {
+    const db = await openDb();
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const store = tx.objectStore(STORE_NAME);
+    const cursorReq = store.openCursor();
+    await new Promise<void>((resolve) => {
+      cursorReq.onsuccess = (e: any) => {
+        const cursor = e.target.result;
+        if (cursor) {
+          result[cursor.key as string] = cursor.value as string;
+          cursor.continue();
+        } else {
+          resolve();
+        }
+      };
+      cursorReq.onerror = () => resolve();
+    });
+  } catch {}
+  return result;
+}
+
+/**
+ * Converte uma data URL (base64) em Blob + tipo, para envio ao Firebase Storage.
+ * Retorna null se a data URL estiver malformada.
+ */
+function dataUrlToBlob(dataUrl: string): { blob: Blob; contentType: string; ext: string } | null {
+  const match = /^data:([^;,]*)?(;base64)?,([\s\S]*)$/.exec(dataUrl);
+  if (!match) return null;
+  const contentType = match[1] || "image/jpeg";
+  const isBase64 = !!match[2];
+  const payload = match[3] || "";
+  try {
+    let bytes: Uint8Array;
+    if (isBase64) {
+      const binary = atob(payload.replace(/\s/g, ""));
+      bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    } else {
+      bytes = new TextEncoder().encode(decodeURIComponent(payload));
+    }
+    const extByType: Record<string, string> = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/gif": "gif",
+    };
+    return { blob: new Blob([bytes.buffer as ArrayBuffer], { type: contentType }), contentType, ext: extByType[contentType] || "jpg" };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Prepares and returns a product image for permanent multi-device persistence in Firestore.
+ * Caches in IndexedDB locally and uploads the file to Firebase Storage,
+ * returning the public download URL (https://firebasestorage.googleapis.com/...)
+ * that is stored directly in Firestore, visible instantly on all computers
+ * and client devices without exceeding Firestore document limits.
+ *
+ * Se o envio ao Storage falhar, a funcao LANCa um erro claro (e avisa na
+ * tela): ela NUNCA devolve o base64 gigante como fallback silencioso, porque
+ * esse base64 era gravado no documento do item no Firestore (teto de 1 MiB)
+ * e so aparecia no navegador de quem enviou. Com o erro, quem chamou
+ * (AdminPanel/AdminFeedSocialManager) cancela a gravacao e o item mantem a
+ * foto anterior.
+ */
+export async function uploadProductImage(id: string, base64OrUrl: string): Promise<string> {
+  if (!base64OrUrl || typeof base64OrUrl !== "string") return "";
+  const trimmed = base64OrUrl.trim();
+
+  // 1. Immediately cache in IndexedDB for instant zero-latency local availability
+  if (id) {
+    await saveProductImageToStorage(id, trimmed).catch(() => {});
+  }
+
+  // 2. If it is already a server-hosted URL, external URL or static file, return as-is
+  if (
+    trimmed.startsWith("/uploads/") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    (trimmed.startsWith("/") && !trimmed.startsWith("data:"))
+  ) {
+    return trimmed;
+  }
+
+  // 3. For base64 uploads: send the file to Firebase Storage and return the
+  //    public URL. (The old path, POST /api/upload-image -> server disk, only
+  //    existed in the local Express server; it never ran on the published
+  //    static site, so every upload silently fell back to base64.)
+  if (trimmed.startsWith("data:")) {
+    const failUpload = (detail: string): never => {
+      const message =
+        "Não foi possível enviar a foto para o armazenamento do site (Firebase Storage). " +
+        "A foto NÃO foi salva e o item continua com a foto anterior. " +
+        "Confira a internet e tente de novo. Detalhe: " + detail;
+      console.error("[uploadProductImage] " + message);
+      if (typeof window !== "undefined" && typeof window.alert === "function") {
+        try { window.alert(message); } catch {}
+      }
+      throw new Error(message);
+    };
+
+    if (!storage) {
+      failUpload("o Firebase Storage não inicializou neste navegador.");
+    }
+    const parsed = dataUrlToBlob(trimmed);
+    if (!parsed) {
+      failUpload("a imagem enviada está em um formato que não foi reconhecido.");
+    }
+    const safeId = String(id || "prod").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const objectPath = `menu-items/${safeId}/${Date.now()}.${parsed!.ext}`;
+    try {
+      const fileRef = storageRef(storage, objectPath);
+      await uploadBytes(fileRef, parsed!.blob, { contentType: parsed!.contentType });
+      const downloadUrl = await getDownloadURL(fileRef);
+      // Update cache with the clean public URL
+      if (id) {
+        await saveProductImageToStorage(id, downloadUrl).catch(() => {});
+      }
+      return downloadUrl;
+    } catch (err: any) {
+      failUpload(err?.message || String(err));
+    }
+  }
+
+  // Non-data, non-URL values are returned untouched (comportamento anterior).
+  return trimmed;
+}
+
+
+=================================================================
+ARQUIVO 3 de 3: storage.rules
+=================================================================
+rules_version = '2';
+
+// ============================================================================
+// REGRAS DO FIREBASE STORAGE — Pizza Bar Curitiba (fotos do cardápio)
+// ============================================================================
+// COMO APLICAR: estas regras NÃO sobem sozinhas na publicação do site
+// (o deploy automático só publica o site — Firebase Hosting). É preciso
+// colar este conteúdo no Console do Firebase:
+//   Firebase Console -> projeto pizza-bar-39e23 -> Storage -> aba "Regras"
+//   -> Editar regras -> colar -> Publicar.
+//
+// LEITURA PÚBLICA: qualquer pessoa pode VER as fotos. É o necessário para
+// o cardápio (site do cliente) mostrar as fotos sem login.
+//
+// ⚠️ ESCRITA ABERTA — RISCO CONHECIDO E ACEITO POR ENQUANTO:
+// "allow write: if true" significa que, tecnicamente, qualquer pessoa com
+// conhecimento técnico poderia enviar/substituir arquivos neste bucket.
+// É EXATAMENTE o mesmo risco que já existe hoje nas regras do Firestore
+// (firestore.rules também está aberto) e foi aceito pelo dono até a etapa
+// de segurança. O upload das fotos pelo painel só funciona com a escrita
+// aberta porque o painel NÃO tem login de verdade (a "senha" é só uma
+// trava na tela, não é autenticação do Firebase).
+//
+// PARA FECHAR A ESCRITA NO FUTURO (fila de segurança):
+// primeiro o painel precisa ganhar login real no Firebase Auth; aí esta
+// regra vira algo como:  allow write: if request.auth != null;
+// Não feche a escrita antes disso, senão o envio de fotos pelo painel
+// para de funcionar.
+// ============================================================================
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read: if true;
+      allow write: if true;
+    }
+  }
+}
