@@ -3692,8 +3692,34 @@ export default function ClientApp({
                 </div>
               </div>
             )}
-            
-            {!retiradaOnlyMode && isStoreOpen && !isDeliveryOpen && (
+
+            {/* CORRECAO-HORARIOS: modo manual do delivery "somente retirada" */}
+            {!retiradaOnlyMode && deliveryManualOpen === "pickup_only" && isStoreOpen && (
+              <div className="bg-amber-600 border border-amber-500 text-white p-4 rounded-xl flex items-start gap-3 text-xs leading-relaxed text-left animate-fade-in shadow-md">
+                <span className="text-xl shrink-0">🛍️</span>
+                <div>
+                  <p className="font-extrabold uppercase text-sm tracking-wide text-amber-50">HOJE SOMENTE RETIRADA NO BALCÃO!</p>
+                  <p className="text-xs text-amber-100 font-medium leading-normal mt-0.5">
+                    Neste momento não estamos fazendo entregas. Você pode fazer o seu pedido online normalmente e vir <strong className="text-white underline">retirar diretamente no balcão da pizzaria ou consumir no local</strong>!
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* CORRECAO-HORARIOS: modo manual do delivery "fechado temporariamente por falta de entregadores" */}
+            {!retiradaOnlyMode && deliveryManualOpen === "temp_no_driver" && isStoreOpen && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 p-3 rounded-xl flex items-start gap-2.5 text-xs leading-relaxed text-left animate-fade-in overflow-hidden">
+                <span className="text-lg shrink-0">🛵</span>
+                <div>
+                  <p className="font-extrabold text-amber-950 uppercase">DELIVERY FECHADO TEMPORARIAMENTE!</p>
+                  <p className="text-xs text-slate-700 font-normal leading-normal">
+                    Estamos <strong className="text-amber-950">sem entregadores no momento</strong>, por isso as entregas estão pausadas. <strong className="text-amber-950">Pedidos para retirada no balcão ou consumo na mesa seguem liberados!</strong>
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {!retiradaOnlyMode && deliveryManualOpen !== "temp_no_driver" && deliveryManualOpen !== "pickup_only" && isStoreOpen && !isDeliveryOpen && (
               <div className="bg-amber-50 border border-amber-200 text-amber-900 p-3 rounded-xl flex items-start gap-2.5 text-xs leading-relaxed text-left animate-fade-in overflow-hidden">
                 <span className="text-lg shrink-0">⚠️</span>
                 <div>

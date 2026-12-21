@@ -143,6 +143,22 @@ function slimOrderForStorage(order: Order): Order {
   };
 }
 
+// JSON.stringify com chaves ordenadas — usado para confirmar, após uma
+// gravação em systemSettings/global, que o valor lido do servidor é
+// exatamente o valor enviado (o Firestore pode devolver os campos de
+// um mapa em outra ordem).
+function stableStringify(value: any): string {
+  if (value === null || value === undefined) return "null";
+  if (Array.isArray(value)) {
+    return "[" + value.map(stableStringify).join(",") + "]";
+  }
+  if (typeof value === "object") {
+    const keys = Object.keys(value).sort();
+    return "{" + keys.map(k => JSON.stringify(k) + ":" + stableStringify(value[k])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
 // ------------------------------------------------------------------
 // Fallback de gravação via Firestore REST (12/12/2026, pedido #126).
 // O contador transacional do cliente funcionou (número reservado),
@@ -299,7 +315,18 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, code: string): P
 }
 
 export function checkStoreStatus(manualOpen: boolean | string, schedule: WeeklySchedule, date: Date = new Date()): boolean {
-  if (manualOpen === "closed" || manualOpen === false || manualOpen === "false") {
+  // "never" (nunca abre), "temp_no_driver" (fechado temporariamente por
+  // falta de entregadores) e "pickup_only" (aberto somente para retirada)
+  // fecham o canal avaliado — no delivery, os dois últimos mantêm o
+  // balcão/retirada funcionando pelo canal do balcão.
+  if (
+    manualOpen === "closed" ||
+    manualOpen === "never" ||
+    manualOpen === "temp_no_driver" ||
+    manualOpen === "pickup_only" ||
+    manualOpen === false ||
+    manualOpen === "false"
+  ) {
     return false;
   }
   if (manualOpen === "open" || manualOpen === true || manualOpen === "true") {
@@ -2276,66 +2303,115 @@ export default function App() {
     }
   };
 
-  const handleUpdateDeliveryManualOpen = (val: any) => {
+  // ------------------------------------------------------------------
+  // Gravação CONFIRMADA de configurações (systemSettings/global) —
+  // CORRECAO-HORARIOS (20/12/2026).
+  //
+  // Os handlers de horário/modo manual eram "dispare e esqueça": o
+  // setDoc ia sem await, o erro caía num console.error invisível e o
+  // botão "Salvar Horários Definitivamente" mostrava sucesso sem
+  // conferir nada — resultado: as edições do dono nunca gravaram e o
+  // reload restaurava o valor antigo do servidor. Agora, no mesmo
+  // padrão das correções de pedidos e da pausa de itens: aguarda o
+  // setDoc, relê o documento DO SERVIDOR (getDocFromServer) e só
+  // declara sucesso se o valor lido for exatamente o enviado. Em
+  // falha, cada handler REVERTE o estado local e o localStorage para
+  // o valor anterior e devolve { ok: false, error } para a tela
+  // avisar o usuário.
+  // ------------------------------------------------------------------
+  const saveSystemSettingsConfirmed = async (
+    fields: Record<string, any>
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!isFirebaseReady) {
+      return { ok: false, error: "O Firebase não está conectado nesta sessão (modo local). A alteração NÃO foi salva no servidor." };
+    }
+    try {
+      await setDoc(doc(db, "systemSettings", "global"), sanitizeForFirestore(fields), { merge: true });
+      const verifySnap = await getDocFromServer(doc(db, "systemSettings", "global"));
+      if (!verifySnap.exists()) {
+        return { ok: false, error: "Documento de configurações não encontrado no servidor após salvar." };
+      }
+      const data: any = verifySnap.data();
+      for (const key of Object.keys(fields)) {
+        if (key === "settingsUpdatedAt") continue; // carimbo de tempo não é o conteúdo a conferir
+        if (stableStringify(data[key]) !== stableStringify(fields[key])) {
+          return { ok: false, error: `A confirmação lida do servidor não bate com o valor enviado (${key}).` };
+        }
+      }
+      return { ok: true };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return { ok: false, error: message };
+    }
+  };
+
+  const broadcastSettingUpdated = (key: string, value: any, now: number) => {
+    try {
+      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+        const bc = new BroadcastChannel("pizza_app_orders_channel");
+        bc.postMessage({ type: "SETTINGS_UPDATED", key, value, updatedAt: now });
+        bc.close();
+      }
+    } catch (e) {}
+  };
+
+  const handleUpdateDeliveryManualOpen = async (val: any): Promise<{ ok: boolean; error?: string }> => {
     const cleanVal = val === true ? "open" : val === false ? "closed" : val;
+    const previousVal = deliveryManualOpen;
     const now = Date.now();
     setDeliveryManualOpen(cleanVal);
     localStorage.setItem("pizza_delivery_manual_open", String(cleanVal));
     localStorage.setItem("pizza_settings_updated_at", String(now));
-    if (isFirebaseReady) {
-      setDoc(doc(db, "systemSettings", "global"), {
-        deliveryManualOpen: cleanVal,
-        settingsUpdatedAt: now
-      }, { merge: true }).catch(err => console.error("Error updating system settings:", err));
+    const result = await saveSystemSettingsConfirmed({
+      deliveryManualOpen: cleanVal,
+      settingsUpdatedAt: now
+    });
+    if (!result.ok) {
+      setDeliveryManualOpen(previousVal);
+      localStorage.setItem("pizza_delivery_manual_open", String(previousVal));
+      return result;
     }
-    try {
-      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
-        const bc = new BroadcastChannel("pizza_app_orders_channel");
-        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_delivery_manual_open", value: cleanVal, updatedAt: now });
-        bc.close();
-      }
-    } catch (e) {}
+    broadcastSettingUpdated("pizza_delivery_manual_open", cleanVal, now);
+    return result;
   };
 
-  const handleUpdateBalcaoManualOpen = (val: any) => {
+  const handleUpdateBalcaoManualOpen = async (val: any): Promise<{ ok: boolean; error?: string }> => {
     const cleanVal = val === true ? "open" : val === false ? "closed" : val;
+    const previousVal = balcaoManualOpen;
     const now = Date.now();
     setBalcaoManualOpen(cleanVal);
     localStorage.setItem("pizza_balcao_manual_open", String(cleanVal));
     localStorage.setItem("pizza_settings_updated_at", String(now));
-    if (isFirebaseReady) {
-      setDoc(doc(db, "systemSettings", "global"), {
-        balcaoManualOpen: cleanVal,
-        settingsUpdatedAt: now
-      }, { merge: true }).catch(err => console.error("Error updating system settings:", err));
+    const result = await saveSystemSettingsConfirmed({
+      balcaoManualOpen: cleanVal,
+      settingsUpdatedAt: now
+    });
+    if (!result.ok) {
+      setBalcaoManualOpen(previousVal);
+      localStorage.setItem("pizza_balcao_manual_open", String(previousVal));
+      return result;
     }
-    try {
-      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
-        const bc = new BroadcastChannel("pizza_app_orders_channel");
-        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_balcao_manual_open", value: cleanVal, updatedAt: now });
-        bc.close();
-      }
-    } catch (e) {}
+    broadcastSettingUpdated("pizza_balcao_manual_open", cleanVal, now);
+    return result;
   };
 
-  const handleUpdateRetiradaOnlyMode = (val: boolean) => {
+  const handleUpdateRetiradaOnlyMode = async (val: boolean): Promise<{ ok: boolean; error?: string }> => {
+    const previousVal = retiradaOnlyMode;
     const now = Date.now();
     setRetiradaOnlyMode(val);
     localStorage.setItem("pizza_retirada_only_mode", String(val));
     localStorage.setItem("pizza_settings_updated_at", String(now));
-    if (isFirebaseReady) {
-      setDoc(doc(db, "systemSettings", "global"), {
-        retiradaOnlyMode: val,
-        settingsUpdatedAt: now
-      }, { merge: true }).catch(err => console.error("Error updating system settings:", err));
+    const result = await saveSystemSettingsConfirmed({
+      retiradaOnlyMode: val,
+      settingsUpdatedAt: now
+    });
+    if (!result.ok) {
+      setRetiradaOnlyMode(previousVal);
+      localStorage.setItem("pizza_retirada_only_mode", String(previousVal));
+      return result;
     }
-    try {
-      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
-        const bc = new BroadcastChannel("pizza_app_orders_channel");
-        bc.postMessage({ type: "SETTINGS_UPDATED", key: "pizza_retirada_only_mode", value: val, updatedAt: now });
-        bc.close();
-      }
-    } catch (e) {}
+    broadcastSettingUpdated("pizza_retirada_only_mode", val, now);
+    return result;
   };
 
   const handleUpdateScheduledDeliveryMode = (val: boolean) => {
@@ -2358,24 +2434,40 @@ export default function App() {
     } catch (e) {}
   };
 
-  const handleUpdateDeliverySchedule = (newSched: WeeklySchedule) => {
+  const handleUpdateDeliverySchedule = async (newSched: WeeklySchedule): Promise<{ ok: boolean; error?: string }> => {
+    const previousSched = deliverySchedule;
+    const now = Date.now();
     setDeliverySchedule(newSched);
     localStorage.setItem("pizza_delivery_schedule", JSON.stringify(newSched));
-    if (isFirebaseReady) {
-      setDoc(doc(db, "systemSettings", "global"), {
-        deliverySchedule: sanitizeForFirestore(newSched)
-      }, { merge: true }).catch(err => console.error("Error updating system settings:", err));
+    localStorage.setItem("pizza_settings_updated_at", String(now));
+    const result = await saveSystemSettingsConfirmed({
+      deliverySchedule: sanitizeForFirestore(newSched),
+      settingsUpdatedAt: now
+    });
+    if (!result.ok) {
+      setDeliverySchedule(previousSched);
+      localStorage.setItem("pizza_delivery_schedule", JSON.stringify(previousSched));
+      return result;
     }
+    return result;
   };
 
-  const handleUpdateBalcaoSchedule = (newSched: WeeklySchedule) => {
+  const handleUpdateBalcaoSchedule = async (newSched: WeeklySchedule): Promise<{ ok: boolean; error?: string }> => {
+    const previousSched = balcaoSchedule;
+    const now = Date.now();
     setBalcaoSchedule(newSched);
     localStorage.setItem("pizza_balcao_schedule", JSON.stringify(newSched));
-    if (isFirebaseReady) {
-      setDoc(doc(db, "systemSettings", "global"), {
-        balcaoSchedule: sanitizeForFirestore(newSched)
-      }, { merge: true }).catch(err => console.error("Error updating system settings:", err));
+    localStorage.setItem("pizza_settings_updated_at", String(now));
+    const result = await saveSystemSettingsConfirmed({
+      balcaoSchedule: sanitizeForFirestore(newSched),
+      settingsUpdatedAt: now
+    });
+    if (!result.ok) {
+      setBalcaoSchedule(previousSched);
+      localStorage.setItem("pizza_balcao_schedule", JSON.stringify(previousSched));
+      return result;
     }
+    return result;
   };
 
   const handleSetFixedMotoboy = (name: string | null) => {

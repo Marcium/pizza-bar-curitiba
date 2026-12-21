@@ -149,17 +149,17 @@ interface AdminPanelProps {
   isStoreOpen: boolean;
   setIsStoreOpen: (open: boolean) => void;
   deliveryManualOpen?: any;
-  onUpdateDeliveryManualOpen?: (open: any) => void;
+  onUpdateDeliveryManualOpen?: (open: any) => Promise<{ ok: boolean; error?: string }>;
   balcaoManualOpen?: any;
-  onUpdateBalcaoManualOpen?: (open: any) => void;
+  onUpdateBalcaoManualOpen?: (open: any) => Promise<{ ok: boolean; error?: string }>;
   retiradaOnlyMode?: boolean;
-  onUpdateRetiradaOnlyMode?: (val: boolean) => void;
+  onUpdateRetiradaOnlyMode?: (val: boolean) => Promise<{ ok: boolean; error?: string }>;
   scheduledDeliveryMode?: boolean;
   onUpdateScheduledDeliveryMode?: (val: boolean) => void;
   deliverySchedule?: WeeklySchedule;
-  onUpdateDeliverySchedule?: (schedule: WeeklySchedule) => void;
+  onUpdateDeliverySchedule?: (schedule: WeeklySchedule) => Promise<{ ok: boolean; error?: string }>;
   balcaoSchedule?: WeeklySchedule;
-  onUpdateBalcaoSchedule?: (schedule: WeeklySchedule) => void;
+  onUpdateBalcaoSchedule?: (schedule: WeeklySchedule) => Promise<{ ok: boolean; error?: string }>;
   isDeliveryOpen?: boolean;
   isBalcaoOpen?: boolean;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
@@ -313,17 +313,17 @@ export default function AdminPanel({
   },
   onUpdatePizzaCategoryPrices = () => {},
   deliveryManualOpen = "auto",
-  onUpdateDeliveryManualOpen = () => {},
+  onUpdateDeliveryManualOpen = async () => ({ ok: true }),
   balcaoManualOpen = "auto",
-  onUpdateBalcaoManualOpen = () => {},
+  onUpdateBalcaoManualOpen = async () => ({ ok: true }),
   retiradaOnlyMode = false,
-  onUpdateRetiradaOnlyMode = () => {},
+  onUpdateRetiradaOnlyMode = async () => ({ ok: true }),
   scheduledDeliveryMode = false,
   onUpdateScheduledDeliveryMode = () => {},
   deliverySchedule = {},
-  onUpdateDeliverySchedule = () => {},
+  onUpdateDeliverySchedule = async () => ({ ok: true }),
   balcaoSchedule = {},
-  onUpdateBalcaoSchedule = () => {},
+  onUpdateBalcaoSchedule = async () => ({ ok: true }),
   isDeliveryOpen = true,
   isBalcaoOpen = true,
   deliveryCircles = [],
@@ -336,7 +336,51 @@ export default function AdminPanel({
   autoContingencyDisabled = false,
   setAutoContingencyDisabled = () => {},
 }: AdminPanelProps) {
-  
+
+  // ------------------------------------------------------------------
+  // CORRECAO-HORARIOS (20/12/2026): os controles de funcionamento
+  // (modos manuais, grades semanais e ABRIR/FECHAR LOJA) agora
+  // AGUARDAM a confirmação de gravação que vem do App (setDoc +
+  // releitura do servidor). Se a gravação falhar, o App já reverteu
+  // o valor na tela e aqui mostramos o aviso de erro — nada de
+  // "salvo com sucesso" sem conferir, como era no botão antigo.
+  // ------------------------------------------------------------------
+  const settingsSaveErrorAlert = (what: string, error?: string) => {
+    playSound("error");
+    alert(`⚠️ ERRO AO SALVAR ${what}: a alteração NÃO foi gravada no servidor e a tela voltou ao valor anterior. Confira a conexão e tente de novo.${error ? ` Detalhe: ${error}` : ""}`);
+  };
+
+  const applyGlobalStoreOpen = async (open: boolean) => {
+    playSound("click");
+    setIsStoreOpen?.(open);
+    const results = await Promise.all([
+      onUpdateDeliveryManualOpen?.(open ? "open" : "closed"),
+      onUpdateBalcaoManualOpen?.(open ? "open" : "closed"),
+      onUpdateRetiradaOnlyMode?.(false),
+    ]);
+    onUpdateScheduledDeliveryMode?.(false);
+    const failed = results.find(r => r && !r.ok);
+    if (failed) {
+      settingsSaveErrorAlert(open ? "a abertura da loja" : "o fechamento da loja", failed.error);
+    }
+  };
+
+  const handleManualModeChange = async (
+    channel: "delivery" | "balcao",
+    value: string
+  ) => {
+    playSound("click");
+    const result = channel === "delivery"
+      ? await onUpdateDeliveryManualOpen?.(value)
+      : await onUpdateBalcaoManualOpen?.(value);
+    if (result && !result.ok) {
+      settingsSaveErrorAlert(
+        channel === "delivery" ? "o modo manual do Delivery" : "o modo manual do Balcão",
+        result.error
+      );
+    }
+  };
+
   // Active Management Tab: "pedidos" | "cardapio" | "motoboys" | "bairros_cupons" | "banco" | "vendas_presenciais" | "config_impressao"
   const [toasts, setToasts] = useState<{ id: string; message: string; type: "success" | "warning" | "info" }[]>([]);
   const [refuseOrderId, setRefuseOrderId] = useState<string | null>(null);
@@ -3930,14 +3974,7 @@ export default function AdminPanel({
                   <div className="grid grid-cols-2 gap-1 font-mono text-[8.5px] font-bold">
                     <button
                       type="button"
-                      onClick={() => {
-                        playSound("click");
-                        setIsStoreOpen?.(true);
-                        onUpdateDeliveryManualOpen?.("open");
-                        onUpdateBalcaoManualOpen?.("open");
-                        onUpdateRetiradaOnlyMode?.(false);
-                        onUpdateScheduledDeliveryMode?.(false);
-                      }}
+                      onClick={() => { void applyGlobalStoreOpen(true); }}
                       className={`py-2 px-3 rounded-lg cursor-pointer text-center uppercase tracking-wider text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
                         isStoreOpen && isDeliveryOpen
                           ? "bg-emerald-600 text-white shadow-md ring-2 ring-emerald-400 font-black"
@@ -3948,14 +3985,7 @@ export default function AdminPanel({
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        playSound("click");
-                        setIsStoreOpen?.(false);
-                        onUpdateDeliveryManualOpen?.("closed");
-                        onUpdateBalcaoManualOpen?.("closed");
-                        onUpdateRetiradaOnlyMode?.(false);
-                        onUpdateScheduledDeliveryMode?.(false);
-                      }}
+                      onClick={() => { void applyGlobalStoreOpen(false); }}
                       className={`py-2 px-3 rounded-lg cursor-pointer text-center uppercase tracking-wider text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
                         !isStoreOpen || (!isDeliveryOpen && !isBalcaoOpen)
                           ? "bg-red-600 text-white shadow-md ring-2 ring-red-400 font-black"
@@ -8543,14 +8573,7 @@ export default function AdminPanel({
                 <div className="flex flex-col sm:flex-row gap-2 shrink-0 bg-slate-950 p-2 rounded-xl border border-slate-800">
                   <button
                     type="button"
-                    onClick={() => {
-                      playSound("click");
-                      setIsStoreOpen?.(true);
-                      onUpdateDeliveryManualOpen?.("open");
-                      onUpdateBalcaoManualOpen?.("open");
-                      onUpdateRetiradaOnlyMode?.(false);
-                      onUpdateScheduledDeliveryMode?.(false);
-                    }}
+                    onClick={() => { void applyGlobalStoreOpen(true); }}
                     className={`px-6 py-3 font-black text-xs uppercase rounded-lg tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
                       isStoreOpen && isDeliveryOpen
                         ? "bg-emerald-600 text-white shadow-lg shadow-emerald-950/50 ring-2 ring-emerald-400"
@@ -8561,14 +8584,7 @@ export default function AdminPanel({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      playSound("click");
-                      setIsStoreOpen?.(false);
-                      onUpdateDeliveryManualOpen?.("closed");
-                      onUpdateBalcaoManualOpen?.("closed");
-                      onUpdateRetiradaOnlyMode?.(false);
-                      onUpdateScheduledDeliveryMode?.(false);
-                    }}
+                    onClick={() => { void applyGlobalStoreOpen(false); }}
                     className={`px-6 py-3 font-black text-xs uppercase rounded-lg tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
                       !isStoreOpen || (!isDeliveryOpen && !isBalcaoOpen)
                         ? "bg-red-600 text-white shadow-lg shadow-red-950/50 ring-2 ring-red-400"
@@ -8578,6 +8594,73 @@ export default function AdminPanel({
                     🔒 FECHAR LOJA
                   </button>
                 </div>
+              </div>
+
+              {/* MODO MANUAL POR CANAL (CORRECAO-HORARIOS) */}
+              <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl text-slate-100 space-y-4">
+                <div className="border-b border-slate-800 pb-2">
+                  <h3 className="text-sm font-black text-emerald-400 uppercase tracking-wider flex items-center gap-2 font-mono">
+                    🎛️ Modo Manual por Canal
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-1 font-sans">
+                    Decide na hora como cada canal funciona hoje — é o controle para dias variáveis, como a segunda-feira. A escolha só vale depois de gravada no servidor: se a gravação falhar, a tela volta ao valor anterior e mostra o erro.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="bg-slate-950/60 border border-slate-850 rounded-xl p-4 space-y-2">
+                    <label className="text-xs font-black uppercase text-slate-300 font-mono tracking-wide block">🛵 Delivery (entregas)</label>
+                    <select
+                      value={typeof deliveryManualOpen === "string" ? deliveryManualOpen : deliveryManualOpen ? "open" : "closed"}
+                      onChange={(e) => { void handleManualModeChange("delivery", e.target.value); }}
+                      className="w-full text-xs bg-slate-900 border border-slate-700 rounded px-2 py-2 font-bold outline-none text-slate-100 cursor-pointer"
+                    >
+                      <option value="auto">Automático (segue a grade de horários)</option>
+                      <option value="open">Aberto</option>
+                      <option value="closed">Fechado</option>
+                      <option value="never">Nunca abre</option>
+                      <option value="temp_no_driver">Fechado temporariamente (falta de entregadores)</option>
+                      <option value="pickup_only">Aberto somente para retirada</option>
+                    </select>
+                    <p className="text-[11px] text-slate-500 leading-snug">
+                      "Somente para retirada" e "falta de entregadores" desligam a entrega e mantêm retirada no balcão e consumo na mesa, cada um com seu aviso próprio no site do cliente.
+                    </p>
+                  </div>
+
+                  <div className="bg-slate-950/60 border border-slate-850 rounded-xl p-4 space-y-2">
+                    <label className="text-xs font-black uppercase text-slate-300 font-mono tracking-wide block">🏪 Balcão (retirada e mesa)</label>
+                    <select
+                      value={typeof balcaoManualOpen === "string" ? balcaoManualOpen : balcaoManualOpen ? "open" : "closed"}
+                      onChange={(e) => { void handleManualModeChange("balcao", e.target.value); }}
+                      className="w-full text-xs bg-slate-900 border border-slate-700 rounded px-2 py-2 font-bold outline-none text-slate-100 cursor-pointer"
+                    >
+                      <option value="auto">Automático (segue a grade de horários)</option>
+                      <option value="open">Aberto</option>
+                      <option value="closed">Fechado</option>
+                    </select>
+                    <p className="text-[11px] text-slate-500 leading-snug">
+                      Vale para pedidos de retirada no balcão e consumo na mesa feitos pelo site.
+                    </p>
+                  </div>
+                </div>
+
+                {retiradaOnlyMode && (
+                  <div className="bg-amber-950/40 border border-amber-800/50 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-xs text-amber-200 leading-snug">
+                      🛍️ O <strong>modo somente retirada</strong> (interruptor antigo) está ATIVO: a entrega está desligada por ele. No Delivery acima, a opção "Aberto somente para retirada" faz o mesmo papel — este botão desliga o interruptor antigo.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const result = await onUpdateRetiradaOnlyMode?.(false);
+                        if (result && !result.ok) settingsSaveErrorAlert("o modo somente retirada", result.error);
+                      }}
+                      className="shrink-0 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-black text-[11px] uppercase rounded-lg tracking-wider transition cursor-pointer"
+                    >
+                      Desativar
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Main Scheduler Grid */}
@@ -8609,13 +8692,14 @@ export default function AdminPanel({
                           <div className="flex flex-wrap items-center gap-2 sm:w-2/3 justify-end">
                             <select
                               value={sched.status}
-                              onChange={(e) => {
+                              onChange={async (e) => {
                                 playSound("click");
                                 const current = deliverySchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
-                                onUpdateDeliverySchedule({
+                                const result = await onUpdateDeliverySchedule({
                                   ...deliverySchedule,
                                   [d.index]: { ...current, status: e.target.value as "open" | "closed" | "never" }
                                 });
+                                if (result && !result.ok) settingsSaveErrorAlert("o status do dia no Delivery", result.error);
                               }}
                               className="text-xs bg-slate-900 border border-slate-850 rounded px-2 py-1.5 font-bold outline-none text-slate-200 cursor-pointer"
                             >
@@ -8698,13 +8782,14 @@ export default function AdminPanel({
                           <div className="flex flex-wrap items-center gap-2 sm:w-2/3 justify-end">
                             <select
                               value={sched.status}
-                              onChange={(e) => {
+                              onChange={async (e) => {
                                 playSound("click");
                                 const current = balcaoSchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
-                                onUpdateBalcaoSchedule({
+                                const result = await onUpdateBalcaoSchedule({
                                   ...balcaoSchedule,
                                   [d.index]: { ...current, status: e.target.value as "open" | "closed" | "never" }
                                 });
+                                if (result && !result.ok) settingsSaveErrorAlert("o status do dia no Balcão", result.error);
                               }}
                               className="text-xs bg-slate-900 border border-slate-850 rounded px-2 py-1.5 font-bold outline-none text-slate-200 cursor-pointer"
                             >
@@ -8775,11 +8860,18 @@ export default function AdminPanel({
 
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     playSound("status-change");
-                    onUpdateDeliverySchedule?.(deliverySchedule);
-                    onUpdateBalcaoSchedule?.(balcaoSchedule);
-                    alert("✅ Horários de funcionamento salvos e sincronizados com sucesso na nuvem e localmente!");
+                    const [delResult, balResult] = await Promise.all([
+                      onUpdateDeliverySchedule?.(deliverySchedule),
+                      onUpdateBalcaoSchedule?.(balcaoSchedule),
+                    ]);
+                    const failed = [delResult, balResult].find(r => r && !r.ok);
+                    if (failed) {
+                      settingsSaveErrorAlert("os horários de funcionamento", failed.error);
+                    } else {
+                      alert("✅ Horários de funcionamento salvos e sincronizados com sucesso na nuvem e localmente!");
+                    }
                   }}
                   className="w-full sm:w-auto bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs px-6 py-3 rounded-xl uppercase tracking-wider transition shadow-lg flex items-center justify-center gap-2 cursor-pointer active:scale-95 shrink-0"
                 >
