@@ -1225,6 +1225,7 @@ export default function AdminPanel({
   // Filters for Catalog (Sabores / Produtos) list
   const [cardapioSearch, setCardapioSearch] = useState("");
   const [cardapioFilter, setCardapioFilter] = useState<"all" | "pizza" | "refri" | "suco" | "cerveja" | "combos">("all");
+  const [cardapioOnlyPaused, setCardapioOnlyPaused] = useState(false);
 
   // New catalog item fields
   const [newItemFlavorType, setNewItemFlavorType] = useState<"tradicional" | "promocional" | "especial" | "">("");
@@ -4270,6 +4271,12 @@ export default function AdminPanel({
                             {order.isTest && (
                               <span className="bg-purple-600 text-white font-black text-[9px] px-1.5 py-0.5 rounded uppercase border border-purple-700 w-fit animate-pulse">🧪 TESTE — NÃO PRODUZIR</span>
                             )}
+                            {order.orderSource === "feed" && (
+                              <span className="bg-blue-100 text-blue-800 font-extrabold text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-blue-300 w-fit">📱 Feed</span>
+                            )}
+                            {order.orderSource === "cardapio" && (
+                              <span className="bg-slate-100 text-slate-700 font-extrabold text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-slate-300 w-fit">📖 Cardápio</span>
+                            )}
                             {(() => {
                               if (order.orderType === "estufa") {
                                 return <span className="bg-amber-500 text-slate-950 font-black text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-amber-400 w-fit">🔥 Estufa</span>;
@@ -4454,6 +4461,12 @@ export default function AdminPanel({
                             <span className="bg-orange-100 text-orange-800 px-1.5 py-0.5 rounded font-mono w-fit">#{order.orderNumber}</span>
                             {order.isTest && (
                               <span className="bg-purple-600 text-white font-black text-[9px] px-1.5 py-0.5 rounded uppercase border border-purple-700 w-fit animate-pulse">🧪 TESTE — NÃO PRODUZIR</span>
+                            )}
+                            {order.orderSource === "feed" && (
+                              <span className="bg-blue-100 text-blue-800 font-extrabold text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-blue-300 w-fit">📱 Feed</span>
+                            )}
+                            {order.orderSource === "cardapio" && (
+                              <span className="bg-slate-100 text-slate-700 font-extrabold text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-slate-300 w-fit">📖 Cardápio</span>
                             )}
                             {(() => {
                               if (order.orderType === "estufa") {
@@ -4657,6 +4670,12 @@ export default function AdminPanel({
                             <span className="bg-green-100 text-green-800 px-1.5 py-0.5 rounded font-mono w-fit">#{order.orderNumber}</span>
                             {order.isTest && (
                               <span className="bg-purple-600 text-white font-black text-[9px] px-1.5 py-0.5 rounded uppercase border border-purple-700 w-fit animate-pulse">🧪 TESTE — NÃO PRODUZIR</span>
+                            )}
+                            {order.orderSource === "feed" && (
+                              <span className="bg-blue-100 text-blue-800 font-extrabold text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-blue-300 w-fit">📱 Feed</span>
+                            )}
+                            {order.orderSource === "cardapio" && (
+                              <span className="bg-slate-100 text-slate-700 font-extrabold text-[8.5px] px-1.5 py-0.5 rounded uppercase border border-slate-300 w-fit">📖 Cardápio</span>
                             )}
                             <span className="bg-blue-105 text-blue-800 font-extrabold text-[8.5px] px-1 py-0.2 rounded uppercase border border-blue-200 w-fit">Entrega</span>
                           </div>
@@ -5769,6 +5788,18 @@ export default function AdminPanel({
                             onChange={(e) => setCardapioSearch(e.target.value)}
                             className="bg-white text-slate-800 border border-slate-300 rounded-lg px-2.5 py-1 text-xs w-full sm:w-48 outline-none focus:border-red-500 font-medium"
                           />
+                          <button
+                            type="button"
+                            onClick={() => { playSound("click"); setCardapioOnlyPaused(prev => !prev); }}
+                            title="Mostrar somente os itens pausados, para despausar sem caçar na lista"
+                            className={`px-2 py-1 rounded-lg text-[10px] font-extrabold uppercase whitespace-nowrap transition cursor-pointer border ${
+                              cardapioOnlyPaused
+                                ? "bg-amber-500 text-white border-amber-500 shadow-xs"
+                                : "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
+                            }`}
+                          >
+                            ⏸️ Somente pausados ({(menuItems || []).filter(i => i.isAvailable === false).length})
+                          </button>
                         </div>
                         <div className="flex flex-wrap gap-1">
                           {[
@@ -5824,6 +5855,7 @@ export default function AdminPanel({
                               const matchesSearch = (item.name || "").toLowerCase().includes(s) || 
                                                     (item.description || "").toLowerCase().includes(s);
                               if (!matchesSearch) return false;
+                              if (cardapioOnlyPaused && item.isAvailable !== false) return false;
 
                               const cat = (categories || []).find(c => c.id === item.categoryId);
                               const typeStr = (cat?.type || "").toLowerCase();
@@ -5878,6 +5910,7 @@ export default function AdminPanel({
                               const matchesSearch = (item.name || "").toLowerCase().includes(s) || 
                                                     (item.description || "").toLowerCase().includes(s);
                               if (!matchesSearch) return false;
+                              if (cardapioOnlyPaused && item.isAvailable !== false) return false;
 
                               const cat = (categories || []).find(c => c.id === item.categoryId);
                               const typeStr = (cat?.type || "").toLowerCase();

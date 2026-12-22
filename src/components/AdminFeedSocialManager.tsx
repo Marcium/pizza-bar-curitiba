@@ -46,6 +46,7 @@ export default function AdminFeedSocialManager({
 }: AdminFeedSocialManagerProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState("all");
+  const [showOnlyPaused, setShowOnlyPaused] = useState(false);
 
   // Modals state
   const [isCreatingPost, setIsCreatingPost] = useState(false);
@@ -208,11 +209,16 @@ export default function AdminFeedSocialManager({
     setNewItemImage("");
   };
 
+  // Contagem ao vivo dos itens pausados (chip "⏸️ Pausados (N)")
+  const pausedCount = menuItems.filter(item => item.isAvailable === false).length;
+
   // Filter items
   const filteredItems = menuItems.filter(item => {
     const matchesSearch = (item.name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
                           (item.description || "").toLowerCase().includes(searchTerm.toLowerCase());
     if (!matchesSearch) return false;
+
+    if (showOnlyPaused && item.isAvailable !== false) return false;
 
     if (selectedCategoryFilter === "all") return true;
     if (selectedCategoryFilter === "pizza") {
@@ -355,6 +361,16 @@ export default function AdminFeedSocialManager({
             }`}
           >
             🍕 Apenas Pizzas
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowOnlyPaused(prev => !prev)}
+            title="Mostrar somente os itens pausados, para despausar sem caçar na lista"
+            className={`px-3 py-1 rounded-full font-bold whitespace-nowrap transition cursor-pointer ${
+              showOnlyPaused ? "bg-amber-500 text-white" : "bg-amber-100 text-amber-800 hover:bg-amber-200"
+            }`}
+          >
+            ⏸️ Pausados ({pausedCount})
           </button>
           {categories.map((c) => (
             <button

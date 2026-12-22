@@ -2616,6 +2616,10 @@ export default function ClientApp({
         paymentMethod: orderType === "entrega" ? paymentMethod : "dinheiro",
         changeValue: orderType === "entrega" ? changeNum : undefined,
         orderType: orderType,
+        // Origem do pedido: modo de exibição do cardápio ativo na hora
+        // de fechar o pedido (feed social x cardápio tradicional).
+        // O painel mostra o selo "📱 Feed" ou "📖 Cardápio" no cartão.
+        orderSource: menuViewMode === "facebook_feed" ? "feed" : "cardapio",
         isScheduled: isScheduled || undefined,
         scheduledDate: isScheduled ? (scheduledDate === "hoje" ? "Hoje" : scheduledDate === "amanha" ? "Amanhã" : "Próximo Dia Útil") : undefined,
         scheduledTime: isScheduled ? scheduledTime : undefined,

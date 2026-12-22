@@ -154,6 +154,12 @@ export interface Order {
    *  Grava e imprime como um pedido real, mas não é venda: fica fora
    *  do faturamento e deve ser cancelado depois do teste. */
   isTest?: boolean;
+  /** Origem do pedido no site do cliente: "feed" = cardápio em formato
+   *  feed social (FacebookFeedMenu); "cardapio" = cardápio tradicional.
+   *  Gravado na criação, com o modo de exibição ativo ao fechar o
+   *  pedido. Pedidos antigos e pedidos criados no painel (PDV/teste)
+   *  não têm o campo — o painel não exibe selo de origem para eles. */
+  orderSource?: "feed" | "cardapio";
   statusPing?: number;
   statusUpdatedAt?: string;
   statusEpoch?: number;
