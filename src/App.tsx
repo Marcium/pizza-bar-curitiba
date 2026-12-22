@@ -730,6 +730,30 @@ export default function App() {
     }
   });
 
+  // ------------------------------------------------------------------
+  // CORRECAO-HORARIOS-CORRIDA (21/12/2026): suporte à serialização dos
+  // salvamentos das grades (ver runScheduleSave, mais abaixo).
+  // - *ScheduleRef: espelho síncrono da grade mais recente (intenção
+  //   mais nova do usuário), para cada salvamento montar a grade a
+  //   partir do estado atual — nunca de uma cópia velha da render.
+  // - *ScheduleConfirmedRef: última grade que o SERVIDOR confirmou
+  //   (salvamento confirmado ou valor vindo do listener). É o alvo da
+  //   reversão em caso de falha — nunca um valor intermediário.
+  // - *ScheduleQueueRef / *ScheduleSeqRef: fila (mutex) por canal e
+  //   contador de sequência das intenções de salvamento.
+  // ------------------------------------------------------------------
+  const deliveryScheduleRef = useRef<WeeklySchedule>(deliverySchedule);
+  const balcaoScheduleRef = useRef<WeeklySchedule>(balcaoSchedule);
+  const deliveryScheduleConfirmedRef = useRef<WeeklySchedule>(deliverySchedule);
+  const balcaoScheduleConfirmedRef = useRef<WeeklySchedule>(balcaoSchedule);
+  const deliveryScheduleQueueRef = useRef<Promise<{ ok: boolean; error?: string }>>(Promise.resolve({ ok: true }));
+  const balcaoScheduleQueueRef = useRef<Promise<{ ok: boolean; error?: string }>>(Promise.resolve({ ok: true }));
+  const deliveryScheduleSeqRef = useRef(0);
+  const balcaoScheduleSeqRef = useRef(0);
+
+  useEffect(() => { deliveryScheduleRef.current = deliverySchedule; }, [deliverySchedule]);
+  useEffect(() => { balcaoScheduleRef.current = balcaoSchedule; }, [balcaoSchedule]);
+
   const [nowDate, setNowDate] = useState(() => new Date());
 
   useEffect(() => {
@@ -1635,10 +1659,12 @@ export default function App() {
         }
         if (data.deliverySchedule !== undefined) {
           setDeliverySchedule(data.deliverySchedule);
+          deliveryScheduleConfirmedRef.current = data.deliverySchedule;
           localStorage.setItem("pizza_delivery_schedule", JSON.stringify(data.deliverySchedule));
         }
         if (data.balcaoSchedule !== undefined) {
           setBalcaoSchedule(data.balcaoSchedule);
+          balcaoScheduleConfirmedRef.current = data.balcaoSchedule;
           localStorage.setItem("pizza_balcao_schedule", JSON.stringify(data.balcaoSchedule));
         }
 
@@ -2321,24 +2347,51 @@ export default function App() {
   // ------------------------------------------------------------------
   const saveSystemSettingsConfirmed = async (
     fields: Record<string, any>
-  ): Promise<{ ok: boolean; error?: string }> => {
+  ): Promise<{ ok: boolean; error?: string; serverUpdatedAt?: number }> => {
     if (!isFirebaseReady) {
       return { ok: false, error: "O Firebase não está conectado nesta sessão (modo local). A alteração NÃO foi salva no servidor." };
     }
     try {
       await setDoc(doc(db, "systemSettings", "global"), sanitizeForFirestore(fields), { merge: true });
-      const verifySnap = await getDocFromServer(doc(db, "systemSettings", "global"));
-      if (!verifySnap.exists()) {
-        return { ok: false, error: "Documento de configurações não encontrado no servidor após salvar." };
-      }
-      const data: any = verifySnap.data();
-      for (const key of Object.keys(fields)) {
-        if (key === "settingsUpdatedAt") continue; // carimbo de tempo não é o conteúdo a conferir
-        if (stableStringify(data[key]) !== stableStringify(fields[key])) {
-          return { ok: false, error: `A confirmação lida do servidor não bate com o valor enviado (${key}).` };
+      // Confirmação com tolerância residual (CORRECAO-HORARIOS-CORRIDA):
+      // se a primeira releitura divergir do valor enviado, espera um
+      // pouco e relê UMA segunda vez antes de declarar erro — uma
+      // leitura momentaneamente atrasada não pode condenar um
+      // salvamento que o servidor de fato guardou. Se a segunda
+      // leitura continuar divergindo, é erro normal, sem enfraquecer
+      // a confirmação. O retorno carrega o settingsUpdatedAt lido do
+      // servidor para o chamador decidir sobre reversões.
+      let lastData: any = null;
+      let mismatchKey: string | null = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (attempt > 0) {
+          await new Promise(resolve => setTimeout(resolve, 700));
+        }
+        const verifySnap = await getDocFromServer(doc(db, "systemSettings", "global"));
+        if (!verifySnap.exists()) {
+          return { ok: false, error: "Documento de configurações não encontrado no servidor após salvar." };
+        }
+        lastData = verifySnap.data();
+        mismatchKey = null;
+        for (const key of Object.keys(fields)) {
+          if (key === "settingsUpdatedAt") continue; // carimbo de tempo não é o conteúdo a conferir
+          if (stableStringify(lastData[key]) !== stableStringify(fields[key])) {
+            mismatchKey = key;
+            break;
+          }
+        }
+        if (!mismatchKey) {
+          return {
+            ok: true,
+            serverUpdatedAt: typeof lastData.settingsUpdatedAt === "number" ? lastData.settingsUpdatedAt : undefined
+          };
         }
       }
-      return { ok: true };
+      return {
+        ok: false,
+        error: `A confirmação lida do servidor não bate com o valor enviado (${mismatchKey}).`,
+        serverUpdatedAt: lastData && typeof lastData.settingsUpdatedAt === "number" ? lastData.settingsUpdatedAt : undefined
+      };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       return { ok: false, error: message };
@@ -2434,40 +2487,85 @@ export default function App() {
     } catch (e) {}
   };
 
-  const handleUpdateDeliverySchedule = async (newSched: WeeklySchedule): Promise<{ ok: boolean; error?: string }> => {
-    const previousSched = deliverySchedule;
-    const now = Date.now();
-    setDeliverySchedule(newSched);
-    localStorage.setItem("pizza_delivery_schedule", JSON.stringify(newSched));
-    localStorage.setItem("pizza_settings_updated_at", String(now));
-    const result = await saveSystemSettingsConfirmed({
-      deliverySchedule: sanitizeForFirestore(newSched),
-      settingsUpdatedAt: now
-    });
-    if (!result.ok) {
-      setDeliverySchedule(previousSched);
-      localStorage.setItem("pizza_delivery_schedule", JSON.stringify(previousSched));
+  // ------------------------------------------------------------------
+  // CORRECAO-HORARIOS-CORRIDA (21/12/2026): salvamento SERIALIZADO das
+  // grades, um canal por vez.
+  //
+  // O defeito: os campos de hora disparavam salvamentos da grade
+  // inteira sem esperar o anterior terminar. Dois salvamentos
+  // sobrepostos (ex.: editar a abertura e logo o fechamento) faziam a
+  // confirmação do primeiro ler do servidor o valor do segundo e
+  // declarar divergência "(deliverySchedule)" — e a tela revertia
+  // embora o servidor tivesse ficado com o valor certo.
+  //
+  // Agora cada canal tem uma FILA: um salvamento só começa (setDoc +
+  // confirmação) depois que o anterior do mesmo canal terminou. E
+  // cada salvamento, ao executar, monta a grade a partir do espelho
+  // mais recente (ref) — edições em sequência entram juntas, nunca a
+  // partir de uma cópia velha da renderização.
+  //
+  // Reversão em caso de falha, sem "des-salvar" o que o servidor já
+  // guardou: só reverte para a última grade confirmada se (a) o
+  // servidor NÃO tiver um settingsUpdatedAt mais novo que o deste
+  // salvamento e (b) este salvamento ainda for a intenção mais
+  // recente do canal. Fora desses casos, quem manda é o servidor e o
+  // listener sincroniza a tela.
+  // ------------------------------------------------------------------
+  const runScheduleSave = (
+    channel: "delivery" | "balcao",
+    newSched: WeeklySchedule
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const isDelivery = channel === "delivery";
+    const schedRef = isDelivery ? deliveryScheduleRef : balcaoScheduleRef;
+    const confirmedRef = isDelivery ? deliveryScheduleConfirmedRef : balcaoScheduleConfirmedRef;
+    const queueRef = isDelivery ? deliveryScheduleQueueRef : balcaoScheduleQueueRef;
+    const seqRef = isDelivery ? deliveryScheduleSeqRef : balcaoScheduleSeqRef;
+    const applyLocal = isDelivery ? setDeliverySchedule : setBalcaoSchedule;
+    const storageKey = isDelivery ? "pizza_delivery_schedule" : "pizza_balcao_schedule";
+    const fieldKey = isDelivery ? "deliverySchedule" : "balcaoSchedule";
+
+    const mySeq = ++seqRef.current;
+    // A intenção mais recente entra de imediato no espelho e na tela
+    // (otimista), como antes.
+    schedRef.current = newSched;
+    applyLocal(newSched);
+    localStorage.setItem(storageKey, JSON.stringify(newSched));
+
+    const task = async (): Promise<{ ok: boolean; error?: string }> => {
+      const schedToSave = schedRef.current; // estado mais recente, não a cópia da chamada
+      const now = Date.now();
+      localStorage.setItem("pizza_settings_updated_at", String(now));
+      const result = await saveSystemSettingsConfirmed({
+        [fieldKey]: sanitizeForFirestore(schedToSave),
+        settingsUpdatedAt: now
+      });
+      if (result.ok) {
+        confirmedRef.current = schedToSave;
+        return result;
+      }
+      const serverHasNewer = typeof result.serverUpdatedAt === "number" && result.serverUpdatedAt > now;
+      const superseded = seqRef.current > mySeq;
+      if (!serverHasNewer && !superseded) {
+        const confirmed = confirmedRef.current;
+        schedRef.current = confirmed;
+        applyLocal(confirmed);
+        localStorage.setItem(storageKey, JSON.stringify(confirmed));
+      }
       return result;
-    }
-    return result;
+    };
+
+    const queued = queueRef.current.then(task, task);
+    // A fila nunca pode ficar travada por uma rejeição inesperada.
+    queueRef.current = queued.then(() => ({ ok: true }), () => ({ ok: true }));
+    return queued;
   };
 
-  const handleUpdateBalcaoSchedule = async (newSched: WeeklySchedule): Promise<{ ok: boolean; error?: string }> => {
-    const previousSched = balcaoSchedule;
-    const now = Date.now();
-    setBalcaoSchedule(newSched);
-    localStorage.setItem("pizza_balcao_schedule", JSON.stringify(newSched));
-    localStorage.setItem("pizza_settings_updated_at", String(now));
-    const result = await saveSystemSettingsConfirmed({
-      balcaoSchedule: sanitizeForFirestore(newSched),
-      settingsUpdatedAt: now
-    });
-    if (!result.ok) {
-      setBalcaoSchedule(previousSched);
-      localStorage.setItem("pizza_balcao_schedule", JSON.stringify(previousSched));
-      return result;
-    }
-    return result;
+  const handleUpdateDeliverySchedule = (newSched: WeeklySchedule): Promise<{ ok: boolean; error?: string }> => {
+    return runScheduleSave("delivery", newSched);
+  };
+
+  const handleUpdateBalcaoSchedule = (newSched: WeeklySchedule): Promise<{ ok: boolean; error?: string }> => {
+    return runScheduleSave("balcao", newSched);
   };
 
   const handleSetFixedMotoboy = (name: string | null) => {
@@ -2661,6 +2759,7 @@ export default function App() {
     const itemWithId: MenuItem = { ...updatedItem, id };
     const previousItem = menuItems.find(item => item.id === id);
     const availabilityChanged = previousItem !== undefined && previousItem.isAvailable !== itemWithId.isAvailable;
+    const imageChanged = previousItem !== undefined && (previousItem.image || "") !== (itemWithId.image || "");
 
     if (itemWithId.image) {
       saveProductImageToStorage(id, itemWithId.image).catch(() => {});
@@ -2688,10 +2787,16 @@ export default function App() {
 
     try {
       await setDoc(doc(db, "menuItems", id), sanitizeForFirestore(itemWithId));
-      if (availabilityChanged) {
+      if (availabilityChanged || imageChanged) {
         const verifySnap = await getDocFromServer(doc(db, "menuItems", id));
-        if (!verifySnap.exists() || verifySnap.data().isAvailable !== itemWithId.isAvailable) {
+        if (!verifySnap.exists()) {
+          return { ok: false, error: "A confirmação falhou: o item não foi encontrado no servidor após a gravação." };
+        }
+        if (availabilityChanged && verifySnap.data().isAvailable !== itemWithId.isAvailable) {
           return { ok: false, error: "A confirmação lida do servidor não bate com a disponibilidade enviada." };
+        }
+        if (imageChanged && (verifySnap.data().image || "") !== (itemWithId.image || "")) {
+          return { ok: false, error: "A confirmação lida do servidor não bate com a foto enviada." };
         }
       }
       return { ok: true };

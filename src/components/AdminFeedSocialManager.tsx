@@ -77,10 +77,26 @@ export default function AdminFeedSocialManager({
   const handleSavePhoto = async (item: MenuItem, newPhotoUrl: string) => {
     if (!item || !newPhotoUrl.trim()) return;
     const finalUrl = newPhotoUrl.trim();
-    // Cache permanently in IndexedDB
+    // Save to App state and Firestore, aguardando a confirmação do servidor
+    let result: { ok: boolean; error?: string } | undefined;
+    try {
+      result = await onUpdateMenuItem(item.id, { ...item, image: finalUrl });
+    } catch (err) {
+      result = { ok: false, error: err instanceof Error ? err.message : String(err) };
+    }
+    if (result && !result.ok) {
+      // Não gravou no servidor: volta a foto anterior na tela e restaura o cache
+      // local com a foto anterior (o upload pode já ter cacheado a foto nova).
+      try { await onUpdateMenuItem(item.id, { ...item }); } catch {}
+      if (item.image) {
+        await saveProductImageToStorage(item.id, item.image).catch(() => {});
+      }
+      playSound("error");
+      alert(`Não foi possível trocar a foto de "${item.name}".\n\nA foto NÃO foi gravada no servidor e o item continua com a foto anterior. Confira a conexão e tente de novo.${result.error ? `\n\nDetalhe: ${result.error}` : ""}`);
+      return;
+    }
+    // Só grava no cache local (IndexedDB) DEPOIS da confirmação do servidor
     await saveProductImageToStorage(item.id, finalUrl).catch(() => {});
-    // Save to App state and Firestore
-    onUpdateMenuItem(item.id, { ...item, image: finalUrl });
     playSound("status-change");
     showToast(`Foto de "${item.name}" atualizada com sucesso! 📸`);
     setEditingPhotoItem(null);

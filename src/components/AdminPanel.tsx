@@ -5969,8 +5969,23 @@ export default function AdminPanel({
                                                   const compressed = await compressImage(file, 640, 0.80, true);
                                                   if (compressed) {
                                                     const permanentUrl = await uploadProductImage(item.id, compressed);
+                                                    let result: { ok: boolean; error?: string } | undefined;
+                                                    try {
+                                                      result = await onUpdateMenuItem(item.id, { ...item, image: permanentUrl });
+                                                    } catch (err) {
+                                                      result = { ok: false, error: err instanceof Error ? err.message : String(err) };
+                                                    }
+                                                    if (result && !result.ok) {
+                                                      // Não gravou no servidor: volta a foto anterior na tela e no cache local
+                                                      try { await onUpdateMenuItem(item.id, { ...item }); } catch {}
+                                                      if (item.image) {
+                                                        await saveProductImageToStorage(item.id, item.image).catch(() => {});
+                                                      }
+                                                      playSound("error");
+                                                      alert(`Não foi possível trocar a foto de "${item.name}".\n\nA foto NÃO foi gravada no servidor e o item continua com a foto anterior. Confira a conexão e tente de novo.${result.error ? `\n\nDetalhe: ${result.error}` : ""}`);
+                                                      return;
+                                                    }
                                                     await saveProductImageToStorage(item.id, permanentUrl).catch(() => {});
-                                                    onUpdateMenuItem(item.id, { ...item, image: permanentUrl });
                                                     playSound("status-change");
                                                   }
                                                 } catch (err) {
@@ -5990,8 +6005,23 @@ export default function AdminPanel({
                                               if (url !== null && url.trim() !== "") {
                                                 const finalUrl = url.trim();
                                                 const permanentUrl = await uploadProductImage(item.id, finalUrl);
+                                                let result: { ok: boolean; error?: string } | undefined;
+                                                try {
+                                                  result = await onUpdateMenuItem(item.id, { ...item, image: permanentUrl });
+                                                } catch (err) {
+                                                  result = { ok: false, error: err instanceof Error ? err.message : String(err) };
+                                                }
+                                                if (result && !result.ok) {
+                                                  // Não gravou no servidor: volta a foto anterior na tela e no cache local
+                                                  try { await onUpdateMenuItem(item.id, { ...item }); } catch {}
+                                                  if (item.image) {
+                                                    await saveProductImageToStorage(item.id, item.image).catch(() => {});
+                                                  }
+                                                  playSound("error");
+                                                  alert(`Não foi possível trocar a foto de "${item.name}".\n\nA foto NÃO foi gravada no servidor e o item continua com a foto anterior. Confira a conexão e tente de novo.${result.error ? `\n\nDetalhe: ${result.error}` : ""}`);
+                                                  return;
+                                                }
                                                 await saveProductImageToStorage(item.id, permanentUrl).catch(() => {});
-                                                onUpdateMenuItem(item.id, { ...item, image: permanentUrl });
                                                 playSound("status-change");
                                               }
                                             }}
@@ -6020,8 +6050,23 @@ export default function AdminPanel({
                                                 try {
                                                   const enhanced = await enhanceFoodPhoto(item.image, { saturation: 1.35, contrast: 1.10, brightness: 1.05, warmth: 1.06 });
                                                   const permanentUrl = await uploadProductImage(item.id, enhanced);
+                                                  let result: { ok: boolean; error?: string } | undefined;
+                                                  try {
+                                                    result = await onUpdateMenuItem(item.id, { ...item, image: permanentUrl });
+                                                  } catch (err) {
+                                                    result = { ok: false, error: err instanceof Error ? err.message : String(err) };
+                                                  }
+                                                  if (result && !result.ok) {
+                                                    // Não gravou no servidor: volta a foto anterior na tela e no cache local
+                                                    try { await onUpdateMenuItem(item.id, { ...item }); } catch {}
+                                                    if (item.image) {
+                                                      await saveProductImageToStorage(item.id, item.image).catch(() => {});
+                                                    }
+                                                    playSound("error");
+                                                    alert(`Não foi possível trocar a foto de "${item.name}".\n\nA foto NÃO foi gravada no servidor e o item continua com a foto anterior. Confira a conexão e tente de novo.${result.error ? `\n\nDetalhe: ${result.error}` : ""}`);
+                                                    return;
+                                                  }
                                                   await saveProductImageToStorage(item.id, permanentUrl).catch(() => {});
-                                                  onUpdateMenuItem(item.id, { ...item, image: permanentUrl });
                                                   playSound("status-change");
                                                 } catch (err) {
                                                   console.error("Error enhancing photo:", err);
@@ -8713,12 +8758,13 @@ export default function AdminPanel({
                                 <input
                                   type="time"
                                   value={sched.openTime || "18:00"}
-                                  onChange={(e) => {
+                                  onChange={async (e) => {
                                     const current = deliverySchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
-                                    onUpdateDeliverySchedule({
+                                    const result = await onUpdateDeliverySchedule({
                                       ...deliverySchedule,
                                       [d.index]: { ...current, openTime: e.target.value }
                                     });
+                                    if (result && !result.ok) settingsSaveErrorAlert("o horário do dia no Delivery", result.error);
                                   }}
                                   className="text-xs bg-slate-900 border border-slate-850 rounded px-1.5 py-1 text-slate-100 outline-none w-20"
                                 />
@@ -8726,12 +8772,13 @@ export default function AdminPanel({
                                 <input
                                   type="time"
                                   value={sched.closeTime || "23:59"}
-                                  onChange={(e) => {
+                                  onChange={async (e) => {
                                     const current = deliverySchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
-                                    onUpdateDeliverySchedule({
+                                    const result = await onUpdateDeliverySchedule({
                                       ...deliverySchedule,
                                       [d.index]: { ...current, closeTime: e.target.value }
                                     });
+                                    if (result && !result.ok) settingsSaveErrorAlert("o horário do dia no Delivery", result.error);
                                   }}
                                   className="text-xs bg-slate-900 border border-slate-850 rounded px-1.5 py-1 text-slate-100 outline-none w-20"
                                 />
@@ -8803,12 +8850,13 @@ export default function AdminPanel({
                                 <input
                                   type="time"
                                   value={sched.openTime || "18:00"}
-                                  onChange={(e) => {
+                                  onChange={async (e) => {
                                     const current = balcaoSchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
-                                    onUpdateBalcaoSchedule({
+                                    const result = await onUpdateBalcaoSchedule({
                                       ...balcaoSchedule,
                                       [d.index]: { ...current, openTime: e.target.value }
                                     });
+                                    if (result && !result.ok) settingsSaveErrorAlert("o horário do dia no Balcão", result.error);
                                   }}
                                   className="text-xs bg-slate-900 border border-slate-850 rounded px-1.5 py-1 text-slate-100 outline-none w-20"
                                 />
@@ -8816,12 +8864,13 @@ export default function AdminPanel({
                                 <input
                                   type="time"
                                   value={sched.closeTime || "23:59"}
-                                  onChange={(e) => {
+                                  onChange={async (e) => {
                                     const current = balcaoSchedule[d.index] || { status: "open", openTime: "18:00", closeTime: "23:59" };
-                                    onUpdateBalcaoSchedule({
+                                    const result = await onUpdateBalcaoSchedule({
                                       ...balcaoSchedule,
                                       [d.index]: { ...current, closeTime: e.target.value }
                                     });
+                                    if (result && !result.ok) settingsSaveErrorAlert("o horário do dia no Balcão", result.error);
                                   }}
                                   className="text-xs bg-slate-900 border border-slate-850 rounded px-1.5 py-1 text-slate-100 outline-none w-20"
                                 />
