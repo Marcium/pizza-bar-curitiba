@@ -519,6 +519,9 @@ export default function App() {
       const deletedIds = new Set<string>(JSON.parse(localStorage.getItem("pizza_deleted_menu_item_ids") || "[]"));
       deletedIds.add("d5"); // Suco de Laranja permanently removed
       deletedIds.add("d6"); // Suco de Uva permanently removed
+      deletedIds.add("p_choconana"); // CHOCONANA duplicado (salgadas) removido 2026-12-22 — mantido o de Doces
+      deletedIds.add("p_lombo_catupiry"); // LOMBO CATUPIRY duplicado removido 2026-12-22 — mantido o de foto real
+      deletedIds.add("guarana_2l"); // GUARANÁ lata duplicado removido 2026-12-22 — mantido guarana_lata_350ml
       try { localStorage.setItem("pizza_deleted_menu_item_ids", JSON.stringify(Array.from(deletedIds))); } catch (e) {}
 
       const saved = localStorage.getItem("pizza_menu_items_v2");
@@ -1312,6 +1315,10 @@ export default function App() {
       // Deletar permanentemente suco de laranja (d5) e uva (d6) caso existam no Firestore
       deleteDoc(doc(db, "menuItems", "d5")).catch(() => {});
       deleteDoc(doc(db, "menuItems", "d6")).catch(() => {});
+      // Deletar permanentemente os duplicados de fábrica removidos em 2026-12-22
+      deleteDoc(doc(db, "menuItems", "p_choconana")).catch(() => {});
+      deleteDoc(doc(db, "menuItems", "p_lombo_catupiry")).catch(() => {});
+      deleteDoc(doc(db, "menuItems", "guarana_2l")).catch(() => {});
 
       // Deletar qualquer item registrado como excluído
       try {
@@ -1424,6 +1431,9 @@ export default function App() {
           if (
             item.id === "d5" || 
             item.id === "d6" || 
+            item.id === "p_choconana" || 
+            item.id === "p_lombo_catupiry" || 
+            item.id === "guarana_2l" || 
             deletedIds.has(item.id) || 
             deletedIds.has(snapDoc.id) || 
             upper.includes("SUCO DEL VALLE LARANJA") || 
